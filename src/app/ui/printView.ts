@@ -1,0 +1,281 @@
+/**
+ * Print Sheet Tab Component:
+ * Left/Center (70%): Paginated 1:1 true-scale SVG sheet preview (exportPreviewSvgPages).
+ * Right (30%): Equal side-by-side Color Print vs. Coloring Page (B&W) cards,
+ * Paper Size (A4/Letter), Paper Weight (160/250 gsm), live Print Budget + desk tools checklist,
+ * Download Printable PDF & Print Now.
+ */
+
+import { exportPreviewSvgPages } from '../../core/index.ts';
+import type { PageSizeId, PaperStockId, PrintColorMode } from '../../core/index.ts';
+import { t } from '../../i18n/index.ts';
+import { el } from './types.ts';
+import type { StudioAppState } from './types.ts';
+
+export interface PrintViewCallbacks {
+  readonly onSetColorMode: (mode: PrintColorMode) => void;
+  readonly onSetPageSize: (size: PageSizeId) => void;
+  readonly onSetPaperStock: (stock: PaperStockId) => void;
+  readonly onDownloadPdf: () => void;
+  readonly onPrintNow: () => void;
+}
+
+export interface PrintViewComponent {
+  readonly root: HTMLElement;
+  update(state: StudioAppState): void;
+}
+
+export function createPrintView(callbacks: PrintViewCallbacks): PrintViewComponent {
+  const root = el('section', 'f-print-view hidden', {
+    'data-testid': 'print-sheet-view',
+  });
+
+  // Left/Center (70%): Sheet Preview Area
+  const previewPane = el('div', 'f-print-preview-pane');
+  const previewToolbar = el('div', 'f-print-preview-toolbar');
+  const sheetTabs = el('div', 'f-sheet-tabs');
+  const actualSizeNote = el('span', 'f-actual-size-note');
+  previewToolbar.append(sheetTabs, actualSizeNote);
+
+  const previewContainer = el('div', 'f-print-preview-container', {
+    'data-testid': 'print-preview-container',
+  });
+  previewPane.append(previewToolbar, previewContainer);
+
+  // Right (30%): Controls Sidebar
+  const controlsPane = el('aside', 'f-print-controls');
+
+  // Print Style (equal side-by-side Color vs Coloring Page)
+  const styleSection = el('div', 'f-print-section');
+  const styleHeading = el('h3', 'f-section-label');
+  const modeGrid = el('div', 'f-print-mode-grid');
+
+  const btnModeColor = el('button', 'f-mode-card', {
+    type: 'button',
+    'data-testid': 'print-mode-color',
+  });
+  btnModeColor.innerHTML = `
+    <div class="f-mode-swatch f-mode-swatch-color" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <strong class="f-mode-title"></strong>
+    <span class="f-mode-desc"></span>
+  `;
+  btnModeColor.addEventListener('click', () => callbacks.onSetColorMode('color'));
+
+  const btnModeColoring = el('button', 'f-mode-card', {
+    type: 'button',
+    'data-testid': 'print-mode-coloring',
+  });
+  btnModeColoring.innerHTML = `
+    <div class="f-mode-swatch f-mode-swatch-bw" aria-hidden="true">
+      <svg viewBox="0 0 40 24" width="40" height="24"><rect x="2" y="2" width="36" height="20" rx="3" fill="#ffffff" stroke="#25292e" stroke-width="1.8"/><polygon points="8,18 20,6 32,18" fill="#ffffff" stroke="#25292e" stroke-width="1.5"/></svg>
+    </div>
+    <strong class="f-mode-title"></strong>
+    <span class="f-mode-desc"></span>
+  `;
+  btnModeColoring.addEventListener('click', () => callbacks.onSetColorMode('coloring-page'));
+  modeGrid.append(btnModeColor, btnModeColoring);
+  styleSection.append(styleHeading, modeGrid);
+
+  // Paper Size (A4 / US Letter)
+  const sizeSection = el('div', 'f-print-section');
+  const sizeHeading = el('h3', 'f-section-label');
+  const sizeRow = el('div', 'f-choice-row');
+  const btnA4 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-size-a4',
+  });
+  btnA4.textContent = 'A4 (210 × 297 mm)';
+  const btnLetter = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-size-letter',
+  });
+  btnLetter.textContent = 'US Letter (8.5 × 11 in)';
+  btnA4.addEventListener('click', () => callbacks.onSetPageSize('A4'));
+  btnLetter.addEventListener('click', () => callbacks.onSetPageSize('LETTER'));
+  sizeRow.append(btnA4, btnLetter);
+  sizeSection.append(sizeHeading, sizeRow);
+
+  // Paper Weight (160 gsm / 250 gsm)
+  const weightSection = el('div', 'f-print-section');
+  const weightHeading = el('h3', 'f-section-label');
+  const weightRow = el('div', 'f-choice-row');
+  const btn160 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-weight-160',
+  });
+  const btn250 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-weight-250',
+  });
+  btn160.addEventListener('click', () => callbacks.onSetPaperStock('school-160'));
+  btn250.addEventListener('click', () => callbacks.onSetPaperStock('cardstock-250'));
+  weightRow.append(btn160, btn250);
+  weightSection.append(weightHeading, weightRow);
+
+  // Budget & Desk Tools Checklist
+  const toolsSection = el('div', 'f-print-section f-print-tools-card');
+  const budgetSummary = el('div', 'f-print-budget-summary');
+  const toolsHeading = el('h3', 'f-section-label');
+  const toolsList = el('ul', 'f-tools-list');
+  toolsSection.append(budgetSummary, toolsHeading, toolsList);
+
+  // Primary Actions
+  const actionsSection = el('div', 'f-print-actions');
+  const btnDownloadPdf = el('button', 'f-btn f-btn-primary f-btn-lg', {
+    type: 'button',
+    'data-testid': 'btn-download-pdf',
+  });
+  const btnPrintNow = el('button', 'f-btn f-btn-outline f-btn-lg', {
+    type: 'button',
+    'data-testid': 'btn-print-now',
+  });
+  btnDownloadPdf.addEventListener('click', () => callbacks.onDownloadPdf());
+  btnPrintNow.addEventListener('click', () => callbacks.onPrintNow());
+  actionsSection.append(btnDownloadPdf, btnPrintNow);
+
+  controlsPane.append(styleSection, sizeSection, weightSection, toolsSection, actionsSection);
+  root.append(previewPane, controlsPane);
+
+  let lastPreviewSignature = '';
+  let activeSheetIndex = 0;
+
+  function renderPreview(state: StudioAppState): void {
+    const doc = state.document;
+    const sig = [
+      doc.id,
+      state.locale,
+      doc.print.colorMode,
+      doc.print.pageSize,
+      doc.print.marginMm,
+      doc.print.foldGuideStyle,
+      doc.stage.paperStockId,
+      doc.stage.widthMm,
+      doc.stage.heightMm,
+      state.flatNet.sheets.length,
+      state.flatNet.pieces.length,
+      state.flatNet.totalTabs,
+      JSON.stringify(doc.caption ?? null),
+      JSON.stringify(doc.objects),
+      JSON.stringify(doc.standees),
+      JSON.stringify(doc.decals),
+    ].join('|');
+
+    if (sig === lastPreviewSignature) {
+      return;
+    }
+    lastPreviewSignature = sig;
+
+    const pages = exportPreviewSvgPages(state.compiled, state.flatNet, {
+      pageSize: doc.print.pageSize,
+      colorMode: doc.print.colorMode,
+      marginMm: doc.print.marginMm,
+      includeCalibrationRuler: doc.print.includeCalibrationRuler,
+      includeGlueOrderStrip: doc.print.includeGlueOrderStrip,
+      foldGuideStyle: doc.print.foldGuideStyle,
+      locale: state.locale,
+    });
+
+    if (activeSheetIndex >= pages.length) {
+      activeSheetIndex = 0;
+    }
+
+    sheetTabs.innerHTML = '';
+    previewContainer.innerHTML = '';
+
+    pages.forEach((page, idx) => {
+      if (pages.length > 1) {
+        const tabBtn = el('button', 'f-chip-btn', { type: 'button' });
+        tabBtn.textContent = `${t(state.locale, 'budgetSheetSingular')} ${idx + 1}`;
+        tabBtn.classList.toggle('is-active', idx === activeSheetIndex);
+        tabBtn.addEventListener('click', () => {
+          activeSheetIndex = idx;
+          const target = previewContainer.children[idx];
+          if (target instanceof HTMLElement) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          sheetTabs.querySelectorAll('.f-chip-btn').forEach((b, i) => {
+            b.classList.toggle('is-active', i === idx);
+          });
+        });
+        sheetTabs.append(tabBtn);
+      }
+
+      const sheetCard = el('article', 'f-svg-sheet-card');
+      const header = el('div', 'f-svg-sheet-label');
+      const sheetLabel = t(state.locale, 'printSheetOf')
+        .replace('{current}', String(idx + 1))
+        .replace('{total}', String(pages.length));
+      header.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
+      const frame = el('div', 'f-svg-sheet-frame');
+      frame.innerHTML = page.svg;
+      sheetCard.append(header, frame);
+      previewContainer.append(sheetCard);
+    });
+  }
+
+  function update(state: StudioAppState): void {
+    const visible = state.activeTab === 'print';
+    root.classList.toggle('hidden', !visible);
+    if (!visible) {
+      return;
+    }
+
+    const loc = state.locale;
+    const doc = state.document;
+
+    actualSizeNote.textContent = t(loc, 'printActualSizeNote');
+    styleHeading.textContent = t(loc, 'printStyleHeading');
+
+    const colorTitle = btnModeColor.querySelector('.f-mode-title');
+    const colorDesc = btnModeColor.querySelector('.f-mode-desc');
+    if (colorTitle) colorTitle.textContent = t(loc, 'printModeColorTitle');
+    if (colorDesc) colorDesc.textContent = t(loc, 'printModeColorDesc');
+    btnModeColor.classList.toggle('is-active', doc.print.colorMode === 'color');
+
+    const bwTitle = btnModeColoring.querySelector('.f-mode-title');
+    const bwDesc = btnModeColoring.querySelector('.f-mode-desc');
+    if (bwTitle) bwTitle.textContent = t(loc, 'printModeColoringTitle');
+    if (bwDesc) bwDesc.textContent = t(loc, 'printModeColoringDesc');
+    btnModeColoring.classList.toggle('is-active', doc.print.colorMode === 'coloring-page');
+
+    sizeHeading.textContent = t(loc, 'printPaperSizeLabel');
+    btnA4.classList.toggle('is-active', doc.print.pageSize === 'A4');
+    btnLetter.classList.toggle('is-active', doc.print.pageSize === 'LETTER');
+
+    weightHeading.textContent = t(loc, 'printPaperWeightLabel');
+    btn160.textContent = t(loc, 'printPaper160Label');
+    btn250.textContent = t(loc, 'printPaper250Label');
+    btn160.classList.toggle('is-active', doc.stage.paperStockId === 'school-160');
+    btn250.classList.toggle('is-active', doc.stage.paperStockId === 'cardstock-250');
+
+    // Budget summary & tools
+    const b = state.budget;
+    const sheetWord = b.sheets === 1 ? t(loc, 'budgetSheetSingular') : t(loc, 'budgetSheetPlural');
+    const safetyText =
+      b.scissorsSafe === 'scissors-safe'
+        ? `${t(loc, 'budgetScissorsSafe')} ✓`
+        : b.scissorsSafe === 'tricky-cuts'
+          ? t(loc, 'budgetTrickyCuts')
+          : t(loc, 'budgetMakerOnly');
+    budgetSummary.innerHTML = `<strong>${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')}</strong><span>${safetyText}</span>`;
+
+    toolsHeading.textContent = t(loc, 'printToolsHeading');
+    const tools: string[] = [t(loc, 'printToolScissors'), t(loc, 'printToolGlueStick')];
+    if (doc.stage.paperStockId === 'cardstock-250') {
+      tools.push(t(loc, 'printToolRulerScore'));
+    }
+    if (doc.print.colorMode === 'coloring-page') {
+      tools.push(t(loc, 'printToolMarkers'));
+    }
+    toolsList.innerHTML = tools.map((item) => `<li>${item}</li>`).join('');
+
+    btnDownloadPdf.textContent = t(loc, 'printDownloadPdf');
+    btnPrintNow.textContent = t(loc, 'printNow');
+
+    renderPreview(state);
+  }
+
+  return { root, update };
+}

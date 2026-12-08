@@ -1,0 +1,978 @@
+import type {
+  CompiledScene,
+  ExportOptions,
+  FlatNetResult,
+  FlatPiece2D,
+  FoldGuideStyle,
+  LineKind,
+  LocaleId,
+  PageSheetLayout,
+  Polygon2D,
+  PrintColorMode,
+  Vec2,
+} from '../types.ts';
+import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import {
+  DEFAULT_MARGIN_MM,
+  SHEET1_STRIP_RESERVE_MM,
+  SHEET2_FOOTER_RESERVE_MM,
+  transformPiecePointToSheet,
+} from '../unfold/packer.ts';
+import {
+  CALIBRATION_RULER_MM,
+  GLUE_HATCH_PITCH_MM,
+  GLUE_HATCH_RGB,
+  GLUE_HATCH_WIDTH_MM,
+  HALO_WHITE_RGB,
+  HALO_WIDTH_MM,
+  MARGIN_TICK_WIDTH_MM,
+  MM_TO_PT,
+  TAB_BADGE_RADIUS_MM,
+  WINANSI_EXTRA_MAP,
+  computeDiagonalHatchSegments,
+  computeOutsidePieceCodePos,
+  computeSheetMarginTicks,
+  fitTextFontSizePt,
+  formatPieceCodeCaption,
+  getExportCopy,
+  getLineStyle,
+  parseHexRgb,
+  resolveArtStroke,
+  resolveCaptionColors,
+  resolveEffectiveFoldStyle,
+  resolveLocalizedCaption,
+  resolveSceneTitle,
+  sanitizeWinAnsi,
+  wrapGlueOrderLines,
+} from './shared.ts';
+
+function fmtPt(value: number): string {
+  const rounded = Math.round(value * 10000) / 10000;
+  return String(rounded === 0 ? 0 : rounded);
+}
+
+class ByteBuffer {
+  private buf: Uint8Array;
+  private len = 0;
+
+  constructor(initialCapacity = 8192) {
+    this.buf = new Uint8Array(initialCapacity);
+  }
+
+  get length(): number {
+    return this.len;
+  }
+
+  private ensure(extra: number): void {
+    const needed = this.len + extra;
+    if (needed <= this.buf.length) return;
+    let nextCap = this.buf.length * 2;
+    while (nextCap < needed) nextCap *= 2;
+    const next = new Uint8Array(nextCap);
+    next.set(this.buf.subarray(0, this.len), 0);
+    this.buf = next;
+  }
+
+  pushAscii(text: string): void {
+    const n = text.length;
+    this.ensure(n);
+    const out = this.buf;
+    let pos = this.len;
+    for (let i = 0; i < n; i++) {
+      out[pos++] = text.charCodeAt(i) & 0x7f;
+    }
+    this.len = pos;
+  }
+
+  pushAsciiLine(text: string): void {
+    const n = text.length;
+    this.ensure(n + 1);
+    const out = this.buf;
+    let pos = this.len;
+    for (let i = 0; i < n; i++) {
+      out[pos++] = text.charCodeAt(i) & 0x7f;
+    }
+    out[pos++] = 0x0a;
+    this.len = pos;
+  }
+
+  pushRawBytes(src: Uint8Array | readonly number[]): void {
+    const n = src.length;
+    this.ensure(n);
+    if (src instanceof Uint8Array) {
+      this.buf.set(src, this.len);
+      this.len += n;
+      return;
+    }
+    const out = this.buf;
+    let pos = this.len;
+    for (let i = 0; i < n; i++) {
+      out[pos++] = src[i]! & 0xff;
+    }
+    this.len = pos;
+  }
+
+  pushWinAnsiLiteral(rawText: string): void {
+    const text = sanitizeWinAnsi(rawText);
+    const n = text.length;
+    this.ensure(n * 2 + 2);
+    const out = this.buf;
+    let pos = this.len;
+    out[pos++] = 0x28; // '('
+    for (let i = 0; i < n; i++) {
+      const code = text.charCodeAt(i);
+      const mapped = code <= 0xff ? code : (WINANSI_EXTRA_MAP[code] ?? 0x20);
+      if (mapped === 0x28 || mapped === 0x29 || mapped === 0x5c) {
+        out[pos++] = 0x5c; // '\\'
+        out[pos++] = mapped;
+      } else if (mapped < 0x20) {
+        out[pos++] = 0x20;
+      } else {
+        out[pos++] = mapped;
+      }
+    }
+    out[pos++] = 0x29; // ')'
+    this.len = pos;
+  }
+
+  toUint8Array(): Uint8Array {
+    return this.buf.subarray(0, this.len);
+  }
+}
+
+class PdfStreamBuilder {
+  private readonly buf = new ByteBuffer(8192);
+
+  line(cmd: string): void {
+    this.buf.pushAsciiLine(cmd);
+  }
+
+  setStrokeStyle(kind: LineKind, colorMode: PrintColorMode): void {
+    const style = getLineStyle(kind, colorMode);
+    const [r, g, b] = style.rgb;
+    this.line(`${fmtPt(r)} ${fmtPt(g)} ${fmtPt(b)} RG`);
+    this.line(`${fmtPt(style.widthMm * MM_TO_PT)} w`);
+    if (style.dashMm.length === 0) {
+      this.line('[] 0 d');
+    } else {
+      const dashes = style.dashMm.map((d) => fmtPt(d * MM_TO_PT)).join(' ');
+      this.line(`[${dashes}] 0 d`);
+    }
+  }
+
+  setStrokeRgb(
+    r: number,
+    g: number,
+    b: number,
+    widthPt: number,
+    dashPt: readonly number[] = [],
+  ): void {
+    this.line(`${fmtPt(r)} ${fmtPt(g)} ${fmtPt(b)} RG`);
+    this.line(`${fmtPt(widthPt)} w`);
+    if (dashPt.length === 0) {
+      this.line('[] 0 d');
+    } else {
+      this.line(`[${dashPt.map(fmtPt).join(' ')}] 0 d`);
+    }
+  }
+
+  setFillRgb(r: number, g: number, b: number): void {
+    this.line(`${fmtPt(r)} ${fmtPt(g)} ${fmtPt(b)} rg`);
+  }
+
+  private emitPathPoints(pointsPt: readonly Vec2[], closed: boolean): void {
+    const first = pointsPt[0]!;
+    this.line(`${fmtPt(first.x)} ${fmtPt(first.y)} m`);
+    for (let i = 1; i < pointsPt.length; i++) {
+      const p = pointsPt[i]!;
+      this.line(`${fmtPt(p.x)} ${fmtPt(p.y)} l`);
+    }
+    if (closed) {
+      this.line('h');
+    }
+  }
+
+  polyline(pointsPt: readonly Vec2[], closed = false): void {
+    if (pointsPt.length < 2) return;
+    this.emitPathPoints(pointsPt, closed);
+    this.line('S');
+  }
+
+  fillPolygon(pointsPt: readonly Vec2[], alsoStroke = false): void {
+    if (pointsPt.length < 3) return;
+    this.emitPathPoints(pointsPt, true);
+    this.line(alsoStroke ? 'B' : 'f');
+  }
+
+  rect(xPt: number, yPt: number, wPt: number, hPt: number, fillAndStroke = false): void {
+    this.line(`${fmtPt(xPt)} ${fmtPt(yPt)} ${fmtPt(wPt)} ${fmtPt(hPt)} re`);
+    this.line(fillAndStroke ? 'B' : 'S');
+  }
+
+  circle(cxPt: number, cyPt: number, rPt: number, fillAndStroke = false): void {
+    const k = 0.5522847498 * rPt;
+    this.line(`${fmtPt(cxPt + rPt)} ${fmtPt(cyPt)} m`);
+    this.line(
+      `${fmtPt(cxPt + rPt)} ${fmtPt(cyPt + k)} ${fmtPt(cxPt + k)} ${fmtPt(cyPt + rPt)} ${fmtPt(cxPt)} ${fmtPt(cyPt + rPt)} c`,
+    );
+    this.line(
+      `${fmtPt(cxPt - k)} ${fmtPt(cyPt + rPt)} ${fmtPt(cxPt - rPt)} ${fmtPt(cyPt + k)} ${fmtPt(cxPt - rPt)} ${fmtPt(cyPt)} c`,
+    );
+    this.line(
+      `${fmtPt(cxPt - rPt)} ${fmtPt(cyPt - k)} ${fmtPt(cxPt - k)} ${fmtPt(cyPt - rPt)} ${fmtPt(cxPt)} ${fmtPt(cyPt - rPt)} c`,
+    );
+    this.line(
+      `${fmtPt(cxPt + k)} ${fmtPt(cyPt - rPt)} ${fmtPt(cxPt + rPt)} ${fmtPt(cyPt - k)} ${fmtPt(cxPt + rPt)} ${fmtPt(cyPt)} c`,
+    );
+    this.line(fillAndStroke ? 'B' : 'S');
+  }
+
+  text(
+    xPt: number,
+    yPt: number,
+    rawContent: string,
+    fontSizePt: number,
+    bold = false,
+    align: 'left' | 'center' | 'right' = 'left',
+    rotationDeg: 0 | -90 = 0,
+  ): void {
+    const content = sanitizeWinAnsi(rawContent);
+    if (content.length === 0) return;
+    const approxWidthPt = content.length * fontSizePt * 0.52;
+    const fontKey = bold ? '/F2' : '/F1';
+    this.line('BT');
+    this.line(`${fontKey} ${fmtPt(fontSizePt)} Tf`);
+    if (rotationDeg === -90) {
+      const tx = xPt - fontSizePt * 0.32;
+      let ty = yPt;
+      if (align === 'center') {
+        ty = yPt + approxWidthPt / 2;
+      } else if (align === 'right') {
+        ty = yPt + approxWidthPt;
+      }
+      this.line(`0 -1 1 0 ${fmtPt(tx)} ${fmtPt(ty)} Tm`);
+    } else {
+      let drawX = xPt;
+      if (align === 'center') {
+        drawX = xPt - approxWidthPt / 2;
+      } else if (align === 'right') {
+        drawX = xPt - approxWidthPt;
+      }
+      this.line(`${fmtPt(drawX)} ${fmtPt(yPt)} Td`);
+    }
+    this.buf.pushWinAnsiLiteral(content);
+    this.buf.pushAscii(' Tj\n');
+    this.line('ET');
+  }
+
+  toBytes(): Uint8Array {
+    return this.buf.toUint8Array();
+  }
+}
+
+function sheetToPdfPoint(sheetPt: Vec2, pageHeightMm: number): Vec2 {
+  return {
+    x: sheetPt.x * MM_TO_PT,
+    y: (pageHeightMm - sheetPt.y) * MM_TO_PT,
+  };
+}
+
+function drawVectorHatchedPolygon(
+  s: PdfStreamBuilder,
+  sheetPoly: Polygon2D,
+  pageH: number,
+  colorMode: PrintColorMode,
+  drawDashedBorder: boolean,
+): void {
+  const polyPt = sheetPoly.map((pt) => sheetToPdfPoint(pt, pageH));
+  // Bare #FFFFFF fill under 45° diagonal hatch
+  s.setFillRgb(1, 1, 1);
+  s.fillPolygon(polyPt, false);
+
+  // Vector-clipped 45° diagonal hatch (0.18 mm, 2.5 mm pitch, #666666)
+  const hatchSegs = computeDiagonalHatchSegments(sheetPoly, GLUE_HATCH_PITCH_MM);
+  if (hatchSegs.length > 0) {
+    s.setStrokeRgb(
+      GLUE_HATCH_RGB[0],
+      GLUE_HATCH_RGB[1],
+      GLUE_HATCH_RGB[2],
+      GLUE_HATCH_WIDTH_MM * MM_TO_PT,
+      [],
+    );
+    for (const seg of hatchSegs) {
+      s.polyline(
+        [sheetToPdfPoint(seg.start, pageH), sheetToPdfPoint(seg.end, pageH)],
+        false,
+      );
+    }
+  }
+
+  if (drawDashedBorder) {
+    s.setStrokeStyle('glue-slot', colorMode);
+    s.polyline(polyPt, true);
+  }
+}
+
+function drawTabBadge(
+  s: PdfStreamBuilder,
+  centerSheet: Vec2,
+  tabNumber: number,
+  pageH: number,
+  colorMode: PrintColorMode,
+): void {
+  const centerPdf = sheetToPdfPoint(centerSheet, pageH);
+  const rPt = TAB_BADGE_RADIUS_MM * MM_TO_PT;
+  const textStr = String(tabNumber);
+  const fontPt = textStr.length >= 2 ? 9.5 : 10.2;
+  const borderRgb = colorMode === 'coloring-page' ? ([0, 0, 0] as const) : parseHexRgb('#1A1E22');
+
+  s.setFillRgb(1, 1, 1);
+  s.setStrokeRgb(borderRgb[0], borderRgb[1], borderRgb[2], 0.28 * MM_TO_PT, []);
+  s.circle(centerPdf.x, centerPdf.y, rPt, true);
+  s.setFillRgb(borderRgb[0], borderRgb[1], borderRgb[2]);
+  s.text(centerPdf.x, centerPdf.y - fontPt * 0.34, textStr, fontPt, true, 'center');
+}
+
+function drawCalibrationRuler(
+  s: PdfStreamBuilder,
+  leftMm: number,
+  baselineYMm: number,
+  pageH: number,
+  label: string,
+): void {
+  const rulerX0Pt = leftMm * MM_TO_PT;
+  const rulerSpanPt = CALIBRATION_RULER_MM * MM_TO_PT;
+  const rulerX1Pt = rulerX0Pt + rulerSpanPt;
+  const baseYPt = (pageH - baselineYMm) * MM_TO_PT;
+
+  s.line(`% 50mm calibration ruler (${fmtPt(rulerSpanPt)} pt)`);
+  s.setStrokeRgb(0.1, 0.12, 0.14, 0.75);
+  s.polyline([
+    { x: rulerX0Pt, y: baseYPt },
+    { x: rulerX1Pt, y: baseYPt },
+  ]);
+
+  s.setFillRgb(0.1, 0.12, 0.14);
+  for (let mm = 0; mm <= CALIBRATION_RULER_MM; mm++) {
+    const tickXPt = rulerX0Pt + mm * MM_TO_PT;
+    const tickHeightMm = mm % 10 === 0 ? 2.8 : mm % 5 === 0 ? 1.9 : 1.0;
+    s.setStrokeRgb(0.1, 0.12, 0.14, mm % 10 === 0 ? 0.72 : 0.42);
+    s.polyline([
+      { x: tickXPt, y: baseYPt },
+      { x: tickXPt, y: baseYPt + tickHeightMm * MM_TO_PT },
+    ]);
+    if (mm % 10 === 0) {
+      const tickLabel = mm === CALIBRATION_RULER_MM ? `${mm} mm` : String(mm);
+      s.text(tickXPt, baseYPt + 3.2 * MM_TO_PT, tickLabel, 4.9, mm === 0 || mm === 50, 'center');
+    }
+  }
+
+  const notePt = sheetToPdfPoint({ x: leftMm, y: baselineYMm + 3.1 }, pageH);
+  s.setFillRgb(0.28, 0.28, 0.28);
+  s.text(notePt.x, notePt.y, label, 5.2, false, 'left');
+}
+
+function drawLegendTriangle(
+  s: PdfStreamBuilder,
+  cxMm: number,
+  cyMm: number,
+  direction: 'up' | 'down',
+  rgb: readonly [number, number, number],
+  pageH: number,
+): void {
+  const halfW = 1.15;
+  const halfH = 1.0;
+  const ptsSheet: readonly Vec2[] =
+    direction === 'up'
+      ? [
+          { x: cxMm, y: cyMm - halfH },
+          { x: cxMm + halfW, y: cyMm + halfH },
+          { x: cxMm - halfW, y: cyMm + halfH },
+        ]
+      : [
+          { x: cxMm - halfW, y: cyMm - halfH },
+          { x: cxMm + halfW, y: cyMm - halfH },
+          { x: cxMm, y: cyMm + halfH },
+        ];
+  s.setFillRgb(rgb[0], rgb[1], rgb[2]);
+  s.fillPolygon(
+    ptsSheet.map((pt) => sheetToPdfPoint(pt, pageH)),
+    false,
+  );
+}
+
+function renderSheetContentStream(
+  scene: CompiledScene,
+  flatNet: FlatNetResult,
+  sheet: PageSheetLayout,
+  totalPages: number,
+  locale: LocaleId,
+  colorMode: PrintColorMode,
+  foldGuideStyle: FoldGuideStyle,
+  includeCalibrationRuler: boolean,
+  includeGlueOrderStrip: boolean,
+): Uint8Array {
+  const s = new PdfStreamBuilder();
+  const pageW = sheet.pageWidthMm;
+  const pageH = sheet.pageHeightMm;
+  const copy = getExportCopy(locale);
+  const title = resolveSceneTitle(scene, locale);
+  const isColor = colorMode === 'color';
+  const isColoring = colorMode === 'coloring-page';
+  const effectiveFoldStyle = resolveEffectiveFoldStyle(colorMode, foldGuideStyle);
+  const drawOnPieceFolds = !isColor || effectiveFoldStyle === 'on-piece';
+
+  const mapSheetPt = (pt: Vec2, placement: PageSheetLayout['placements'][number]): Vec2 =>
+    transformPiecePointToSheet(pt, placement);
+  const mapPt = (pt: Vec2, placement: PageSheetLayout['placements'][number]): Vec2 =>
+    sheetToPdfPoint(mapSheetPt(pt, placement), pageH);
+
+  s.line('1 J 1 j');
+
+  for (const placement of sheet.placements) {
+    const piece: FlatPiece2D = placement.piece;
+    const fills = piece.fillPolygons;
+
+    // 1. Panel fills (w/ 1.5 mm bleed in Color mode, 100% #FFFFFF in B&W Coloring-Page mode) & Interior Art
+    for (const fp of fills) {
+      if (fp.layer === 'panel') {
+        const ptsPt = (isColor && fp.bleedPoints ? fp.bleedPoints : fp.points).map((pt) =>
+          mapPt(pt, placement),
+        );
+        if (isColor) {
+          const [r, g, b] = parseHexRgb(fp.fill);
+          s.setFillRgb(r, g, b);
+        } else {
+          s.setFillRgb(1, 1, 1);
+        }
+        s.fillPolygon(ptsPt, false);
+      } else {
+        const ptsPt = fp.points.map((pt) => mapPt(pt, placement));
+        const artStroke = resolveArtStroke(
+          colorMode,
+          fp.strokeTier,
+          fp.stroke,
+          fp.strokeWidthMm,
+          Boolean(fp.isPolyline),
+        );
+
+        if (fp.isPolyline) {
+          if (artStroke) {
+            s.setStrokeRgb(
+              artStroke.rgb[0],
+              artStroke.rgb[1],
+              artStroke.rgb[2],
+              artStroke.widthMm * MM_TO_PT,
+              [],
+            );
+            s.polyline(ptsPt, false);
+          }
+          continue;
+        }
+
+        if (isColor) {
+          const [r, g, b] = parseHexRgb(fp.fill);
+          s.setFillRgb(r, g, b);
+          if (artStroke) {
+            s.setStrokeRgb(
+              artStroke.rgb[0],
+              artStroke.rgb[1],
+              artStroke.rgb[2],
+              artStroke.widthMm * MM_TO_PT,
+              [],
+            );
+            s.fillPolygon(ptsPt, true);
+          } else {
+            s.fillPolygon(ptsPt, false);
+          }
+        } else {
+          // B&W Coloring-Page: 100% #FFFFFF pure white fill + crisp 0.30/0.38 mm dark outline
+          s.setFillRgb(1, 1, 1);
+          if (artStroke) {
+            s.setStrokeRgb(
+              artStroke.rgb[0],
+              artStroke.rgb[1],
+              artStroke.rgb[2],
+              artStroke.widthMm * MM_TO_PT,
+              [],
+            );
+            s.fillPolygon(ptsPt, true);
+          } else {
+            s.fillPolygon(ptsPt, false);
+          }
+        }
+      }
+    }
+
+    // 2. Bare white glue tabs with vector-clipped 45° diagonal hatch (overwrites bleed cleanly!)
+    for (const tab of piece.glueTabs) {
+      const sheetPoly = tab.polygon.map((pt) => mapSheetPt(pt, placement));
+      drawVectorHatchedPolygon(s, sheetPoly, pageH, colorMode, false);
+    }
+
+    // 3. Hosted glue target zones (#FFFFFF + 45° diagonal hatch + [2.0, 1.5] dashed border)
+    for (const zone of piece.glueZones) {
+      const sheetPoly = zone.polygon.map((pt) => mapSheetPt(pt, placement));
+      drawVectorHatchedPolygon(s, sheetPoly, pageH, colorMode, true);
+    }
+
+    if (piece.glueZones.length === 0) {
+      for (const path of piece.paths) {
+        if (path.kind !== 'glue-slot') continue;
+        s.setStrokeStyle('glue-slot', colorMode);
+        s.polyline(
+          path.points.map((pt) => mapPt(pt, placement)),
+          Boolean(path.closed),
+        );
+      }
+    }
+
+    // 4. SceneCaption plaque on stage-base (front-apron or backdrop-header)
+    if (piece.caption) {
+      const localized = resolveLocalizedCaption(piece.caption, locale);
+      if (localized) {
+        const r = piece.caption.rectMm;
+        const cornersSheet: readonly Vec2[] = [
+          mapSheetPt({ x: r.minX, y: r.minY }, placement),
+          mapSheetPt({ x: r.maxX, y: r.minY }, placement),
+          mapSheetPt({ x: r.maxX, y: r.maxY }, placement),
+          mapSheetPt({ x: r.minX, y: r.maxY }, placement),
+        ];
+        const capColors = resolveCaptionColors(piece.caption.color, colorMode);
+        if (piece.caption.style === 'ribbon') {
+          s.setFillRgb(capColors.bgRgb[0], capColors.bgRgb[1], capColors.bgRgb[2]);
+          s.setStrokeRgb(
+            capColors.borderRgb[0],
+            capColors.borderRgb[1],
+            capColors.borderRgb[2],
+            0.35 * MM_TO_PT,
+            [],
+          );
+          s.fillPolygon(
+            cornersSheet.map((pt) => sheetToPdfPoint(pt, pageH)),
+            true,
+          );
+        }
+
+        const boxW = Math.max(20, r.maxX - r.minX - 6);
+        const cxLocal = (r.minX + r.maxX) * 0.5;
+        const cyLocal = (r.minY + r.maxY) * 0.5;
+        const rotDeg: 0 | -90 = placement.rotationDeg === 90 ? -90 : 0;
+        s.setFillRgb(capColors.textRgb[0], capColors.textRgb[1], capColors.textRgb[2]);
+
+        if (localized.title && localized.author) {
+          const titlePtSize = fitTextFontSizePt(localized.title, 11.5, boxW, 6.5);
+          const authorPtSize = fitTextFontSizePt(localized.author, 7.6, boxW, 5.2);
+          const titlePos = mapPt({ x: cxLocal, y: cyLocal - 2.2 }, placement);
+          const authorPos = mapPt({ x: cxLocal, y: cyLocal + 3.0 }, placement);
+          s.text(
+            titlePos.x,
+            titlePos.y - (rotDeg === 0 ? titlePtSize * 0.32 : 0),
+            localized.title,
+            titlePtSize,
+            true,
+            'center',
+            rotDeg,
+          );
+          s.text(
+            authorPos.x,
+            authorPos.y - (rotDeg === 0 ? authorPtSize * 0.32 : 0),
+            localized.author,
+            authorPtSize,
+            false,
+            'center',
+            rotDeg,
+          );
+        } else {
+          const single = localized.title || localized.author || '';
+          const fontPtSize = fitTextFontSizePt(single, 12.0, boxW, 6.5);
+          const pos = mapPt({ x: cxLocal, y: cyLocal }, placement);
+          s.text(
+            pos.x,
+            pos.y - (rotDeg === 0 ? fontPtSize * 0.32 : 0),
+            single,
+            fontPtSize,
+            true,
+            'center',
+            rotDeg,
+          );
+        }
+      }
+    }
+
+    // 5. Mountain & Valley score lines (R4 dash-dot & short-even-dash)
+    if (drawOnPieceFolds) {
+      for (const path of piece.paths) {
+        if (path.kind !== 'mountain' && path.kind !== 'valley') continue;
+        const ptsPt = path.points.map((pt) => mapPt(pt, placement));
+        if (isColor) {
+          s.setStrokeRgb(
+            HALO_WHITE_RGB[0],
+            HALO_WHITE_RGB[1],
+            HALO_WHITE_RGB[2],
+            HALO_WIDTH_MM * MM_TO_PT,
+            [],
+          );
+          s.polyline(ptsPt, Boolean(path.closed));
+        }
+        s.setStrokeStyle(path.kind, colorMode);
+        s.polyline(ptsPt, Boolean(path.closed));
+      }
+    }
+
+    for (const path of piece.paths) {
+      if (path.kind !== 'guide') continue;
+      s.setStrokeStyle('guide', colorMode);
+      s.polyline(
+        path.points.map((pt) => mapPt(pt, placement)),
+        Boolean(path.closed),
+      );
+    }
+
+    // 6. Outer cut outlines (0.50 mm solid) + open die-cut ridge-crest slits
+    s.setStrokeStyle('cut', colorMode);
+    if (piece.cutOutlines.length > 0) {
+      for (const outline of piece.cutOutlines) {
+        s.polyline(
+          outline.map((pt) => mapPt(pt, placement)),
+          true,
+        );
+      }
+      for (const path of piece.paths) {
+        if (path.kind === 'cut' && path.label === 'ridge-crest-cut') {
+          s.polyline(
+            path.points.map((pt) => mapPt(pt, placement)),
+            false,
+          );
+        }
+      }
+    } else {
+      for (const path of piece.paths) {
+        if (path.kind !== 'cut' && path.kind !== 'tab-cut') continue;
+        s.polyline(
+          path.points.map((pt) => mapPt(pt, placement)),
+          Boolean(path.closed),
+        );
+      }
+    }
+
+    // 7. Vector circled WinAnsi ASCII tab badges (r = 2.6 mm, white fill, bold ASCII 1, 2, 3)
+    for (const zone of piece.glueZones) {
+      drawTabBadge(s, mapSheetPt(zone.labelPos, placement), zone.tabNumber, pageH, colorMode);
+    }
+    for (const tab of piece.glueTabs) {
+      drawTabBadge(s, mapSheetPt(tab.labelPos, placement), tab.tabNumber, pageH, colorMode);
+    }
+
+    // 8. Subtle outside-margin piece caption (never stamps over artwork or stage-base)
+    const codePos = computeOutsidePieceCodePos(placement, sheet);
+    if (codePos) {
+      const codePdf = sheetToPdfPoint(codePos, pageH);
+      s.setFillRgb(0.32, 0.32, 0.32);
+      s.text(codePdf.x, codePdf.y - 1.5, formatPieceCodeCaption(piece, locale), 4.8, false, 'center');
+    }
+  }
+
+  // 9. Outside-margin alignment ticks when foldGuideStyle === 'margin-ticks' in Color mode
+  if (isColor && effectiveFoldStyle === 'margin-ticks') {
+    const marginTicks = computeSheetMarginTicks(sheet);
+    for (const tick of marginTicks) {
+      const style = getLineStyle(tick.kind, colorMode);
+      s.setStrokeRgb(
+        style.rgb[0],
+        style.rgb[1],
+        style.rgb[2],
+        MARGIN_TICK_WIDTH_MM * MM_TO_PT,
+        [],
+      );
+      s.polyline(
+        [sheetToPdfPoint(tick.start, pageH), sheetToPdfPoint(tick.end, pageH)],
+        false,
+      );
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Sheet 1: 24 mm Compact Glue-Order & Material Strip  |  Sheet 2+: 14 mm Footer
+  // ───────────────────────────────────────────────────────────────────────────
+  const isSheetOne = sheet.pageIndex === 0;
+  const reserveMm =
+    sheet.bottomReserveMm > 0
+      ? sheet.bottomReserveMm
+      : isSheetOne && includeGlueOrderStrip
+        ? SHEET1_STRIP_RESERVE_MM
+        : SHEET2_FOOTER_RESERVE_MM;
+  const stripTopMm = pageH - sheet.marginMm - reserveMm;
+  const textLeftMm = Math.max(sheet.marginMm, SCISSORS_SAFE_CONSTANTS.TEXT_INSET_MM);
+  const textRightMm = pageW - textLeftMm;
+  const usableW = textRightMm - textLeftMm;
+
+  // Hairline divider
+  s.setStrokeRgb(0.7, 0.7, 0.7, 0.45);
+  s.polyline([
+    sheetToPdfPoint({ x: textLeftMm, y: stripTopMm + 0.5 }, pageH),
+    sheetToPdfPoint({ x: textRightMm, y: stripTopMm + 0.5 }, pageH),
+  ]);
+
+  const paperText = copy.paperLabel(sheet.pageSize, scene.paperStock.gsm);
+  const modeTag = isColoring ? copy.coloringModeTag : copy.colorModeTag;
+
+  if (isSheetOne && includeGlueOrderStrip) {
+    // ── Block 1 (~32%): Meta, Tool Notes & 50 mm Calibration Ruler ──
+    const col1W = Math.max(54, usableW * 0.32);
+    const col2X = textLeftMm + col1W + 3.0;
+    const col2W = usableW * 0.25;
+    const col3X = col2X + col2W + 3.0;
+    const col3W = Math.max(40, textRightMm - col3X);
+
+    // Title + Paper spec
+    const titlePt = sheetToPdfPoint({ x: textLeftMm, y: stripTopMm + 3.8 }, pageH);
+    const titleFontPt = fitTextFontSizePt(title, 7.5, col1W, 5.5);
+    s.setFillRgb(0.1, 0.12, 0.14);
+    s.text(titlePt.x, titlePt.y, title, titleFontPt, true, 'left');
+
+    const metaPt = sheetToPdfPoint({ x: textLeftMm, y: stripTopMm + 6.9 }, pageH);
+    s.setFillRgb(0.32, 0.32, 0.32);
+    s.text(
+      metaPt.x,
+      metaPt.y,
+      `${paperText} · ${modeTag} · ${copy.pageLabel(1, totalPages)}`,
+      5.1,
+      false,
+      'left',
+    );
+
+    // Tool cues (including 250 gsm ruler scoring cue & B&W markers cue)
+    const toolParts = [copy.toolsBase];
+    if (scene.paperStock.gsm >= 250) {
+      toolParts.push(copy.toolRulerScore);
+    }
+    if (isColoring) {
+      toolParts.push(copy.toolMarkers);
+    }
+    const toolLine = toolParts.join(' · ');
+    const toolPt = sheetToPdfPoint({ x: textLeftMm, y: stripTopMm + 9.9 }, pageH);
+    s.setFillRgb(0.22, 0.22, 0.22);
+    s.text(toolPt.x, toolPt.y, toolLine, fitTextFontSizePt(toolLine, 5.0, col1W + 6, 4.2), false, 'left');
+
+    if (includeCalibrationRuler) {
+      drawCalibrationRuler(s, textLeftMm, stripTopMm + 18.2, pageH, copy.rulerNote);
+    }
+
+    // ── Block 2 (~25%): Vector Line Key (Cut, Mountain ▲, Valley ▼, 45°-Hatched Glue Tab) ──
+    const keyRows = [
+      { y: stripTopMm + 4.4, kind: 'cut' as const, label: copy.legendCut },
+      { y: stripTopMm + 9.4, kind: 'mountain' as const, label: copy.legendMountain },
+      { y: stripTopMm + 14.4, kind: 'valley' as const, label: copy.legendValley },
+    ];
+
+    for (const row of keyRows) {
+      const st = getLineStyle(row.kind, colorMode);
+      s.setStrokeStyle(row.kind, colorMode);
+      s.polyline([
+        sheetToPdfPoint({ x: col2X, y: row.y }, pageH),
+        sheetToPdfPoint({ x: col2X + 10.0, y: row.y }, pageH),
+      ]);
+      let labelX = col2X + 11.5;
+      if (row.kind === 'mountain') {
+        drawLegendTriangle(s, col2X + 12.2, row.y, 'up', st.rgb, pageH);
+        labelX = col2X + 14.6;
+      } else if (row.kind === 'valley') {
+        drawLegendTriangle(s, col2X + 12.2, row.y, 'down', st.rgb, pageH);
+        labelX = col2X + 14.6;
+      }
+      const lblPt = sheetToPdfPoint({ x: labelX, y: row.y }, pageH);
+      s.setFillRgb(0.14, 0.14, 0.14);
+      s.text(lblPt.x, lblPt.y - 1.7, row.label, 5.4, false, 'left');
+    }
+
+    // 45°-hatched Glue Tab legend swatch
+    const gzY = stripTopMm + 19.4;
+    const gzBox: Polygon2D = [
+      { x: col2X, y: gzY - 1.5 },
+      { x: col2X + 10.0, y: gzY - 1.5 },
+      { x: col2X + 10.0, y: gzY + 1.5 },
+      { x: col2X, y: gzY + 1.5 },
+    ];
+    drawVectorHatchedPolygon(s, gzBox, pageH, colorMode, true);
+    const gzLblPt = sheetToPdfPoint({ x: col2X + 11.5, y: gzY }, pageH);
+    s.setFillRgb(0.14, 0.14, 0.14);
+    s.text(gzLblPt.x, gzLblPt.y - 1.7, copy.legendGlue, 5.4, false, 'left');
+
+    // ── Block 3 (~40%): Deterministic Back-to-Front Numbered Glue Order ──
+    const goHeadPt = sheetToPdfPoint({ x: col3X, y: stripTopMm + 3.8 }, pageH);
+    s.setFillRgb(0.1, 0.12, 0.14);
+    s.text(goHeadPt.x, goHeadPt.y, copy.glueOrderTitle, 5.6, true, 'left');
+
+    const wrapped = wrapGlueOrderLines(flatNet.glueOrderStrip, locale, col3W, 4);
+    s.setFillRgb(0.22, 0.22, 0.22);
+    for (let i = 0; i < wrapped.lines.length; i++) {
+      const linePt = sheetToPdfPoint({ x: col3X, y: stripTopMm + 7.6 + i * 3.5 }, pageH);
+      s.text(linePt.x, linePt.y, wrapped.lines[i]!, wrapped.fontSizePt, false, 'left');
+    }
+  } else {
+    // Sheet 2+ Compact 14 mm Footer
+    const row1Y = stripTopMm + 3.8;
+    const titlePt = sheetToPdfPoint({ x: textLeftMm, y: row1Y }, pageH);
+    s.setFillRgb(0.1, 0.12, 0.14);
+    s.text(titlePt.x, titlePt.y, `${title} · ${paperText} · ${modeTag}`, 6.4, true, 'left');
+
+    const pagePt = sheetToPdfPoint({ x: textRightMm, y: row1Y }, pageH);
+    s.setFillRgb(0.32, 0.32, 0.32);
+    s.text(pagePt.x, pagePt.y, copy.pageLabel(sheet.pageIndex + 1, totalPages), 6.0, false, 'right');
+
+    if (includeCalibrationRuler) {
+      drawCalibrationRuler(s, textLeftMm, stripTopMm + 10.2, pageH, copy.rulerNote);
+    }
+
+    // Compact legend on right
+    const legY = stripTopMm + 10.2;
+    const items = [
+      { x: textLeftMm + 64, kind: 'cut' as const, label: copy.legendCut },
+      { x: textLeftMm + 88, kind: 'mountain' as const, label: copy.legendMountain },
+      { x: textLeftMm + 122, kind: 'valley' as const, label: copy.legendValley },
+    ];
+    for (const item of items) {
+      const st = getLineStyle(item.kind, colorMode);
+      s.setStrokeStyle(item.kind, colorMode);
+      s.polyline([
+        sheetToPdfPoint({ x: item.x, y: legY }, pageH),
+        sheetToPdfPoint({ x: item.x + 6.5, y: legY }, pageH),
+      ]);
+      let lx = item.x + 7.8;
+      if (item.kind === 'mountain') {
+        drawLegendTriangle(s, item.x + 8.4, legY, 'up', st.rgb, pageH);
+        lx = item.x + 10.4;
+      } else if (item.kind === 'valley') {
+        drawLegendTriangle(s, item.x + 8.4, legY, 'down', st.rgb, pageH);
+        lx = item.x + 10.4;
+      }
+      const lp = sheetToPdfPoint({ x: lx, y: legY }, pageH);
+      s.setFillRgb(0.18, 0.18, 0.18);
+      s.text(lp.x, lp.y - 1.6, item.label, 5.2, false, 'left');
+    }
+  }
+
+  return s.toBytes();
+}
+
+/**
+ * Pure client-side PDF 1.4 binary writer (`MM_TO_PT = 72 / 25.4`).
+ * Supports Color Print (matte fills + 1.5 mm bleed) and Coloring-Page B&W (100% #FFFFFF fills),
+ * 24 mm Sheet 1 Glue-Order & Material Strip, 50 mm actual-size calibration ruler (141.7323 pt),
+ * vector-clipped 45° diagonal glue hatch, vector circled ASCII tab badges, and strict WinAnsi EN+DE.
+ */
+export function exportPrintablePdf(
+  scene: CompiledScene,
+  flatNet: FlatNetResult,
+  options?: ExportOptions,
+): Uint8Array {
+  const printOpts = scene.document.print;
+  const locale = options?.locale ?? printOpts.locale ?? 'en';
+  const colorMode = options?.colorMode ?? printOpts.colorMode ?? 'color';
+  const foldGuideStyle = options?.foldGuideStyle ?? printOpts.foldGuideStyle ?? 'on-piece';
+  const includeCalibrationRuler =
+    options?.includeCalibrationRuler ?? printOpts.includeCalibrationRuler ?? true;
+  const includeGlueOrderStrip =
+    options?.includeGlueOrderStrip ?? printOpts.includeGlueOrderStrip ?? true;
+
+  const sheets =
+    flatNet.sheets.length > 0
+      ? flatNet.sheets
+      : [
+          {
+            pageIndex: 0,
+            pageSize: options?.pageSize ?? printOpts.pageSize ?? 'A4',
+            pageWidthMm: 210,
+            pageHeightMm: 297,
+            marginMm: options?.marginMm ?? printOpts.marginMm ?? DEFAULT_MARGIN_MM,
+            bottomReserveMm: SHEET1_STRIP_RESERVE_MM,
+            placements: [],
+          },
+        ];
+
+  const totalPages = sheets.length;
+  const pdf = new ByteBuffer(24576);
+  pdf.pushAscii('%PDF-1.4\n');
+  pdf.pushRawBytes([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]);
+
+  const offsets: number[] = [0];
+  const recordObj = (objNum: number, writeBody: () => void): void => {
+    offsets[objNum] = pdf.length;
+    pdf.pushAscii(`${objNum} 0 obj\n`);
+    writeBody();
+    pdf.pushAscii('\nendobj\n');
+  };
+
+  // Objects: 1=Catalog, 2=Pages, 3=/F1 Helvetica, 4=/F2 Helvetica-Bold, then pairs (stream, page)
+  const pageObjNums = Array.from({ length: totalPages }, (_, i) => 6 + 2 * i);
+
+  recordObj(1, () => {
+    pdf.pushAscii('<< /Type /Catalog /Pages 2 0 R >>');
+  });
+
+  recordObj(2, () => {
+    pdf.pushAscii(
+      `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${totalPages} >>`,
+    );
+  });
+
+  recordObj(3, () => {
+    pdf.pushAscii(
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    );
+  });
+
+  recordObj(4, () => {
+    pdf.pushAscii(
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    );
+  });
+
+  for (let i = 0; i < totalPages; i++) {
+    const sheet = sheets[i]!;
+    const streamBytes = renderSheetContentStream(
+      scene,
+      flatNet,
+      sheet,
+      totalPages,
+      locale,
+      colorMode,
+      foldGuideStyle,
+      includeCalibrationRuler,
+      includeGlueOrderStrip,
+    );
+    const streamObjNum = 5 + 2 * i;
+    const pageObjNum = 6 + 2 * i;
+
+    recordObj(streamObjNum, () => {
+      pdf.pushAscii(`<< /Length ${streamBytes.length} >>\nstream\n`);
+      pdf.pushRawBytes(streamBytes);
+      pdf.pushAscii('\nendstream');
+    });
+
+    const mediaW = fmtPt(sheet.pageWidthMm * MM_TO_PT);
+    const mediaH = fmtPt(sheet.pageHeightMm * MM_TO_PT);
+
+    recordObj(pageObjNum, () => {
+      pdf.pushAscii(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaW} ${mediaH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${streamObjNum} 0 R >>`,
+      );
+    });
+  }
+
+  const totalObjects = 5 + 2 * totalPages;
+  const xrefOffset = pdf.length;
+  pdf.pushAscii(`xref\n0 ${totalObjects}\n`);
+  pdf.pushAscii('0000000000 65535 f \n');
+  for (let objNum = 1; objNum < totalObjects; objNum++) {
+    const off = offsets[objNum] ?? 0;
+    pdf.pushAscii(`${String(off).padStart(10, '0')} 00000 n \n`);
+  }
+
+  pdf.pushAscii(
+    `trailer\n<< /Size ${totalObjects} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`,
+  );
+
+  return pdf.toUint8Array();
+}

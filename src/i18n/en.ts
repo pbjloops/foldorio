@@ -1,0 +1,138 @@
+/**
+ * Foldorio English (EN) UI Dictionary
+ * Warm, joyful, zero-jargon Play-Mode copy + crisp Craft Pro terminology.
+ */
+
+import type { I18nDictionary } from './types.ts';
+
+export const EN_MESSAGES: I18nDictionary = {
+  // Brand & Top Bar
+  appName: 'Foldorio',
+  appTagline: 'Pop-Up Worlds to Build & Print',
+  tabBuildWorld: 'Build World',
+  tabPrintSheet: 'Print Sheet',
+  btnWorlds: 'Worlds',
+  btnUndo: 'Undo',
+  btnRedo: 'Redo',
+  btnSoundOn: 'Paper Sounds On',
+  btnSoundOff: 'Paper Sounds Muted',
+  btnCraftPro: 'Craft Pro',
+  btnSaveFile: 'Save World',
+  btnOpenFile: 'Open World',
+
+  // Print Budget Pill & Breakdown
+  budgetSheetSingular: 'Sheet',
+  budgetSheetPlural: 'Sheets',
+  budgetMinutesShort: 'min',
+  budgetScissorsSafe: 'Scissors-Safe',
+  budgetTrickyCuts: 'Tricky Cuts',
+  budgetMakerOnly: 'Maker Only',
+  budgetPopoverTitle: 'Classroom Print Budget',
+  budgetCutPiecesLabel: 'Cut pieces',
+  budgetGlueTabsLabel: 'Glue tabs',
+  budgetColoringExtra: '+10 min for coloring with markers',
+  budgetAutoTidy: 'Auto-Tidy',
+  budgetToastTwoSheets: 'This world now prints on 2 sheets.',
+  budgetToastTrickyCuts: 'Some pieces now have tricky cuts for small scissors.',
+
+  // Story Palette Tabs & Worlds
+  paletteTabWorlds: 'Worlds',
+  paletteTabBuildings: 'Buildings & Props',
+  paletteTabCharacters: 'Characters',
+  paletteTabDecor: 'Decor & Title',
+  worldStorybookCastle: 'Storybook Castle',
+  worldWoodlandCamp: 'Woodland Camp',
+  worldOceanIsland: 'Ocean Island',
+  worldBlankStage: 'Blank Stage',
+  stageSizeLabel: 'Playset Size',
+  stageSizeOneSheet: '1-Sheet Playset',
+  stageSizeTwoSheet: '2-Sheet Diorama',
+  tapToPlaceHint: 'Tap a glowing spot on the stage to place',
+  cancelPlacement: 'Cancel',
+
+  // Fold Bar & Camera Chips
+  foldSliderLabel: 'Fold Stage',
+  foldClosed: '0° Closed',
+  foldStage: '90° Stage',
+  foldOpen: '180° Open',
+  foldTestAction: 'Fold Test',
+  foldNudgeHint: 'Pull to fold flat!',
+  cameraPlayView: 'Play View',
+  cameraTopView: 'Top Layout',
+  cameraSideView: 'Side Fold',
+
+  // Selection Pill & Kid-Friendly Warnings
+  actionScaleSmall: 'S',
+  actionScaleMedium: 'M',
+  actionScaleLarge: 'L',
+  actionFlip: 'Flip',
+  actionDuplicate: 'Duplicate',
+  actionDelete: 'Delete',
+  warningNeedsRoom: 'Needs more room to fold flat!',
+  warningAutoTidy: 'Auto-Tidy',
+  warningNoValidSpot: 'No open spot fits here — try moving a neighbor or switching to 2-Sheet Diorama.',
+
+  // Scene Caption / Book-Report Plaque
+  captionSectionTitle: 'Title & Book-Report Plaque',
+  captionTitleLabel: 'Scene Title',
+  captionTitlePlaceholder: 'e.g. Treasure Island',
+  captionAuthorLabel: 'By / Class / Subtitle',
+  captionAuthorPlaceholder: 'Author, class, or caption',
+  captionPlacementLabel: 'Plaque Spot',
+  captionPlacementFront: 'Front Apron',
+  captionPlacementBackdrop: 'Backdrop Header',
+  captionStyleLabel: 'Plaque Style',
+  captionStyleRibbon: 'Ribbon',
+  captionStyleMinimal: 'Minimal',
+
+  // Print Sheet Tab
+  printStyleHeading: 'Print Style',
+  printModeColorTitle: 'Color Print',
+  printModeColorDesc: 'Soft gouache colors ready to cut and fold.',
+  printModeColoringTitle: 'Coloring Page (B&W)',
+  printModeColoringDesc: 'Crisp black outlines for school printers & markers.',
+  printPaperSizeLabel: 'Paper Size',
+  printPaperWeightLabel: 'Paper Weight',
+  printPaper160Label: '160 gsm Drawing Paper (Recommended)',
+  printPaper250Label: '250 gsm Matte Cardstock',
+  printToolsHeading: 'Desk Tools Needed',
+  printToolScissors: 'Kid scissors',
+  printToolGlueStick: 'Glue stick',
+  printToolRulerScore: 'Ruler to score folds',
+  printToolMarkers: 'Markers or colored pencils',
+  printDownloadPdf: 'Download Printable PDF',
+  printNow: 'Print Now',
+  printSheetOf: 'Sheet {current} of {total}',
+  printActualSizeNote: 'Print at 100% Actual Size — check the 50 mm ruler on Sheet 1.',
+
+  // Craft Pro Drawer (Collapsed by Default)
+  craftProTitle: 'Craft Pro',
+  craftProSubtitle: 'Exact-mm mechanism controls & plotter export',
+  craftProGeometryHeading: 'Mechanism Dimensions (mm / deg)',
+  craftProOverlaysHeading: '3D Inspection Overlays',
+  craftProOverlayTabs: 'Glue Tabs & Numbers',
+  craftProOverlayFolds: 'Fold Lines',
+  craftProOverlayClearance: 'Fold-Flat Clearance',
+  craftProOverlayGrid: '10 mm Cutting Grid',
+  craftProOverlayBackOrbit: 'Inspect Back',
+  craftProExportHeading: 'Plotter & Sheet Export',
+  craftProDownloadCricutSvg: 'Download 96-DPI Cricut SVG',
+  craftProDownloadCricutZip: 'Download Cricut SVG Pack (.zip)',
+  craftProFoldGuidesLabel: 'Fold Guide Style',
+  craftProFoldGuidesOnPiece: 'On-Piece Lines',
+  craftProFoldGuidesMarginTicks: 'Margin Ticks',
+  craftProCopierMarginLabel: '12 mm Copier-Safe Margin',
+  craftProSnapSafeAction: 'Snap Safe',
+  craftProTabPlacementLabel: 'Glue Tab Direction',
+  craftProTabInward: 'Inward',
+  craftProTabOutward: 'Outward',
+  craftProNoSelection: 'Select a pop-up piece to edit exact mechanism parameters.',
+  craftProMountainFold: 'Mountain Fold',
+  craftProValleyFold: 'Valley Fold',
+  craftProGlueTab: 'Glue Tab',
+
+  // Errors & File IO
+  fileImportError: 'Could not open this Foldorio file. Please check that it is a valid .foldorio.json scene.',
+  fileSavedNotice: 'World saved as .foldorio.json',
+  confirmBlankStage: 'Start a fresh blank stage? You can always Undo to bring your world back.',
+};

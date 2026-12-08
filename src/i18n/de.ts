@@ -1,0 +1,140 @@
+/**
+ * Foldorio German (DE) UI Dictionary
+ * Natural, idiomatic German craft terminology:
+ * Bergfalte, Talfalte, Klebelasche, Aufstellfigur, Ausmal-Druck, Druckbogen,
+ * Märchenburg, Waldlager, Schatzinsel.
+ */
+
+import type { I18nDictionary } from './types.ts';
+
+export const DE_MESSAGES: I18nDictionary = {
+  // Brand & Top Bar
+  appName: 'Foldorio',
+  appTagline: 'Pop-up-Welten zum Bauen & Drucken',
+  tabBuildWorld: 'Welt bauen',
+  tabPrintSheet: 'Druckbogen',
+  btnWorlds: 'Welten',
+  btnUndo: 'Rückgängig',
+  btnRedo: 'Wiederholen',
+  btnSoundOn: 'Papiergeräusche an',
+  btnSoundOff: 'Papiergeräusche aus',
+  btnCraftPro: 'Bastel-Profi',
+  btnSaveFile: 'Welt speichern',
+  btnOpenFile: 'Welt öffnen',
+
+  // Print Budget Pill & Breakdown
+  budgetSheetSingular: 'Bogen',
+  budgetSheetPlural: 'Bögen',
+  budgetMinutesShort: 'Min.',
+  budgetScissorsSafe: 'Scheren-sicher',
+  budgetTrickyCuts: 'Knifflige Schnitte',
+  budgetMakerOnly: 'Nur für Profis',
+  budgetPopoverTitle: 'Bastel- & Druckbudget',
+  budgetCutPiecesLabel: 'Schnittteile',
+  budgetGlueTabsLabel: 'Klebelaschen',
+  budgetColoringExtra: '+10 Min. zum Ausmalen mit Stiften',
+  budgetAutoTidy: 'Aufräumen',
+  budgetToastTwoSheets: 'Diese Welt passt jetzt auf 2 Druckbögen.',
+  budgetToastTrickyCuts: 'Einige Teile haben jetzt knifflige Schnitte für Kinderscheren.',
+
+  // Story Palette Tabs & Worlds
+  paletteTabWorlds: 'Welten',
+  paletteTabBuildings: 'Bauten & Kulissen',
+  paletteTabCharacters: 'Aufstellfiguren',
+  paletteTabDecor: 'Deko & Titel',
+  worldStorybookCastle: 'Märchenburg',
+  worldWoodlandCamp: 'Waldlager',
+  worldOceanIsland: 'Schatzinsel',
+  worldBlankStage: 'Leere Bühne',
+  stageSizeLabel: 'Bühnengröße',
+  stageSizeOneSheet: '1-Bogen-Spielwelt',
+  stageSizeTwoSheet: '2-Bogen-Diorama',
+  tapToPlaceHint: 'Tippe auf ein grünes Feld auf der Bühne zum Platzieren',
+  cancelPlacement: 'Abbrechen',
+
+  // Fold Bar & Camera Chips
+  foldSliderLabel: 'Bühne falten',
+  foldClosed: '0° Zu',
+  foldStage: '90° Bühne',
+  foldOpen: '180° Offen',
+  foldTestAction: 'Klapp-Test',
+  foldNudgeHint: 'Zum Zuklappen ziehen!',
+  cameraPlayView: 'Spielansicht',
+  cameraTopView: 'Draufsicht',
+  cameraSideView: 'Seitenansicht',
+
+  // Selection Pill & Kid-Friendly Warnings
+  actionScaleSmall: 'S',
+  actionScaleMedium: 'M',
+  actionScaleLarge: 'L',
+  actionFlip: 'Spiegeln',
+  actionDuplicate: 'Kopieren',
+  actionDelete: 'Löschen',
+  warningNeedsRoom: 'Braucht mehr Platz zum Zuklappen!',
+  warningAutoTidy: 'Aufräumen',
+  warningNoValidSpot: 'Hier ist kein freier Platz — verschiebe ein Teil oder wechsle zum 2-Bogen-Diorama.',
+
+  // Scene Caption / Book-Report Plaque
+  captionSectionTitle: 'Titel- & Lesekisten-Schild',
+  captionTitleLabel: 'Szenentitel',
+  captionTitlePlaceholder: 'z. B. Die Schatzinsel',
+  captionAuthorLabel: 'Name / Klasse / Untertitel',
+  captionAuthorPlaceholder: 'Name, Klasse oder Untertitel',
+  captionPlacementLabel: 'Position',
+  captionPlacementFront: 'Vorne am Bühnenrand',
+  captionPlacementBackdrop: 'Oben an der Rückwand',
+  captionStyleLabel: 'Rahmenstil',
+  captionStyleRibbon: 'Schriftband',
+  captionStyleMinimal: 'Schlicht',
+
+  // Print Sheet Tab
+  printStyleHeading: 'Druckstil',
+  printModeColorTitle: 'Farbdruck',
+  printModeColorDesc: 'Sanfte Wasserfarben — direkt zum Ausschneiden & Falten.',
+  printModeColoringTitle: 'Ausmal-Druck (S/W)',
+  printModeColoringDesc: 'Klare schwarze Konturen für Schulkopierer & Filzstifte.',
+  printPaperSizeLabel: 'Papierformat',
+  printPaperWeightLabel: 'Papierstärke',
+  printPaper160Label: '160 g/m² Zeichenkarton (Empfohlen)',
+  printPaper250Label: '250 g/m² Tonkarton',
+  printToolsHeading: 'Benötigtes Werkzeug',
+  printToolScissors: 'Kinderschere',
+  printToolGlueStick: 'Klebestift',
+  printToolRulerScore: 'Lineal zum Falzen',
+  printToolMarkers: 'Bunt- oder Filzstifte',
+  printDownloadPdf: 'Druck-PDF herunterladen',
+  printNow: 'Jetzt drucken',
+  printSheetOf: 'Bogen {current} von {total}',
+  printActualSizeNote: 'In 100 % Originalgröße drucken — prüfe das 50-mm-Lineal auf Bogen 1.',
+
+  // Craft Pro Drawer (Collapsed by Default)
+  craftProTitle: 'Bastel-Profi',
+  craftProSubtitle: 'Millimeter-Parameter & Schneideplotter-Export',
+  craftProGeometryHeading: 'Mechanik-Maße (mm / Grad)',
+  craftProOverlaysHeading: '3D-Prüfansichten',
+  craftProOverlayTabs: 'Klebelaschen & Nummern',
+  craftProOverlayFolds: 'Faltlinien',
+  craftProOverlayClearance: 'Klapp-Spielraum',
+  craftProOverlayGrid: '10-mm-Schneidmatte',
+  craftProOverlayBackOrbit: 'Rückseite prüfen',
+  craftProExportHeading: 'Plotter- & Bogen-Export',
+  craftProDownloadCricutSvg: '96-DPI Cricut-SVG laden',
+  craftProDownloadCricutZip: 'Cricut-SVG-Paket (.zip)',
+  craftProFoldGuidesLabel: 'Faltmarkierungen',
+  craftProFoldGuidesOnPiece: 'Auf dem Bauteil',
+  craftProFoldGuidesMarginTicks: 'Randmarken',
+  craftProCopierMarginLabel: '12 mm Kopierer-Rand',
+  craftProSnapSafeAction: 'Sicher einrasten',
+  craftProTabPlacementLabel: 'Klebelaschen-Richtung',
+  craftProTabInward: 'Nach innen',
+  craftProTabOutward: 'Nach außen',
+  craftProNoSelection: 'Wähle ein Pop-up-Teil aus, um exakte Maße anzupassen.',
+  craftProMountainFold: 'Bergfalte',
+  craftProValleyFold: 'Talfalte',
+  craftProGlueTab: 'Klebelasche',
+
+  // Errors & File IO
+  fileImportError: 'Diese Foldorio-Datei konnte nicht geöffnet werden. Bitte prüfe die .foldorio.json-Datei.',
+  fileSavedNotice: 'Welt als .foldorio.json gespeichert',
+  confirmBlankStage: 'Mit einer leeren Bühne starten? Mit Rückgängig holst du deine Welt jederzeit zurück.',
+};

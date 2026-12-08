@@ -1,20 +1,14 @@
 /**
  * Foldorio Pure Core Kernel (MIT License)
- * Zero Three.js, zero DOM, zero browser APIs. All dimensions in exact millimeters (mm).
+ * Zero Three.js, zero DOM, zero WebAudio, zero browser APIs.
+ * All dimensions in exact millimeters (mm); all public angles in degrees (deg).
  */
 
-export const FOLDORIO_SCHEMA_VERSION = 1 as const;
-
-export const DEFAULT_STAGE_WIDTH_MM = 220;
-export const DEFAULT_STAGE_HEIGHT_MM = 150;
-
-export interface PaperStockPreset {
-  readonly id: 'school-160' | 'cardstock-250';
-  readonly gsm: number;
-  readonly thicknessMm: number;
-}
-
-export const PAPER_STOCK_PRESETS: readonly PaperStockPreset[] = [
-  { id: 'school-160', gsm: 160, thicknessMm: 0.2 },
-  { id: 'cardstock-250', gsm: 250, thicknessMm: 0.3 },
-];
+export * from './types.ts';
+export * from './geometry/index.ts';
+export * from './model/index.ts';
+export * from './snap/index.ts';
+export * from './kinematics/index.ts';
+export * from './verify/index.ts';
+export * from './unfold/index.ts';
+export * from './export/index.ts';

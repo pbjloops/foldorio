@@ -1,0 +1,916 @@
+/**
+ * Foldorio Pure Core Types — Frozen Wave 1 Contract (MIT License)
+ *
+ * Zero Three.js, zero DOM, zero WebAudio, zero network, zero browser APIs.
+ * Every coordinate, length, width, depth, offset, and thickness is in exact millimeters (mm).
+ * Every public angle is in degrees (deg).
+ *
+ * 3D Stage Frame (right-handed, Three.js Y-up):
+ * - +X: right along the stage spine (gutter), centered at x = 0 ([-W/2, +W/2])
+ * - +Y: up off the sunlit craft desk (tabletop at y = 0)
+ * - +Z: forward toward the viewer along the resting front half-page ([0, +H/2])
+ *
+ * Base spine lies on the X-axis (y = 0, z = 0):
+ * - Front half-page rests flat along u_F = (0, 0, +1) with upward normal n_F = (0, 1, 0)
+ * - Back half-page hinges by opening angle theta in [0°, 180°] along
+ *   u_B(theta) = (0, sin(theta), cos(theta)) with inner normal n_B(theta) = (0, -cos(theta), sin(theta))
+ */
+
+export const FOLDORIO_SCHEMA_VERSION = 1 as const;
+
+/** Default classroom 1-sheet stage width in mm (fits A4 & US Letter on 1 sheet). */
+export const DEFAULT_STAGE_WIDTH_MM = 180;
+/** Default classroom 1-sheet stage total unfolded height in mm (2 * 63 mm half-depth). */
+export const DEFAULT_STAGE_HEIGHT_MM = 126;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Basic Geometric Primitives (Exact mm / deg)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Vec2 {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Vec3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface Segment2D {
+  readonly start: Vec2;
+  readonly end: Vec2;
+}
+
+export type Polygon2D = readonly Vec2[];
+export type Polygon3D = readonly Vec3[];
+
+export interface AABB2D {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+export interface AABB3D {
+  readonly minX: number;
+  readonly minY: number;
+  readonly minZ: number;
+  readonly maxX: number;
+  readonly maxY: number;
+  readonly maxZ: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Domain Literals & Canonical Physical Craft Constants (R1–R6 Locked)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type PaperStockId = 'school-160' | 'cardstock-250';
+export type StagePresetId = 'classroom-1sheet' | 'standard' | 'custom';
+export type PageSizeId = 'A4' | 'LETTER';
+export type PrintColorMode = 'color' | 'coloring-page';
+export type FoldGuideStyle = 'on-piece' | 'margin-ticks';
+export type LocaleId = 'en' | 'de';
+export type WorldThemeId = 'storybook-castle' | 'woodland-camp' | 'ocean-island' | 'custom';
+export type ColorRole = 'primary' | 'secondary' | 'roof' | 'foliage' | 'accent' | 'trim';
+export type StageTabPlacement = 'inward' | 'outward';
+
+export type SnapZoneId =
+  | 'backdrop-spine'
+  | 'mid-stage'
+  | 'foreground'
+  | 'mounted-child'
+  | 'floor-standee'
+  | 'surface-decal';
+
+export type PlacedObjectZone = 'backdrop-spine' | 'mid-stage' | 'foreground' | 'mounted-child';
+export type CatalogPrimitiveKind = 'parallel-stage' | 'v-fold' | 'cross-bridge' | 'standee' | 'decal';
+export type ParentMountSurface =
+  | 'stage-back-hinge'
+  | 'stage-front-hinge'
+  | 'vfold-front-hinge'
+  | 'vfold-back-hinge';
+export type StandeeBaseKind = 'a-frame';
+
+export interface PaperStockSpec {
+  readonly id: PaperStockId;
+  readonly gsm: 160 | 250;
+  readonly thicknessMm: 0.2 | 0.3;
+  readonly minTabWidthMm: number;
+  readonly minClearanceMm: number;
+  readonly minFeatureWidthMm: number;
+}
+
+export const PAPER_STOCK_PRESETS: readonly PaperStockSpec[] = [
+  {
+    id: 'school-160',
+    gsm: 160,
+    thicknessMm: 0.2,
+    minTabWidthMm: 10.0,
+    minClearanceMm: 3.0,
+    minFeatureWidthMm: 6.0,
+  },
+  {
+    id: 'cardstock-250',
+    gsm: 250,
+    thicknessMm: 0.3,
+    minTabWidthMm: 10.0,
+    minClearanceMm: 3.0,
+    minFeatureWidthMm: 6.0,
+  },
+] as const;
+
+export interface StagePresetSpec {
+  readonly id: Exclude<StagePresetId, 'custom'>;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly edgeMarginMm: number;
+}
+
+export const STAGE_PRESETS: Readonly<Record<Exclude<StagePresetId, 'custom'>, StagePresetSpec>> = {
+  'classroom-1sheet': {
+    id: 'classroom-1sheet',
+    widthMm: 180,
+    heightMm: 126,
+    edgeMarginMm: 3.0,
+  },
+  standard: {
+    id: 'standard',
+    widthMm: 220,
+    heightMm: 150,
+    edgeMarginMm: 3.0,
+  },
+} as const;
+
+export const PAGE_SIZES_MM: Readonly<
+  Record<PageSizeId, { readonly widthMm: number; readonly heightMm: number }>
+> = {
+  A4: { widthMm: 210.0, heightMm: 297.0 },
+  LETTER: { widthMm: 215.9, heightMm: 279.4 },
+} as const;
+
+/** Canonical R1–R4 classroom scissors-safe & print-layout constants (mm / deg). */
+export const SCISSORS_SAFE_CONSTANTS = {
+  MIN_FEATURE_WIDTH_MM: 6.0,
+  TRICKY_FEATURE_WIDTH_MM: 4.0,
+  HARD_FLOOR_FEATURE_WIDTH_MM: 4.0,
+  MIN_EXTERIOR_CORNER_DEG: 45,
+  TRICKY_EXTERIOR_CORNER_DEG: 30,
+  MIN_CONCAVE_OPENING_MM: 8.0,
+  MIN_CONCAVE_ANGLE_DEG: 60,
+  TRICKY_CONCAVE_OPENING_MM: 5.0,
+  GLUE_TAB_DEPTH_MM: 10.0,
+  TRICKY_TAB_DEPTH_MM: 8.0,
+  HARD_FLOOR_TAB_DEPTH_MM: 6.0,
+  GLUE_TAB_HINGE_MIN_MM: 20.0,
+  TRICKY_TAB_HINGE_MIN_MM: 14.0,
+  HARD_FLOOR_TAB_HINGE_MIN_MM: 12.0,
+  TAB_BEVEL_DEG: 30,
+  TAB_SEPARATION_MM: 3.0,
+  HARD_FLOOR_TAB_SEPARATION_MM: 2.0,
+  RIDGE_CREST_BRIDGE_MIN_MM: 14.0,
+  RIDGE_CREST_BRIDGE_RATIO: 0.5,
+  HARD_FLOOR_RIDGE_CREST_BRIDGE_MM: 12.0,
+  MAX_UNBRACED_CREST_MM: 22.0,
+  TRICKY_UNBRACED_CREST_MM: 28.0,
+  HARD_FLOOR_UNBRACED_CREST_MM: 30.0,
+  INTER_PIECE_GAP_MM: 8.0,
+  BLEED_MM: 1.5,
+  DEFAULT_MARGIN_MM: 10.0,
+  COPIER_SAFE_MARGIN_MM: 12.0,
+  TEXT_INSET_MM: 12.0,
+  SHEET1_STRIP_RESERVE_MM: 24.0,
+  SHEET2_FOOTER_RESERVE_MM: 14.0,
+  CALIBRATION_RULER_MM: 50.0,
+  MAX_MOUNT_DEPTH: 1,
+  MAX_SCISSORS_SAFE_PIECES: 10,
+  STANDEE_FLOOR_FLAP_MM: 14.0,
+  STANDEE_GLUE_TAB_MM: 10.0,
+  STANDEE_MIN_TOP_BRIDGE_MM: 12.0,
+  CAPTION_TITLE_MAX_CHARS: 32,
+  CAPTION_AUTHOR_MAX_CHARS: 28,
+} as const;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// User Document Model (schemaVersion: 1)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface StageConfig {
+  readonly preset: StagePresetId;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly paperStockId: PaperStockId;
+  readonly edgeMarginMm: number;
+  readonly floorColor: string;
+  readonly backdropColor: string;
+  readonly outerCoverColor: string;
+}
+
+export type PaletteOverride = Partial<Readonly<Record<ColorRole, string>>>;
+
+export interface CraftProMechanismOverrides {
+  readonly widthMm?: number;
+  readonly frontOffsetMm?: number;
+  readonly backOffsetMm?: number;
+  readonly riserLengthMm?: number;
+  readonly deckLengthMm?: number;
+  readonly frontAngleDeg?: number;
+  readonly backAngleDeg?: number;
+  readonly frontWingAngleDeg?: number;
+  readonly backWingAngleDeg?: number;
+  readonly ridgeLengthMm?: number;
+  readonly tabPlacement?: StageTabPlacement;
+}
+
+export interface PlacedObject {
+  readonly id: string;
+  readonly source?: 'catalog' | 'custom';
+  readonly recipeId: string;
+  readonly zone: PlacedObjectZone;
+  readonly xMm: number;
+  readonly depthSlot: 'near' | 'mid' | 'far' | number;
+  readonly scale: number;
+  readonly flipX?: boolean;
+  readonly customColors?: PaletteOverride;
+  readonly parentObjectId?: string;
+  readonly parentSurface?: ParentMountSurface;
+  readonly bridgeAnchorIds?: readonly [string, string];
+  readonly mechanismOverrides?: CraftProMechanismOverrides;
+}
+
+export interface StandeeCharacter {
+  readonly id: string;
+  readonly source?: 'catalog' | 'custom';
+  readonly recipeId: string;
+  readonly baseKind: StandeeBaseKind;
+  readonly stagePosMm: { readonly x: number; readonly z: number };
+  readonly yawDeg: number;
+  readonly scale: number;
+  readonly customColors?: PaletteOverride;
+}
+
+export interface SurfaceDecal {
+  readonly id: string;
+  readonly recipeId: string;
+  readonly target: 'stage-floor' | 'stage-backdrop';
+  readonly posMm: Vec2;
+  readonly rotationDeg: number;
+  readonly scale: number;
+  readonly customColors?: PaletteOverride;
+}
+
+export interface SceneCaption {
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly author?: string;
+  readonly authorDe?: string;
+  readonly placement: 'front-apron' | 'backdrop-header';
+  readonly style: 'ribbon' | 'minimal';
+  readonly color?: string;
+}
+
+export interface PrintOptions {
+  readonly pageSize: PageSizeId;
+  readonly colorMode: PrintColorMode;
+  readonly marginMm: number;
+  readonly includeCalibrationRuler: boolean;
+  readonly includeGlueOrderStrip: boolean;
+  readonly foldGuideStyle: FoldGuideStyle;
+  readonly cricutSvgEnabled: boolean;
+  readonly locale: LocaleId;
+}
+
+export interface FoldorioDocument {
+  readonly schemaVersion: typeof FOLDORIO_SCHEMA_VERSION;
+  readonly id: string;
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly worldThemeId: WorldThemeId;
+  readonly defaultAngleDeg: number;
+  readonly stage: StageConfig;
+  readonly objects: readonly PlacedObject[];
+  readonly standees: readonly StandeeCharacter[];
+  readonly decals: readonly SurfaceDecal[];
+  readonly caption?: SceneCaption;
+  readonly print: PrintOptions;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Catalog Recipe Contract (src/catalog/ -> src/core/)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type ArtStrokeTier = 'major' | 'detail' | 'none';
+export type ArtBwFill = 'white' | 'light-hatch';
+
+export type ArtPrimitive =
+  | {
+      readonly kind: 'poly';
+      readonly points: Polygon2D;
+      readonly role: ColorRole;
+      readonly stroke?: ArtStrokeTier;
+      readonly bwFill?: ArtBwFill;
+    }
+  | {
+      readonly kind: 'rect';
+      readonly x: number;
+      readonly y: number;
+      readonly w: number;
+      readonly h: number;
+      readonly rx?: number;
+      readonly role: ColorRole;
+      readonly stroke?: ArtStrokeTier;
+      readonly bwFill?: ArtBwFill;
+    }
+  | {
+      readonly kind: 'circle';
+      readonly cx: number;
+      readonly cy: number;
+      readonly r: number;
+      readonly role: ColorRole;
+      readonly stroke?: ArtStrokeTier;
+      readonly bwFill?: ArtBwFill;
+    }
+  | {
+      readonly kind: 'arch';
+      readonly cx: number;
+      readonly y: number;
+      readonly w: number;
+      readonly h: number;
+      readonly role: ColorRole;
+      readonly stroke?: ArtStrokeTier;
+      readonly bwFill?: ArtBwFill;
+    }
+  | {
+      readonly kind: 'polyline';
+      readonly points: readonly Vec2[];
+      readonly role: ColorRole;
+      readonly stroke: 'major' | 'detail';
+    };
+
+export type RecipeProfileSpec =
+  | {
+      readonly primitive: 'parallel-stage';
+      readonly ridgeWidthMm?: number;
+      readonly riserLeftProfile?: readonly Vec2[];
+      readonly riserRightProfile?: readonly Vec2[];
+      readonly ridgeCrestProfile?: readonly Vec2[];
+      readonly deckLeftProfile?: readonly Vec2[];
+      readonly deckRightProfile?: readonly Vec2[];
+      readonly artByPanel: {
+        readonly 'stage-riser'?: readonly ArtPrimitive[];
+        readonly 'stage-deck'?: readonly ArtPrimitive[];
+      };
+    }
+  | {
+      readonly primitive: 'v-fold';
+      readonly preferredWingAngleDeg?: number;
+      readonly frontProfile?: readonly Vec2[];
+      readonly backProfile?: readonly Vec2[];
+      readonly artByPanel: {
+        readonly 'v-front-wing'?: readonly ArtPrimitive[];
+        readonly 'v-back-wing'?: readonly ArtPrimitive[];
+      };
+    }
+  | {
+      readonly primitive: 'cross-bridge';
+      readonly topProfile?: readonly Vec2[];
+      readonly artByPanel: {
+        readonly 'cross-bridge'?: readonly ArtPrimitive[];
+      };
+    }
+  | {
+      readonly primitive: 'standee';
+      readonly silhouetteOutline: Polygon2D;
+      readonly topBridgeWidthMm: number;
+      readonly floorFlapMm: number;
+      readonly frontArt: readonly ArtPrimitive[];
+      readonly backArt?: readonly ArtPrimitive[];
+    }
+  | {
+      readonly primitive: 'decal';
+      readonly target: 'stage-floor' | 'stage-backdrop';
+      readonly stageParametric?: boolean;
+      readonly art: readonly ArtPrimitive[];
+    };
+
+export interface CatalogSizeMm {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly depthMm: number;
+}
+
+export interface CatalogStageContext {
+  readonly stageWidthMm: number;
+  readonly stageHalfDepthMm: number;
+}
+
+export interface CatalogRecipe {
+  readonly id: string;
+  readonly world: Exclude<WorldThemeId, 'custom'>;
+  readonly name: { readonly en: string; readonly de: string };
+  readonly primitive: CatalogPrimitiveKind;
+  readonly allowedZones: readonly SnapZoneId[];
+  readonly canHostChildren?: boolean;
+  readonly nominalSizeMm: CatalogSizeMm;
+  readonly safeScaleRange: readonly [number, number];
+  readonly defaultPalette: Readonly<Record<ColorRole, string>>;
+  readonly buildProfile: (
+    sizeMm: CatalogSizeMm,
+    palette: Readonly<Record<ColorRole, string>>,
+    stageContext?: CatalogStageContext,
+  ) => RecipeProfileSpec;
+}
+
+export type CatalogMap = Readonly<Record<string, CatalogRecipe>>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Compiled Mechanism IR (src/core/snap/ -> kinematics, verify, unfold)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type DecalTargetPanel =
+  | 'v-front-wing'
+  | 'v-back-wing'
+  | 'stage-riser'
+  | 'stage-deck'
+  | 'cross-bridge'
+  | 'base-front'
+  | 'base-back'
+  | 'standee-front'
+  | 'standee-back';
+
+export interface PanelDecal {
+  readonly id: string;
+  readonly panel: DecalTargetPanel;
+  readonly points: Polygon2D;
+  readonly fill: string;
+  readonly stroke?: string;
+  readonly strokeWidthMm?: number;
+  readonly strokeTier?: ArtStrokeTier;
+  readonly bwFill?: ArtBwFill;
+  readonly isPolyline?: boolean;
+  readonly doubleSided?: boolean;
+}
+
+export interface ParentMountSpec {
+  readonly parentId: string;
+  readonly surface: ParentMountSurface;
+}
+
+export interface VFoldMechanism {
+  readonly id: string;
+  readonly kind: 'v-fold';
+  readonly recipeId: string;
+  readonly name: string;
+  readonly nameDe?: string;
+  readonly color: string;
+  readonly secondaryColor?: string;
+  readonly parentMount?: ParentMountSpec;
+  readonly apexXMm: number;
+  readonly direction: 1 | -1;
+  readonly frontAngleDeg: number;
+  readonly backAngleDeg: number;
+  readonly frontWingAngleDeg: number;
+  readonly backWingAngleDeg: number;
+  readonly ridgeLengthMm: number;
+  readonly frontWingLengthMm: number;
+  readonly backWingLengthMm: number;
+  readonly foldDirection: 'inward' | 'outward';
+  readonly frontProfile?: readonly Vec2[];
+  readonly backProfile?: readonly Vec2[];
+  readonly decals?: readonly PanelDecal[];
+}
+
+export interface ParallelStageMechanism {
+  readonly id: string;
+  readonly kind: 'parallel-stage';
+  readonly recipeId: string;
+  readonly name: string;
+  readonly nameDe?: string;
+  readonly color: string;
+  readonly secondaryColor?: string;
+  readonly parentMount?: ParentMountSpec;
+  readonly tabPlacement?: StageTabPlacement;
+  readonly xCenterMm: number;
+  readonly widthMm: number;
+  readonly ridgeWidthMm?: number;
+  readonly frontOffsetMm: number;
+  readonly backOffsetMm: number;
+  readonly riserLengthMm: number;
+  readonly deckLengthMm: number;
+  readonly riserLeftProfile?: readonly Vec2[];
+  readonly riserRightProfile?: readonly Vec2[];
+  readonly deckLeftProfile?: readonly Vec2[];
+  readonly deckRightProfile?: readonly Vec2[];
+  readonly ridgeCrestProfile?: readonly Vec2[];
+  readonly decals?: readonly PanelDecal[];
+}
+
+export interface CrossBridgeMechanism {
+  readonly id: string;
+  readonly kind: 'cross-bridge';
+  readonly recipeId: string;
+  readonly name: string;
+  readonly nameDe?: string;
+  readonly color: string;
+  readonly secondaryColor?: string;
+  readonly parentMount?: ParentMountSpec;
+  readonly xLeftMm: number;
+  readonly xRightMm: number;
+  readonly offsetMm: number;
+  readonly targetPage: 'front' | 'back';
+  readonly parentStageId?: string;
+  readonly rightStageId?: string;
+  readonly heightMm: number;
+  readonly topProfile?: readonly Vec2[];
+  readonly decals?: readonly PanelDecal[];
+}
+
+export type PopUpMechanism = VFoldMechanism | ParallelStageMechanism | CrossBridgeMechanism;
+
+export interface ResolvedStandee {
+  readonly id: string;
+  readonly recipeId: string;
+  readonly name: string;
+  readonly nameDe?: string;
+  readonly baseKind: StandeeBaseKind;
+  readonly stagePosMm: { readonly x: number; readonly z: number };
+  readonly yawDeg: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly floorFlapMm: number;
+  readonly topBridgeWidthMm: number;
+  readonly glueTabMm: number;
+  readonly silhouetteOutline: Polygon2D;
+  readonly color: string;
+  readonly secondaryColor?: string;
+  readonly frontDecals: readonly PanelDecal[];
+  readonly backDecals: readonly PanelDecal[];
+}
+
+export interface ResolvedDecal {
+  readonly id: string;
+  readonly recipeId: string;
+  readonly target: 'stage-floor' | 'stage-backdrop';
+  readonly decals: readonly PanelDecal[];
+}
+
+export interface ResolvedCaption {
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly author?: string;
+  readonly authorDe?: string;
+  readonly placement: 'front-apron' | 'backdrop-header';
+  readonly style: 'ribbon' | 'minimal';
+  readonly color: string;
+  /** Bounds in target base-panel local mm coords (x in [0..W], y in [0..H/2]). */
+  readonly rectLocalMm: AABB2D;
+}
+
+export interface CompiledScene {
+  readonly document: FoldorioDocument;
+  readonly paperStock: PaperStockSpec;
+  readonly mechanisms: readonly PopUpMechanism[];
+  readonly standees: readonly ResolvedStandee[];
+  readonly decals: readonly ResolvedDecal[];
+  readonly stageDecals: readonly PanelDecal[];
+  readonly caption?: ResolvedCaption;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Snap-Zone Solver Types (src/core/snap/)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface SnapZoneCandidate {
+  readonly zone: SnapZoneId;
+  readonly xMm: number;
+  readonly zMm: number;
+  readonly depthSlot?: 'near' | 'mid' | 'far' | number;
+  readonly parentObjectId?: string;
+  readonly parentSurface?: ParentMountSurface;
+  readonly bridgeAnchorIds?: readonly [string, string];
+  readonly valid: boolean;
+  readonly reason?: string;
+  /** Footprint rectangle in stage 3D floor/backdrop preview coords (mm). */
+  readonly previewCenterWorldMm: Vec3;
+  readonly previewSizeMm: { readonly widthMm: number; readonly depthMm: number; readonly heightMm: number };
+}
+
+export interface SnapPlacementResult {
+  readonly valid: boolean;
+  readonly snapped: boolean;
+  readonly zone: SnapZoneId;
+  readonly candidate: SnapZoneCandidate;
+  readonly placedObject?: PlacedObject;
+  readonly standee?: StandeeCharacter;
+  readonly decal?: SurfaceDecal;
+  readonly reason?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3D Pose Render IR (src/core/kinematics/ -> src/app/scene/)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type PanelRole =
+  | 'base-front'
+  | 'base-back'
+  | 'v-front-wing'
+  | 'v-back-wing'
+  | 'stage-riser'
+  | 'stage-deck'
+  | 'stage-crest'
+  | 'cross-bridge'
+  | 'standee-front'
+  | 'standee-back'
+  | 'standee-base';
+
+export interface SolvedDecal3D {
+  readonly id: string;
+  readonly vertices: readonly Vec3[];
+  readonly normal: Vec3;
+  readonly fill: string;
+  readonly stroke?: string;
+  readonly strokeWidthMm?: number;
+  readonly strokeTier?: ArtStrokeTier;
+  readonly bwFill?: ArtBwFill;
+  readonly isPolyline?: boolean;
+  readonly doubleSided?: boolean;
+}
+
+export interface SolvedPanel3D {
+  readonly id: string;
+  readonly mechanismId: string;
+  readonly role: PanelRole;
+  readonly vertices: readonly Vec3[];
+  readonly normal: Vec3;
+  readonly color: string;
+  readonly decals?: readonly SolvedDecal3D[];
+  readonly mountDepth?: 0 | 1;
+  readonly backColor?: string;
+  readonly thicknessMm?: number;
+  readonly stackLayer?: number;
+}
+
+export interface SolvedCrease3D {
+  readonly id: string;
+  readonly mechanismId: string;
+  readonly kind: 'mountain' | 'valley' | 'hinge';
+  readonly start: Vec3;
+  readonly end: Vec3;
+  readonly normal?: Vec3;
+}
+
+export interface SolvedStandee3D {
+  readonly standeeId: string;
+  readonly frontPanel: SolvedPanel3D;
+  readonly backPanel: SolvedPanel3D;
+  readonly basePanel: SolvedPanel3D;
+  readonly footCenterWorldMm: Vec3;
+  /** 0 on stage (theta >= 45°) -> 1 parked cleanly in front craft tray (theta <= 15°). */
+  readonly trayProgress: number;
+}
+
+export interface SolvedCaption3D {
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly author?: string;
+  readonly authorDe?: string;
+  readonly placement: 'front-apron' | 'backdrop-header';
+  readonly style: 'ribbon' | 'minimal';
+  readonly color: string;
+  /** Four 3D corners in mm world coords (bottom-left, bottom-right, top-right, top-left). */
+  readonly quad: readonly [Vec3, Vec3, Vec3, Vec3];
+  readonly normal: Vec3;
+}
+
+export interface SolvedGlueTab3D {
+  readonly tabNumber: number;
+  readonly mechanismId: string;
+  readonly hostPanelId: string;
+  readonly vertices: readonly Vec3[];
+  readonly normal: Vec3;
+  readonly labelPosWorldMm: Vec3;
+}
+
+export interface MechanismPose3D {
+  readonly mechanismId: string;
+  readonly kind: PopUpMechanism['kind'];
+  readonly valid: boolean;
+  readonly bindReason?: string;
+  readonly panels: readonly SolvedPanel3D[];
+  readonly creases: readonly SolvedCrease3D[];
+  readonly boundingBox: AABB3D;
+}
+
+export interface StagePose3D {
+  readonly angleDeg: number;
+  readonly baseFront: SolvedPanel3D;
+  readonly baseBack: SolvedPanel3D;
+  readonly mechanisms: readonly MechanismPose3D[];
+  readonly allPanels: readonly SolvedPanel3D[];
+  readonly allCreases: readonly SolvedCrease3D[];
+  readonly standees: readonly SolvedStandee3D[];
+  readonly caption?: SolvedCaption3D;
+  readonly glueTabs3D?: readonly SolvedGlueTab3D[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Hosted Tabs, Verification & Live Print Budget (src/core/verify/)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface HostedTabFootprint {
+  readonly mechanismId: string;
+  readonly hostPieceId: string;
+  readonly hostPage: 'front' | 'back' | 'panel';
+  readonly hingeSegment: Segment2D;
+  readonly polygon: Polygon2D;
+  readonly tabDepthMm: number;
+  readonly hingeLengthMm: number;
+  readonly inwardTowardSpine: boolean;
+}
+
+export type DiagnosticCode =
+  | 'FLAT_CLOSURE_VIOLATION'
+  | 'OPEN_BINDING'
+  | 'PAGE_OVERHANG'
+  | 'SPINE_OUT_OF_BOUNDS'
+  | 'SELF_INTERSECTION'
+  | 'INVALID_DIMENSIONS'
+  | 'THICKNESS_CLEARANCE'
+  | 'CIRCULAR_PARENT'
+  | 'INVALID_PARENT_MOUNT'
+  | 'TAB_OVERLAP_OR_OOB'
+  | 'FRAGILE_CUT_FEATURE'
+  | 'DECAL_OUT_OF_BOUNDS'
+  | 'INWARD_TAB_SPINE_COLLISION'
+  | 'RIDGE_CREST_BRIDGE_TOO_NARROW'
+  | 'RIDGE_CREST_TOO_TALL'
+  | 'STANDEE_OUT_OF_BOUNDS'
+  | 'STANDEE_COLLISION'
+  | 'CAPTION_OUT_OF_BOUNDS'
+  | 'CONCAVE_NOTCH_TOO_NARROW'
+  | 'TAB_TOO_SMALL';
+
+export type DiagnosticSeverity = 'error' | 'warning';
+
+export interface VerificationDiagnostic {
+  readonly code: DiagnosticCode;
+  readonly severity: DiagnosticSeverity;
+  readonly objectId: string;
+  readonly otherObjectId?: string;
+  readonly angleDeg?: number;
+  readonly messageKey: string;
+  readonly message: string;
+  readonly details?: Readonly<Record<string, number | string>>;
+}
+
+export interface VerificationReport {
+  readonly valid: boolean;
+  readonly checkedAnglesDeg: readonly number[];
+  readonly diagnostics: readonly VerificationDiagnostic[];
+  readonly invalidObjectIds: readonly string[];
+}
+
+export type ScissorsSafetyLevel = 'scissors-safe' | 'tricky-cuts' | 'maker-only';
+
+export interface PrintBudget {
+  readonly sheets: number;
+  readonly sheetBand: 'green' | 'amber' | 'coral';
+  readonly minutes: number;
+  readonly minuteBand: 'green' | 'amber' | 'coral';
+  readonly scissorsSafe: ScissorsSafetyLevel;
+  readonly cutPieceCount: number;
+  readonly glueTabCount: number;
+  readonly coloringNoteMinutes?: number;
+  readonly offendingObjectIds: readonly string[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2D Unfold, Bin Packing & Export IR (src/core/unfold/ & src/core/export/)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type LineKind = 'cut' | 'mountain' | 'valley' | 'glue-slot' | 'tab-cut' | 'guide';
+
+export interface FlatPath2D {
+  readonly kind: LineKind;
+  readonly points: readonly Vec2[];
+  readonly closed?: boolean;
+  readonly label?: string;
+}
+
+export interface FlatFillPolygon2D {
+  readonly points: Polygon2D;
+  readonly bleedPoints?: Polygon2D;
+  readonly fill: string;
+  readonly stroke?: string;
+  readonly strokeWidthMm?: number;
+  readonly strokeTier?: ArtStrokeTier;
+  readonly bwFill?: ArtBwFill;
+  readonly isPolyline?: boolean;
+  readonly layer: 'panel' | 'decal';
+}
+
+export interface GlueZone2D {
+  readonly tabNumber: number;
+  readonly objectId: string;
+  readonly polygon: Polygon2D;
+  readonly hingeSegment: Segment2D;
+  readonly labelPos: Vec2;
+}
+
+export interface GlueTab2D {
+  readonly tabNumber: number;
+  readonly objectId: string;
+  readonly targetPage: 'front' | 'back' | 'self';
+  readonly targetPieceId: string;
+  readonly polygon: Polygon2D;
+  readonly hingeSegment: Segment2D;
+  readonly labelPos: Vec2;
+  readonly slotSegment: Segment2D;
+  readonly slotPolygon?: Polygon2D;
+  readonly slotLabelPos: Vec2;
+}
+
+export interface FlatCaption2D {
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly author?: string;
+  readonly authorDe?: string;
+  readonly placement: 'front-apron' | 'backdrop-header';
+  readonly style: 'ribbon' | 'minimal';
+  readonly color: string;
+  readonly rectMm: AABB2D;
+}
+
+export type FlatPieceKind = 'stage-base' | 'popup' | 'standee';
+
+export interface FlatPiece2D {
+  readonly id: string;
+  readonly objectId: string;
+  readonly kind: FlatPieceKind;
+  readonly label: string;
+  readonly labelDe?: string;
+  readonly pieceCode: string;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly cutOutlines: readonly Polygon2D[];
+  readonly paths: readonly FlatPath2D[];
+  readonly glueTabs: readonly GlueTab2D[];
+  readonly fillPolygons: readonly FlatFillPolygon2D[];
+  readonly glueZones: readonly GlueZone2D[];
+  readonly caption?: FlatCaption2D;
+  readonly bounds: AABB2D;
+}
+
+export interface SheetPlacement {
+  readonly pieceId: string;
+  readonly piece: FlatPiece2D;
+  readonly offsetMm: Vec2;
+  readonly rotationDeg: 0 | 90;
+}
+
+export interface PageSheetLayout {
+  readonly pageIndex: number;
+  readonly pageSize: PageSizeId;
+  readonly pageWidthMm: number;
+  readonly pageHeightMm: number;
+  readonly marginMm: number;
+  readonly bottomReserveMm: number;
+  readonly placements: readonly SheetPlacement[];
+}
+
+export interface GlueOrderStep {
+  readonly stepNumber: number;
+  readonly objectId: string;
+  readonly labelEn: string;
+  readonly labelDe: string;
+  readonly tabNumbers: readonly number[];
+  readonly kind: 'stage' | 'popup' | 'standee-group';
+}
+
+export interface FlatNetResult {
+  readonly documentId: string;
+  readonly pieces: readonly FlatPiece2D[];
+  readonly sheets: readonly PageSheetLayout[];
+  readonly totalTabs: number;
+  readonly glueOrderStrip: readonly GlueOrderStep[];
+}
+
+export interface ExportOptions {
+  readonly pageSize?: PageSizeId;
+  readonly colorMode?: PrintColorMode;
+  readonly marginMm?: number;
+  readonly includeCalibrationRuler?: boolean;
+  readonly includeGlueOrderStrip?: boolean;
+  readonly foldGuideStyle?: FoldGuideStyle;
+  readonly locale?: LocaleId;
+  readonly bleedMm?: number;
+}
+
+export interface SvgSheetPage {
+  readonly pageIndex: number;
+  readonly filename: string;
+  readonly svg: string;
+  readonly widthMm: number;
+  readonly heightMm: number;
+}

@@ -1,19 +1,1267 @@
-import { DEFAULT_STAGE_HEIGHT_MM, DEFAULT_STAGE_WIDTH_MM } from '../core/index.ts';
+/**
+ * Foldorio Application Bootstrap & Reactive Studio Controller.
+ * Offline-first, zero login, zero TTS, WebGL2 sunlit 3D craft table + 2-tab Playset Studio.
+ */
 
-const app = document.getElementById('app');
+import './styles.css';
 
-if (app) {
-  app.innerHTML = `
-    <main style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
-      <section style="max-width:520px;background:#fffdf9;border:1px solid rgba(37,41,46,0.12);border-radius:18px;padding:28px;box-shadow:0 10px 28px rgba(42,34,24,0.1);">
-        <h1 style="margin:0 0 8px;font-size:24px;">Foldorio</h1>
-        <p style="margin:0 0 12px;color:#586068;line-height:1.5;">
-          Sunlit 3D pop-up scene &amp; paper playset studio — ready for v1 build.
-        </p>
-        <p style="margin:0;font-size:13px;color:#1f8a70;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
-          Stage ${DEFAULT_STAGE_WIDTH_MM} × ${DEFAULT_STAGE_HEIGHT_MM} mm · Offline-First · Zero Login
-        </p>
-      </section>
-    </main>
-  `;
+import { createPaperSfxEngine } from '../audio/index.ts';
+import { CATALOG_BY_ID, getRecipeById, getStarterScene } from '../catalog/index.ts';
+import {
+  autoTidyScene,
+  compileScene,
+  computePrintBudget,
+  createBlankStageDocument,
+  exportCricutSvgPages,
+  exportCricutZipBundle,
+  exportPrintablePdf,
+  listSnapZones,
+  SCISSORS_SAFE_CONSTANTS,
+  snapSafeCraftProOverrides,
+  solveSnapPlacement,
+  solveStagePose,
+  STAGE_PRESETS,
+  unfoldScene,
+  verifyScene,
+} from '../core/index.ts';
+import type {
+  CatalogRecipe,
+  CompiledScene,
+  CraftProMechanismOverrides,
+  ExportOptions,
+  FlatNetResult,
+  FoldGuideStyle,
+  FoldorioDocument,
+  LocaleId,
+  PageSizeId,
+  PaletteOverride,
+  PaperStockId,
+  PlacedObject,
+  PrintBudget,
+  PrintColorMode,
+  SceneCaption,
+  SnapZoneCandidate,
+  StagePresetId,
+  StandeeCharacter,
+  SurfaceDecal,
+  VerificationReport,
+} from '../core/index.ts';
+import { detectDefaultLocale, detectDefaultPageSize, t } from '../i18n/index.ts';
+import { createDocumentHistory } from './history.ts';
+import {
+  downloadBinaryFile,
+  downloadDocumentJson,
+  downloadTextFile,
+  loadNudgeDismissed,
+  loadSavedDocument,
+  loadSavedLocale,
+  loadSavedMuted,
+  readAndParseDocumentFile,
+  sanitizeFilename,
+  saveDocumentToStorage,
+  saveLocaleToStorage,
+  saveMutedToStorage,
+  saveNudgeDismissed,
+} from './persistence.ts';
+import { createStage3D } from './scene/index.ts';
+import type {
+  CameraPresetId,
+  Stage3DController,
+  StageDebugOverlays,
+  StageSelectionHit,
+} from './scene/index.ts';
+import { createCraftProDrawer } from './ui/craftPro.ts';
+import { createFoldBar } from './ui/foldBar.ts';
+import { createPalette } from './ui/palette.ts';
+import { createPrintView } from './ui/printView.ts';
+import { createSelectionBar } from './ui/selectionBar.ts';
+import { createTopBar } from './ui/topBar.ts';
+import { el } from './ui/types.ts';
+import type { PaletteTab, SelectionState, StudioAppState, StudioTab } from './ui/types.ts';
+
+interface FoldorioDebugHook {
+  readonly getDocument: () => FoldorioDocument;
+  readonly getBudget: () => PrintBudget;
+  readonly getVerificationReport: () => VerificationReport;
+  readonly getSheetCount: () => number;
+  readonly getAngleDeg: () => number;
+  readonly setCameraPreset: (preset: CameraPresetId) => void;
+  readonly captureDataUrl: () => string;
 }
+
+declare global {
+  interface Window {
+    __FOLDORIO_DEBUG__?: FoldorioDebugHook;
+  }
+}
+
+function getExportOptions(doc: FoldorioDocument, locale: LocaleId): ExportOptions {
+  return {
+    pageSize: doc.print.pageSize,
+    colorMode: doc.print.colorMode,
+    marginMm: doc.print.marginMm,
+    includeCalibrationRuler: doc.print.includeCalibrationRuler,
+    includeGlueOrderStrip: doc.print.includeGlueOrderStrip,
+    foldGuideStyle: doc.print.foldGuideStyle,
+    locale,
+  };
+}
+
+function createInitialDocument(locale: LocaleId): FoldorioDocument {
+  const saved = loadSavedDocument();
+  if (saved) {
+    return saved;
+  }
+  const pageSize = detectDefaultPageSize(locale);
+  const starter = getStarterScene('storybook-castle');
+  return {
+    ...starter,
+    print: {
+      ...starter.print,
+      pageSize,
+      locale,
+    },
+  };
+}
+
+function uniqueId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `${prefix}-${Date.now().toString(36).slice(-4)}-${rand}`;
+}
+
+function bootstrap(): void {
+  const mount = document.getElementById('app');
+  if (!mount) {
+    return;
+  }
+
+  let locale: LocaleId = loadSavedLocale() ?? detectDefaultLocale();
+  let muted = loadSavedMuted();
+  let activeTab: StudioTab = 'build';
+  let paletteTab: PaletteTab = 'worlds';
+  let craftProOpen = false;
+  let foldNudgeVisible = !loadNudgeDismissed();
+  let cameraPreset: CameraPresetId = 'play';
+  let selection: SelectionState | null = null;
+  let pendingRecipeId: string | null = null;
+  let pendingCandidates: readonly SnapZoneCandidate[] = [];
+  let foldTestRunning = false;
+  let foldTestRaf: number | null = null;
+  let lastScrubTime = 0;
+  let lastScrubAngle = 90;
+
+  let debugOverlays: StageDebugOverlays = {
+    showGlueTabs: false,
+    showFoldLines: false,
+    showClearanceBoxes: false,
+    showCuttingMatGrid: false,
+    unlockBackOrbit: false,
+  };
+
+  const initialDoc = createInitialDocument(locale);
+  let angleDeg = initialDoc.defaultAngleDeg ?? 90;
+  const history = createDocumentHistory(initialDoc);
+  const audio = createPaperSfxEngine();
+  audio.setMuted(muted);
+
+  // Derived scene state
+  let compiled: CompiledScene = compileScene(initialDoc, CATALOG_BY_ID);
+  let report: VerificationReport = verifyScene(compiled);
+  let flatNet: FlatNetResult = unfoldScene(compiled, getExportOptions(initialDoc, locale));
+  let budget: PrintBudget = computePrintBudget(compiled, flatNet, report);
+
+  // Build root DOM layout
+  mount.innerHTML = '';
+  const shell = el('div', 'f-shell');
+  const workspace = el('main', 'f-workspace');
+  const buildView = el('div', 'f-build-view');
+  const stageArea = el('div', 'f-stage-area');
+  const stageViewport = el('div', 'f-stage-viewport', { 'data-testid': 'stage-viewport' });
+
+  // Hidden file input for .foldorio.json import
+  const fileInput = el('input', 'hidden', {
+    type: 'file',
+    accept: '.json,.foldorio.json,application/json',
+  });
+
+  function getState(): StudioAppState {
+    return {
+      activeTab,
+      paletteTab,
+      paletteCollapsed: false,
+      craftProOpen,
+      locale,
+      muted,
+      angleDeg,
+      foldTestRunning,
+      foldNudgeVisible,
+      cameraPreset,
+      document: history.current(),
+      compiled,
+      report,
+      flatNet,
+      budget,
+      selection,
+      pendingRecipeId,
+      canUndo: history.canUndo(),
+      canRedo: history.canRedo(),
+      debugOverlays,
+    };
+  }
+
+  function cancelFoldTest(): void {
+    if (foldTestRaf !== null) {
+      window.cancelAnimationFrame(foldTestRaf);
+      foldTestRaf = null;
+    }
+    foldTestRunning = false;
+  }
+
+  function clearPendingPlacement(): void {
+    pendingRecipeId = null;
+    pendingCandidates = [];
+    stage3D.setSnapGhosts(null);
+  }
+
+  function refreshAllUI(): void {
+    const state = getState();
+    topBar.update(state);
+    palette.update(state);
+    foldBar.update(state);
+    selectionBar.update(state);
+    printView.update(state);
+    craftPro.update(state);
+    buildView.classList.toggle('hidden', activeTab !== 'build');
+  }
+
+  function recomputeFromDocument(
+    doc: FoldorioDocument,
+    options?: { readonly checkBudgetToasts?: boolean; readonly persist?: boolean },
+  ): void {
+    const prevBudget = budget;
+    compiled = compileScene(doc, CATALOG_BY_ID);
+    const pose = solveStagePose(compiled, angleDeg);
+    report = verifyScene(compiled);
+    flatNet = unfoldScene(compiled, getExportOptions(doc, locale));
+    budget = computePrintBudget(compiled, flatNet, report);
+
+    stage3D.setPose(compiled, pose);
+    stage3D.setColorMode(doc.print.colorMode);
+    stage3D.setLocale(locale);
+    stage3D.setSelectedId(selection?.id ?? null);
+    stage3D.setInvalidObjectIds(report.invalidObjectIds);
+    stage3D.setDebugOverlays(debugOverlays);
+
+    if (options?.persist !== false) {
+      saveDocumentToStorage(doc);
+    }
+
+    if (options?.checkBudgetToasts) {
+      if (prevBudget.sheets === 1 && budget.sheets >= 2) {
+        selectionBar.showToast(t(locale, 'budgetToastTwoSheets'), {
+          undoable: true,
+          tone: 'warn',
+        });
+      } else if (
+        prevBudget.scissorsSafe === 'scissors-safe' &&
+        budget.scissorsSafe !== 'scissors-safe'
+      ) {
+        selectionBar.showToast(t(locale, 'budgetToastTrickyCuts'), {
+          undoable: true,
+          tone: 'warn',
+        });
+      }
+    }
+
+    refreshAllUI();
+  }
+
+  function commitDocument(
+    nextDoc: FoldorioDocument,
+    options?: { readonly checkBudgetToasts?: boolean },
+  ): void {
+    history.push(nextDoc);
+    recomputeFromDocument(nextDoc, {
+      checkBudgetToasts: options?.checkBudgetToasts ?? true,
+      persist: true,
+    });
+  }
+
+  function setAngleDeg(nextDeg: number, fromScrub: boolean): void {
+    const clamped = Math.max(0, Math.min(180, nextDeg));
+    const now = performance.now();
+    if (fromScrub) {
+      const dt = Math.max(0.016, (now - lastScrubTime) / 1000);
+      const velocity = Math.abs(clamped - lastScrubAngle) / dt;
+      audio.onFoldScrub(clamped, velocity);
+    }
+    lastScrubTime = now;
+    lastScrubAngle = clamped;
+    angleDeg = clamped;
+
+    const pose = solveStagePose(compiled, angleDeg);
+    stage3D.setPose(compiled, pose);
+    foldBar.update(getState());
+  }
+
+  function runFoldTest(): void {
+    if (foldTestRunning) {
+      cancelFoldTest();
+      foldBar.update(getState());
+      return;
+    }
+    foldTestRunning = true;
+    const startAngle = angleDeg;
+    const downMs = 650;
+    const holdMs = 220;
+    const upMs = 650;
+    const totalMs = downMs + holdMs + upMs;
+    const t0 = performance.now();
+
+    const easeInOut = (u: number): number =>
+      u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+
+    const step = (now: number): void => {
+      const elapsed = now - t0;
+      if (elapsed < downMs) {
+        const u = easeInOut(elapsed / downMs);
+        setAngleDeg(startAngle * (1 - u), true);
+      } else if (elapsed < downMs + holdMs) {
+        setAngleDeg(0, false);
+      } else if (elapsed < totalMs) {
+        const u = easeInOut((elapsed - downMs - holdMs) / upMs);
+        setAngleDeg(90 * u, true);
+      } else {
+        setAngleDeg(90, false);
+        foldTestRunning = false;
+        foldTestRaf = null;
+        foldBar.update(getState());
+        return;
+      }
+      foldTestRaf = window.requestAnimationFrame(step);
+    };
+
+    foldBar.update(getState());
+    foldTestRaf = window.requestAnimationFrame(step);
+  }
+
+  function commitPlacementFromCandidate(
+    recipe: CatalogRecipe,
+    candidate: SnapZoneCandidate,
+  ): boolean {
+    const doc = history.current();
+    const res = solveSnapPlacement(
+      doc,
+      recipe,
+      { x: candidate.xMm, z: candidate.zMm },
+      CATALOG_BY_ID,
+      { preferredZone: candidate.zone },
+    );
+
+    if (!res.valid) {
+      audio.playBumpWarning();
+      selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+      return false;
+    }
+
+    if (res.placedObject) {
+      const nextDoc: FoldorioDocument = {
+        ...doc,
+        objects: [...doc.objects, res.placedObject],
+      };
+      selection = { kind: 'object', id: res.placedObject.id };
+      clearPendingPlacement();
+      commitDocument(nextDoc);
+      stage3D.pulsePlacement(res.placedObject.id);
+      audio.playSnapPlace();
+      return true;
+    }
+
+    if (res.standee) {
+      const nextDoc: FoldorioDocument = {
+        ...doc,
+        standees: [...doc.standees, res.standee],
+      };
+      selection = { kind: 'standee', id: res.standee.id };
+      clearPendingPlacement();
+      commitDocument(nextDoc);
+      stage3D.pulsePlacement(res.standee.id);
+      audio.playSnapPlace();
+      return true;
+    }
+
+    if (res.decal) {
+      const nextDoc: FoldorioDocument = {
+        ...doc,
+        decals: [...doc.decals, res.decal],
+      };
+      selection = { kind: 'decal', id: res.decal.id };
+      clearPendingPlacement();
+      commitDocument(nextDoc);
+      stage3D.pulsePlacement(res.decal.id);
+      audio.playSnapPlace();
+      return true;
+    }
+
+    audio.playBumpWarning();
+    selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+    return false;
+  }
+
+  function pickRecipeForTap(recipeId: string | null): void {
+    audio.playButtonClick();
+    if (!recipeId) {
+      clearPendingPlacement();
+      refreshAllUI();
+      return;
+    }
+    const recipe = getRecipeById(recipeId);
+    if (!recipe) {
+      clearPendingPlacement();
+      refreshAllUI();
+      return;
+    }
+    pendingRecipeId = recipeId;
+    pendingCandidates = listSnapZones(history.current(), recipe, CATALOG_BY_ID);
+    const firstValidIdx = pendingCandidates.findIndex((c) => c.valid);
+    stage3D.setSnapGhosts({
+      recipe,
+      candidates: pendingCandidates,
+      activeCandidateIndex: firstValidIdx >= 0 ? firstValidIdx : null,
+    });
+    refreshAllUI();
+  }
+
+  function startPointerDragRecipe(recipe: CatalogRecipe, startEvent: PointerEvent): void {
+    const candidates = listSnapZones(history.current(), recipe, CATALOG_BY_ID);
+    pendingRecipeId = recipe.id;
+    pendingCandidates = candidates;
+
+    const dragPill = el('div', 'f-drag-pill');
+    dragPill.textContent = locale === 'de' ? recipe.name.de : recipe.name.en;
+    dragPill.style.left = `${startEvent.clientX}px`;
+    dragPill.style.top = `${startEvent.clientY}px`;
+    document.body.append(dragPill);
+
+    let activeIndex: number | null = null;
+
+    const findNearestCandidate = (clientX: number, clientY: number): number | null => {
+      const stagePt = stage3D.projectPointerToStageMm(clientX, clientY);
+      if (!stagePt || candidates.length === 0) {
+        return null;
+      }
+      let bestIdx: number | null = null;
+      let bestDist = Infinity;
+      candidates.forEach((cand, idx) => {
+        if (!cand.valid) {
+          return;
+        }
+        const d = Math.hypot(cand.xMm - stagePt.x, cand.zMm - stagePt.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    };
+
+    stage3D.setSnapGhosts({ recipe, candidates, activeCandidateIndex: activeIndex });
+
+    const onMove = (e: PointerEvent): void => {
+      dragPill.style.left = `${e.clientX}px`;
+      dragPill.style.top = `${e.clientY}px`;
+      activeIndex = findNearestCandidate(e.clientX, e.clientY);
+      stage3D.setSnapGhosts({ recipe, candidates, activeCandidateIndex: activeIndex });
+    };
+
+    const onUp = (e: PointerEvent): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      dragPill.remove();
+
+      const rect = stageViewport.getBoundingClientRect();
+      const insideStage =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+
+      if (insideStage) {
+        const idx = findNearestCandidate(e.clientX, e.clientY);
+        const cand = idx !== null ? candidates[idx] : undefined;
+        if (cand && cand.valid) {
+          commitPlacementFromCandidate(recipe, cand);
+          return;
+        }
+        const stagePt = stage3D.projectPointerToStageMm(e.clientX, e.clientY);
+        if (stagePt) {
+          const fallback: SnapZoneCandidate = {
+            zone: recipe.allowedZones[0] ?? 'mid-stage',
+            xMm: stagePt.x,
+            zMm: stagePt.z,
+            valid: true,
+            previewCenterWorldMm: { x: stagePt.x, y: 0, z: stagePt.z },
+            previewSizeMm: {
+              widthMm: recipe.nominalSizeMm.widthMm,
+              depthMm: recipe.nominalSizeMm.depthMm,
+              heightMm: recipe.nominalSizeMm.heightMm,
+            },
+          };
+          commitPlacementFromCandidate(recipe, fallback);
+          return;
+        }
+      }
+      clearPendingPlacement();
+      refreshAllUI();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function handleMoveSelection(
+    hit: StageSelectionHit,
+    stagePointMm: { readonly x: number; readonly z: number },
+    isFinal: boolean,
+  ): void {
+    const doc = history.current();
+    let nextDoc: FoldorioDocument | null = null;
+
+    if (hit.kind === 'object') {
+      const obj = doc.objects.find((o) => o.id === hit.id);
+      const recipe = obj ? getRecipeById(obj.recipeId) : undefined;
+      if (obj && recipe) {
+        const res = solveSnapPlacement(doc, recipe, stagePointMm, CATALOG_BY_ID, {
+          excludeObjectId: obj.id,
+          scale: obj.scale,
+          preferredZone: obj.zone,
+        });
+        if (res.valid && res.placedObject) {
+          const moved: PlacedObject = {
+            ...obj,
+            xMm: res.placedObject.xMm,
+            depthSlot: res.placedObject.depthSlot,
+            zone: res.placedObject.zone,
+            parentObjectId: res.placedObject.parentObjectId,
+            parentSurface: res.placedObject.parentSurface,
+          };
+          nextDoc = {
+            ...doc,
+            objects: doc.objects.map((o) => (o.id === obj.id ? moved : o)),
+          };
+        }
+      }
+    } else if (hit.kind === 'standee') {
+      const st = doc.standees.find((s) => s.id === hit.id);
+      const recipe = st ? getRecipeById(st.recipeId) : undefined;
+      if (st && recipe) {
+        const res = solveSnapPlacement(doc, recipe, stagePointMm, CATALOG_BY_ID, {
+          excludeObjectId: st.id,
+          scale: st.scale,
+          preferredZone: 'floor-standee',
+        });
+        if (res.valid && res.standee) {
+          const moved: StandeeCharacter = {
+            ...st,
+            stagePosMm: res.standee.stagePosMm,
+          };
+          nextDoc = {
+            ...doc,
+            standees: doc.standees.map((s) => (s.id === st.id ? moved : s)),
+          };
+        }
+      }
+    } else if (hit.kind === 'decal') {
+      const dec = doc.decals.find((d) => d.id === hit.id);
+      if (dec) {
+        const halfW = doc.stage.widthMm / 2 - 12;
+        const halfH = doc.stage.heightMm / 2 - 8;
+        const clampedX = Math.max(-halfW, Math.min(halfW, stagePointMm.x));
+        const clampedZ = Math.max(4, Math.min(halfH, stagePointMm.z));
+        const moved: SurfaceDecal = {
+          ...dec,
+          posMm: { x: clampedX, y: clampedZ },
+        };
+        nextDoc = {
+          ...doc,
+          decals: doc.decals.map((d) => (d.id === dec.id ? moved : d)),
+        };
+      }
+    }
+
+    if (!nextDoc) {
+      return;
+    }
+
+    if (isFinal) {
+      commitDocument(nextDoc);
+      audio.playSnapPlace();
+    } else {
+      recomputeFromDocument(nextDoc, { checkBudgetToasts: false, persist: false });
+    }
+  }
+
+  // Selection mutations
+  function applyPaletteToSelection(paletteOverride: PaletteOverride): void {
+    if (!selection) {
+      return;
+    }
+    audio.playButtonClick();
+    const doc = history.current();
+    if (selection.kind === 'object') {
+      commitDocument({
+        ...doc,
+        objects: doc.objects.map((o) =>
+          o.id === selection?.id ? { ...o, customColors: paletteOverride } : o,
+        ),
+      });
+    } else if (selection.kind === 'standee') {
+      commitDocument({
+        ...doc,
+        standees: doc.standees.map((s) =>
+          s.id === selection?.id ? { ...s, customColors: paletteOverride } : s,
+        ),
+      });
+    } else {
+      commitDocument({
+        ...doc,
+        decals: doc.decals.map((d) =>
+          d.id === selection?.id ? { ...d, customColors: paletteOverride } : d,
+        ),
+      });
+    }
+  }
+
+  function setSelectionScale(nextScale: number): void {
+    if (!selection) {
+      return;
+    }
+    const doc = history.current();
+    if (selection.kind === 'object') {
+      commitDocument({
+        ...doc,
+        objects: doc.objects.map((o) =>
+          o.id === selection?.id ? { ...o, scale: nextScale } : o,
+        ),
+      });
+    } else if (selection.kind === 'standee') {
+      commitDocument({
+        ...doc,
+        standees: doc.standees.map((s) =>
+          s.id === selection?.id ? { ...s, scale: nextScale } : s,
+        ),
+      });
+    } else {
+      commitDocument({
+        ...doc,
+        decals: doc.decals.map((d) =>
+          d.id === selection?.id ? { ...d, scale: nextScale } : d,
+        ),
+      });
+    }
+  }
+
+  function setSelectionScaleTier(tier: 's' | 'm' | 'l'): void {
+    if (!selection) {
+      return;
+    }
+    audio.playButtonClick();
+    const doc = history.current();
+    let recipeId: string | undefined;
+    if (selection.kind === 'object') {
+      recipeId = doc.objects.find((o) => o.id === selection?.id)?.recipeId;
+    } else if (selection.kind === 'standee') {
+      recipeId = doc.standees.find((s) => s.id === selection?.id)?.recipeId;
+    } else {
+      recipeId = doc.decals.find((d) => d.id === selection?.id)?.recipeId;
+    }
+    const recipe = recipeId ? getRecipeById(recipeId) : undefined;
+    const minS = recipe ? recipe.safeScaleRange[0] : 0.85;
+    const maxS = recipe ? recipe.safeScaleRange[1] : 1.15;
+    const scale = tier === 's' ? minS : tier === 'l' ? maxS : 1.0;
+    setSelectionScale(scale);
+  }
+
+  function flipSelection(): void {
+    if (!selection) {
+      return;
+    }
+    audio.playPaperFlip();
+    const doc = history.current();
+    if (selection.kind === 'object') {
+      commitDocument({
+        ...doc,
+        objects: doc.objects.map((o) =>
+          o.id === selection?.id ? { ...o, flipX: !o.flipX } : o,
+        ),
+      });
+    } else if (selection.kind === 'standee') {
+      commitDocument({
+        ...doc,
+        standees: doc.standees.map((s) =>
+          s.id === selection?.id ? { ...s, yawDeg: (s.yawDeg + 180) % 360 } : s,
+        ),
+      });
+    }
+  }
+
+  function duplicateSelection(): void {
+    if (!selection) {
+      return;
+    }
+    const doc = history.current();
+    if (selection.kind === 'object') {
+      const orig = doc.objects.find((o) => o.id === selection?.id);
+      const recipe = orig ? getRecipeById(orig.recipeId) : undefined;
+      if (!orig || !recipe) {
+        return;
+      }
+      const res = solveSnapPlacement(
+        doc,
+        recipe,
+        { x: orig.xMm + 28, z: 24 },
+        CATALOG_BY_ID,
+        { scale: orig.scale, preferredZone: orig.zone },
+      );
+      if (res.valid && res.placedObject) {
+        const clone: PlacedObject = {
+          ...res.placedObject,
+          id: uniqueId(orig.recipeId),
+          customColors: orig.customColors,
+          flipX: orig.flipX,
+        };
+        selection = { kind: 'object', id: clone.id };
+        commitDocument({ ...doc, objects: [...doc.objects, clone] });
+        stage3D.pulsePlacement(clone.id);
+        audio.playSnapPlace();
+      } else {
+        audio.playBumpWarning();
+        selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+      }
+    } else if (selection.kind === 'standee') {
+      const orig = doc.standees.find((s) => s.id === selection?.id);
+      const recipe = orig ? getRecipeById(orig.recipeId) : undefined;
+      if (!orig || !recipe) {
+        return;
+      }
+      const res = solveSnapPlacement(
+        doc,
+        recipe,
+        { x: orig.stagePosMm.x + 26, z: orig.stagePosMm.z },
+        CATALOG_BY_ID,
+        { scale: orig.scale, preferredZone: 'floor-standee' },
+      );
+      if (res.valid && res.standee) {
+        const clone: StandeeCharacter = {
+          ...res.standee,
+          id: uniqueId(orig.recipeId),
+          customColors: orig.customColors,
+        };
+        selection = { kind: 'standee', id: clone.id };
+        commitDocument({ ...doc, standees: [...doc.standees, clone] });
+        stage3D.pulsePlacement(clone.id);
+        audio.playSnapPlace();
+      } else {
+        audio.playBumpWarning();
+        selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+      }
+    } else {
+      const orig = doc.decals.find((d) => d.id === selection?.id);
+      if (!orig) {
+        return;
+      }
+      const clone: SurfaceDecal = {
+        ...orig,
+        id: uniqueId(orig.recipeId),
+        posMm: { x: orig.posMm.x + 12, y: orig.posMm.y },
+      };
+      selection = { kind: 'decal', id: clone.id };
+      commitDocument({ ...doc, decals: [...doc.decals, clone] });
+      audio.playSnapPlace();
+    }
+  }
+
+  function deleteSelection(): void {
+    if (!selection) {
+      return;
+    }
+    audio.playButtonClick();
+    const doc = history.current();
+    const targetId = selection.id;
+    selection = null;
+
+    if (selection === null) {
+      // Remove any mounted children if parent object deleted
+      const nextObjects = doc.objects.filter(
+        (o) => o.id !== targetId && o.parentObjectId !== targetId,
+      );
+      const nextStandees = doc.standees.filter((s) => s.id !== targetId);
+      const nextDecals = doc.decals.filter((d) => d.id !== targetId);
+      commitDocument({
+        ...doc,
+        objects: nextObjects,
+        standees: nextStandees,
+        decals: nextDecals,
+      });
+    }
+  }
+
+  function handleAutoTidy(): void {
+    audio.playSnapPlace();
+    const tidied = autoTidyScene(history.current(), CATALOG_BY_ID);
+    commitDocument(tidied, { checkBudgetToasts: false });
+  }
+
+  function handleUndo(): void {
+    const prev = history.undo();
+    if (!prev) {
+      return;
+    }
+    audio.playButtonClick();
+    selection = null;
+    clearPendingPlacement();
+    recomputeFromDocument(prev, { checkBudgetToasts: false, persist: true });
+  }
+
+  function handleRedo(): void {
+    const next = history.redo();
+    if (!next) {
+      return;
+    }
+    audio.playButtonClick();
+    selection = null;
+    clearPendingPlacement();
+    recomputeFromDocument(next, { checkBudgetToasts: false, persist: true });
+  }
+
+  function handleSaveJson(): void {
+    audio.playButtonClick();
+    downloadDocumentJson(history.current());
+    selectionBar.showToast(t(locale, 'fileSavedNotice'), { tone: 'info' });
+  }
+
+  function handleOpenJson(): void {
+    audio.playButtonClick();
+    fileInput.value = '';
+    fileInput.click();
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (!file) {
+      return;
+    }
+    void readAndParseDocumentFile(file).then((result) => {
+      if (!result.ok) {
+        audio.playBumpWarning();
+        selectionBar.showToast(t(locale, 'fileImportError'), { tone: 'error' });
+        return;
+      }
+      selection = null;
+      clearPendingPlacement();
+      angleDeg = result.document.defaultAngleDeg ?? 90;
+      commitDocument(result.document, { checkBudgetToasts: false });
+      audio.playSnapPlace();
+    });
+  });
+
+  // Create UI Components
+  const topBar = createTopBar({
+    onSelectTab(tab) {
+      audio.playButtonClick();
+      activeTab = tab;
+      if (tab === 'print') {
+        clearPendingPlacement();
+      }
+      refreshAllUI();
+      if (tab === 'build') {
+        window.requestAnimationFrame(() => stage3D.resize());
+      }
+    },
+    onOpenWorlds() {
+      audio.playButtonClick();
+      activeTab = 'build';
+      paletteTab = 'worlds';
+      refreshAllUI();
+    },
+    onUndo: handleUndo,
+    onRedo: handleRedo,
+    onToggleMute() {
+      muted = !muted;
+      audio.setMuted(muted);
+      saveMutedToStorage(muted);
+      if (!muted) {
+        audio.playButtonClick();
+      }
+      refreshAllUI();
+    },
+    onToggleLocale() {
+      audio.playButtonClick();
+      locale = locale === 'en' ? 'de' : 'en';
+      saveLocaleToStorage(locale);
+      const doc = history.current();
+      const synced: FoldorioDocument = {
+        ...doc,
+        print: { ...doc.print, locale },
+      };
+      history.push(synced);
+      recomputeFromDocument(synced, { checkBudgetToasts: false, persist: true });
+    },
+    onToggleCraftPro() {
+      audio.playButtonClick();
+      craftProOpen = !craftProOpen;
+      refreshAllUI();
+      window.requestAnimationFrame(() => stage3D.resize());
+    },
+    onSaveJson: handleSaveJson,
+    onOpenJson: handleOpenJson,
+    onAutoTidy: handleAutoTidy,
+  });
+
+  const palette = createPalette({
+    onSelectPaletteTab(tab) {
+      audio.playButtonClick();
+      paletteTab = tab;
+      refreshAllUI();
+    },
+    onSelectWorld(world) {
+      audio.playPaperFlip();
+      selection = null;
+      clearPendingPlacement();
+      const curr = history.current();
+      const nextDoc =
+        world === 'blank'
+          ? createBlankStageDocument({
+              preset: curr.stage.preset === 'standard' ? 'standard' : 'classroom-1sheet',
+              paperStockId: curr.stage.paperStockId,
+              pageSize: curr.print.pageSize,
+              locale,
+            })
+          : {
+              ...getStarterScene(world),
+              print: {
+                ...getStarterScene(world).print,
+                pageSize: curr.print.pageSize,
+                colorMode: curr.print.colorMode,
+                locale,
+              },
+            };
+      angleDeg = nextDoc.defaultAngleDeg ?? 90;
+      commitDocument(nextDoc, { checkBudgetToasts: false });
+    },
+    onSelectStageSize(preset: Exclude<StagePresetId, 'custom'>) {
+      audio.playButtonClick();
+      const spec = STAGE_PRESETS[preset];
+      const doc = history.current();
+      commitDocument({
+        ...doc,
+        stage: {
+          ...doc.stage,
+          preset,
+          widthMm: spec.widthMm,
+          heightMm: spec.heightMm,
+          edgeMarginMm: spec.edgeMarginMm,
+        },
+      });
+    },
+    onPickRecipe: pickRecipeForTap,
+    onPointerDragRecipe: startPointerDragRecipe,
+    onUpdateCaption(caption: SceneCaption | undefined) {
+      const doc = history.current();
+      commitDocument({ ...doc, caption }, { checkBudgetToasts: false });
+    },
+    onSaveJson: handleSaveJson,
+    onOpenJson: handleOpenJson,
+  });
+
+  const foldBar = createFoldBar({
+    onAngleChange(nextDeg, fromScrub) {
+      cancelFoldTest();
+      setAngleDeg(nextDeg, fromScrub);
+    },
+    onRunFoldTest: runFoldTest,
+    onDismissNudge() {
+      if (foldNudgeVisible) {
+        foldNudgeVisible = false;
+        saveNudgeDismissed();
+        foldBar.update(getState());
+      }
+    },
+    onSelectCamera(preset) {
+      audio.playButtonClick();
+      cameraPreset = preset;
+      stage3D.setCameraPreset(preset);
+      foldBar.update(getState());
+    },
+  });
+
+  const selectionBar = createSelectionBar({
+    onApplyPalette: applyPaletteToSelection,
+    onSetScaleTier: setSelectionScaleTier,
+    onFlip: flipSelection,
+    onDuplicate: duplicateSelection,
+    onDelete: deleteSelection,
+    onAutoTidy: handleAutoTidy,
+    onUndoFromToast: handleUndo,
+  });
+
+  const printView = createPrintView({
+    onSetColorMode(colorMode: PrintColorMode) {
+      audio.playButtonClick();
+      const doc = history.current();
+      commitDocument(
+        {
+          ...doc,
+          print: { ...doc.print, colorMode },
+        },
+        { checkBudgetToasts: false },
+      );
+    },
+    onSetPageSize(pageSize: PageSizeId) {
+      audio.playButtonClick();
+      const doc = history.current();
+      commitDocument({
+        ...doc,
+        print: { ...doc.print, pageSize },
+      });
+    },
+    onSetPaperStock(paperStockId: PaperStockId) {
+      audio.playButtonClick();
+      const doc = history.current();
+      commitDocument({
+        ...doc,
+        stage: { ...doc.stage, paperStockId },
+      });
+    },
+    onDownloadPdf() {
+      audio.playButtonClick();
+      const doc = history.current();
+      const bytes = exportPrintablePdf(compiled, flatNet, getExportOptions(doc, locale));
+      const suffix = doc.print.colorMode === 'coloring-page' ? '-coloring' : '';
+      const filename = `${sanitizeFilename(doc.title || doc.id)}${suffix}.pdf`;
+      downloadBinaryFile(bytes, filename, 'application/pdf');
+    },
+    onPrintNow() {
+      audio.playButtonClick();
+      window.print();
+    },
+  });
+
+  const craftPro = createCraftProDrawer({
+    onClose() {
+      audio.playButtonClick();
+      craftProOpen = false;
+      refreshAllUI();
+      window.requestAnimationFrame(() => stage3D.resize());
+    },
+    onPatchOverrides(objectId: string, patch: Partial<CraftProMechanismOverrides>) {
+      const doc = history.current();
+      commitDocument({
+        ...doc,
+        objects: doc.objects.map((o) =>
+          o.id === objectId
+            ? {
+                ...o,
+                mechanismOverrides: {
+                  ...o.mechanismOverrides,
+                  ...patch,
+                },
+              }
+            : o,
+        ),
+      });
+    },
+    onSetProScale(scale: number) {
+      setSelectionScale(Math.max(0.65, Math.min(1.35, scale)));
+    },
+    onSnapSafe(objectId: string) {
+      audio.playSnapPlace();
+      const next = snapSafeCraftProOverrides(history.current(), objectId, CATALOG_BY_ID);
+      commitDocument(next, { checkBudgetToasts: false });
+    },
+    onToggleOverlay(key, enabled) {
+      audio.playButtonClick();
+      debugOverlays = { ...debugOverlays, [key]: enabled };
+      stage3D.setDebugOverlays(debugOverlays);
+      craftPro.update(getState());
+    },
+    onSetFoldGuideStyle(foldGuideStyle: FoldGuideStyle) {
+      audio.playButtonClick();
+      const doc = history.current();
+      commitDocument(
+        {
+          ...doc,
+          print: { ...doc.print, foldGuideStyle },
+        },
+        { checkBudgetToasts: false },
+      );
+    },
+    onToggleCopierMargin(enabled: boolean) {
+      audio.playButtonClick();
+      const doc = history.current();
+      const marginMm = enabled
+        ? SCISSORS_SAFE_CONSTANTS.COPIER_SAFE_MARGIN_MM
+        : SCISSORS_SAFE_CONSTANTS.DEFAULT_MARGIN_MM;
+      commitDocument({
+        ...doc,
+        print: { ...doc.print, marginMm },
+      });
+    },
+    onDownloadCricutSvg() {
+      audio.playButtonClick();
+      const doc = history.current();
+      const pages = exportCricutSvgPages(compiled, flatNet, getExportOptions(doc, locale));
+      const first = pages[0];
+      if (!first) {
+        return;
+      }
+      downloadTextFile(first.svg, first.filename, 'image/svg+xml;charset=utf-8');
+    },
+    onDownloadCricutZip() {
+      audio.playButtonClick();
+      const doc = history.current();
+      const zipBytes = exportCricutZipBundle(compiled, flatNet, getExportOptions(doc, locale));
+      const filename = `${sanitizeFilename(doc.title || doc.id)}-cricut-96dpi.zip`;
+      downloadBinaryFile(zipBytes, filename, 'application/zip');
+    },
+  });
+
+  // Assemble DOM tree before mounting WebGL2 renderer so container has real layout dimensions
+  stageArea.append(
+    stageViewport,
+    selectionBar.pillRoot,
+    selectionBar.warningRoot,
+    foldBar.root,
+  );
+  buildView.append(palette.root, stageArea);
+  workspace.append(buildView, printView.root, craftPro.root);
+  shell.append(topBar.root, workspace, selectionBar.toastRoot, fileInput);
+  mount.append(shell);
+
+  // Initialize Three.js WebGL2 Stage Controller
+  const stage3D: Stage3DController = createStage3D({
+    container: stageViewport,
+    callbacks: {
+      onSelect(hit) {
+        if (pendingRecipeId) {
+          // Clicking empty stage while picking cancels pending placement if not a zone
+          return;
+        }
+        if (!hit || hit.kind === 'stage' || hit.kind === 'caption') {
+          selection = null;
+        } else {
+          selection = { kind: hit.kind, id: hit.id };
+          audio.playButtonClick();
+        }
+        stage3D.setSelectedId(selection?.id ?? null);
+        selectionBar.update(getState());
+        craftPro.update(getState());
+      },
+      onHoverZone(candidate) {
+        if (!pendingRecipeId) {
+          return;
+        }
+        const recipe = getRecipeById(pendingRecipeId);
+        if (!recipe) {
+          return;
+        }
+        const idx = candidate
+          ? pendingCandidates.findIndex(
+              (c) => c.zone === candidate.zone && c.xMm === candidate.xMm && c.zMm === candidate.zMm,
+            )
+          : -1;
+        stage3D.setSnapGhosts({
+          recipe,
+          candidates: pendingCandidates,
+          activeCandidateIndex: idx >= 0 ? idx : null,
+        });
+      },
+      onCommitZone(candidate) {
+        if (!pendingRecipeId) {
+          return;
+        }
+        const recipe = getRecipeById(pendingRecipeId);
+        if (!recipe) {
+          return;
+        }
+        commitPlacementFromCandidate(recipe, candidate);
+      },
+      onMoveSelection: handleMoveSelection,
+    },
+  });
+
+  // Initial pose & UI sync
+  const initialPose = solveStagePose(compiled, angleDeg);
+  stage3D.setPose(compiled, initialPose);
+  stage3D.setColorMode(initialDoc.print.colorMode);
+  stage3D.setLocale(locale);
+  stage3D.setInvalidObjectIds(report.invalidObjectIds);
+  stage3D.setDebugOverlays(debugOverlays);
+  stage3D.setCameraPreset(cameraPreset);
+  refreshAllUI();
+
+  // Resize observer
+  const onResize = (): void => stage3D.resize();
+  window.addEventListener('resize', onResize);
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target as HTMLElement | null)?.tagName ?? '';
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA';
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      if (inInput) {
+        return;
+      }
+      e.preventDefault();
+      if (e.shiftKey) {
+        handleRedo();
+      } else {
+        handleUndo();
+      }
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+      if (inInput) {
+        return;
+      }
+      e.preventDefault();
+      handleRedo();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (pendingRecipeId) {
+        clearPendingPlacement();
+        refreshAllUI();
+      } else if (selection) {
+        selection = null;
+        stage3D.setSelectedId(null);
+        refreshAllUI();
+      }
+      return;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !inInput && selection) {
+      e.preventDefault();
+      deleteSelection();
+    }
+  });
+
+  // Read-only QA Debug Hook
+  window.__FOLDORIO_DEBUG__ = {
+    getDocument: () => history.current(),
+    getBudget: () => budget,
+    getVerificationReport: () => report,
+    getSheetCount: () => flatNet.sheets.length,
+    getAngleDeg: () => angleDeg,
+    setCameraPreset: (preset) => {
+      cameraPreset = preset;
+      stage3D.setCameraPreset(preset);
+      foldBar.update(getState());
+    },
+    captureDataUrl: () => stage3D.captureDataUrl(),
+  };
+}
+
+bootstrap();
