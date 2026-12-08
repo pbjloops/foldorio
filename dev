@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+  check)
+    echo "▸ [Foldorio] Running lint, typecheck, unit tests, and build..."
+    npm run lint
+    npm run typecheck
+    npm run test
+    npm run build
+    echo "✓ [Foldorio] All checks passed."
+    ;;
+  test)
+    npm run test -- "$@"
+    ;;
+  build)
+    npm run build -- "$@"
+    ;;
+  e2e)
+    npm run e2e -- "$@"
+    ;;
+  dev)
+    echo "▸ [Foldorio] Starting Vite dev server on http://127.0.0.1:5175 ..."
+    npm run dev -- "$@"
+    ;;
+  lint)
+    npm run lint -- "$@"
+    ;;
+  typecheck)
+    npm run typecheck -- "$@"
+    ;;
+  help|-h|--help)
+    cat <<'EOF'
+Foldorio CLI (./dev)
+
+Usage:
+  ./dev dev        Start Vite dev server on fixed port 5175
+  ./dev check      Run lint + typecheck + unit tests + production build
+  ./dev test       Run Vitest unit test suite
+  ./dev build      Typecheck and build production bundle
+  ./dev e2e        Run Playwright WebGL2 E2E test suite
+  ./dev lint       Run ESLint (includes src/core purity + zero-TTS checks)
+  ./dev typecheck  Run strict TypeScript check (tsc --noEmit)
+EOF
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    echo "Run './dev help' for available commands." >&2
+    exit 1
+    ;;
+esac
