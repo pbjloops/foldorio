@@ -1,7 +1,7 @@
 /**
  * Foldorio CC0-1.0 Scissors-Free Surface Texture Stamps (0 Cuts)
  *
- * 14 charming, kid-friendly surface decals (8 floor + 6 backdrop) that print directly
+ * 20 charming, kid-friendly surface decals (12 floor + 8 backdrop) that print directly
  * onto the stage floor or backdrop with zero scissors cuts and zero impact on sheet count.
  *
  * All fills satisfy CIE L* >= 55 (anti-curl matte gouache on 160 gsm school paper),
@@ -71,6 +71,24 @@ const STAMP_RAINBOW_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#f8f6f0',
 };
 
+const STAMP_WINTER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#add2e6',
+  secondary: '#d4e6f2',
+  roof: '#e4a29c',
+  foliage: '#96c2b0',
+  accent: '#f4dc8a',
+  trim: '#f8fafc',
+};
+
+const STAMP_AURORA_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#a4cce0',
+  secondary: '#cfe4f2',
+  roof: '#cabce2',
+  foliage: '#9ed6c4',
+  accent: '#f5df8c',
+  trim: '#f8fafc',
+};
+
 /**
  * Helper to build a friendly crescent moon polygon strictly inside [cx - r, cx + r] x [cy - r, cy + r].
  */
@@ -116,7 +134,7 @@ function hillMoundPolygon(x0: number, x1: number, y0: number, h: number, steps =
 
 export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
   // ─────────────────────────────────────────────────────────────────────────
-  // Floor Stamps (target: 'stage-floor') — 8 Stamps
+  // Floor Stamps (target: 'stage-floor') — 12 Stamps
   // ─────────────────────────────────────────────────────────────────────────
 
   // 1. Cobblestone Path
@@ -785,8 +803,290 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
     },
   },
 
+  // 9. Snowflake Cluster
+  {
+    id: 'stamp-snowflakes',
+    world: 'winter-village',
+    category: 'stamp',
+    name: { en: 'Snowflake Cluster', de: 'Schneeflocken' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 34, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_WINTER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const unit = Math.min(W, H);
+
+      const addFlake = (cx: number, cy: number, r: number, role: ColorRole): ArtPrimitive[] => {
+        const out: ArtPrimitive[] = [
+          {
+            kind: 'circle',
+            cx: round2(cx),
+            cy: round2(cy),
+            r: round2(r * 0.34),
+            role,
+            stroke: 'major',
+            bwFill: 'white',
+          },
+        ];
+        for (let i = 0; i < 3; i += 1) {
+          const a = (i * Math.PI) / 3;
+          out.push({
+            kind: 'polyline',
+            points: [
+              pt(cx - Math.cos(a) * r, cy - Math.sin(a) * r),
+              pt(cx + Math.cos(a) * r, cy + Math.sin(a) * r),
+            ],
+            role: 'primary',
+            stroke: 'major',
+          });
+        }
+        return out;
+      };
+
+      const art: ArtPrimitive[] = [
+        // Soft frosty snow drift cushion
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.44, H * 0.42, 14),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        ...addFlake(W * 0.3, H * 0.54, unit * 0.28, 'trim'),
+        ...addFlake(W * 0.66, H * 0.44, unit * 0.24, 'trim'),
+        ...addFlake(W * 0.52, H * 0.72, unit * 0.16, 'accent'),
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-floor',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 10. Sled Tracks
+  {
+    id: 'stamp-sled-tracks',
+    world: 'winter-village',
+    category: 'stamp',
+    name: { en: 'Sled Tracks', de: 'Schlittenspuren' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 40, heightMm: 20, depthMm: 20 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_WINTER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const art: ArtPrimitive[] = [
+        // Snow track corridor oval
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.45, H * 0.4, 14),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Parallel curving toboggan runner rails
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.1, H * 0.34),
+            pt(W * 0.34, H * 0.26),
+            pt(W * 0.66, H * 0.54),
+            pt(W * 0.9, H * 0.46),
+          ],
+          role: 'primary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.1, H * 0.56),
+            pt(W * 0.34, H * 0.48),
+            pt(W * 0.66, H * 0.76),
+            pt(W * 0.9, H * 0.68),
+          ],
+          role: 'primary',
+          stroke: 'major',
+        },
+        // Cute booted footprints beside sled tracks
+        {
+          kind: 'circle',
+          cx: round2(W * 0.24),
+          cy: round2(H * 0.72),
+          r: round2(H * 0.085),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.74),
+          cy: round2(H * 0.28),
+          r: round2(H * 0.085),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-floor',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 11. Ice Skating Rink
+  {
+    id: 'stamp-skating-rink',
+    world: 'winter-village',
+    category: 'stamp',
+    name: { en: 'Ice Skating Rink', de: 'Eislaufbahn' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 40, heightMm: 24, depthMm: 24 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_WINTER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const art: ArtPrimitive[] = [
+        // Snowbank border oval
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.45, H * 0.42, 16),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Gleaming ice oval center
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.36, H * 0.32, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Playful skate loop swirl
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.26, H * 0.5),
+            pt(W * 0.4, H * 0.36),
+            pt(W * 0.6, H * 0.64),
+            pt(W * 0.74, H * 0.5),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Corner ice-rink marker cones
+        {
+          kind: 'circle',
+          cx: round2(W * 0.16),
+          cy: round2(H * 0.5),
+          r: round2(H * 0.08),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.84),
+          cy: round2(H * 0.5),
+          r: round2(H * 0.08),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-floor',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 12. Frosty Pine Drift
+  {
+    id: 'stamp-frost-pines',
+    world: 'winter-village',
+    category: 'stamp',
+    name: { en: 'Frosty Pine Drift', de: 'Schneeverwehung' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 36, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_WINTER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const art: ArtPrimitive[] = [
+        // Swirling snowdrift mounds
+        {
+          kind: 'poly',
+          points: hillMoundPolygon(W * 0.08, W * 0.7, H * 0.16, H * 0.44, 10),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: hillMoundPolygon(W * 0.36, W * 0.92, H * 0.16, H * 0.36, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Frosted spruce bough sprig left
+        {
+          kind: 'poly',
+          points: [pt(W * 0.18, H * 0.46), pt(W * 0.3, H * 0.84), pt(W * 0.42, H * 0.46)],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Frosted spruce bough sprig right
+        {
+          kind: 'poly',
+          points: [pt(W * 0.58, H * 0.42), pt(W * 0.7, H * 0.78), pt(W * 0.82, H * 0.42)],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Bright winter berry dot
+        {
+          kind: 'circle',
+          cx: round2(W * 0.5),
+          cy: round2(H * 0.36),
+          r: round2(H * 0.085),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-floor',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
-  // Backdrop Stamps (target: 'stage-backdrop') — 6 Stamps
+  // Backdrop Stamps (target: 'stage-backdrop') — 8 Stamps
   // ─────────────────────────────────────────────────────────────────────────
 
   // 9. Twinkling Stars
@@ -1196,6 +1496,166 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           ],
           role: 'trim',
           stroke: 'detail',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-backdrop',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 19. Aurora Sky Ribbon
+  {
+    id: 'stamp-aurora',
+    world: 'arctic-cove',
+    category: 'stamp',
+    name: { en: 'Aurora Sky Ribbon', de: 'Polarlicht-Band' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 42, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_AURORA_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const unit = Math.min(W, H);
+      const art: ArtPrimitive[] = [
+        // Sweeping aurora mint ribbon wave
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.06, H * 0.32),
+            pt(W * 0.34, H * 0.58),
+            pt(W * 0.68, H * 0.44),
+            pt(W * 0.94, H * 0.68),
+            pt(W * 0.94, H * 0.42),
+            pt(W * 0.68, H * 0.18),
+            pt(W * 0.34, H * 0.32),
+            pt(W * 0.06, H * 0.14),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Upper twilight lavender aurora arc
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.14, H * 0.62),
+            pt(W * 0.44, H * 0.84),
+            pt(W * 0.78, H * 0.68),
+            pt(W * 0.78, H * 0.54),
+            pt(W * 0.44, H * 0.68),
+            pt(W * 0.14, H * 0.48),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sparkling polar stars
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.22, H * 0.76, unit * 0.14, unit * 0.065),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.84, H * 0.8, unit * 0.12, unit * 0.055),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-backdrop',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 20. Falling Snowflakes
+  {
+    id: 'stamp-falling-snow',
+    world: 'winter-village',
+    category: 'stamp',
+    name: { en: 'Falling Snowflakes', de: 'Schneegestöber' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 38, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_WINTER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const unit = Math.min(W, H);
+      const art: ArtPrimitive[] = [
+        // Drifting winter star flakes
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.22, H * 0.68, unit * 0.2, unit * 0.09),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.54, H * 0.46, unit * 0.24, unit * 0.11),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.82, H * 0.66, unit * 0.18, unit * 0.08),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Gentle snow flurries dots
+        {
+          kind: 'circle',
+          cx: round2(W * 0.14),
+          cy: round2(H * 0.32),
+          r: round2(unit * 0.09),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.38),
+          cy: round2(H * 0.78),
+          r: round2(unit * 0.085),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.7),
+          cy: round2(H * 0.26),
+          r: round2(unit * 0.09),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.34),
+          cy: round2(H * 0.24),
+          r: round2(unit * 0.08),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
         },
       ];
       return {

@@ -29,12 +29,17 @@ export interface StudioRendererBundle {
     maxTrayProgress: number,
     bookDeskDropMm?: number,
   ) => void;
+  readonly setWinterLightTarget: (active: boolean) => void;
+  readonly stepLighting: (nowMs: number) => boolean;
   readonly resize: (width: number, height: number) => void;
   readonly dispose: () => void;
 }
 
 const STUDIO_BG_HEX = '#faf5eb';
+const WINTER_BG_HEX = '#f3f7fc';
 const DESK_TOP_Y = -0.24;
+const LIGHT_BLEND_SPEED = 3.2;
+const LIGHT_MAX_DT_SEC = 0.05;
 
 export function createStudioRenderer(container: HTMLElement): StudioRendererBundle {
   const width = Math.max(container.clientWidth || 800, 1);
@@ -80,8 +85,10 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   }
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(STUDIO_BG_HEX);
-  scene.fog = new THREE.Fog(STUDIO_BG_HEX, 420, 900);
+  const bgColor = new THREE.Color(STUDIO_BG_HEX);
+  scene.background = bgColor;
+  const sceneFog = new THREE.Fog(STUDIO_BG_HEX, 420, 900);
+  scene.fog = sceneFog;
 
   const camera = new THREE.PerspectiveCamera(34, width / height, 1, 2000);
   camera.position.set(105, 160, 225);
@@ -117,6 +124,76 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   rimLight.position.set(-95, 130, -165);
   rimLight.castShadow = false;
   scene.add(rimLight);
+
+  // Pre-allocated color endpoints for zero-allocation winter-daylight blending
+  const defaultBgColor = new THREE.Color(STUDIO_BG_HEX);
+  const winterBgColor = new THREE.Color(WINTER_BG_HEX);
+  const defaultHemiSky = new THREE.Color('#ffffff');
+  const winterHemiSky = new THREE.Color('#eef6ff');
+  const defaultHemiGround = new THREE.Color('#f5ede0');
+  const winterHemiGround = new THREE.Color('#eef1f5');
+  const defaultKeyColor = new THREE.Color('#fff6e5');
+  const winterKeyColor = new THREE.Color('#f6f9ff');
+  const defaultFillColor = new THREE.Color('#fffaf0');
+  const winterFillColor = new THREE.Color('#f0f7ff');
+  const defaultRimColor = new THREE.Color('#eef6ff');
+  const winterRimColor = new THREE.Color('#d8ecff');
+
+  let targetWinterBlend = 0;
+  let currentWinterBlend = 0;
+  let lastLightNowMs: number | null = null;
+
+  const applyLightingBlend = (t: number): void => {
+    bgColor.copy(defaultBgColor).lerp(winterBgColor, t);
+    sceneFog.color.copy(bgColor);
+
+    hemiLight.color.copy(defaultHemiSky).lerp(winterHemiSky, t);
+    hemiLight.groundColor.copy(defaultHemiGround).lerp(winterHemiGround, t);
+    hemiLight.intensity = 1.1 + 0.06 * t;
+
+    keyLight.color.copy(defaultKeyColor).lerp(winterKeyColor, t);
+    keyLight.intensity = 1.65 - 0.03 * t;
+
+    fillLight.color.copy(defaultFillColor).lerp(winterFillColor, t);
+    fillLight.intensity = 0.52 + 0.04 * t;
+
+    rimLight.color.copy(defaultRimColor).lerp(winterRimColor, t);
+    rimLight.intensity = 0.3 + 0.12 * t;
+  };
+
+  const setWinterLightTarget = (active: boolean): void => {
+    targetWinterBlend = active ? 1 : 0;
+  };
+
+  const stepLighting = (nowMs: number): boolean => {
+    const diff = targetWinterBlend - currentWinterBlend;
+    if (Math.abs(diff) <= 0.002) {
+      if (currentWinterBlend !== targetWinterBlend) {
+        currentWinterBlend = targetWinterBlend;
+        applyLightingBlend(currentWinterBlend);
+      }
+      lastLightNowMs = null;
+      return false;
+    }
+
+    const dt =
+      lastLightNowMs === null
+        ? 1 / 60
+        : Math.min(LIGHT_MAX_DT_SEC, Math.max(0, (nowMs - lastLightNowMs) * 0.001));
+    lastLightNowMs = nowMs;
+
+    const alpha = Math.min(1, dt * LIGHT_BLEND_SPEED);
+    currentWinterBlend += diff * alpha;
+    if (Math.abs(targetWinterBlend - currentWinterBlend) <= 0.002) {
+      currentWinterBlend = targetWinterBlend;
+      applyLightingBlend(currentWinterBlend);
+      lastLightNowMs = null;
+      return false;
+    }
+
+    applyLightingBlend(currentWinterBlend);
+    return true;
+  };
 
   // ── Birch Plywood Craft Desk ───────────────────────────────────────────────
   const birchTextures = createBirchDeskTextures(maxAnisotropy);
@@ -322,6 +399,8 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     camera,
     maxAnisotropy,
     updateStageEnvironment,
+    setWinterLightTarget,
+    stepLighting,
     resize,
     dispose,
   };

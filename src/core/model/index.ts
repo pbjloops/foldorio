@@ -40,6 +40,8 @@ const VALID_WORLD_THEMES = new Set<WorldThemeId>([
   'space-station',
   'dino-valley',
   'coral-reef',
+  'winter-village',
+  'arctic-cove',
   'custom',
 ]);
 const VALID_OBJECT_ZONES = new Set<PlacedObjectZone>([
@@ -262,7 +264,7 @@ export function validateDocumentSchema(
 
   if (typeof doc.worldThemeId !== 'string' || !VALID_WORLD_THEMES.has(doc.worldThemeId as WorldThemeId)) {
     errors.push(
-      'worldThemeId must be one of storybook-castle, woodland-camp, ocean-island, space-station, dino-valley, coral-reef, custom',
+      'worldThemeId must be one of storybook-castle, woodland-camp, ocean-island, space-station, dino-valley, coral-reef, winter-village, arctic-cove, custom',
     );
   }
   if (!isFiniteNumber(doc.defaultAngleDeg) || doc.defaultAngleDeg < 0 || doc.defaultAngleDeg > 180) {

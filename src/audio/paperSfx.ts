@@ -15,6 +15,7 @@ export interface PaperSfxEngine {
   playPaperFlip(): void;
   playBumpWarning(): void;
   playButtonClick(): void;
+  playSnowToggle?(): void;
   onFoldScrub(angleDeg: number, velocityDegPerSec: number): void;
   dispose(): void;
 }
@@ -287,6 +288,65 @@ export function createPaperSfxEngine(): PaperSfxEngine {
     noise.stop(now + 0.03);
   }
 
+  function playSnowToggle(): void {
+    const audioCtx = ensureContext();
+    if (!audioCtx || !masterGain || !whiteBuffer) {
+      return;
+    }
+    const now = audioCtx.currentTime;
+
+    // 1. Crisp soft snow-crunch whisper (filtered white noise)
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = whiteBuffer;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(3400, now);
+    filter.frequency.exponentialRampToValueAtTime(1800, now + 0.085);
+    filter.Q.value = 2.2;
+
+    const crunchGain = audioCtx.createGain();
+    crunchGain.gain.setValueAtTime(0.0001, now);
+    crunchGain.gain.linearRampToValueAtTime(0.065, now + 0.015);
+    crunchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+
+    noise.connect(filter);
+    filter.connect(crunchGain);
+    crunchGain.connect(masterGain);
+    noise.start(now);
+    noise.stop(now + 0.105);
+
+    // 2. Delicate two-note crystal frost chime (G6 -> D7)
+    const chime1 = audioCtx.createOscillator();
+    chime1.type = 'sine';
+    chime1.frequency.setValueAtTime(1567.98, now);
+
+    const chime1Gain = audioCtx.createGain();
+    chime1Gain.gain.setValueAtTime(0.0001, now);
+    chime1Gain.gain.linearRampToValueAtTime(0.055, now + 0.008);
+    chime1Gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+    chime1.connect(chime1Gain);
+    chime1Gain.connect(masterGain);
+    chime1.start(now);
+    chime1.stop(now + 0.27);
+
+    const chime2Start = now + 0.045;
+    const chime2 = audioCtx.createOscillator();
+    chime2.type = 'sine';
+    chime2.frequency.setValueAtTime(2349.32, chime2Start);
+
+    const chime2Gain = audioCtx.createGain();
+    chime2Gain.gain.setValueAtTime(0.0001, chime2Start);
+    chime2Gain.gain.linearRampToValueAtTime(0.042, chime2Start + 0.008);
+    chime2Gain.gain.exponentialRampToValueAtTime(0.0001, chime2Start + 0.28);
+
+    chime2.connect(chime2Gain);
+    chime2Gain.connect(masterGain);
+    chime2.start(chime2Start);
+    chime2.stop(chime2Start + 0.29);
+  }
+
   function onFoldScrub(angleDeg: number, velocityDegPerSec: number): void {
     const audioCtx = ensureContext();
     if (!audioCtx || !ensureScrubChain(audioCtx) || !scrubFilter || !scrubGain) {
@@ -356,6 +416,7 @@ export function createPaperSfxEngine(): PaperSfxEngine {
     playPaperFlip,
     playBumpWarning,
     playButtonClick,
+    playSnowToggle,
     onFoldScrub,
     dispose,
   };

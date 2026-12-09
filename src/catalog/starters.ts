@@ -1,7 +1,7 @@
 /**
  * Foldorio CC0-1.0 Verified 1-Sheet Starter Scenes
  *
- * All 6 Starter Worlds load on `classroom-1sheet` (180 × 126 mm, school-160, 90°):
+ * All 8 Starter Worlds load on `classroom-1sheet` (180 × 126 mm, school-160, 90°):
  * - 1 stage base + 1 backdrop V-fold + 2 compact parallel-stage props + 2 A-frame standees
  * - 1 stage-parametric 0-cut floor decal + bilingual front-apron SceneCaption
  * - Designed to pack cleanly onto 1 single sheet on BOTH A4 and US Letter (~18–21 min).
@@ -554,6 +554,182 @@ export const CORAL_REEF_STARTER: FoldorioDocument = {
   print: DEFAULT_STARTER_PRINT,
 };
 
+export const WINTER_VILLAGE_STARTER: FoldorioDocument = {
+  schemaVersion: FOLDORIO_SCHEMA_VERSION,
+  id: 'starter-winter-village',
+  title: 'Snowy Alpine Village',
+  titleDe: 'Winterdorf',
+  worldThemeId: 'winter-village',
+  defaultAngleDeg: 90,
+  stage: {
+    preset: 'classroom-1sheet',
+    widthMm: DEFAULT_STAGE_WIDTH_MM,
+    heightMm: DEFAULT_STAGE_HEIGHT_MM,
+    paperStockId: 'school-160',
+    edgeMarginMm: 3.0,
+    floorColor: '#e4eef4',      // Sunlit fresh alpine snow
+    backdropColor: '#cde0ee',   // Crisp winter mountain sky
+    outerCoverColor: '#e6dfd4', // Warm cozy cocoa parchment cover
+  },
+  objects: [
+    {
+      id: 'winter-chalet-1',
+      source: 'catalog',
+      recipeId: 'winter-chalet-vfold',
+      zone: 'backdrop-spine',
+      xMm: 0,
+      depthSlot: 'far',
+      scale: 1,
+    },
+    {
+      id: 'winter-lodge-1',
+      source: 'catalog',
+      recipeId: 'winter-lodge-stage',
+      zone: 'mid-stage',
+      xMm: -56,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+    {
+      id: 'winter-spruce-1',
+      source: 'catalog',
+      recipeId: 'winter-spruce-grove',
+      zone: 'mid-stage',
+      xMm: 58,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+  ],
+  standees: [
+    {
+      id: 'winter-sledder-1',
+      source: 'catalog',
+      recipeId: 'winter-sledder-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: -24, z: 36 },
+      yawDeg: 14,
+      scale: 1,
+    },
+    {
+      id: 'winter-snowman-1',
+      source: 'catalog',
+      recipeId: 'winter-snowman-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: 24, z: 36 },
+      yawDeg: -14,
+      scale: 1,
+    },
+  ],
+  decals: [
+    {
+      id: 'winter-pond-1',
+      recipeId: 'winter-pond-decal',
+      target: 'stage-floor',
+      posMm: { x: 0, y: 0 },
+      rotationDeg: 0,
+      scale: 1,
+    },
+  ],
+  caption: {
+    title: 'Snowy Alpine Village',
+    titleDe: 'Winterdorf',
+    author: 'Pop-Up Playset',
+    authorDe: 'Pop-up-Spielwelt',
+    placement: 'front-apron',
+    style: 'ribbon',
+    color: '#f5f2ea',
+  },
+  print: DEFAULT_STARTER_PRINT,
+};
+
+export const ARCTIC_COVE_STARTER: FoldorioDocument = {
+  schemaVersion: FOLDORIO_SCHEMA_VERSION,
+  id: 'starter-arctic-cove',
+  title: 'Arctic Ice Cove',
+  titleDe: 'Polarwelt',
+  worldThemeId: 'arctic-cove',
+  defaultAngleDeg: 90,
+  stage: {
+    preset: 'classroom-1sheet',
+    widthMm: DEFAULT_STAGE_WIDTH_MM,
+    heightMm: DEFAULT_STAGE_HEIGHT_MM,
+    paperStockId: 'school-160',
+    edgeMarginMm: 3.0,
+    floorColor: '#dcecf5',      // Crisp polar snowpack & ice bay
+    backdropColor: '#c4d9eb',   // Aurora polar twilight sky
+    outerCoverColor: '#dce6ee', // Frosted glacier cover
+  },
+  objects: [
+    {
+      id: 'arctic-glacier-1',
+      source: 'catalog',
+      recipeId: 'arctic-glacier-vfold',
+      zone: 'backdrop-spine',
+      xMm: 0,
+      depthSlot: 'far',
+      scale: 1,
+    },
+    {
+      id: 'arctic-igloo-1',
+      source: 'catalog',
+      recipeId: 'arctic-igloo-stage',
+      zone: 'mid-stage',
+      xMm: -56,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+    {
+      id: 'arctic-floe-1',
+      source: 'catalog',
+      recipeId: 'arctic-floe-ridge',
+      zone: 'mid-stage',
+      xMm: 58,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+  ],
+  standees: [
+    {
+      id: 'arctic-bear-1',
+      source: 'catalog',
+      recipeId: 'arctic-bear-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: -24, z: 36 },
+      yawDeg: 14,
+      scale: 1,
+    },
+    {
+      id: 'arctic-penguin-1',
+      source: 'catalog',
+      recipeId: 'arctic-penguin-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: 24, z: 36 },
+      yawDeg: -14,
+      scale: 1,
+    },
+  ],
+  decals: [
+    {
+      id: 'arctic-sea-1',
+      recipeId: 'arctic-sea-decal',
+      target: 'stage-floor',
+      posMm: { x: 0, y: 0 },
+      rotationDeg: 0,
+      scale: 1,
+    },
+  ],
+  caption: {
+    title: 'Arctic Ice Cove',
+    titleDe: 'Polarwelt',
+    author: 'Pop-Up Playset',
+    authorDe: 'Pop-up-Spielwelt',
+    placement: 'front-apron',
+    style: 'ribbon',
+    color: '#f5f6fa',
+  },
+  print: DEFAULT_STARTER_PRINT,
+};
+
 export const STARTER_SCENES: readonly FoldorioDocument[] = [
   STORYBOOK_CASTLE_STARTER,
   WOODLAND_CAMP_STARTER,
@@ -561,6 +737,8 @@ export const STARTER_SCENES: readonly FoldorioDocument[] = [
   SPACE_STATION_STARTER,
   DINO_VALLEY_STARTER,
   CORAL_REEF_STARTER,
+  WINTER_VILLAGE_STARTER,
+  ARCTIC_COVE_STARTER,
 ];
 
 export function getStarterScene(worldId: Exclude<WorldThemeId, 'custom'>): FoldorioDocument {

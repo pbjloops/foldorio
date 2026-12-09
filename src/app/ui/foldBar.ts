@@ -14,6 +14,7 @@ export interface FoldBarCallbacks {
   readonly onRunFoldTest: () => void;
   readonly onDismissNudge: () => void;
   readonly onSelectCamera: (preset: CameraPresetId) => void;
+  readonly onToggleSnow: () => void;
 }
 
 export interface FoldBarComponent {
@@ -101,15 +102,23 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
 
   sliderRow.append(slider, readout, btnFoldTest);
 
-  // Camera chips
+  // Camera & ambience chips
   const camRow = el('div', 'f-cam-chips');
   const camPlay = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'cam-play' });
   const camTop = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'cam-top' });
   const camSide = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'cam-side' });
+  const camDivider = el('span', 'f-cam-divider', { 'aria-hidden': 'true' });
+  const btnSnow = el('button', 'f-chip-btn f-snow-chip', {
+    type: 'button',
+    'data-testid': 'btn-toggle-snow',
+    'aria-pressed': 'false',
+    'data-snow-active': 'false',
+  });
   camPlay.addEventListener('click', () => callbacks.onSelectCamera('play'));
   camTop.addEventListener('click', () => callbacks.onSelectCamera('top'));
   camSide.addEventListener('click', () => callbacks.onSelectCamera('side'));
-  camRow.append(camPlay, camTop, camSide);
+  btnSnow.addEventListener('click', () => callbacks.onToggleSnow());
+  camRow.append(camPlay, camTop, camSide, camDivider, btnSnow);
 
   bar.append(chipsRow, sliderRow, camRow);
   root.append(nudge, bar);
@@ -140,6 +149,15 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     camPlay.classList.toggle('is-active', state.cameraPreset === 'play');
     camTop.classList.toggle('is-active', state.cameraPreset === 'top');
     camSide.classList.toggle('is-active', state.cameraPreset === 'side');
+
+    const snowActive = state.snowfallEnabled;
+    const snowLabel = t(loc, snowActive ? 'btnToggleSnowOn' : 'btnToggleSnowOff');
+    btnSnow.innerHTML = `${ICONS.snowflake}<span>${snowLabel}</span>`;
+    btnSnow.classList.toggle('is-active', snowActive);
+    btnSnow.setAttribute('aria-pressed', String(snowActive));
+    btnSnow.setAttribute('data-snow-active', String(snowActive));
+    btnSnow.title = snowLabel;
+    btnSnow.setAttribute('aria-label', snowLabel);
   }
 
   return { root, update };

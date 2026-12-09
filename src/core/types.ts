@@ -79,6 +79,8 @@ export type WorldThemeId =
   | 'space-station'
   | 'dino-valley'
   | 'coral-reef'
+  | 'winter-village'
+  | 'arctic-cove'
   | 'custom';
 export type ColorRole = 'primary' | 'secondary' | 'roof' | 'foliage' | 'accent' | 'trim';
 export type StageTabPlacement = 'inward' | 'outward';

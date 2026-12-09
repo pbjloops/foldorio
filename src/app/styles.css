@@ -2179,3 +2179,104 @@ button:disabled {
     flex-direction: column;
   }
 }
+
+/* ── Wave 4: Winter Update World Cards, Winter Story Book & Snowfall Chip ── */
+
+.f-world-card-winter {
+  position: relative;
+  border-color: rgba(59, 124, 165, 0.36);
+  background: linear-gradient(180deg, #f4f9fd 0%, var(--f-surface) 100%);
+}
+
+.f-world-card-winter:hover {
+  border-color: #3b7ca5;
+}
+
+.f-world-card-winter.is-active {
+  border-color: #3b7ca5;
+  background: rgba(59, 124, 165, 0.12);
+  box-shadow: 0 0 0 2px rgba(59, 124, 165, 0.24);
+}
+
+.f-world-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(59, 124, 165, 0.14);
+  color: #245575;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f-winter-book-cta {
+  display: flex;
+  flex-direction: column;
+}
+
+.f-btn-winter-book {
+  width: 100%;
+  min-height: 46px;
+  font-size: 13.5px;
+  background: #356f96;
+  border-color: #2d6082;
+  color: #fffdf7;
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-btn-winter-book:hover:not(:disabled) {
+  background: #2b5d80;
+  border-color: #244f6e;
+}
+
+.f-cam-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--f-birch-deep);
+  margin: 0 2px;
+  flex: 0 0 auto;
+}
+
+.f-snow-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  white-space: nowrap;
+}
+
+.f-snow-chip:hover:not(:disabled) {
+  border-color: rgba(59, 124, 165, 0.55);
+  color: #245575;
+}
+
+.f-snow-chip.is-active,
+.f-snow-chip[data-snow-active='true'] {
+  background: rgba(59, 124, 165, 0.15);
+  border-color: #3b7ca5;
+  color: #204e6e;
+}
+
+@media (max-width: 1180px) {
+  .f-foldbar {
+    padding: 9px 12px;
+  }
+
+  .f-cam-chips .f-chip-btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .f-snow-chip {
+    gap: 5px;
+  }
+}

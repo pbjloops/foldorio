@@ -141,6 +141,8 @@ const WORLD_THEMES: readonly WorldThemeId[] = [
   'dino-valley',
   'coral-reef',
   'custom',
+  'winter-village',
+  'arctic-cove',
 ];
 
 const STAGE_PRESET_IDS: readonly StagePresetId[] = ['classroom-1sheet', 'standard', 'custom'];

@@ -55,6 +55,12 @@ export interface StageBookContext {
   readonly flipDirection?: -1 | 1;
 }
 
+export interface StageAmbienceState {
+  readonly snowfall: boolean;
+  readonly winterLight?: boolean;
+  readonly reducedMotion?: boolean;
+}
+
 export interface Stage3DController {
   /** Updates the rendered 3D scene from a compiled scene and solved pose. */
   setPose(scene: CompiledScene, pose: StagePose3D): void;
@@ -72,6 +78,8 @@ export interface Stage3DController {
   pulsePlacement(objectId: string): void;
   /** Updates stacked book page edges and triggers a tactile spread-flip visual transition. */
   setBookContext?(info: StageBookContext | null): void;
+  /** Updates seasonal snowfall and crisp winter craft-table lighting ambience. */
+  setAmbience?(ambience: StageAmbienceState): void;
   /** Applies Craft Pro 3D debug overlay toggles. */
   setDebugOverlays(overlays: StageDebugOverlays): void;
   /** Moves camera smoothly to one of the 3 kid-safe camera chips. */

@@ -116,6 +116,7 @@ interface FoldorioDebugHook {
   readonly getVerificationReport: () => VerificationReport;
   readonly getSheetCount: () => number;
   readonly getAngleDeg: () => number;
+  readonly getSnowfallEnabled: () => boolean;
   readonly setCameraPreset: (preset: CameraPresetId) => void;
   readonly captureDataUrl: () => string;
 }
@@ -145,7 +146,13 @@ const THEMED_WORLD_CYCLE: readonly Exclude<WorldThemeId, 'custom'>[] = [
   'space-station',
   'dino-valley',
   'coral-reef',
+  'winter-village',
+  'arctic-cove',
 ];
+
+function isWinterWorldTheme(worldThemeId: WorldThemeId): boolean {
+  return worldThemeId === 'winter-village' || worldThemeId === 'arctic-cove';
+}
 
 function createDefaultStarterDocument(locale: LocaleId): FoldorioDocument {
   const pageSize = detectDefaultPageSize(locale);
@@ -291,6 +298,15 @@ function bootstrap(): void {
     ? computeBookBudget(book, CATALOG_BY_ID)
     : null;
 
+  const reducedMotionMql =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+  let reducedMotion = Boolean(reducedMotionMql?.matches);
+  let snowUserOverride: boolean | null = null;
+  let lastWorldThemeId: WorldThemeId = initialDoc.worldThemeId;
+  let snowfallEnabled = isWinterWorldTheme(initialDoc.worldThemeId) && !reducedMotion;
+
   let angleDeg = initialDoc.defaultAngleDeg ?? 90;
   let history: DocumentHistory = createDocumentHistory(initialDoc);
   const spreadHistories = new Map<string, DocumentHistory>();
@@ -346,7 +362,24 @@ function bootstrap(): void {
       book,
       activeSpreadIndex,
       bookBudget,
+      snowfallEnabled,
     };
+  }
+
+  function resetSnowForWorld(worldThemeId: WorldThemeId): void {
+    snowUserOverride = null;
+    snowfallEnabled = isWinterWorldTheme(worldThemeId) && !reducedMotion;
+    lastWorldThemeId = worldThemeId;
+  }
+
+  function syncStageAmbience(doc: FoldorioDocument = history.current()): void {
+    const isWinterWorld = isWinterWorldTheme(doc.worldThemeId);
+    const effectiveSnowfall = activeTab === 'build' && snowfallEnabled;
+    stage3D.setAmbience?.({
+      snowfall: effectiveSnowfall,
+      winterLight: isWinterWorld || effectiveSnowfall,
+      reducedMotion,
+    });
   }
 
   function cancelFoldTest(): void {
@@ -395,12 +428,21 @@ function bootstrap(): void {
       bookBudget = computeBookBudget(book, CATALOG_BY_ID);
     }
 
+    const prevIsWinter = isWinterWorldTheme(lastWorldThemeId);
+    const nextIsWinter = isWinterWorldTheme(doc.worldThemeId);
+    if (prevIsWinter !== nextIsWinter) {
+      resetSnowForWorld(doc.worldThemeId);
+    } else {
+      lastWorldThemeId = doc.worldThemeId;
+    }
+
     stage3D.setPose(compiled, pose);
     stage3D.setColorMode(doc.print.colorMode);
     stage3D.setLocale(locale);
     stage3D.setSelectedId(selection?.id ?? null);
     stage3D.setInvalidObjectIds(report.invalidObjectIds);
     stage3D.setDebugOverlays(debugOverlays);
+    syncStageAmbience(doc);
 
     if (options?.persist !== false) {
       if (book) {
@@ -1047,6 +1089,7 @@ function bootstrap(): void {
     selection = null;
     clearPendingPlacement();
     angleDeg = activeSpread.defaultAngleDeg ?? 90;
+    resetSnowForWorld(activeSpread.worldThemeId);
     stage3D.setBookContext?.({
       spreadIndex: clampedIdx,
       spreadCount: nextBook.spreads.length,
@@ -1057,6 +1100,34 @@ function bootstrap(): void {
       syncBook: false,
     });
     window.requestAnimationFrame(() => stage3D.resize());
+  }
+
+  function handleLaunchWinterBook(): void {
+    audio.playPaperFlip();
+    activeTab = 'build';
+    const curr = history.current();
+    const villageStarter = getStarterScene('winter-village');
+    const arcticStarter = getStarterScene('arctic-cove');
+    const sharedPrint: PrintOptions = {
+      ...villageStarter.print,
+      pageSize: curr.print.pageSize,
+      colorMode: curr.print.colorMode,
+      locale,
+    };
+    const spread1: FoldorioDocument = {
+      ...villageStarter,
+      print: { ...sharedPrint },
+    };
+    const spread2: FoldorioDocument = {
+      ...arcticStarter,
+      print: { ...sharedPrint },
+    };
+    const winterBook = createBookFromDocument(spread1, spread2, {
+      title: t('en', 'winterBookTitle'),
+      titleDe: t('de', 'winterBookTitle'),
+      coverColor: '#cfe0ee',
+    });
+    loadBookIntoStudio(winterBook, 0);
   }
 
   function handleTurnIntoBook(): void {
@@ -1331,6 +1402,7 @@ function bootstrap(): void {
       selection = null;
       clearPendingPlacement();
       angleDeg = result.document.defaultAngleDeg ?? 90;
+      resetSnowForWorld(result.document.worldThemeId);
       commitDocument(result.document, { checkBudgetToasts: false });
       window.requestAnimationFrame(() => stage3D.resize());
       audio.playSnapPlace();
@@ -1447,6 +1519,7 @@ function bootstrap(): void {
       if (tab === 'print') {
         clearPendingPlacement();
       }
+      syncStageAmbience();
       refreshAllUI();
       if (tab === 'build') {
         window.requestAnimationFrame(() => stage3D.resize());
@@ -1456,6 +1529,7 @@ function bootstrap(): void {
       audio.playButtonClick();
       activeTab = 'build';
       paletteTab = 'worlds';
+      syncStageAmbience();
       refreshAllUI();
     },
     onOpenShare() {
@@ -1544,6 +1618,7 @@ function bootstrap(): void {
           }
         : baseDoc;
       angleDeg = nextDoc.defaultAngleDeg ?? 90;
+      resetSnowForWorld(nextDoc.worldThemeId);
       commitDocument(nextDoc, { checkBudgetToasts: false });
     },
     onSelectStageSize(preset: Exclude<StagePresetId, 'custom'>) {
@@ -1586,6 +1661,7 @@ function bootstrap(): void {
     onSaveJson: handleSaveJson,
     onOpenJson: handleOpenJson,
     onTurnIntoBook: handleTurnIntoBook,
+    onLaunchWinterBook: handleLaunchWinterBook,
     onUpdateBookMeta: handleUpdateBookMeta,
     onSaveBookJson: handleSaveBookJson,
     onOpenBookJson: handleOpenJson,
@@ -1617,6 +1693,18 @@ function bootstrap(): void {
       audio.playButtonClick();
       cameraPreset = preset;
       stage3D.setCameraPreset(preset);
+      foldBar.update(getState());
+    },
+    onToggleSnow() {
+      const nextSnow = !snowfallEnabled;
+      snowUserOverride = nextSnow;
+      snowfallEnabled = nextSnow;
+      if (audio.playSnowToggle) {
+        audio.playSnowToggle();
+      } else {
+        audio.playButtonClick();
+      }
+      syncStageAmbience();
       foldBar.update(getState());
     },
   });
@@ -1865,6 +1953,7 @@ function bootstrap(): void {
   stage3D.setInvalidObjectIds(report.invalidObjectIds);
   stage3D.setDebugOverlays(debugOverlays);
   stage3D.setCameraPreset(cameraPreset);
+  syncStageAmbience(initialDoc);
   if (book) {
     stage3D.setBookContext?.({
       spreadIndex: activeSpreadIndex,
@@ -1872,6 +1961,22 @@ function bootstrap(): void {
     });
   }
   refreshAllUI();
+
+  if (reducedMotionMql) {
+    const handleReducedMotionChange = (event: MediaQueryListEvent): void => {
+      reducedMotion = event.matches;
+      if (snowUserOverride === null) {
+        snowfallEnabled = isWinterWorldTheme(history.current().worldThemeId) && !reducedMotion;
+      }
+      syncStageAmbience();
+      foldBar.update(getState());
+    };
+    if (typeof reducedMotionMql.addEventListener === 'function') {
+      reducedMotionMql.addEventListener('change', handleReducedMotionChange);
+    } else if (typeof reducedMotionMql.addListener === 'function') {
+      reducedMotionMql.addListener(handleReducedMotionChange);
+    }
+  }
   if (book) {
     window.requestAnimationFrame(() => stage3D.resize());
   }
@@ -1903,6 +2008,7 @@ function bootstrap(): void {
       selection = null;
       clearPendingPlacement();
       angleDeg = decoded.document.defaultAngleDeg ?? 90;
+      resetSnowForWorld(decoded.document.worldThemeId);
       history = createDocumentHistory(decoded.document);
       recomputeFromDocument(decoded.document, {
         checkBudgetToasts: false,
@@ -2009,6 +2115,7 @@ function bootstrap(): void {
     getVerificationReport: () => report,
     getSheetCount: () => flatNet.sheets.length,
     getAngleDeg: () => angleDeg,
+    getSnowfallEnabled: () => snowfallEnabled,
     setCameraPreset: (preset) => {
       cameraPreset = preset;
       stage3D.setCameraPreset(preset);

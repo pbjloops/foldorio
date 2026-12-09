@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const ARTIFACT_DIR =
   process.env.FOLDORIO_SCREENSHOT_DIR ??
-  '/Users/manuelmoepert/.gemini/antigravity/brain/b2a37092-a1e4-4ced-a89a-c8693b8d9d7b';
+  '/Users/manuelmoepert/.gemini/antigravity/brain/54817eeb-e0be-4b4d-b10f-3e7bfb1cf799';
 const BASE_URL = 'http://127.0.0.1:5175';
 
 const SWIFTSHADER_WEBGL_ARGS = [
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
   const captured: string[] = [];
 
   try {
-    // 1. Desktop 1280x800 Wave 3 captures
+    // 1. Desktop 1280x800 Wave 4 Winter Update captures
     const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await desktopCtx.newPage();
     page.on('console', (msg) => {
@@ -79,68 +79,55 @@ async function main(): Promise<void> {
     await page.locator('[data-testid="stage-viewport"] canvas').waitFor({ state: 'visible' });
     await page.waitForTimeout(450);
 
-    // Space Station 90 deg (Color)
+    // Snowy Storybook Castle (with snowfall toggled on)
+    const snowBtn = page.getByTestId('btn-toggle-snow');
+    if ((await snowBtn.getAttribute('aria-pressed')) !== 'true') {
+      await snowBtn.click();
+    }
+    await page.waitForTimeout(700);
+    const desktopSnowyCastle = path.join(ARTIFACT_DIR, 'desktop-storybook-castle-snow.png');
+    await page.screenshot({ path: desktopSnowyCastle });
+    captured.push(desktopSnowyCastle);
+
+    // Snowy Alpine Village (with snowfall active, desktop)
     await page.getByTestId('palette-tab-worlds').click();
-    await page.getByTestId('world-card-space-station').click();
-    await page.waitForTimeout(450);
-    const desktopSpace = path.join(ARTIFACT_DIR, 'desktop-space-station-90-color.png');
-    await page.screenshot({ path: desktopSpace });
-    captured.push(desktopSpace);
+    await page.getByTestId('world-card-winter-village').click();
+    await page.waitForTimeout(700);
+    const desktopWinterVillage = path.join(ARTIFACT_DIR, 'desktop-winter-village-snow.png');
+    await page.screenshot({ path: desktopWinterVillage });
+    captured.push(desktopWinterVillage);
 
-    // Dino Valley 90 deg (Color)
-    await page.getByTestId('world-card-dino-valley').click();
-    await page.waitForTimeout(450);
-    const desktopDino = path.join(ARTIFACT_DIR, 'desktop-dino-valley-90-color.png');
-    await page.screenshot({ path: desktopDino });
-    captured.push(desktopDino);
+    // Arctic Ice Cove (with snowfall active, desktop)
+    await page.getByTestId('world-card-arctic-cove').click();
+    await page.waitForTimeout(700);
+    const desktopArcticCove = path.join(ARTIFACT_DIR, 'desktop-arctic-cove-snow.png');
+    await page.screenshot({ path: desktopArcticCove });
+    captured.push(desktopArcticCove);
 
-    // Coral Reef 90 deg (Color)
-    await page.getByTestId('world-card-coral-reef').click();
-    await page.waitForTimeout(450);
-    const desktopReef = path.join(ARTIFACT_DIR, 'desktop-coral-reef-90-color.png');
-    await page.screenshot({ path: desktopReef });
-    captured.push(desktopReef);
-
-    // Offline QR Share Modal (showing Coral Reef QR code)
-    await page.getByTestId('btn-share-world').click();
-    await page.getByTestId('share-modal').waitFor({ state: 'visible' });
-    await page.waitForTimeout(300);
-    const desktopShare = path.join(ARTIFACT_DIR, 'desktop-share-qr-modal.png');
-    await page.screenshot({ path: desktopShare });
-    captured.push(desktopShare);
-    await page.getByTestId('btn-share-close').click();
-    await page.waitForTimeout(200);
-
-    // 3-Spread Pop-Up Book (Build World): switch to Space Station, turn into Book, add 3rd spread, flip to middle spread (index 1) so both left & right stacked book leaves show cleanly
-    await page.getByTestId('world-card-space-station').click();
-    await page.waitForTimeout(300);
-    await page.getByTestId('btn-turn-into-book').click();
+    // 1-tap Winter Story Book -> Print Sheet (Color & B&W, desktop)
+    await page.getByTestId('btn-winter-book').click();
     await page.getByTestId('book-spread-bar').waitFor({ state: 'visible' });
-    await page.getByTestId('btn-book-add-spread').click();
-    await page.waitForTimeout(250);
-    await page.getByTestId('book-spread-tab-1').click();
-    await page.waitForTimeout(400);
-    const desktopBookBuild = path.join(ARTIFACT_DIR, 'desktop-book-3spread-build.png');
-    await page.screenshot({ path: desktopBookBuild });
-    captured.push(desktopBookBuild);
+    await page.waitForTimeout(350);
 
-    // 3-Spread Pop-Up Book (Print Sheet — Color)
     await page.getByTestId('tab-print').click();
-    await page.waitForTimeout(350);
-    const desktopBookPrint = path.join(ARTIFACT_DIR, 'desktop-book-3spread-print.png');
-    await page.screenshot({ path: desktopBookPrint });
-    captured.push(desktopBookPrint);
+    await page.getByTestId('print-sheet-view').waitFor({ state: 'visible' });
+    await page.waitForTimeout(400);
+    const desktopWinterBookPrintColor = path.join(
+      ARTIFACT_DIR,
+      'desktop-winter-book-print-color.png',
+    );
+    await page.screenshot({ path: desktopWinterBookPrintColor });
+    captured.push(desktopWinterBookPrintColor);
 
-    // 3-Spread Pop-Up Book (Print Sheet — B&W Coloring-Page parity)
     await page.getByTestId('print-mode-coloring').click();
-    await page.waitForTimeout(350);
-    const desktopBookPrintBw = path.join(ARTIFACT_DIR, 'desktop-book-3spread-print-bw.png');
-    await page.screenshot({ path: desktopBookPrintBw });
-    captured.push(desktopBookPrintBw);
+    await page.waitForTimeout(400);
+    const desktopWinterBookPrintBw = path.join(ARTIFACT_DIR, 'desktop-winter-book-print-bw.png');
+    await page.screenshot({ path: desktopWinterBookPrintBw });
+    captured.push(desktopWinterBookPrintBw);
 
     await desktopCtx.close();
 
-    // 2. iPad Landscape 1024x768 Wave 3 captures
+    // 2. iPad Landscape 1024x768 Wave 4 Winter Update captures
     const ipadCtx = await browser.newContext({
       viewport: { width: 1024, height: 768 },
       hasTouch: true,
@@ -165,41 +152,20 @@ async function main(): Promise<void> {
     await ipadPage.locator('[data-testid="stage-viewport"] canvas').waitFor({ state: 'visible' });
     await ipadPage.waitForTimeout(450);
 
-    // iPad Space Station starter world
+    // iPad Snowy Alpine Village (with snowfall active)
     await ipadPage.getByTestId('palette-tab-worlds').click();
-    await ipadPage.getByTestId('world-card-space-station').click();
-    await ipadPage.waitForTimeout(450);
-    const ipadSpace = path.join(ARTIFACT_DIR, 'ipad-space-station-90-color.png');
-    await ipadPage.screenshot({ path: ipadSpace });
-    captured.push(ipadSpace);
+    await ipadPage.getByTestId('world-card-winter-village').click();
+    await ipadPage.waitForTimeout(700);
+    const ipadWinterVillage = path.join(ARTIFACT_DIR, 'ipad-winter-village-snow.png');
+    await ipadPage.screenshot({ path: ipadWinterVillage });
+    captured.push(ipadWinterVillage);
 
-    // iPad Offline QR Share Modal
-    await ipadPage.getByTestId('btn-share-world').click();
-    await ipadPage.getByTestId('share-modal').waitFor({ state: 'visible' });
-    await ipadPage.waitForTimeout(300);
-    const ipadShare = path.join(ARTIFACT_DIR, 'ipad-share-qr-modal.png');
-    await ipadPage.screenshot({ path: ipadShare });
-    captured.push(ipadShare);
-    await ipadPage.getByTestId('btn-share-close').click();
-    await ipadPage.waitForTimeout(200);
-
-    // iPad 3-Spread Pop-Up Book (Build World)
-    await ipadPage.getByTestId('btn-turn-into-book').click();
-    await ipadPage.getByTestId('book-spread-bar').waitFor({ state: 'visible' });
-    await ipadPage.getByTestId('btn-book-add-spread').click();
-    await ipadPage.waitForTimeout(250);
-    await ipadPage.getByTestId('book-spread-tab-1').click();
-    await ipadPage.waitForTimeout(400);
-    const ipadBookBuild = path.join(ARTIFACT_DIR, 'ipad-book-3spread-build.png');
-    await ipadPage.screenshot({ path: ipadBookBuild });
-    captured.push(ipadBookBuild);
-
-    // iPad 3-Spread Pop-Up Book (Print Sheet)
-    await ipadPage.getByTestId('tab-print').click();
-    await ipadPage.waitForTimeout(350);
-    const ipadBookPrint = path.join(ARTIFACT_DIR, 'ipad-book-3spread-print.png');
-    await ipadPage.screenshot({ path: ipadBookPrint });
-    captured.push(ipadBookPrint);
+    // iPad Arctic Ice Cove (with snowfall active)
+    await ipadPage.getByTestId('world-card-arctic-cove').click();
+    await ipadPage.waitForTimeout(700);
+    const ipadArcticCove = path.join(ARTIFACT_DIR, 'ipad-arctic-cove-snow.png');
+    await ipadPage.screenshot({ path: ipadArcticCove });
+    captured.push(ipadArcticCove);
 
     await ipadCtx.close();
   } finally {
@@ -211,7 +177,7 @@ async function main(): Promise<void> {
     console.error('Errors during screenshot capture:\n' + errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Captured ${captured.length} Wave 3 screenshots cleanly in ${ARTIFACT_DIR}`);
+    console.log(`Captured ${captured.length} Wave 4 Winter screenshots cleanly in ${ARTIFACT_DIR}`);
     for (const file of captured) {
       console.log(`  - ${file}`);
     }

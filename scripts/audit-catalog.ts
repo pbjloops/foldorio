@@ -80,11 +80,13 @@ const EXPECTED_WORLDS = [
   'space-station',
   'dino-valley',
   'coral-reef',
+  'winter-village',
+  'arctic-cove',
 ] as const;
 
 const EXPECTED_RECIPES_PER_WORLD = 9;
-const EXPECTED_TOTAL_RECIPES = EXPECTED_WORLDS.length * EXPECTED_RECIPES_PER_WORLD; // 54
-const EXPECTED_TOTAL_STARTERS = EXPECTED_WORLDS.length; // 6
+const EXPECTED_TOTAL_RECIPES = EXPECTED_WORLDS.length * EXPECTED_RECIPES_PER_WORLD; // 72
+const EXPECTED_TOTAL_STARTERS = EXPECTED_WORLDS.length; // 8
 
 function hostVFoldIdForWorld(world: CatalogRecipe['world']): string {
   const backdropVFold = ALL_RECIPES.find(
@@ -387,7 +389,7 @@ function auditRecipe(recipe: CatalogRecipe): AuditRow {
 function main(): void {
   const rows: AuditRow[] = [];
 
-  console.log(`Foldorio Wave 3 Catalog & Starter Audit (60 Gates)`);
+  console.log(`Foldorio Wave 4 Catalog & Starter Audit (80 Gates)`);
   console.log(`Recipes loaded: ${ALL_RECIPES.length} (expected ${EXPECTED_TOTAL_RECIPES})`);
   console.log(`Starter scenes loaded: ${STARTER_SCENES.length} (expected ${EXPECTED_TOTAL_STARTERS})`);
 
@@ -396,6 +398,10 @@ function main(): void {
     const count = ALL_RECIPES.filter((r) => r.world === world).length;
     if (count !== EXPECTED_RECIPES_PER_WORLD) {
       worldCountFailures.push(`${world}: got ${count}, expected ${EXPECTED_RECIPES_PER_WORLD}`);
+    }
+    const starterExists = STARTER_SCENES.some((s) => s.worldThemeId === world);
+    if (!starterExists) {
+      worldCountFailures.push(`${world}: missing starter scene`);
     }
   }
   if (worldCountFailures.length > 0) {

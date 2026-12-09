@@ -48,6 +48,8 @@ export interface I18nDictionary {
   readonly worldSpaceStation: string;
   readonly worldDinoValley: string;
   readonly worldCoralReef: string;
+  readonly worldWinterVillage: string;
+  readonly worldArcticCove: string;
   readonly worldBlankStage: string;
   readonly worldFilterAll: string;
   readonly stageSizeLabel: string;
@@ -261,6 +263,13 @@ export interface I18nDictionary {
   readonly shareLoadedNotice: string;
   readonly shareLoadError: string;
   readonly shareClose: string;
+
+  // Wave 4 — Winter Update
+  readonly btnToggleSnowOn: string;
+  readonly btnToggleSnowOff: string;
+  readonly btnWinterBook: string;
+  readonly winterBookTitle: string;
+  readonly winterSectionBadge: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

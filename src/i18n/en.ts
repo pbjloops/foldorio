@@ -46,6 +46,8 @@ export const EN_MESSAGES: I18nDictionary = {
   worldSpaceStation: 'Space Station',
   worldDinoValley: 'Dino Valley',
   worldCoralReef: 'Coral Reef',
+  worldWinterVillage: 'Snowy Alpine Village',
+  worldArcticCove: 'Arctic Ice Cove',
   worldBlankStage: 'Blank Stage',
   worldFilterAll: 'All Worlds',
   stageSizeLabel: 'Playset Size',
@@ -259,4 +261,11 @@ export const EN_MESSAGES: I18nDictionary = {
   shareLoadedNotice: 'Loaded shared world from link!',
   shareLoadError: 'This share link looks incomplete or damaged.',
   shareClose: 'Done',
+
+  // Wave 4 — Winter Update
+  btnToggleSnowOn: 'Snowfall On',
+  btnToggleSnowOff: 'Snowfall Off',
+  btnWinterBook: 'Winter Story Book',
+  winterBookTitle: 'Winter Story Book',
+  winterSectionBadge: 'Winter Update',
 };

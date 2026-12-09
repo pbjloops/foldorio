@@ -30,6 +30,7 @@ export interface PaletteCallbacks {
   readonly onSaveJson: () => void;
   readonly onOpenJson: () => void;
   readonly onTurnIntoBook: () => void;
+  readonly onLaunchWinterBook: () => void;
   readonly onUpdateBookMeta: (patch: {
     readonly title?: string;
     readonly author?: string;
@@ -58,6 +59,8 @@ type WorldTitleKey =
   | 'worldSpaceStation'
   | 'worldDinoValley'
   | 'worldCoralReef'
+  | 'worldWinterVillage'
+  | 'worldArcticCove'
   | 'worldBlankStage';
 
 const WORLD_CARDS: readonly {
@@ -66,6 +69,7 @@ const WORLD_CARDS: readonly {
   readonly titleKey: WorldTitleKey;
   readonly accent: string;
   readonly secondary: string;
+  readonly isWinter?: boolean;
   readonly svg: string;
 }[] = [
   {
@@ -117,6 +121,24 @@ const WORLD_CARDS: readonly {
     svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#9ed8dc" stroke="#25292e" stroke-width="1.6"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#efd9ab" stroke="#25292e" stroke-width="1.8"/><path d="M18 39 V25 M18 31 L12 24 M18 29 L24 22 M28 39 V28 M28 32 L34 26" stroke="#e07a6b" stroke-width="4.2" stroke-linecap="round"/><path d="M18 39 V25 M18 31 L12 24 M18 29 L24 22 M28 39 V28 M28 32 L34 26" stroke="#25292e" stroke-width="1.1" stroke-linecap="round" fill="none"/><ellipse cx="53" cy="21" rx="9" ry="5.5" fill="#f0c869" stroke="#25292e" stroke-width="1.6"/><polygon points="62,21 69,16 69,26" fill="#e6945c" stroke="#25292e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="49" cy="20" r="1.2" fill="#25292e"/><circle cx="38" cy="12" r="2" fill="#fffdf7" stroke="#25292e" stroke-width="1"/><circle cx="43" cy="9" r="1.4" fill="#fffdf7" stroke="#25292e" stroke-width="1"/></svg>`,
   },
   {
+    id: 'winter-village',
+    testId: 'world-card-winter-village',
+    titleKey: 'worldWinterVillage',
+    accent: '#5b92b8',
+    secondary: '#c98b5b',
+    isWinter: true,
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#d7eaf7" stroke="#25292e" stroke-width="1.6"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#f2f7fb" stroke="#25292e" stroke-width="1.8"/><circle cx="15" cy="11" r="1.6" fill="#ffffff"/><circle cx="31" cy="9" r="1.3" fill="#ffffff"/><circle cx="65" cy="11" r="1.6" fill="#ffffff"/><polygon points="10,38 20,16 30,38" fill="#467c60" stroke="#25292e" stroke-width="1.6" stroke-linejoin="round"/><polygon points="15,24 20,16 25,24" fill="#ffffff" stroke="#25292e" stroke-width="1.2" stroke-linejoin="round"/><rect x="57" y="13" width="6" height="9" rx="1" fill="#a85947" stroke="#25292e" stroke-width="1.4"/><rect x="37" y="23" width="28" height="17" rx="2" fill="#c98b5b" stroke="#25292e" stroke-width="1.7"/><polygon points="33,25 51,12 69,25" fill="#9c4e3e" stroke="#25292e" stroke-width="1.7" stroke-linejoin="round"/><path d="M33 24 L51 11 L69 24 L64 25 L51 16 L38 25 Z" fill="#ffffff" stroke="#25292e" stroke-width="1.3" stroke-linejoin="round"/><rect x="42" y="28" width="7" height="6" rx="1" fill="#f7d574" stroke="#25292e" stroke-width="1.3"/><rect x="53" y="30" width="7" height="10" rx="1" fill="#7c4e32" stroke="#25292e" stroke-width="1.3"/></svg>`,
+  },
+  {
+    id: 'arctic-cove',
+    testId: 'world-card-arctic-cove',
+    titleKey: 'worldArcticCove',
+    accent: '#4b8fb8',
+    secondary: '#7fd1c2',
+    isWinter: true,
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#8bb4d6" stroke="#25292e" stroke-width="1.6"/><path d="M9 15 Q26 7 42 14 T71 11" fill="none" stroke="#8be3cc" stroke-width="4" stroke-linecap="round" opacity="0.85"/><path d="M12 19 Q30 12 46 18 T70 16" fill="none" stroke="#c8e7fb" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#5e9ec2" stroke="#25292e" stroke-width="1.8"/><polygon points="9,36 22,14 35,36" fill="#d9eefb" stroke="#25292e" stroke-width="1.6" stroke-linejoin="round"/><polygon points="22,14 29,36 35,36" fill="#b4d6ee" stroke="#25292e" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="52" cy="40" rx="20" ry="6" fill="#eef7fc" stroke="#25292e" stroke-width="1.5"/><path d="M38 39 A14 14 0 0 1 66 39 Z" fill="#ffffff" stroke="#25292e" stroke-width="1.7"/><path d="M41 33 H63 M45 28 H59" stroke="#9ec4df" stroke-width="1.2"/><path d="M47 39 V33 A5 5 0 0 1 57 33 V39 Z" fill="#4f7fa1" stroke="#25292e" stroke-width="1.4"/></svg>`,
+  },
+  {
     id: 'blank',
     testId: 'world-card-blank',
     titleKey: 'worldBlankStage',
@@ -161,6 +183,16 @@ const WORLD_FILTERS: readonly {
     id: 'coral-reef',
     testId: 'world-filter-coral-reef',
     titleKey: 'worldCoralReef',
+  },
+  {
+    id: 'winter-village',
+    testId: 'world-filter-winter-village',
+    titleKey: 'worldWinterVillage',
+  },
+  {
+    id: 'arctic-cove',
+    testId: 'world-filter-arctic-cove',
+    titleKey: 'worldArcticCove',
   },
 ];
 
@@ -259,16 +291,31 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const worldGrid = el('div', 'f-world-grid');
   const worldButtons = new Map<string, HTMLButtonElement>();
   for (const w of WORLD_CARDS) {
-    const cardClass = w.id === 'blank' ? 'f-world-card f-world-card-wide' : 'f-world-card';
+    const cardClass =
+      w.id === 'blank'
+        ? 'f-world-card f-world-card-wide'
+        : w.isWinter
+          ? 'f-world-card f-world-card-winter'
+          : 'f-world-card';
     const card = el('button', cardClass, {
       type: 'button',
       'data-testid': w.testId,
     });
-    card.innerHTML = `<div class="f-world-art">${w.svg}</div><span class="f-world-label"></span>`;
+    const badgeHtml = w.isWinter ? '<span class="f-world-badge"></span>' : '';
+    card.innerHTML = `${badgeHtml}<div class="f-world-art">${w.svg}</div><span class="f-world-label"></span>`;
     card.addEventListener('click', () => callbacks.onSelectWorld(w.id));
     worldButtons.set(w.id, card);
     worldGrid.append(card);
   }
+
+  // 1-tap Winter Story Book quick-start CTA
+  const winterBookCta = el('div', 'f-winter-book-cta');
+  const btnWinterBook = el('button', 'f-btn f-btn-winter-book', {
+    type: 'button',
+    'data-testid': 'btn-winter-book',
+  });
+  btnWinterBook.addEventListener('click', () => callbacks.onLaunchWinterBook());
+  winterBookCta.append(btnWinterBook);
 
   // Single-Spread -> Pop-Up Book upgrade CTA
   const bookCtaCard = el('div', 'f-book-cta-card');
@@ -373,7 +420,14 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   worldOpenBtn.addEventListener('click', () => callbacks.onOpenJson());
   worldFileRow.append(worldSaveBtn, worldOpenBtn);
 
-  worldsPanel.append(worldGrid, bookCtaCard, bookCoverCard, stageSizeBox, worldFileRow);
+  worldsPanel.append(
+    worldGrid,
+    winterBookCta,
+    bookCtaCard,
+    bookCoverCard,
+    stageSizeBox,
+    worldFileRow,
+  );
 
   // Panel 2: Buildings & Props (Custom Pop-Ups Shelf + Catalog Grid)
   const buildingsPanel = el('div', 'f-palette-panel hidden');
@@ -821,6 +875,10 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       if (lbl) {
         lbl.textContent = t(loc, w.titleKey);
       }
+      const badge = card.querySelector('.f-world-badge');
+      if (badge) {
+        badge.textContent = t(loc, 'winterSectionBadge');
+      }
       const isCurrent =
         w.id === 'blank'
           ? state.document.worldThemeId === 'custom' &&
@@ -829,6 +887,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
           : state.document.worldThemeId === w.id;
       card.classList.toggle('is-active', isCurrent);
     }
+
+    btnWinterBook.innerHTML = `${ICONS.snowflake}<span>${t(loc, 'btnWinterBook')}</span>`;
 
     // Pop-Up Book CTA vs Book Cover & Spine Card
     const book = state.book;

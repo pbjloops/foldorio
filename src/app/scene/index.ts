@@ -17,6 +17,7 @@ import { createBookStackController } from './bookStack.ts';
 import { createOrbitController, type PrimaryDownAction } from './orbit.ts';
 import { createStageOverlays } from './overlays.ts';
 import { createStudioRenderer } from './renderer.ts';
+import { createSnowfallController } from './snowfall.ts';
 import { createStageMeshBuilder } from './stageMesh.ts';
 import { StageTextureCache } from './textures.ts';
 import type {
@@ -24,6 +25,7 @@ import type {
   DragGhostState,
   Stage3DController,
   Stage3DOptions,
+  StageAmbienceState,
   StageBookContext,
   StageDebugOverlays,
   StageSelectionHit,
@@ -50,10 +52,12 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   const stageMesh = createStageMeshBuilder(textureCache);
   const bookStack = createBookStackController(textureCache);
   const overlays = createStageOverlays(textureCache);
+  const snowfall = createSnowfallController();
 
   studio.scene.add(stageMesh.root);
   studio.scene.add(bookStack.root);
   studio.scene.add(overlays.root);
+  studio.scene.add(snowfall.root);
 
   let currentScene: CompiledScene | null = null;
   let currentPose: StagePose3D | null = null;
@@ -62,6 +66,11 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   let selectedId: string | null = null;
   let invalidIds = new Set<string>();
   let debugOverlays: StageDebugOverlays = { ...DEFAULT_DEBUG_OVERLAYS };
+  let ambience: StageAmbienceState = {
+    snowfall: false,
+    winterLight: false,
+    reducedMotion: false,
+  };
 
   let draggingHit: StageSelectionHit | null = null;
   let pendingGhostCandidate: SnapZoneCandidate | null = null;
@@ -85,9 +94,19 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     const meshAnimating = stageMesh.stepAnimations(nowMs);
     const bookAnimating = bookStack.stepAnimations(nowMs, stageMesh.root);
     const ghostAnimating = overlays.stepAnimations(nowMs);
+    const lightAnimating = studio.stepLighting(nowMs);
+    const thetaDeg = currentPose ? currentPose.angleDeg : 90;
+    const snowAnimating = snowfall.step(nowMs, thetaDeg, colorMode);
     studio.renderer.render(studio.scene, studio.camera);
     needsRender = false;
-    return camAnimating || meshAnimating || bookAnimating || ghostAnimating;
+    return (
+      camAnimating ||
+      meshAnimating ||
+      bookAnimating ||
+      ghostAnimating ||
+      lightAnimating ||
+      snowAnimating
+    );
   };
 
   const tick = (nowMs: number): void => {
@@ -315,6 +334,11 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       deskDropMm,
     );
 
+    snowfall.setStageDimensions(
+      currentScene.document.stage.widthMm,
+      currentScene.document.stage.heightMm,
+    );
+
     overlays.updatePoseOverlays(currentScene, currentPose, debugOverlays, deskDropMm);
   };
 
@@ -340,9 +364,15 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     rebuildStage();
   };
 
+  const syncAmbienceTargets = (): void => {
+    studio.setWinterLightTarget(Boolean(ambience.winterLight) && colorMode === 'color');
+    snowfall.setAmbience(ambience);
+  };
+
   const setColorMode = (mode: PrintColorMode): void => {
     if (colorMode === mode) return;
     colorMode = mode;
+    syncAmbienceTargets();
     rebuildStage();
   };
 
@@ -391,6 +421,16 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     if (currentScene && currentPose) {
       syncBookAndEnvironment();
     }
+    scheduleRender();
+  };
+
+  const setAmbience = (nextAmbience: StageAmbienceState): void => {
+    ambience = {
+      snowfall: Boolean(nextAmbience.snowfall),
+      winterLight: Boolean(nextAmbience.winterLight),
+      reducedMotion: Boolean(nextAmbience.reducedMotion),
+    };
+    syncAmbienceTargets();
     scheduleRender();
   };
 
@@ -454,6 +494,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     stageMesh.dispose();
     bookStack.dispose();
     overlays.dispose();
+    snowfall.dispose();
     textureCache.dispose();
     studio.dispose();
   };
@@ -470,6 +511,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     setSnapGhosts,
     pulsePlacement,
     setBookContext,
+    setAmbience,
     setDebugOverlays,
     setCameraPreset,
     projectPointerToStageMm,
