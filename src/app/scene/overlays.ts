@@ -16,11 +16,16 @@ import type {
   SnapZoneCandidate,
   SolvedCrease3D,
   SolvedGlueTab3D,
+  SolvedStandee3D,
   StagePose3D,
   Vec3,
 } from '../../core/types.ts';
 import { computePanelBasis, type StageTextureCache } from './textures.ts';
-import type { DragGhostState, StageDebugOverlays } from './types.ts';
+import type {
+  DragGhostState,
+  StageAssemblyGuideState,
+  StageDebugOverlays,
+} from './types.ts';
 
 export interface GhostPickHit {
   readonly index: number;
@@ -34,6 +39,7 @@ export interface StageOverlaysController {
     pose: StagePose3D | null,
     overlays: StageDebugOverlays,
     bookDeskDropMm?: number,
+    guideState?: StageAssemblyGuideState | null,
   ) => void;
   readonly setSnapGhosts: (state: DragGhostState | null) => void;
   readonly setHoveredGhostIndex: (index: number | null) => void;
@@ -146,6 +152,177 @@ function buildGlueTabPolygonGeometry(tab: SolvedGlueTab3D): THREE.BufferGeometry
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
   return geo;
+}
+
+/**
+ * Builds a translucent two-wing sage highlight ribbon hugging both baseFront and baseBack
+ * along the stage center spine so Step 1's valley fold reads clearly at any angle (0°..180°).
+ */
+function buildStageSpineHighlightBandGeometry(
+  pose: StagePose3D,
+  start: Vec3,
+  end: Vec3,
+): THREE.BufferGeometry {
+  const halfBandMm = 3.8;
+  const liftMm = 0.26;
+
+  const nF = pose.baseFront.normal;
+  const x0 = Math.min(start.x, end.x);
+  const x1 = Math.max(start.x, end.x);
+
+  // Front strip along uF = (0, 0, +1)
+  const fY = liftMm * nF.y;
+  const f0: Vec3 = { x: x0, y: fY, z: 0 };
+  const f1: Vec3 = { x: x1, y: fY, z: 0 };
+  const f2: Vec3 = { x: x1, y: fY, z: halfBandMm };
+  const f3: Vec3 = { x: x0, y: fY, z: halfBandMm };
+
+  // Back strip along baseBack uB direction lifted along baseBack.normal
+  const backVerts = pose.baseBack.vertices;
+  const bv0 = backVerts[0];
+  const bv3 = backVerts[3];
+  let uBx = 0;
+  let uBy = 1;
+  let uBz = 0;
+  if (bv0 && bv3) {
+    const dx = bv3.x - bv0.x;
+    const dy = bv3.y - bv0.y;
+    const dz = bv3.z - bv0.z;
+    const len = Math.hypot(dx, dy, dz);
+    if (len > 1e-5) {
+      uBx = dx / len;
+      uBy = dy / len;
+      uBz = dz / len;
+    }
+  }
+  const nB = pose.baseBack.normal;
+  const backOriginY = bv0?.y ?? start.y;
+  const bBaseY = backOriginY + nB.y * liftMm;
+  const bBaseZ = nB.z * liftMm;
+
+  const b0: Vec3 = { x: x0, y: bBaseY, z: bBaseZ };
+  const b1: Vec3 = { x: x1, y: bBaseY, z: bBaseZ };
+  const b2: Vec3 = {
+    x: x1 + uBx * halfBandMm,
+    y: bBaseY + uBy * halfBandMm,
+    z: bBaseZ + uBz * halfBandMm,
+  };
+  const b3: Vec3 = {
+    x: x0 + uBx * halfBandMm,
+    y: bBaseY + uBy * halfBandMm,
+    z: bBaseZ + uBz * halfBandMm,
+  };
+
+  const positions = new Float32Array([
+    f0.x, f0.y, f0.z,
+    f1.x, f1.y, f1.z,
+    f2.x, f2.y, f2.z,
+    f0.x, f0.y, f0.z,
+    f2.x, f2.y, f2.z,
+    f3.x, f3.y, f3.z,
+
+    b0.x, b0.y, b0.z,
+    b1.x, b1.y, b1.z,
+    b2.x, b2.y, b2.z,
+    b0.x, b0.y, b0.z,
+    b2.x, b2.y, b2.z,
+    b3.x, b3.y, b3.z,
+  ]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/**
+ * Derives A-frame top mountain fold and front/back floor valley folds directly from
+ * SolvedStandee3D panels when standees do not emit entries into pose.allCreases.
+ */
+function appendStandeeFallbackCreases(
+  standee: SolvedStandee3D,
+  mountainPos: number[],
+  valleyPos: number[],
+): void {
+  const upNormal: Vec3 = { x: 0, y: 1, z: 0 };
+  const baseVerts = standee.basePanel.vertices;
+
+  // Base horizontal axis eX from front base edge (v1 -> v2)
+  let eXx = 1;
+  let eXy = 0;
+  let eXz = 0;
+  if (baseVerts.length >= 4) {
+    const v0 = baseVerts[0];
+    const v1 = baseVerts[1];
+    const v2 = baseVerts[2];
+    const v3 = baseVerts[3];
+    if (v1 && v2) {
+      appendPatternedLineSegments(valleyPos, v1, v2, [2.2, 2.2], upNormal, 0.35);
+      const dx = v2.x - v1.x;
+      const dy = v2.y - v1.y;
+      const dz = v2.z - v1.z;
+      const len = Math.hypot(dx, dy, dz);
+      if (len > 1e-4) {
+        eXx = dx / len;
+        eXy = dy / len;
+        eXz = dz / len;
+      }
+    }
+    if (v0 && v3) {
+      appendPatternedLineSegments(valleyPos, v0, v3, [2.2, 2.2], upNormal, 0.35);
+    }
+  }
+
+  // Top mountain fold across the highest bridge vertices of frontPanel
+  const frontVerts = standee.frontPanel.vertices;
+  if (frontVerts.length < 2) return;
+
+  let maxY = -Infinity;
+  for (let i = 0; i < frontVerts.length; i += 1) {
+    const v = frontVerts[i];
+    if (v && v.y > maxY) maxY = v.y;
+  }
+  if (!Number.isFinite(maxY)) return;
+
+  let minProj = Infinity;
+  let maxProj = -Infinity;
+  let topA: Vec3 | null = null;
+  let topB: Vec3 | null = null;
+
+  for (let i = 0; i < frontVerts.length; i += 1) {
+    const v = frontVerts[i];
+    if (!v || v.y < maxY - 0.6) continue;
+    const proj = v.x * eXx + v.y * eXy + v.z * eXz;
+    if (proj < minProj) {
+      minProj = proj;
+      topA = v;
+    }
+    if (proj > maxProj) {
+      maxProj = proj;
+      topB = v;
+    }
+  }
+
+  if (!topA || !topB) return;
+
+  const span = Math.hypot(topB.x - topA.x, topB.y - topA.y, topB.z - topA.z);
+  if (span >= 2.0) {
+    appendPatternedLineSegments(mountainPos, topA, topB, [4.5, 1.6, 1.1, 1.6], upNormal, 0.45);
+  } else {
+    const halfFallback = 5.0;
+    const pStart: Vec3 = {
+      x: topA.x - eXx * halfFallback,
+      y: topA.y - eXy * halfFallback,
+      z: topA.z - eXz * halfFallback,
+    };
+    const pEnd: Vec3 = {
+      x: topA.x + eXx * halfFallback,
+      y: topA.y + eXy * halfFallback,
+      z: topA.z + eXz * halfFallback,
+    };
+    appendPatternedLineSegments(mountainPos, pStart, pEnd, [4.5, 1.6, 1.1, 1.6], upNormal, 0.45);
+  }
 }
 
 interface GhostEntry {
@@ -412,6 +589,7 @@ export function createStageOverlays(
     pose: StagePose3D | null,
     overlays: StageDebugOverlays,
     bookDeskDropMm = 0,
+    guideState: StageAssemblyGuideState | null = null,
   ): void => {
     clearDebug();
 
@@ -422,8 +600,12 @@ export function createStageOverlays(
 
     if (!pose) return;
 
-    // 1. Craft Pro: 45°-hatched Glue Tabs + Circled WinAnsi ASCII Numbers
-    if (overlays.showGlueTabs && pose.glueTabs3D && pose.glueTabs3D.length > 0) {
+    const renderGlueTabs = (
+      tabs: readonly SolvedGlueTab3D[],
+      badgeScale: number,
+      badgeRenderOrder: number,
+    ): void => {
+      if (tabs.length === 0) return;
       const hatchTex = textureCache.getGlueTabHatch();
       const tabMat = new THREE.MeshBasicMaterial({
         map: hatchTex,
@@ -436,8 +618,8 @@ export function createStageOverlays(
 
       const borderPositions: number[] = [];
 
-      for (let i = 0; i < pose.glueTabs3D.length; i += 1) {
-        const tab = pose.glueTabs3D[i];
+      for (let i = 0; i < tabs.length; i += 1) {
+        const tab = tabs[i];
         if (!tab) continue;
         const geo = buildGlueTabPolygonGeometry(tab);
         if (geo) {
@@ -469,8 +651,8 @@ export function createStageOverlays(
           tab.labelPosWorldMm.y + tab.normal.y * 1.4,
           tab.labelPosWorldMm.z + tab.normal.z * 1.4,
         );
-        sprite.scale.set(6.2, 6.2, 1);
-        sprite.renderOrder = 14;
+        sprite.scale.set(badgeScale, badgeScale, 1);
+        sprite.renderOrder = badgeRenderOrder;
         debugGroup.add(sprite);
       }
 
@@ -488,16 +670,33 @@ export function createStageOverlays(
         lines.renderOrder = 11;
         debugGroup.add(lines);
       }
-    }
+    };
 
-    // 2. Craft Pro: Color-Coded 3D Mountain (Dash-Dot) & Valley (Short-Dash) Crease Lines
-    if (overlays.showFoldLines && pose.allCreases.length > 0) {
-      const mountainPos: number[] = [];
-      const valleyPos: number[] = [];
-      const hingePos: number[] = [];
+    const addCreaseSet = (positions: number[], color: string, renderOrder = 12): void => {
+      if (positions.length === 0) return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const mat = new THREE.LineBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.96,
+        depthTest: false,
+      });
+      debugGeos.push(geo);
+      debugMats.push(mat);
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.renderOrder = renderOrder;
+      debugGroup.add(segs);
+    };
 
-      for (let i = 0; i < pose.allCreases.length; i += 1) {
-        const c: SolvedCrease3D | undefined = pose.allCreases[i];
+    const appendCreaseList = (
+      creases: readonly SolvedCrease3D[],
+      mountainPos: number[],
+      valleyPos: number[],
+      hingePos: number[],
+    ): void => {
+      for (let i = 0; i < creases.length; i += 1) {
+        const c = creases[i];
         if (!c) continue;
         if (c.kind === 'mountain') {
           appendPatternedLineSegments(mountainPos, c.start, c.end, [5.0, 1.8, 1.2, 1.8], c.normal, 0.35);
@@ -507,27 +706,118 @@ export function createStageOverlays(
           appendPatternedLineSegments(hingePos, c.start, c.end, [3.2, 2.0], c.normal, 0.35);
         }
       }
+    };
 
-      const addCreaseSet = (positions: number[], color: string): void => {
-        if (positions.length === 0) return;
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        const mat = new THREE.LineBasicMaterial({
-          color,
+    if (guideState !== null) {
+      // Interactive 3D Build Guide Overlays (always active regardless of Craft Pro toggles)
+      if (guideState.kind === 'stage-base') {
+        const spineCrease = pose.allCreases.find(
+          (c) => c.mechanismId === 'stage-base' || c.id === 'stage-spine',
+        );
+        const start: Vec3 = spineCrease
+          ? spineCrease.start
+          : { x: -stageW * 0.5, y: 0.38, z: 0 };
+        const end: Vec3 = spineCrease
+          ? spineCrease.end
+          : { x: stageW * 0.5, y: 0.38, z: 0 };
+        const normal: Vec3 = spineCrease?.normal ?? { x: 0, y: 1, z: 0 };
+        const offsetMm = spineCrease ? 0.38 : 0;
+
+        // Soft translucent sage highlight band along the spine
+        const bandGeo = buildStageSpineHighlightBandGeometry(pose, start, end);
+        const bandMat = new THREE.MeshBasicMaterial({
+          color: SAGE_HEX,
           transparent: true,
-          opacity: 0.96,
-          depthTest: false,
+          opacity: 0.28,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
         });
-        debugGeos.push(geo);
-        debugMats.push(mat);
-        const segs = new THREE.LineSegments(geo, mat);
-        segs.renderOrder = 12;
-        debugGroup.add(segs);
-      };
+        debugGeos.push(bandGeo);
+        debugMats.push(bandMat);
+        const bandMesh = new THREE.Mesh(bandGeo, bandMat);
+        bandMesh.renderOrder = 10;
+        debugGroup.add(bandMesh);
 
-      addCreaseSet(mountainPos, MOUNTAIN_HEX);
-      addCreaseSet(valleyPos, VALLEY_HEX);
-      addCreaseSet(hingePos, HINGE_HEX);
+        // Crisp teal dashed valley fold line along the spine
+        const spineValleyPos: number[] = [];
+        appendPatternedLineSegments(spineValleyPos, start, end, [2.8, 2.0], normal, offsetMm);
+        addCreaseSet(spineValleyPos, VALLEY_HEX, 13);
+      } else if (guideState.kind === 'mechanism') {
+        const activeId = guideState.activeMechanismId;
+        if (pose.glueTabs3D && pose.glueTabs3D.length > 0) {
+          const activeTabs = pose.glueTabs3D.filter(
+            (tab) =>
+              (activeId !== null && tab.mechanismId === activeId) ||
+              guideState.activeTabNumbers.includes(tab.tabNumber),
+          );
+          renderGlueTabs(activeTabs, 7.4, 15);
+        }
+
+        if (activeId !== null && pose.allCreases.length > 0) {
+          const activeCreases = pose.allCreases.filter((c) => c.mechanismId === activeId);
+          const mountainPos: number[] = [];
+          const valleyPos: number[] = [];
+          const hingePos: number[] = [];
+          appendCreaseList(activeCreases, mountainPos, valleyPos, hingePos);
+          addCreaseSet(mountainPos, MOUNTAIN_HEX, 12);
+          addCreaseSet(valleyPos, VALLEY_HEX, 12);
+          addCreaseSet(hingePos, HINGE_HEX, 12);
+        }
+      } else if (guideState.kind === 'standees') {
+        const activeStandeeSet = new Set(guideState.activeStandeeIds);
+
+        if (pose.glueTabs3D && pose.glueTabs3D.length > 0) {
+          const standeeTabs = pose.glueTabs3D.filter(
+            (tab) =>
+              activeStandeeSet.has(tab.mechanismId) ||
+              guideState.activeTabNumbers.includes(tab.tabNumber),
+          );
+          renderGlueTabs(standeeTabs, 7.4, 15);
+        }
+
+        const mountainPos: number[] = [];
+        const valleyPos: number[] = [];
+        const hingePos: number[] = [];
+        const standeesWithCreases = new Set<string>();
+
+        for (let i = 0; i < pose.allCreases.length; i += 1) {
+          const c = pose.allCreases[i];
+          if (!c || !activeStandeeSet.has(c.mechanismId)) continue;
+          standeesWithCreases.add(c.mechanismId);
+          appendCreaseList([c], mountainPos, valleyPos, hingePos);
+        }
+
+        for (let i = 0; i < pose.standees.length; i += 1) {
+          const st = pose.standees[i];
+          if (!st || !activeStandeeSet.has(st.standeeId)) continue;
+          if (!standeesWithCreases.has(st.standeeId)) {
+            appendStandeeFallbackCreases(st, mountainPos, valleyPos);
+          }
+        }
+
+        addCreaseSet(mountainPos, MOUNTAIN_HEX, 12);
+        addCreaseSet(valleyPos, VALLEY_HEX, 12);
+        addCreaseSet(hingePos, HINGE_HEX, 12);
+      }
+    } else {
+      // 1. Craft Pro: 45°-hatched Glue Tabs + Circled WinAnsi ASCII Numbers
+      if (overlays.showGlueTabs && pose.glueTabs3D && pose.glueTabs3D.length > 0) {
+        renderGlueTabs(pose.glueTabs3D, 6.2, 14);
+      }
+
+      // 2. Craft Pro: Color-Coded 3D Mountain (Dash-Dot) & Valley (Short-Dash) Crease Lines
+      if (overlays.showFoldLines && pose.allCreases.length > 0) {
+        const mountainPos: number[] = [];
+        const valleyPos: number[] = [];
+        const hingePos: number[] = [];
+        appendCreaseList(pose.allCreases, mountainPos, valleyPos, hingePos);
+        addCreaseSet(mountainPos, MOUNTAIN_HEX, 12);
+        addCreaseSet(valleyPos, VALLEY_HEX, 12);
+        addCreaseSet(hingePos, HINGE_HEX, 12);
+      }
     }
 
     // 3. Craft Pro: Flat-Closure Cover-Edge Clearance Envelope Ghost Box

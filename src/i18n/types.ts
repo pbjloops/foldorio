@@ -270,6 +270,22 @@ export interface I18nDictionary {
   readonly btnWinterBook: string;
   readonly winterBookTitle: string;
   readonly winterSectionBadge: string;
+
+  // Wave 6 — Interactive 3D Build Guide (Bastelanleitung)
+  readonly btnBuildGuide: string;
+  readonly guideStepOf: string;
+  readonly guidePrev: string;
+  readonly guideNext: string;
+  readonly guidePlayFold: string;
+  readonly guideExit: string;
+  readonly guideBaseTitle: string;
+  readonly guideBaseCue: string;
+  readonly guidePieceCue: string;
+  readonly guideStandeesTitle: string;
+  readonly guideStandeesCue: string;
+  readonly guideDoneTitle: string;
+  readonly guideTabPill: string;
+  readonly guidePrintShortcut: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

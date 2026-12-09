@@ -856,6 +856,7 @@ button:disabled {
   border: 1.5px solid var(--f-birch-deep);
   box-shadow: var(--f-shadow-md);
   min-width: min(560px, calc(100vw - 320px));
+  max-width: 100%;
 }
 
 .f-fold-chips,
@@ -886,11 +887,13 @@ button:disabled {
   order: -1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .f-fold-slider {
   flex: 1 1 auto;
+  min-width: 96px;
   height: 36px;
   accent-color: var(--f-sage);
   touch-action: none;
@@ -2315,5 +2318,200 @@ button:disabled {
 
   .f-snow-chip {
     gap: 3px;
+  }
+
+  .f-fold-test-btn,
+  .f-fold-guide-btn {
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+}
+
+/* ── Wave 6: Interactive 3D Build Guide (Bastelanleitung) ────────────────── */
+
+.f-btn-guide {
+  border-color: rgba(46, 139, 111, 0.5);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-btn-guide:hover:not(:disabled) {
+  background: rgba(46, 139, 111, 0.2);
+  border-color: var(--f-sage);
+}
+
+.f-btn-guide.is-running {
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+}
+
+.f-fold-guide-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.f-guidebar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  width: min(680px, calc(100% - 20px));
+  max-width: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--f-radius-lg);
+  background: rgba(255, 253, 247, 0.97);
+  border: 1.5px solid var(--f-birch-deep);
+  box-shadow: var(--f-shadow-lg);
+}
+
+.f-guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.f-guide-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.f-guide-progress {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--f-surface-alt);
+  border: 1px solid var(--f-birch-deep);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--f-ink-muted);
+  white-space: nowrap;
+}
+
+.f-guide-piece-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--f-sage);
+  color: #fffdf7;
+}
+
+.f-guide-piece-code[data-kind='stage-base'] {
+  background: var(--f-birch);
+  color: var(--f-ink);
+}
+
+.f-guide-piece-code[data-kind='standees'] {
+  background: var(--f-marigold);
+  color: #25292e;
+}
+
+.f-guide-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--f-ink);
+}
+
+.f-guide-tab-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.f-guide-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--f-sage-soft);
+  border: 1px solid rgba(46, 139, 111, 0.4);
+  color: var(--f-sage);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.f-guide-cue {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.38;
+  font-weight: 600;
+  color: var(--f-ink-muted);
+}
+
+.f-guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.f-guide-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  gap: 6px;
+}
+
+.f-guide-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.f-guide-btn-fold {
+  flex: 1 1 auto;
+  max-width: 220px;
+}
+
+.f-guide-btn-exit {
+  margin-left: auto;
+}
+
+@media (max-width: 1180px) {
+  .f-guidebar {
+    padding: 10px 12px;
+    gap: 6px;
+    width: min(640px, calc(100% - 16px));
+  }
+
+  .f-guide-title {
+    font-size: 14px;
+  }
+
+  .f-guide-cue {
+    font-size: 13px;
+  }
+
+  .f-guide-btn {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 640px) {
+  .f-guide-btn-exit {
+    margin-left: 0;
   }
 }

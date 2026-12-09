@@ -268,4 +268,20 @@ export const EN_MESSAGES: I18nDictionary = {
   btnWinterBook: 'Winter Story Book',
   winterBookTitle: 'Winter Story Book',
   winterSectionBadge: 'Winter Update',
+
+  // Wave 6 — Interactive 3D Build Guide
+  btnBuildGuide: 'Build Guide',
+  guideStepOf: 'Step {current} of {total}',
+  guidePrev: 'Prev',
+  guideNext: 'Next',
+  guidePlayFold: 'Show Fold',
+  guideExit: 'Done',
+  guideBaseTitle: 'Fold the Stage Base',
+  guideBaseCue: 'Fold along the center valley line so the stage stands upright at 90°.',
+  guidePieceCue: 'Fold the dashed lines, then glue {tabs}.',
+  guideStandeesTitle: 'Fold & Stand Up Characters',
+  guideStandeesCue: 'Fold each character in half, glue its base tab, and open the stage!',
+  guideDoneTitle: 'Your Pop-Up World Is Ready!',
+  guideTabPill: 'Tab {n}',
+  guidePrintShortcut: 'Open 3D Build Guide',
 };

@@ -12,6 +12,7 @@ import type { StudioAppState } from './types.ts';
 export interface FoldBarCallbacks {
   readonly onAngleChange: (angleDeg: number, fromScrub: boolean) => void;
   readonly onRunFoldTest: () => void;
+  readonly onOpenBuildGuide: () => void;
   readonly onDismissNudge: () => void;
   readonly onSelectCamera: (preset: CameraPresetId) => void;
   readonly onToggleSnow: () => void;
@@ -100,7 +101,16 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     callbacks.onRunFoldTest();
   });
 
-  sliderRow.append(slider, readout, btnFoldTest);
+  const btnBuildGuide = el('button', 'f-btn f-btn-guide f-fold-guide-btn', {
+    type: 'button',
+    'data-testid': 'btn-build-guide',
+  });
+  btnBuildGuide.addEventListener('click', () => {
+    callbacks.onDismissNudge();
+    callbacks.onOpenBuildGuide();
+  });
+
+  sliderRow.append(slider, readout, btnFoldTest, btnBuildGuide);
 
   // Camera & ambience chips
   const camRow = el('div', 'f-cam-chips');
@@ -125,7 +135,8 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
 
   function update(state: StudioAppState): void {
     const loc = state.locale;
-    nudge.classList.toggle('hidden', !state.foldNudgeVisible);
+    root.classList.toggle('hidden', state.buildGuideActive);
+    nudge.classList.toggle('hidden', !state.foldNudgeVisible || state.buildGuideActive);
     nudgeText.textContent = t(loc, 'foldNudgeHint');
 
     const rounded = Math.round(state.angleDeg);
@@ -142,6 +153,11 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
 
     btnFoldTest.innerHTML = `${ICONS.play}<span>${t(loc, 'foldTestAction')}</span>`;
     btnFoldTest.classList.toggle('is-running', state.foldTestRunning);
+
+    const guideLabel = t(loc, 'btnBuildGuide');
+    btnBuildGuide.innerHTML = `${ICONS.guide}<span>${guideLabel}</span>`;
+    btnBuildGuide.title = guideLabel;
+    btnBuildGuide.setAttribute('aria-label', guideLabel);
 
     camPlay.textContent = t(loc, 'cameraPlayView');
     camTop.textContent = t(loc, 'cameraTopView');

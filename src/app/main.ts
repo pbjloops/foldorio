@@ -12,6 +12,7 @@ import {
   autoTidyScene,
   BOOK_MAX_SPREADS,
   BOOK_MIN_SPREADS,
+  buildAssemblyGuide,
   compileScene,
   computeBookBudget,
   computePrintBudget,
@@ -38,6 +39,8 @@ import {
   verifyScene,
 } from '../core/index.ts';
 import type {
+  AssemblyGuidePlan,
+  AssemblyGuideStepKind,
   BookBudgetSummary,
   CatalogRecipe,
   CompiledScene,
@@ -91,11 +94,13 @@ import { createStage3D } from './scene/index.ts';
 import type {
   CameraPresetId,
   Stage3DController,
+  StageAssemblyGuideState,
   StageDebugOverlays,
   StageSelectionHit,
 } from './scene/index.ts';
 import { createBatchPrintModal } from './ui/batchPrintModal.ts';
 import { createBookSpreadBar } from './ui/bookSpreadBar.ts';
+import { createBuildGuideBar } from './ui/buildGuideBar.ts';
 import { createCraftProDrawer } from './ui/craftPro.ts';
 import { createDrawCutoutModal } from './ui/drawCutoutModal.ts';
 import { createFoldBar } from './ui/foldBar.ts';
@@ -117,6 +122,12 @@ interface FoldorioDebugHook {
   readonly getSheetCount: () => number;
   readonly getAngleDeg: () => number;
   readonly getSnowfallEnabled: () => boolean;
+  readonly getBuildGuideState: () => {
+    readonly active: boolean;
+    readonly stepIndex: number;
+    readonly totalSteps: number;
+    readonly kind: AssemblyGuideStepKind | null;
+  };
   readonly setCameraPreset: (preset: CameraPresetId) => void;
   readonly captureDataUrl: () => string;
 }
@@ -279,6 +290,10 @@ function bootstrap(): void {
   let pendingCandidates: readonly SnapZoneCandidate[] = [];
   let foldTestRunning = false;
   let foldTestRaf: number | null = null;
+  let buildGuideActive = false;
+  let buildGuideStepIndex = 0;
+  let guideFoldAnimating = false;
+  let guideFoldRaf: number | null = null;
   let lastScrubTime = 0;
   let lastScrubAngle = 90;
 
@@ -321,6 +336,7 @@ function bootstrap(): void {
   let report: VerificationReport = verifyScene(compiled);
   let flatNet: FlatNetResult = unfoldScene(compiled, getExportOptions(initialDoc, locale));
   let budget: PrintBudget = computePrintBudget(compiled, flatNet, report);
+  let buildGuidePlan: AssemblyGuidePlan = buildAssemblyGuide(compiled, flatNet);
 
   // Build root DOM layout
   mount.innerHTML = '';
@@ -363,6 +379,10 @@ function bootstrap(): void {
       activeSpreadIndex,
       bookBudget,
       snowfallEnabled,
+      buildGuideActive,
+      buildGuideStepIndex,
+      buildGuidePlan,
+      guideFoldAnimating,
     };
   }
 
@@ -390,6 +410,181 @@ function bootstrap(): void {
     foldTestRunning = false;
   }
 
+  function cancelGuideFoldAnimation(): void {
+    if (guideFoldRaf !== null) {
+      window.cancelAnimationFrame(guideFoldRaf);
+      guideFoldRaf = null;
+    }
+    guideFoldAnimating = false;
+  }
+
+  function syncStageAssemblyGuide(): void {
+    if (!buildGuideActive) {
+      stage3D.setAssemblyGuideState?.(null);
+      return;
+    }
+    const step = buildGuidePlan.steps[buildGuideStepIndex] ?? buildGuidePlan.steps[0];
+    if (!step) {
+      stage3D.setAssemblyGuideState?.(null);
+      return;
+    }
+    const guideState: StageAssemblyGuideState = {
+      kind: step.kind,
+      activeMechanismId: step.activeMechanismId,
+      activeStandeeIds: step.activeStandeeIds,
+      builtMechanismIds: step.builtMechanismIds,
+      upcomingMechanismIds: step.upcomingMechanismIds,
+      activeTabNumbers: step.tabNumbers,
+      reducedMotion,
+    };
+    stage3D.setAssemblyGuideState?.(guideState);
+  }
+
+  function applyGuideStep(nextIndex: number, playAudio = true): void {
+    const total = buildGuidePlan.steps.length;
+    if (total === 0) {
+      return;
+    }
+    cancelGuideFoldAnimation();
+    cancelFoldTest();
+    const clamped = Math.max(0, Math.min(total - 1, nextIndex));
+    buildGuideStepIndex = clamped;
+    const step = buildGuidePlan.steps[clamped]!;
+    angleDeg = Math.max(0, Math.min(180, step.recommendedAngleDeg));
+    stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
+    syncStageAssemblyGuide();
+    if (playAudio) {
+      audio.playPaperFlip();
+    }
+    refreshAllUI();
+  }
+
+  function enterBuildGuide(options?: { readonly switchToBuildTab?: boolean }): void {
+    const switchingTab = Boolean(options?.switchToBuildTab && activeTab !== 'build');
+    if (switchingTab) {
+      activeTab = 'build';
+    }
+    cancelFoldTest();
+    cancelGuideFoldAnimation();
+    clearPendingPlacement();
+    selection = null;
+    stage3D.setSelectedId(null);
+    if (foldNudgeVisible) {
+      foldNudgeVisible = false;
+      saveNudgeDismissed();
+    }
+    buildGuideActive = true;
+    buildGuideStepIndex = 0;
+    syncStageAmbience();
+    applyGuideStep(0, true);
+    if (switchingTab) {
+      window.requestAnimationFrame(() => stage3D.resize());
+    }
+  }
+
+  function exitBuildGuide(options?: {
+    readonly playAudio?: boolean;
+    readonly refresh?: boolean;
+  }): void {
+    const wasActive = buildGuideActive || guideFoldAnimating;
+    cancelGuideFoldAnimation();
+    buildGuideActive = false;
+    stage3D.setAssemblyGuideState?.(null);
+    if (wasActive && options?.playAudio) {
+      audio.playButtonClick();
+    }
+    if (options?.refresh !== false) {
+      refreshAllUI();
+    }
+  }
+
+  function playGuideFoldDemo(): void {
+    if (!buildGuideActive) {
+      return;
+    }
+    if (guideFoldAnimating) {
+      cancelGuideFoldAnimation();
+      buildGuideBar.update(getState());
+      return;
+    }
+    const step = buildGuidePlan.steps[buildGuideStepIndex];
+    if (!step) {
+      return;
+    }
+    cancelFoldTest();
+
+    const toDeg = Math.max(0, Math.min(180, step.demoAngleToDeg));
+    if (reducedMotion) {
+      angleDeg = toDeg;
+      stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
+      audio.playPaperFlip();
+      buildGuideBar.update(getState());
+      return;
+    }
+
+    let fromDeg = Math.max(0, Math.min(180, step.demoAngleFromDeg));
+    if (Math.abs(toDeg - fromDeg) < 2) {
+      fromDeg = toDeg > 90 ? 20 : 160;
+    }
+
+    const startDeg = angleDeg;
+    const nearTo = Math.abs(startDeg - toDeg) <= 10;
+    const maxStepMs = 140;
+    let lastNow = performance.now();
+    let elapsedMs = 0;
+    const easeInOut = (u: number): number =>
+      u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+
+    guideFoldAnimating = true;
+    audio.playPaperFlip();
+    buildGuideBar.update(getState());
+
+    const stepFrame = (now: number): void => {
+      const dt = Math.min(Math.max(now - lastNow, 0), maxStepMs);
+      lastNow = now;
+      elapsedMs += dt;
+      if (nearTo) {
+        const leg1Ms = 480;
+        const holdMs = 140;
+        const leg2Ms = 480;
+        const totalMs = leg1Ms + holdMs + leg2Ms;
+        if (elapsedMs < leg1Ms) {
+          const u = easeInOut(elapsedMs / leg1Ms);
+          angleDeg = startDeg + (fromDeg - startDeg) * u;
+        } else if (elapsedMs < leg1Ms + holdMs) {
+          angleDeg = fromDeg;
+        } else if (elapsedMs < totalMs) {
+          const u = easeInOut((elapsedMs - leg1Ms - holdMs) / leg2Ms);
+          angleDeg = fromDeg + (toDeg - fromDeg) * u;
+        } else {
+          angleDeg = toDeg;
+          stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
+          guideFoldAnimating = false;
+          guideFoldRaf = null;
+          buildGuideBar.update(getState());
+          return;
+        }
+      } else {
+        const totalMs = 760;
+        if (elapsedMs < totalMs) {
+          const u = easeInOut(elapsedMs / totalMs);
+          angleDeg = startDeg + (toDeg - startDeg) * u;
+        } else {
+          angleDeg = toDeg;
+          stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
+          guideFoldAnimating = false;
+          guideFoldRaf = null;
+          buildGuideBar.update(getState());
+          return;
+        }
+      }
+      stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
+      guideFoldRaf = window.requestAnimationFrame(stepFrame);
+    };
+
+    guideFoldRaf = window.requestAnimationFrame(stepFrame);
+  }
+
   function clearPendingPlacement(): void {
     pendingRecipeId = null;
     pendingCandidates = [];
@@ -402,6 +597,7 @@ function bootstrap(): void {
     palette.update(state);
     bookSpreadBar.update(state);
     foldBar.update(state);
+    buildGuideBar.update(state);
     selectionBar.update(state);
     printView.update(state);
     craftPro.update(state);
@@ -422,6 +618,12 @@ function bootstrap(): void {
     report = verifyScene(compiled);
     flatNet = unfoldScene(compiled, getExportOptions(doc, locale));
     budget = computePrintBudget(compiled, flatNet, report);
+    buildGuidePlan = buildAssemblyGuide(compiled, flatNet);
+    if (buildGuidePlan.steps.length === 0) {
+      buildGuideStepIndex = 0;
+    } else if (buildGuideStepIndex >= buildGuidePlan.steps.length) {
+      buildGuideStepIndex = buildGuidePlan.steps.length - 1;
+    }
 
     if (book && options?.syncBook !== false) {
       book = updateBookSpread(book, activeSpreadIndex, doc);
@@ -442,6 +644,7 @@ function bootstrap(): void {
     stage3D.setSelectedId(selection?.id ?? null);
     stage3D.setInvalidObjectIds(report.invalidObjectIds);
     stage3D.setDebugOverlays(debugOverlays);
+    syncStageAssemblyGuide();
     syncStageAmbience(doc);
 
     if (options?.persist !== false) {
@@ -627,6 +830,9 @@ function bootstrap(): void {
 
   function pickRecipeForTap(recipeId: string | null): void {
     audio.playButtonClick();
+    if (recipeId && buildGuideActive) {
+      exitBuildGuide({ refresh: false });
+    }
     if (!recipeId) {
       clearPendingPlacement();
       refreshAllUI();
@@ -650,6 +856,9 @@ function bootstrap(): void {
   }
 
   function startPointerDragRecipe(recipe: CatalogRecipe, startEvent: PointerEvent): void {
+    if (buildGuideActive) {
+      exitBuildGuide({ refresh: false });
+    }
     const candidates = listSnapZones(history.current(), recipe, CATALOG_BY_ID);
     pendingRecipeId = recipe.id;
     pendingCandidates = candidates;
@@ -1079,6 +1288,7 @@ function bootstrap(): void {
   }
 
   function loadBookIntoStudio(nextBook: FoldorioBookDocument, spreadIdx = 0): void {
+    exitBuildGuide({ refresh: false });
     const clampedIdx = Math.max(0, Math.min(nextBook.spreads.length - 1, spreadIdx));
     book = nextBook;
     activeSpreadIndex = clampedIdx;
@@ -1155,6 +1365,7 @@ function bootstrap(): void {
     if (!book || nextIndex < 0 || nextIndex >= book.spreads.length || nextIndex === activeSpreadIndex) {
       return;
     }
+    exitBuildGuide({ refresh: false });
     const flipDirection: -1 | 1 = nextIndex > activeSpreadIndex ? 1 : -1;
     audio.playPaperFlip();
     activeSpreadIndex = nextIndex;
@@ -1179,6 +1390,7 @@ function bootstrap(): void {
     if (!book || book.spreads.length >= BOOK_MAX_SPREADS) {
       return;
     }
+    exitBuildGuide({ refresh: false });
     audio.playPaperFlip();
     const curr = history.current();
     const newSpread = createComplementarySpread(book.spreads, curr, locale);
@@ -1207,6 +1419,7 @@ function bootstrap(): void {
     if (!book || book.spreads.length >= BOOK_MAX_SPREADS) {
       return;
     }
+    exitBuildGuide({ refresh: false });
     audio.playPaperFlip();
     const curr = history.current();
     const clone: FoldorioDocument = {
@@ -1237,6 +1450,7 @@ function bootstrap(): void {
     if (!book || book.spreads.length <= BOOK_MIN_SPREADS) {
       return;
     }
+    exitBuildGuide({ refresh: false });
     audio.playButtonClick();
     const removedSpread = book.spreads[activeSpreadIndex];
     if (removedSpread) {
@@ -1286,6 +1500,7 @@ function bootstrap(): void {
     if (!book) {
       return;
     }
+    exitBuildGuide({ refresh: false });
     audio.playButtonClick();
     const keepSpread = history.current();
     book = null;
@@ -1391,6 +1606,7 @@ function bootstrap(): void {
         return;
       }
       // Single-spread document loaded: exit book mode cleanly if active
+      exitBuildGuide({ refresh: false });
       if (book) {
         book = null;
         activeSpreadIndex = 0;
@@ -1517,6 +1733,7 @@ function bootstrap(): void {
       audio.playButtonClick();
       activeTab = tab;
       if (tab === 'print') {
+        exitBuildGuide({ refresh: false });
         clearPendingPlacement();
       }
       syncStageAmbience();
@@ -1581,6 +1798,7 @@ function bootstrap(): void {
     },
     onSelectWorld(world) {
       audio.playPaperFlip();
+      exitBuildGuide({ refresh: false });
       selection = null;
       clearPendingPlacement();
       const curr = history.current();
@@ -1682,6 +1900,7 @@ function bootstrap(): void {
       setAngleDeg(nextDeg, fromScrub);
     },
     onRunFoldTest: runFoldTest,
+    onOpenBuildGuide: () => enterBuildGuide(),
     onDismissNudge() {
       if (foldNudgeVisible) {
         foldNudgeVisible = false;
@@ -1705,7 +1924,27 @@ function bootstrap(): void {
         audio.playButtonClick();
       }
       syncStageAmbience();
+      if (buildGuideActive) {
+        syncStageAssemblyGuide();
+      }
       foldBar.update(getState());
+    },
+  });
+
+  const buildGuideBar = createBuildGuideBar({
+    onPrev() {
+      if (buildGuideStepIndex > 0) {
+        applyGuideStep(buildGuideStepIndex - 1);
+      }
+    },
+    onNext() {
+      if (buildGuideStepIndex < buildGuidePlan.steps.length - 1) {
+        applyGuideStep(buildGuideStepIndex + 1);
+      }
+    },
+    onPlayFold: playGuideFoldDemo,
+    onExit() {
+      exitBuildGuide({ playAudio: true });
     },
   });
 
@@ -1782,6 +2021,9 @@ function bootstrap(): void {
     onOpenBatchModal() {
       audio.playButtonClick();
       batchModal.open(history.current(), budget, locale);
+    },
+    onOpenBuildGuide() {
+      enterBuildGuide({ switchToBuildTab: true });
     },
     onSelectBookSpread: handleSelectBookSpread,
   });
@@ -1877,6 +2119,7 @@ function bootstrap(): void {
     selectionBar.pillRoot,
     selectionBar.warningRoot,
     foldBar.root,
+    buildGuideBar.root,
   );
   stageArea.append(bookSpreadBar.root, stageHost);
   buildView.append(palette.root, stageArea);
@@ -1898,8 +2141,8 @@ function bootstrap(): void {
     container: stageViewport,
     callbacks: {
       onSelect(hit) {
-        if (pendingRecipeId) {
-          // Clicking empty stage while picking cancels pending placement if not a zone
+        if (pendingRecipeId || buildGuideActive) {
+          // Clicking empty stage while picking or in Build Guide does not select
           return;
         }
         if (!hit || hit.kind === 'stage' || hit.kind === 'caption') {
@@ -1941,7 +2184,12 @@ function bootstrap(): void {
         }
         commitPlacementFromCandidate(recipe, candidate);
       },
-      onMoveSelection: handleMoveSelection,
+      onMoveSelection(hit, stagePointMm, isFinal) {
+        if (buildGuideActive) {
+          return;
+        }
+        handleMoveSelection(hit, stagePointMm, isFinal);
+      },
     },
   });
 
@@ -1969,6 +2217,9 @@ function bootstrap(): void {
         snowfallEnabled = isWinterWorldTheme(history.current().worldThemeId) && !reducedMotion;
       }
       syncStageAmbience();
+      if (buildGuideActive) {
+        syncStageAssemblyGuide();
+      }
       foldBar.update(getState());
     };
     if (typeof reducedMotionMql.addEventListener === 'function') {
@@ -1994,6 +2245,7 @@ function bootstrap(): void {
     }
     try {
       const decoded = decodeSceneFromShareHash(shareHash);
+      exitBuildGuide({ refresh: false });
       if (book) {
         book = null;
         activeSpreadIndex = 0;
@@ -2031,7 +2283,9 @@ function bootstrap(): void {
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName ?? '';
-    const inInput = tag === 'INPUT' || tag === 'TEXTAREA';
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    const anyModalOpen =
+      drawModal.isOpen() || photoModal.isOpen() || batchModal.isOpen() || shareModal.isOpen();
 
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       if (inInput) {
@@ -2053,6 +2307,22 @@ function bootstrap(): void {
       handleRedo();
       return;
     }
+    if (buildGuideActive && !inInput && !anyModalOpen) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (buildGuideStepIndex > 0) {
+          applyGuideStep(buildGuideStepIndex - 1);
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (buildGuideStepIndex < buildGuidePlan.steps.length - 1) {
+          applyGuideStep(buildGuideStepIndex + 1);
+        }
+        return;
+      }
+    }
     if (e.key === 'Escape') {
       if (drawModal.isOpen()) {
         drawModal.close();
@@ -2068,6 +2338,10 @@ function bootstrap(): void {
       }
       if (shareModal.isOpen()) {
         shareModal.close();
+        return;
+      }
+      if (buildGuideActive) {
+        exitBuildGuide({ playAudio: true });
         return;
       }
       if (pendingRecipeId) {
@@ -2116,6 +2390,12 @@ function bootstrap(): void {
     getSheetCount: () => flatNet.sheets.length,
     getAngleDeg: () => angleDeg,
     getSnowfallEnabled: () => snowfallEnabled,
+    getBuildGuideState: () => ({
+      active: buildGuideActive,
+      stepIndex: buildGuideStepIndex,
+      totalSteps: buildGuidePlan.totalSteps,
+      kind: buildGuideActive ? (buildGuidePlan.steps[buildGuideStepIndex]?.kind ?? null) : null,
+    }),
     setCameraPreset: (preset) => {
       cameraPreset = preset;
       stage3D.setCameraPreset(preset);

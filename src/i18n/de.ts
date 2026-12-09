@@ -270,4 +270,20 @@ export const DE_MESSAGES: I18nDictionary = {
   btnWinterBook: 'Winter-Geschichtenbuch',
   winterBookTitle: 'Winter-Geschichtenbuch',
   winterSectionBadge: 'Winter-Spezial',
+
+  // Wave 6 — Interactive 3D Build Guide (Bastelanleitung)
+  btnBuildGuide: 'Bastelanleitung',
+  guideStepOf: 'Schritt {current} von {total}',
+  guidePrev: 'Zurück',
+  guideNext: 'Weiter',
+  guidePlayFold: 'Faltung zeigen',
+  guideExit: 'Fertig',
+  guideBaseTitle: 'Bühne in der Mitte falten',
+  guideBaseCue: 'Falte entlang der mittleren Talfalte, bis die Bühne im 90°-Winkel steht.',
+  guidePieceCue: 'Falte die gestrichelten Linien und klebe {tabs}.',
+  guideStandeesTitle: 'Aufstellfiguren falten & aufstellen',
+  guideStandeesCue: 'Falte jede Figur mittig, klebe die Bodenlasche zu und klappe die Welt auf!',
+  guideDoneTitle: 'Deine Pop-up-Welt ist fertig!',
+  guideTabPill: 'Lasche {n}',
+  guidePrintShortcut: '3D-Bastelanleitung öffnen',
 };

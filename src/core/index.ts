@@ -14,4 +14,5 @@ export * from './snap/index.ts';
 export * from './kinematics/index.ts';
 export * from './verify/index.ts';
 export * from './unfold/index.ts';
+export * from './guide/index.ts';
 export * from './export/index.ts';

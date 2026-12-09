@@ -1253,3 +1253,51 @@ export interface QrSvgOptions {
   readonly lightColor?: string;
   readonly ariaLabel?: string;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Interactive 3D Step-by-Step Assembly Guide (Wave 6 — Bastelanleitung)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Alias for FlatNetResult used by the assembly step planner. */
+export type UnfoldResult = FlatNetResult;
+
+export type AssemblyGuideStepKind = 'stage-base' | 'mechanism' | 'standees';
+
+export interface AssemblyGuideStep {
+  /** Zero-based index into AssemblyGuidePlan.steps (0..totalSteps - 1). */
+  readonly stepIndex: number;
+  /** One-based display step number (1..totalSteps). */
+  readonly stepNumber: number;
+  readonly totalSteps: number;
+  readonly kind: AssemblyGuideStepKind;
+  /** Printed piece identifier matching the cut sheet (e.g. 'BASE', 'P1', 'C1' / 'C1-C2'). */
+  readonly pieceLabel: string;
+  readonly titleEn: string;
+  readonly titleDe: string;
+  /** Concise 1-line kid-friendly instruction naming exact tab numbers (WinAnsi-safe). */
+  readonly cueEn: string;
+  readonly cueDe: string;
+  /** Pop-up mechanism ID focused on this step, or null on stage-base / standees steps. */
+  readonly activeMechanismId: string | null;
+  /** Standee IDs focused on the final standees step (empty on earlier steps). */
+  readonly activeStandeeIds: readonly string[];
+  /** Numbered glue tabs belonging to this step (1..N, matching the printed sheet). */
+  readonly tabNumbers: readonly number[];
+  /** Mechanism IDs already glued in earlier steps. */
+  readonly builtMechanismIds: readonly string[];
+  /** Mechanism IDs not yet glued (hidden/ghosted so kids focus on one piece at a time). */
+  readonly upcomingMechanismIds: readonly string[];
+  /** Recommended resting fold angle (deg) for inspecting this step. */
+  readonly recommendedAngleDeg: number;
+  /** Starting angle (deg) for the "Show Fold" micro-animation. */
+  readonly demoAngleFromDeg: number;
+  /** Target angle (deg) for the "Show Fold" micro-animation. */
+  readonly demoAngleToDeg: number;
+}
+
+export interface AssemblyGuidePlan {
+  readonly documentId: string;
+  readonly steps: readonly AssemblyGuideStep[];
+  readonly totalSteps: number;
+  readonly totalTabs: number;
+}

@@ -29,7 +29,7 @@ import {
   type PanelProjectionBasis,
   type StageTextureCache,
 } from './textures.ts';
-import type { StageSelectionHit } from './types.ts';
+import type { StageAssemblyGuideState, StageSelectionHit } from './types.ts';
 
 interface AnimatedItemEntry {
   readonly id: string;
@@ -37,6 +37,8 @@ interface AnimatedItemEntry {
   readonly pivot: THREE.Vector3;
   readonly frontMaterials: THREE.MeshStandardMaterial[];
   readonly invalidOutlineMaterials: THREE.LineBasicMaterial[];
+  readonly guideOutlineMaterials: THREE.LineBasicMaterial[];
+  readonly isGuideActive: boolean;
 }
 
 export interface StageMeshBuilder {
@@ -48,6 +50,7 @@ export interface StageMeshBuilder {
     locale: 'en' | 'de',
     selectedId: string | null,
     invalidIds: ReadonlySet<string>,
+    guideState?: StageAssemblyGuideState | null,
   ) => void;
   readonly pulsePlacement: (objectId: string) => void;
   readonly stepAnimations: (nowMs: number) => boolean;
@@ -426,6 +429,7 @@ export function createStageMeshBuilder(
   let baseMeshes: THREE.Object3D[] = [];
   let animatedItems: AnimatedItemEntry[] = [];
   let activeInvalidIds: ReadonlySet<string> = new Set();
+  let activeGuideState: StageAssemblyGuideState | null = null;
   const basePanelMeta = new Map<string, BasePanelHitMeta>();
   const decalToParentId = new Map<string, string>();
   const placementPulses = new Map<string, number>();
@@ -458,6 +462,13 @@ export function createStageMeshBuilder(
     basePanelMeta.clear();
   };
 
+  interface PanelGuideRenderOptions {
+    readonly isGuideActive?: boolean;
+    readonly isGhosted?: boolean;
+    readonly isStageBaseFocus?: boolean;
+    readonly outGuideLineMats?: THREE.LineBasicMaterial[];
+  }
+
   const addPanelToGroup = (
     targetGroup: THREE.Group,
     panel: SolvedPanel3D,
@@ -470,8 +481,13 @@ export function createStageMeshBuilder(
     pivotOffset: THREE.Vector3,
     outFrontMats?: THREE.MeshStandardMaterial[],
     outInvalidLineMats?: THREE.LineBasicMaterial[],
+    guideOpts?: PanelGuideRenderOptions,
   ): void => {
     if (panel.vertices.length < 3) return;
+
+    const isGuideActive = Boolean(guideOpts?.isGuideActive);
+    const isGhosted = Boolean(guideOpts?.isGhosted);
+    const isStageBaseFocus = Boolean(guideOpts?.isStageBaseFocus);
 
     const shiftedVertices: Vec3[] =
       pivotOffset.lengthSq() > 0
@@ -511,6 +527,22 @@ export function createStageMeshBuilder(
           }
         : basis;
 
+    const useSageEmissive = !isGhosted && !isInvalid && (isSelected || isGuideActive);
+    const frontEmissiveHex = isGhosted
+      ? '#000000'
+      : isInvalid
+        ? INVALID_CORAL
+        : useSageEmissive
+          ? SELECTION_SAGE
+          : '#000000';
+    const frontEmissiveIntensity = isGhosted
+      ? 0.0
+      : isInvalid
+        ? 0.18
+        : useSageEmissive
+          ? 0.12
+          : 0.0;
+
     const frontGeo = trackGeo(
       buildPlanarFaceGeometry(shiftedVertices, shiftedBasis, triangles, frontOffsetMm, false),
     );
@@ -522,18 +554,24 @@ export function createStageMeshBuilder(
         roughness: isColoring ? 0.88 : 0.92,
         metalness: 0.0,
         side: THREE.FrontSide,
-        emissive: isInvalid
-          ? new THREE.Color(INVALID_CORAL)
-          : isSelected
-            ? new THREE.Color(SELECTION_SAGE)
-            : new THREE.Color('#000000'),
-        emissiveIntensity: isInvalid ? 0.18 : isSelected ? 0.12 : 0.0,
+        emissive: new THREE.Color(frontEmissiveHex),
+        emissiveIntensity: frontEmissiveIntensity,
+        ...(isGhosted
+          ? {
+              transparent: true,
+              opacity: 0.14,
+              depthWrite: false,
+            }
+          : {}),
       }),
     );
 
     const frontMesh = new THREE.Mesh(frontGeo, frontMat);
-    frontMesh.castShadow = !isBase;
-    frontMesh.receiveShadow = true;
+    frontMesh.castShadow = !isBase && !isGhosted;
+    frontMesh.receiveShadow = !isGhosted;
+    if (isGhosted) {
+      frontMesh.renderOrder = 3;
+    }
     frontMesh.userData.stageHit = hit;
     targetGroup.add(frontMesh);
     outFrontMats?.push(frontMat);
@@ -541,7 +579,7 @@ export function createStageMeshBuilder(
     if (isBase) {
       baseMeshes.push(frontMesh);
       basePanelMeta.set(panel.id, { panel, basis });
-    } else {
+    } else if (!isGhosted) {
       interactiveMeshes.push(frontMesh);
     }
 
@@ -567,12 +605,15 @@ export function createStageMeshBuilder(
             roughness: isColoring ? 0.88 : 0.92,
             metalness: 0.0,
             side: THREE.FrontSide,
-            emissive: isInvalid
-              ? new THREE.Color(INVALID_CORAL)
-              : isSelected
-                ? new THREE.Color(SELECTION_SAGE)
-                : new THREE.Color('#000000'),
-            emissiveIntensity: isInvalid ? 0.18 : isSelected ? 0.12 : 0.0,
+            emissive: new THREE.Color(frontEmissiveHex),
+            emissiveIntensity: frontEmissiveIntensity,
+            ...(isGhosted
+              ? {
+                  transparent: true,
+                  opacity: 0.14,
+                  depthWrite: false,
+                }
+              : {}),
           })
         : new THREE.MeshStandardMaterial({
             color: backColorHex,
@@ -581,18 +622,28 @@ export function createStageMeshBuilder(
             roughness: 0.9,
             metalness: 0.0,
             side: THREE.FrontSide,
+            ...(isGhosted
+              ? {
+                  transparent: true,
+                  opacity: 0.14,
+                  depthWrite: false,
+                }
+              : {}),
           }),
     );
     const backMesh = new THREE.Mesh(backGeo, backMat);
-    backMesh.castShadow = isBase;
-    backMesh.receiveShadow = true;
+    backMesh.castShadow = isBase && !isGhosted;
+    backMesh.receiveShadow = !isGhosted;
+    if (isGhosted) {
+      backMesh.renderOrder = 3;
+    }
     backMesh.userData.stageHit = hit;
     targetGroup.add(backMesh);
     if (isDoublePrintedWing) {
       outFrontMats?.push(backMat);
     }
 
-    if (!isBase) {
+    if (!isBase && !isGhosted) {
       interactiveMeshes.push(backMesh);
     }
 
@@ -620,8 +671,12 @@ export function createStageMeshBuilder(
       targetGroup.add(rimMesh);
     }
 
-    // Selection or invalid perimeter outline highlight
-    if ((isSelected || isInvalid) && contourIndices.length >= 3) {
+    // Selection, invalid, or Build Guide perimeter outline highlight
+    const showOutline =
+      !isGhosted &&
+      contourIndices.length >= 3 &&
+      (isSelected || isInvalid || isGuideActive || isStageBaseFocus);
+    if (showOutline) {
       const outlineColor = isInvalid ? INVALID_CORAL : SELECTION_SAGE;
       const lineGeoF = trackGeo(
         buildOutlineLoopGeometry(
@@ -643,7 +698,7 @@ export function createStageMeshBuilder(
         new THREE.LineBasicMaterial({
           color: outlineColor,
           transparent: true,
-          opacity: 0.95,
+          opacity: isStageBaseFocus ? 0.55 : 0.95,
           depthTest: true,
         }),
       );
@@ -654,6 +709,8 @@ export function createStageMeshBuilder(
       targetGroup.add(loopF, loopB);
       if (isInvalid) {
         outInvalidLineMats?.push(lineMat);
+      } else if (isGuideActive) {
+        guideOpts?.outGuideLineMats?.push(lineMat);
       }
     }
   };
@@ -665,9 +722,21 @@ export function createStageMeshBuilder(
     locale: 'en' | 'de',
     selectedId: string | null,
     invalidIds: ReadonlySet<string>,
+    guideState: StageAssemblyGuideState | null = null,
   ): void => {
     clearDynamicMeshes();
     activeInvalidIds = new Set(invalidIds);
+    activeGuideState = guideState;
+
+    const guideKind = guideState?.kind ?? null;
+    const guideUpcomingSet =
+      guideState && guideState.upcomingMechanismIds.length > 0
+        ? new Set(guideState.upcomingMechanismIds)
+        : null;
+    const guideActiveStandeeSet =
+      guideState && guideState.activeStandeeIds.length > 0
+        ? new Set(guideState.activeStandeeIds)
+        : null;
 
     decalToParentId.clear();
     for (let i = 0; i < scene.decals.length; i += 1) {
@@ -683,6 +752,7 @@ export function createStageMeshBuilder(
     const zeroPivot = new THREE.Vector3(0, 0, 0);
 
     // 1. Base Front & Base Back Stage Panels
+    const isStageBaseStep = guideKind === 'stage-base';
     const baseGroup = new THREE.Group();
     baseGroup.name = 'stage-base-panels';
     addPanelToGroup(
@@ -695,6 +765,9 @@ export function createStageMeshBuilder(
       false,
       false,
       zeroPivot,
+      undefined,
+      undefined,
+      isStageBaseStep ? { isStageBaseFocus: true } : undefined,
     );
     addPanelToGroup(
       baseGroup,
@@ -706,177 +779,210 @@ export function createStageMeshBuilder(
       false,
       false,
       zeroPivot,
+      undefined,
+      undefined,
+      isStageBaseStep ? { isStageBaseFocus: true } : undefined,
     );
     root.add(baseGroup);
 
     // 2. Pop-up Mechanism Panels (grouped per mechanismId for animation & selection)
-    const panelsByMech = new Map<string, SolvedPanel3D[]>();
-    for (let i = 0; i < pose.allPanels.length; i += 1) {
-      const p = pose.allPanels[i];
-      if (!p) continue;
-      if (
-        p.role === 'base-front' ||
-        p.role === 'base-back' ||
-        p.role === 'standee-front' ||
-        p.role === 'standee-back' ||
-        p.role === 'standee-base'
-      ) {
-        continue;
+    // Hidden completely on Build Guide Step 1 ('stage-base') so kids focus on the base fold.
+    if (!isStageBaseStep) {
+      const panelsByMech = new Map<string, SolvedPanel3D[]>();
+      for (let i = 0; i < pose.allPanels.length; i += 1) {
+        const p = pose.allPanels[i];
+        if (!p) continue;
+        if (
+          p.role === 'base-front' ||
+          p.role === 'base-back' ||
+          p.role === 'standee-front' ||
+          p.role === 'standee-back' ||
+          p.role === 'standee-base'
+        ) {
+          continue;
+        }
+        const list = panelsByMech.get(p.mechanismId);
+        if (list) list.push(p);
+        else panelsByMech.set(p.mechanismId, [p]);
       }
-      const list = panelsByMech.get(p.mechanismId);
-      if (list) list.push(p);
-      else panelsByMech.set(p.mechanismId, [p]);
+
+      for (const [mechId, mechPanels] of panelsByMech.entries()) {
+        // Compute floor anchor pivot for crisp placement pop & collision wobble
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+        for (let i = 0; i < mechPanels.length; i += 1) {
+          const mp = mechPanels[i];
+          if (!mp) continue;
+          for (let j = 0; j < mp.vertices.length; j += 1) {
+            const v = mp.vertices[j];
+            if (!v) continue;
+            if (v.x < minX) minX = v.x;
+            if (v.x > maxX) maxX = v.x;
+            if (v.y < minY) minY = v.y;
+            if (v.z < minZ) minZ = v.z;
+            if (v.z > maxZ) maxZ = v.z;
+          }
+        }
+        const pivot = new THREE.Vector3(
+          Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0,
+          Number.isFinite(minY) ? Math.max(0, minY) : 0,
+          Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0,
+        );
+
+        const mechGroup = new THREE.Group();
+        mechGroup.name = `mechanism-${mechId}`;
+        mechGroup.position.copy(pivot);
+
+        const isGuideActive =
+          guideKind === 'mechanism' && guideState?.activeMechanismId === mechId;
+        const isGhosted =
+          guideKind === 'mechanism' &&
+          !isGuideActive &&
+          Boolean(guideUpcomingSet?.has(mechId));
+        const isSelected = !guideState && selectedId === mechId;
+        const isInvalid = !isGhosted && activeInvalidIds.has(mechId);
+        const frontMats: THREE.MeshStandardMaterial[] = [];
+        const invalidLineMats: THREE.LineBasicMaterial[] = [];
+        const guideLineMats: THREE.LineBasicMaterial[] = [];
+
+        for (let i = 0; i < mechPanels.length; i += 1) {
+          const mp = mechPanels[i];
+          if (!mp) continue;
+          addPanelToGroup(
+            mechGroup,
+            mp,
+            colorMode,
+            gsm,
+            { kind: 'object', id: mechId },
+            false,
+            isSelected,
+            isInvalid,
+            pivot,
+            frontMats,
+            invalidLineMats,
+            {
+              isGuideActive,
+              isGhosted,
+              outGuideLineMats: guideLineMats,
+            },
+          );
+        }
+
+        root.add(mechGroup);
+        animatedItems.push({
+          id: mechId,
+          group: mechGroup,
+          pivot,
+          frontMaterials: frontMats,
+          invalidOutlineMaterials: invalidLineMats,
+          guideOutlineMaterials: guideLineMats,
+          isGuideActive,
+        });
+      }
     }
 
-    for (const [mechId, mechPanels] of panelsByMech.entries()) {
-      // Compute floor anchor pivot for crisp placement pop & collision wobble
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-      for (let i = 0; i < mechPanels.length; i += 1) {
-        const mp = mechPanels[i];
-        if (!mp) continue;
-        for (let j = 0; j < mp.vertices.length; j += 1) {
-          const v = mp.vertices[j];
-          if (!v) continue;
-          if (v.x < minX) minX = v.x;
-          if (v.x > maxX) maxX = v.x;
-          if (v.y < minY) minY = v.y;
-          if (v.z < minZ) minZ = v.z;
-          if (v.z > maxZ) maxZ = v.z;
-        }
-      }
-      const pivot = new THREE.Vector3(
-        Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0,
-        Number.isFinite(minY) ? Math.max(0, minY) : 0,
-        Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0,
-      );
+    // 3. Loose A-Frame Standees
+    // Hidden during Build Guide 'stage-base' and 'mechanism' steps; highlighted on 'standees' step.
+    const showStandees = !guideState || guideKind === 'standees';
+    if (showStandees) {
+      for (let i = 0; i < pose.standees.length; i += 1) {
+        const st = pose.standees[i];
+        if (!st) continue;
+        const pivot = new THREE.Vector3(
+          st.footCenterWorldMm.x,
+          st.footCenterWorldMm.y,
+          st.footCenterWorldMm.z,
+        );
+        const standeeGroup = new THREE.Group();
+        standeeGroup.name = `standee-${st.standeeId}`;
+        standeeGroup.position.copy(pivot);
 
-      const mechGroup = new THREE.Group();
-      mechGroup.name = `mechanism-${mechId}`;
-      mechGroup.position.copy(pivot);
+        const isGuideActive =
+          guideKind === 'standees' &&
+          Boolean(guideActiveStandeeSet?.has(st.standeeId));
+        const isSelected = !guideState && selectedId === st.standeeId;
+        const isInvalid = activeInvalidIds.has(st.standeeId);
+        const hit: StageSelectionHit = { kind: 'standee', id: st.standeeId };
+        const frontMats: THREE.MeshStandardMaterial[] = [];
+        const invalidLineMats: THREE.LineBasicMaterial[] = [];
+        const guideLineMats: THREE.LineBasicMaterial[] = [];
 
-      const isSelected = selectedId === mechId;
-      const isInvalid = activeInvalidIds.has(mechId);
-      const frontMats: THREE.MeshStandardMaterial[] = [];
-      const invalidLineMats: THREE.LineBasicMaterial[] = [];
-
-      for (let i = 0; i < mechPanels.length; i += 1) {
-        const mp = mechPanels[i];
-        if (!mp) continue;
         addPanelToGroup(
-          mechGroup,
-          mp,
+          standeeGroup,
+          st.frontPanel,
           colorMode,
           gsm,
-          { kind: 'object', id: mechId },
+          hit,
           false,
           isSelected,
           isInvalid,
           pivot,
           frontMats,
           invalidLineMats,
+          { isGuideActive, outGuideLineMats: guideLineMats },
         );
+        addPanelToGroup(
+          standeeGroup,
+          st.backPanel,
+          colorMode,
+          gsm,
+          hit,
+          false,
+          isSelected,
+          isInvalid,
+          pivot,
+          frontMats,
+          invalidLineMats,
+          { isGuideActive, outGuideLineMats: guideLineMats },
+        );
+        addPanelToGroup(
+          standeeGroup,
+          st.basePanel,
+          colorMode,
+          gsm,
+          hit,
+          false,
+          isSelected,
+          isInvalid,
+          pivot,
+          frontMats,
+          invalidLineMats,
+          { isGuideActive, outGuideLineMats: guideLineMats },
+        );
+
+        // Subtle grounded elliptical contact shadow underneath standee
+        const shadowGeo = trackGeo(new THREE.PlaneGeometry(28, 18));
+        const shadowMat = trackMat(
+          new THREE.MeshBasicMaterial({
+            map: standeeShadowTex,
+            transparent: true,
+            opacity: 0.42,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          }),
+        );
+        const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+        shadowMesh.rotation.x = -Math.PI / 2;
+        shadowMesh.position.set(0, -0.06, 0);
+        shadowMesh.renderOrder = 2;
+        standeeGroup.add(shadowMesh);
+
+        root.add(standeeGroup);
+        animatedItems.push({
+          id: st.standeeId,
+          group: standeeGroup,
+          pivot,
+          frontMaterials: frontMats,
+          invalidOutlineMaterials: invalidLineMats,
+          guideOutlineMaterials: guideLineMats,
+          isGuideActive,
+        });
       }
-
-      root.add(mechGroup);
-      animatedItems.push({
-        id: mechId,
-        group: mechGroup,
-        pivot,
-        frontMaterials: frontMats,
-        invalidOutlineMaterials: invalidLineMats,
-      });
-    }
-
-    // 3. Loose A-Frame Standees
-    for (let i = 0; i < pose.standees.length; i += 1) {
-      const st = pose.standees[i];
-      if (!st) continue;
-      const pivot = new THREE.Vector3(
-        st.footCenterWorldMm.x,
-        st.footCenterWorldMm.y,
-        st.footCenterWorldMm.z,
-      );
-      const standeeGroup = new THREE.Group();
-      standeeGroup.name = `standee-${st.standeeId}`;
-      standeeGroup.position.copy(pivot);
-
-      const isSelected = selectedId === st.standeeId;
-      const isInvalid = activeInvalidIds.has(st.standeeId);
-      const hit: StageSelectionHit = { kind: 'standee', id: st.standeeId };
-      const frontMats: THREE.MeshStandardMaterial[] = [];
-      const invalidLineMats: THREE.LineBasicMaterial[] = [];
-
-      addPanelToGroup(
-        standeeGroup,
-        st.frontPanel,
-        colorMode,
-        gsm,
-        hit,
-        false,
-        isSelected,
-        isInvalid,
-        pivot,
-        frontMats,
-        invalidLineMats,
-      );
-      addPanelToGroup(
-        standeeGroup,
-        st.backPanel,
-        colorMode,
-        gsm,
-        hit,
-        false,
-        isSelected,
-        isInvalid,
-        pivot,
-        frontMats,
-        invalidLineMats,
-      );
-      addPanelToGroup(
-        standeeGroup,
-        st.basePanel,
-        colorMode,
-        gsm,
-        hit,
-        false,
-        isSelected,
-        isInvalid,
-        pivot,
-        frontMats,
-        invalidLineMats,
-      );
-
-      // Subtle grounded elliptical contact shadow underneath standee
-      const shadowGeo = trackGeo(new THREE.PlaneGeometry(28, 18));
-      const shadowMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          map: standeeShadowTex,
-          transparent: true,
-          opacity: 0.42,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        }),
-      );
-      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-      shadowMesh.rotation.x = -Math.PI / 2;
-      shadowMesh.position.set(0, -0.06, 0);
-      shadowMesh.renderOrder = 2;
-      standeeGroup.add(shadowMesh);
-
-      root.add(standeeGroup);
-      animatedItems.push({
-        id: st.standeeId,
-        group: standeeGroup,
-        pivot,
-        frontMaterials: frontMats,
-        invalidOutlineMaterials: invalidLineMats,
-      });
     }
 
     // 4. 3D SceneCaption Plaque (hidden when closed flat <= 3° so it never pokes through baseBack)
@@ -913,7 +1019,7 @@ export function createStageMeshBuilder(
     }
 
     // 4.5. Selection frame for a selected floor/backdrop surface stamp or decal
-    if (selectedId && pose.angleDeg > 3) {
+    if (!guideState && selectedId && pose.angleDeg > 3) {
       for (const meta of basePanelMeta.values()) {
         const frameGeo = buildSelectedDecalFrameGeometry(
           meta.panel,
@@ -950,6 +1056,7 @@ export function createStageMeshBuilder(
 
   const stepAnimations = (nowMs: number): boolean => {
     let anyActive = false;
+    const guideReducedMotion = Boolean(activeGuideState?.reducedMotion);
 
     for (let i = 0; i < animatedItems.length; i += 1) {
       const item = animatedItems[i];
@@ -989,6 +1096,31 @@ export function createStageMeshBuilder(
         for (let j = 0; j < item.invalidOutlineMaterials.length; j += 1) {
           const lMat = item.invalidOutlineMaterials[j];
           if (lMat) lMat.opacity = outlineOpacity;
+        }
+      } else if (item.isGuideActive) {
+        // Soft pulsing sage rim & emissive glow for active Build Guide piece
+        if (guideReducedMotion) {
+          for (let j = 0; j < item.frontMaterials.length; j += 1) {
+            const mat = item.frontMaterials[j];
+            if (mat) mat.emissiveIntensity = 0.12;
+          }
+          for (let j = 0; j < item.guideOutlineMaterials.length; j += 1) {
+            const lMat = item.guideOutlineMaterials[j];
+            if (lMat) lMat.opacity = 0.9;
+          }
+        } else {
+          anyActive = true;
+          const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0045);
+          const emissiveIntensity = 0.06 + pulse * 0.12;
+          for (let j = 0; j < item.frontMaterials.length; j += 1) {
+            const mat = item.frontMaterials[j];
+            if (mat) mat.emissiveIntensity = emissiveIntensity;
+          }
+          const outlineOpacity = 0.55 + pulse * 0.45;
+          for (let j = 0; j < item.guideOutlineMaterials.length; j += 1) {
+            const lMat = item.guideOutlineMaterials[j];
+            if (lMat) lMat.opacity = outlineOpacity;
+          }
         }
       }
     }

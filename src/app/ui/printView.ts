@@ -20,6 +20,7 @@ export interface PrintViewCallbacks {
   readonly onDownloadBookPdf: (includeCoverSheet: boolean) => void;
   readonly onPrintNow: () => void;
   readonly onOpenBatchModal: () => void;
+  readonly onOpenBuildGuide: () => void;
   readonly onSelectBookSpread?: (spreadIndex: number) => void;
 }
 
@@ -171,9 +172,14 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     type: 'button',
     'data-testid': 'btn-print-now',
   });
+  const btnBuildGuide = el('button', 'f-btn f-btn-guide f-btn-lg', {
+    type: 'button',
+    'data-testid': 'btn-print-build-guide',
+  });
   btnDownloadPdf.addEventListener('click', () => callbacks.onDownloadPdf());
   btnPrintNow.addEventListener('click', () => callbacks.onPrintNow());
-  actionsSection.append(btnDownloadPdf, btnPrintNow);
+  btnBuildGuide.addEventListener('click', () => callbacks.onOpenBuildGuide());
+  actionsSection.append(btnDownloadPdf, btnPrintNow, btnBuildGuide);
 
   // Classroom Pack (Teachers) Card
   const batchSection = el('div', 'f-print-section f-batch-card');
@@ -390,6 +396,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
     btnDownloadPdf.textContent = t(loc, 'printDownloadPdf');
     btnPrintNow.textContent = t(loc, 'printNow');
+    btnBuildGuide.innerHTML = `${ICONS.guide}<span>${t(loc, 'guidePrintShortcut')}</span>`;
 
     batchHeading.textContent = t(loc, 'batchSectionTitle');
     batchDesc.textContent = t(loc, 'batchSectionDesc');

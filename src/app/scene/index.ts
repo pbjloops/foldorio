@@ -26,6 +26,7 @@ import type {
   Stage3DController,
   Stage3DOptions,
   StageAmbienceState,
+  StageAssemblyGuideState,
   StageBookContext,
   StageDebugOverlays,
   StageSelectionHit,
@@ -71,6 +72,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     winterLight: false,
     reducedMotion: false,
   };
+  let assemblyGuideState: StageAssemblyGuideState | null = null;
 
   let draggingHit: StageSelectionHit | null = null;
   let pendingGhostCandidate: SnapZoneCandidate | null = null;
@@ -339,7 +341,13 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       currentScene.document.stage.heightMm,
     );
 
-    overlays.updatePoseOverlays(currentScene, currentPose, debugOverlays, deskDropMm);
+    overlays.updatePoseOverlays(
+      currentScene,
+      currentPose,
+      debugOverlays,
+      deskDropMm,
+      assemblyGuideState,
+    );
   };
 
   const rebuildStage = (): void => {
@@ -354,6 +362,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       locale,
       selectedId,
       invalidIds,
+      assemblyGuideState,
     );
     scheduleRender();
   };
@@ -434,6 +443,15 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     scheduleRender();
   };
 
+  const setAssemblyGuideState = (state: StageAssemblyGuideState | null): void => {
+    assemblyGuideState = state;
+    if (currentScene && currentPose) {
+      rebuildStage();
+    } else {
+      scheduleRender();
+    }
+  };
+
   const setDebugOverlays = (nextOverlays: StageDebugOverlays): void => {
     debugOverlays = { ...nextOverlays };
     orbit.setUnlockBackOrbit(debugOverlays.unlockBackOrbit);
@@ -442,6 +460,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       currentPose,
       debugOverlays,
       bookStack.getDeskDropMm(),
+      assemblyGuideState,
     );
     scheduleRender();
   };
@@ -512,6 +531,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     pulsePlacement,
     setBookContext,
     setAmbience,
+    setAssemblyGuideState,
     setDebugOverlays,
     setCameraPreset,
     projectPointerToStageMm,

@@ -5,6 +5,7 @@
 
 import type {
   ArtPrimitive,
+  AssemblyGuidePlan,
   BookBudgetSummary,
   CatalogRecipe,
   CompiledScene,
@@ -50,6 +51,10 @@ export interface StudioAppState {
   readonly activeSpreadIndex: number;
   readonly bookBudget: BookBudgetSummary | null;
   readonly snowfallEnabled: boolean;
+  readonly buildGuideActive: boolean;
+  readonly buildGuideStepIndex: number;
+  readonly buildGuidePlan: AssemblyGuidePlan;
+  readonly guideFoldAnimating: boolean;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -203,4 +208,5 @@ export const ICONS = {
   arrowRight: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`,
   check: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
   snowflake: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"/><line x1="4.93" y1="6.5" x2="19.07" y2="17.5"/><line x1="19.07" y1="6.5" x2="4.93" y2="17.5"/><polyline points="9.5 4.5 12 7 14.5 4.5"/><polyline points="9.5 19.5 12 17 14.5 19.5"/><polyline points="5.2 9.8 8.3 9.2 7.5 6.2"/><polyline points="18.8 14.2 15.7 14.8 16.5 17.8"/><polyline points="16.5 6.2 15.7 9.2 18.8 9.8"/><polyline points="7.5 17.8 8.3 14.8 5.2 14.2"/></svg>`,
+  guide: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 7h6"/><path d="M9 11h4"/></svg>`,
 } as const;

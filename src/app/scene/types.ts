@@ -4,6 +4,7 @@
  */
 
 import type {
+  AssemblyGuideStepKind,
   CatalogRecipe,
   CompiledScene,
   PrintColorMode,
@@ -61,6 +62,16 @@ export interface StageAmbienceState {
   readonly reducedMotion?: boolean;
 }
 
+export interface StageAssemblyGuideState {
+  readonly kind: AssemblyGuideStepKind;
+  readonly activeMechanismId: string | null;
+  readonly activeStandeeIds: readonly string[];
+  readonly builtMechanismIds: readonly string[];
+  readonly upcomingMechanismIds: readonly string[];
+  readonly activeTabNumbers: readonly number[];
+  readonly reducedMotion?: boolean;
+}
+
 export interface Stage3DController {
   /** Updates the rendered 3D scene from a compiled scene and solved pose. */
   setPose(scene: CompiledScene, pose: StagePose3D): void;
@@ -80,6 +91,8 @@ export interface Stage3DController {
   setBookContext?(info: StageBookContext | null): void;
   /** Updates seasonal snowfall and crisp winter craft-table lighting ambience. */
   setAmbience?(ambience: StageAmbienceState): void;
+  /** Applies or clears Interactive 3D Build Guide highlighting, visibility, and active-piece tabs/folds. */
+  setAssemblyGuideState?(state: StageAssemblyGuideState | null): void;
   /** Applies Craft Pro 3D debug overlay toggles. */
   setDebugOverlays(overlays: StageDebugOverlays): void;
   /** Moves camera smoothly to one of the 3 kid-safe camera chips. */
