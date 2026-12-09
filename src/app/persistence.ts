@@ -3,11 +3,18 @@
  * Offline-first, zero network, classroom-safe against Safari/iPad storage limits.
  */
 
-import { parseDocument, serializeDocument } from '../core/index.ts';
-import type { FoldorioDocument, LocaleId } from '../core/index.ts';
+import {
+  parseBookDocument,
+  parseDocument,
+  serializeBookDocument,
+  serializeDocument,
+} from '../core/index.ts';
+import type { FoldorioBookDocument, FoldorioDocument, LocaleId } from '../core/index.ts';
 
 const STORAGE_KEYS = {
   document: 'foldorio:v1:document',
+  book: 'foldorio:v1:book',
+  bookSpreadIndex: 'foldorio:v1:bookSpreadIndex',
   locale: 'foldorio:v1:locale',
   muted: 'foldorio:v1:muted',
   nudgeDismissed: 'foldorio:v1:nudgeDismissed',
@@ -39,6 +46,14 @@ function safeSetItem(key: string, value: string): boolean {
   }
 }
 
+function safeRemoveItem(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage removal errors in restricted environments
+  }
+}
+
 export function loadSavedDocument(): FoldorioDocument | null {
   const raw = safeGetItem(STORAGE_KEYS.document);
   if (!raw) {
@@ -59,6 +74,47 @@ export function saveDocumentToStorage(doc: FoldorioDocument): boolean {
     // Ignore serialization or quota errors during transient states
     return false;
   }
+}
+
+export interface SavedBookState {
+  readonly book: FoldorioBookDocument;
+  readonly activeSpreadIndex: number;
+}
+
+export function loadSavedBook(): SavedBookState | null {
+  const raw = safeGetItem(STORAGE_KEYS.book);
+  if (!raw) {
+    return null;
+  }
+  try {
+    const book = parseBookDocument(raw);
+    const idxRaw = Number(safeGetItem(STORAGE_KEYS.bookSpreadIndex) ?? '0');
+    const activeSpreadIndex =
+      Number.isFinite(idxRaw) && idxRaw >= 0 && idxRaw < book.spreads.length
+        ? Math.floor(idxRaw)
+        : 0;
+    return { book, activeSpreadIndex };
+  } catch {
+    return null;
+  }
+}
+
+export function saveBookToStorage(book: FoldorioBookDocument, activeSpreadIndex: number): boolean {
+  try {
+    const serialized = serializeBookDocument(book);
+    const ok = safeSetItem(STORAGE_KEYS.book, serialized);
+    if (ok) {
+      safeSetItem(STORAGE_KEYS.bookSpreadIndex, String(activeSpreadIndex));
+    }
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function clearBookFromStorage(): void {
+  safeRemoveItem(STORAGE_KEYS.book);
+  safeRemoveItem(STORAGE_KEYS.bookSpreadIndex);
 }
 
 export function loadSavedLocale(): LocaleId | null {
@@ -121,6 +177,14 @@ export function downloadDocumentJson(doc: FoldorioDocument): string {
   return filename;
 }
 
+export function downloadBookJson(book: FoldorioBookDocument): string {
+  const json = serializeBookDocument(book);
+  const filename = `${sanitizeFilename(book.title || book.id, 'foldorio-book')}.foldorio-book.json`;
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  triggerBlobDownload(blob, filename);
+  return filename;
+}
+
 export function downloadBinaryFile(
   bytes: Uint8Array,
   filename: string,
@@ -145,6 +209,11 @@ export type DocumentImportResult =
   | { readonly ok: true; readonly document: FoldorioDocument }
   | { readonly ok: false; readonly error: string };
 
+export type FileImportResult =
+  | { readonly ok: true; readonly kind: 'document'; readonly document: FoldorioDocument }
+  | { readonly ok: true; readonly kind: 'book'; readonly book: FoldorioBookDocument }
+  | { readonly ok: false; readonly isBookFile: boolean; readonly error: string };
+
 export async function readAndParseDocumentFile(file: File): Promise<DocumentImportResult> {
   try {
     const text = await file.text();
@@ -153,5 +222,32 @@ export async function readAndParseDocumentFile(file: File): Promise<DocumentImpo
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Invalid JSON file';
     return { ok: false, error: message };
+  }
+}
+
+export async function readAndParseAnyFile(file: File): Promise<FileImportResult> {
+  const lowerName = file.name.toLowerCase();
+  let isBookFile = lowerName.endsWith('.foldorio-book.json');
+  try {
+    const text = await file.text();
+    const parsed: unknown = JSON.parse(text);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      (parsed as Record<string, unknown>).kind === 'book'
+    ) {
+      isBookFile = true;
+      const book = parseBookDocument(text);
+      return { ok: true, kind: 'book', book };
+    }
+    if (isBookFile) {
+      const book = parseBookDocument(text);
+      return { ok: true, kind: 'book', book };
+    }
+    const document = parseDocument(text);
+    return { ok: true, kind: 'document', document };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Invalid JSON file';
+    return { ok: false, isBookFile, error: message };
   }
 }

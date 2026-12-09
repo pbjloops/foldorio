@@ -2,7 +2,7 @@
  * Foldorio German (DE) UI Dictionary
  * Natural, idiomatic German craft terminology:
  * Bergfalte, Talfalte, Klebelasche, Aufstellfigur, Ausmal-Druck, Druckbogen,
- * Märchenburg, Waldlager, Schatzinsel.
+ * Märchenburg, Waldlager, Schatzinsel, Weltraumstation, Dinotal, Korallenriff.
  */
 
 import type { I18nDictionary } from './types.ts';
@@ -45,7 +45,11 @@ export const DE_MESSAGES: I18nDictionary = {
   worldStorybookCastle: 'Märchenburg',
   worldWoodlandCamp: 'Waldlager',
   worldOceanIsland: 'Schatzinsel',
+  worldSpaceStation: 'Weltraumstation',
+  worldDinoValley: 'Dinotal',
+  worldCoralReef: 'Korallenriff',
   worldBlankStage: 'Leere Bühne',
+  worldFilterAll: 'Alle Welten',
   stageSizeLabel: 'Bühnengröße',
   stageSizeOneSheet: '1-Bogen-Spielwelt',
   stageSizeTwoSheet: '2-Bogen-Diorama',
@@ -211,4 +215,50 @@ export const DE_MESSAGES: I18nDictionary = {
   // Wave 2 — Offline PWA
   pwaOfflineReady: 'Offline bereit',
   pwaInstallApp: 'Offline-App installieren',
+
+  // Wave 3 — Multi-Spread Pop-Up Books
+  bookTurnIntoBook: 'Als Pop-up-Buch bauen',
+  bookExitToSingle: 'Einzelne Welt',
+  bookModeBadge: 'Pop-up-Buch',
+  bookSpreadLabel: 'Doppelseite {current}',
+  bookSpreadOf: 'Doppelseite {current} von {total}',
+  bookAddSpread: '+ Seite',
+  bookDuplicateSpread: 'Seite kopieren',
+  bookDeleteSpread: 'Seite löschen',
+  bookMoveSpreadLeft: 'Nach links',
+  bookMoveSpreadRight: 'Nach rechts',
+  bookMaxSpreadsHint: 'Bis zu 4 Doppelseiten pro Buch',
+  bookCoverCardTitle: 'Buchdeckel & Buchrücken',
+  bookTitleLabel: 'Buchtitel',
+  bookTitlePlaceholder: 'z. B. Mein Abenteuerbuch',
+  bookAuthorLabel: 'Autor / Klasse',
+  bookAuthorPlaceholder: 'z. B. von Mia · Klasse 3b',
+  bookCoverColorLabel: 'Umschlagfarbe',
+  bookSaveFile: 'Buch speichern',
+  bookOpenFile: 'Buch öffnen',
+  bookSavedNotice: 'Pop-up-Buch als .foldorio-book.json gespeichert',
+  bookImportError: 'Diese Pop-up-Buch-Datei konnte nicht geöffnet werden. Bitte prüfe die .foldorio-book.json-Datei.',
+  bookPrintHeading: 'Pop-up-Buch drucken',
+  bookPrintDesc: 'Druckt Buchdeckel & Rücken-Klebeanleitung sowie alle {count} Doppelseiten zum Zusammenkleben.',
+  bookIncludeCoverSheet: 'Buchdeckel & Rücken-Klebeanleitung beilegen',
+  bookDownloadPdf: 'Pop-up-Buch-PDF laden',
+  bookSheetSummary: '{spreads} Doppelseiten · {sheets} Bögen · ca. {minutes} Min.',
+
+  // Wave 3 — Zero-Server URL-Hash & Offline QR Share
+  btnShareWorld: 'Teilen',
+  shareModalTitle: 'Welt offline teilen',
+  shareModalSubtitle: 'QR-Code scannen oder Link kopieren — 100 % offline ohne Server.',
+  shareOfflineBadge: 'Kein Server · 100 % Offline',
+  shareLinkLabel: 'Offline-Link',
+  shareCopyLink: 'Link kopieren',
+  shareCopiedNotice: 'Link kopiert!',
+  shareQrFitsLabel: 'QR bereit · {bytes} / {max} Bytes',
+  shareQrTooLargeTitle: 'Zu groß für einen QR-Code',
+  shareQrTooLargeDesc: 'Foto-Ausschnitte machen diese Welt {bytes} Bytes groß (max. {max} für QR). Kopiere den Link oder teile den QR-Code ohne Fotos.',
+  shareStripPhotosAction: 'QR-Code ohne Fotos teilen',
+  shareIncludePhotosAction: 'Mit Fotos (nur Link)',
+  shareStrippedNotice: 'Foto-Ausschnitte wurden ausgelassen, damit der QR-Code auf Klassen-iPads gut scannt.',
+  shareLoadedNotice: 'Geteilte Welt aus Link geladen!',
+  shareLoadError: 'Dieser Link ist unvollständig oder beschädigt.',
+  shareClose: 'Fertig',
 };

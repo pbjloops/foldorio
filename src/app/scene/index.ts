@@ -13,6 +13,7 @@ import type {
   StagePose3D,
   Vec3,
 } from '../../core/types.ts';
+import { createBookStackController } from './bookStack.ts';
 import { createOrbitController, type PrimaryDownAction } from './orbit.ts';
 import { createStageOverlays } from './overlays.ts';
 import { createStudioRenderer } from './renderer.ts';
@@ -23,6 +24,7 @@ import type {
   DragGhostState,
   Stage3DController,
   Stage3DOptions,
+  StageBookContext,
   StageDebugOverlays,
   StageSelectionHit,
 } from './types.ts';
@@ -46,9 +48,11 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     scheduleRenderRef();
   });
   const stageMesh = createStageMeshBuilder(textureCache);
+  const bookStack = createBookStackController(textureCache);
   const overlays = createStageOverlays(textureCache);
 
   studio.scene.add(stageMesh.root);
+  studio.scene.add(bookStack.root);
   studio.scene.add(overlays.root);
 
   let currentScene: CompiledScene | null = null;
@@ -79,10 +83,11 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   const renderNow = (nowMs: number): boolean => {
     const camAnimating = orbit.step(nowMs);
     const meshAnimating = stageMesh.stepAnimations(nowMs);
+    const bookAnimating = bookStack.stepAnimations(nowMs, stageMesh.root);
     const ghostAnimating = overlays.stepAnimations(nowMs);
     studio.renderer.render(studio.scene, studio.camera);
     needsRender = false;
-    return camAnimating || meshAnimating || ghostAnimating;
+    return camAnimating || meshAnimating || bookAnimating || ghostAnimating;
   };
 
   const tick = (nowMs: number): void => {
@@ -288,7 +293,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     },
   });
 
-  const rebuildStage = (): void => {
+  const syncBookAndEnvironment = (): void => {
     if (!currentScene || !currentPose) return;
 
     let maxTrayProgress = 0;
@@ -299,12 +304,24 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       }
     }
 
+    bookStack.update(currentScene, currentPose, colorMode);
+    const deskDropMm = bookStack.getDeskDropMm();
+
     studio.updateStageEnvironment(
       currentScene.document.stage.widthMm,
       currentScene.document.stage.heightMm,
       currentPose.angleDeg,
       maxTrayProgress,
+      deskDropMm,
     );
+
+    overlays.updatePoseOverlays(currentScene, currentPose, debugOverlays, deskDropMm);
+  };
+
+  const rebuildStage = (): void => {
+    if (!currentScene || !currentPose) return;
+
+    syncBookAndEnvironment();
 
     stageMesh.update(
       currentScene,
@@ -314,7 +331,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       selectedId,
       invalidIds,
     );
-    overlays.updatePoseOverlays(currentScene, currentPose, debugOverlays);
     scheduleRender();
   };
 
@@ -370,10 +386,23 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     scheduleRender();
   };
 
+  const setBookContext = (info: StageBookContext | null): void => {
+    bookStack.setBookContext(info);
+    if (currentScene && currentPose) {
+      syncBookAndEnvironment();
+    }
+    scheduleRender();
+  };
+
   const setDebugOverlays = (nextOverlays: StageDebugOverlays): void => {
     debugOverlays = { ...nextOverlays };
     orbit.setUnlockBackOrbit(debugOverlays.unlockBackOrbit);
-    overlays.updatePoseOverlays(currentScene, currentPose, debugOverlays);
+    overlays.updatePoseOverlays(
+      currentScene,
+      currentPose,
+      debugOverlays,
+      bookStack.getDeskDropMm(),
+    );
     scheduleRender();
   };
 
@@ -423,6 +452,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
 
     orbit.dispose();
     stageMesh.dispose();
+    bookStack.dispose();
     overlays.dispose();
     textureCache.dispose();
     studio.dispose();
@@ -439,6 +469,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     setInvalidObjectIds,
     setSnapGhosts,
     pulsePlacement,
+    setBookContext,
     setDebugOverlays,
     setCameraPreset,
     projectPointerToStageMm,

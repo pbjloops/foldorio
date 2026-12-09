@@ -37,6 +37,9 @@ const VALID_WORLD_THEMES = new Set<WorldThemeId>([
   'storybook-castle',
   'woodland-camp',
   'ocean-island',
+  'space-station',
+  'dino-valley',
+  'coral-reef',
   'custom',
 ]);
 const VALID_OBJECT_ZONES = new Set<PlacedObjectZone>([
@@ -200,6 +203,45 @@ function validateWinAnsiField(
   }
 }
 
+export function validatePrintOptions(
+  print: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (!isPlainRecord(print)) {
+    errors.push(`${path} must be an object`);
+    return;
+  }
+  const pr = print;
+  if (typeof pr.pageSize !== 'string' || !VALID_PAGE_SIZES.has(pr.pageSize as PageSizeId)) {
+    errors.push(`${path}.pageSize must be "A4" or "LETTER"`);
+  }
+  if (typeof pr.colorMode !== 'string' || !VALID_COLOR_MODES.has(pr.colorMode as PrintColorMode)) {
+    errors.push(`${path}.colorMode must be "color" or "coloring-page"`);
+  }
+  if (!isFiniteNumber(pr.marginMm) || pr.marginMm < 5 || pr.marginMm > 25) {
+    errors.push(`${path}.marginMm must be a finite number in [5, 25]`);
+  }
+  if (typeof pr.includeCalibrationRuler !== 'boolean') {
+    errors.push(`${path}.includeCalibrationRuler must be a boolean`);
+  }
+  if (typeof pr.includeGlueOrderStrip !== 'boolean') {
+    errors.push(`${path}.includeGlueOrderStrip must be a boolean`);
+  }
+  if (
+    typeof pr.foldGuideStyle !== 'string' ||
+    !VALID_FOLD_GUIDE_STYLES.has(pr.foldGuideStyle as FoldGuideStyle)
+  ) {
+    errors.push(`${path}.foldGuideStyle must be "on-piece" or "margin-ticks"`);
+  }
+  if (typeof pr.cricutSvgEnabled !== 'boolean') {
+    errors.push(`${path}.cricutSvgEnabled must be a boolean`);
+  }
+  if (typeof pr.locale !== 'string' || !VALID_LOCALES.has(pr.locale as LocaleId)) {
+    errors.push(`${path}.locale must be "en" or "de"`);
+  }
+}
+
 export function validateDocumentSchema(
   doc: unknown,
 ): { readonly valid: boolean; readonly errors: readonly string[] } {
@@ -219,7 +261,9 @@ export function validateDocumentSchema(
   validateWinAnsiField(doc.titleDe, 'titleDe', 80, false, errors);
 
   if (typeof doc.worldThemeId !== 'string' || !VALID_WORLD_THEMES.has(doc.worldThemeId as WorldThemeId)) {
-    errors.push('worldThemeId must be one of storybook-castle, woodland-camp, ocean-island, custom');
+    errors.push(
+      'worldThemeId must be one of storybook-castle, woodland-camp, ocean-island, space-station, dino-valley, coral-reef, custom',
+    );
   }
   if (!isFiniteNumber(doc.defaultAngleDeg) || doc.defaultAngleDeg < 0 || doc.defaultAngleDeg > 180) {
     errors.push('defaultAngleDeg must be a finite number in [0, 180]');
@@ -601,43 +645,12 @@ export function validateDocumentSchema(
   }
 
   // Print options
-  if (!isPlainRecord(doc.print)) {
-    errors.push('print must be an object');
-  } else {
-    const pr = doc.print;
-    if (typeof pr.pageSize !== 'string' || !VALID_PAGE_SIZES.has(pr.pageSize as PageSizeId)) {
-      errors.push('print.pageSize must be "A4" or "LETTER"');
-    }
-    if (typeof pr.colorMode !== 'string' || !VALID_COLOR_MODES.has(pr.colorMode as PrintColorMode)) {
-      errors.push('print.colorMode must be "color" or "coloring-page"');
-    }
-    if (!isFiniteNumber(pr.marginMm) || pr.marginMm < 5 || pr.marginMm > 25) {
-      errors.push('print.marginMm must be a finite number in [5, 25]');
-    }
-    if (typeof pr.includeCalibrationRuler !== 'boolean') {
-      errors.push('print.includeCalibrationRuler must be a boolean');
-    }
-    if (typeof pr.includeGlueOrderStrip !== 'boolean') {
-      errors.push('print.includeGlueOrderStrip must be a boolean');
-    }
-    if (
-      typeof pr.foldGuideStyle !== 'string' ||
-      !VALID_FOLD_GUIDE_STYLES.has(pr.foldGuideStyle as FoldGuideStyle)
-    ) {
-      errors.push('print.foldGuideStyle must be "on-piece" or "margin-ticks"');
-    }
-    if (typeof pr.cricutSvgEnabled !== 'boolean') {
-      errors.push('print.cricutSvgEnabled must be a boolean');
-    }
-    if (typeof pr.locale !== 'string' || !VALID_LOCALES.has(pr.locale as LocaleId)) {
-      errors.push('print.locale must be "en" or "de"');
-    }
-  }
+  validatePrintOptions(doc.print, 'print', errors);
 
   return { valid: errors.length === 0, errors };
 }
 
-function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: string): unknown {
+export function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: string): unknown {
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return value;
     if (keyHint && keyHint.endsWith('Deg')) {

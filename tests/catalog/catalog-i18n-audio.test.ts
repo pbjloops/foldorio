@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { createPaperSfxEngine } from '../../src/audio/index.ts';
 import {
   ALL_RECIPES,
+  CASTLE_RECIPES,
   CATALOG_BY_ID,
   CURATED_SWATCH_PALETTES,
+  DINO_RECIPES,
   getRecipeById,
   getRecipesByWorld,
   getStarterScene,
   getSurfaceStamps,
+  OCEAN_RECIPES,
+  REEF_RECIPES,
+  SPACE_RECIPES,
   STARTER_SCENES,
   SURFACE_STAMPS,
+  WOODLAND_RECIPES,
 } from '../../src/catalog/index.ts';
 import {
   DE_MESSAGES,
@@ -19,8 +25,24 @@ import {
   getMessages,
   t,
 } from '../../src/i18n/index.ts';
-import { compileScene, SCISSORS_SAFE_CONSTANTS, unfoldScene } from '../../src/core/index.ts';
-import type { ArtPrimitive, ColorRole, FoldorioDocument } from '../../src/core/types.ts';
+import {
+  compileScene,
+  computePrintBudget,
+  createBlankStageDocument,
+  SCISSORS_SAFE_CONSTANTS,
+  solveSnapPlacement,
+  unfoldScene,
+  verifyScene,
+} from '../../src/core/index.ts';
+import type {
+  ArtPrimitive,
+  CatalogRecipe,
+  ColorRole,
+  FoldorioDocument,
+  PaperStockId,
+  PlacedObject,
+  WorldThemeId,
+} from '../../src/core/types.ts';
 
 const COLOR_ROLES: readonly ColorRole[] = [
   'primary',
@@ -31,7 +53,16 @@ const COLOR_ROLES: readonly ColorRole[] = [
   'trim',
 ];
 
-const EXPECTED_27_IDS: readonly string[] = [
+const ALL_SIX_WORLDS: readonly Exclude<WorldThemeId, 'custom'>[] = [
+  'storybook-castle',
+  'woodland-camp',
+  'ocean-island',
+  'space-station',
+  'dino-valley',
+  'coral-reef',
+];
+
+const EXPECTED_54_IDS: readonly string[] = [
   // Castle (9)
   'castle-keep-vfold',
   'castle-watchtower',
@@ -62,6 +93,36 @@ const EXPECTED_27_IDS: readonly string[] = [
   'ocean-lagoon-decal',
   'ocean-captain-standee',
   'ocean-chest-standee',
+  // Space Station (9)
+  'space-dome-vfold',
+  'space-rocket-stage',
+  'space-solar-wing',
+  'space-rover-vfold',
+  'space-airlock-bridge',
+  'space-sat-dish',
+  'space-crater-decal',
+  'space-astronaut-standee',
+  'space-bot-standee',
+  // Dino Valley (9)
+  'dino-volcano-vfold',
+  'dino-fern-grove',
+  'dino-rock-arch',
+  'dino-nest-vfold',
+  'dino-bone-bridge',
+  'dino-ptero-cloud',
+  'dino-tracks-decal',
+  'dino-trex-standee',
+  'dino-trike-standee',
+  // Coral Reef (9)
+  'reef-arch-vfold',
+  'reef-kelp-forest',
+  'reef-anemone-mound',
+  'reef-clam-vfold',
+  'reef-shipwreck-bridge',
+  'reef-bubbles-fish',
+  'reef-seabed-decal',
+  'reef-turtle-standee',
+  'reef-octopus-standee',
 ];
 
 function hexToCieLightness(hex: string): number {
@@ -74,6 +135,16 @@ function hexToCieLightness(hex: string): number {
   const y = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
   const fy = y > 0.008856 ? Math.cbrt(y) : 7.787 * y + 16 / 116;
   return 116 * fy - 16;
+}
+
+function isWinAnsiSafe(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || code > 0xff) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function collectArtBounds(art: readonly ArtPrimitive[]): {
@@ -112,23 +183,100 @@ function collectArtBounds(art: readonly ArtPrimitive[]): {
   return { minX, maxX, minY, maxY };
 }
 
-describe('Foldorio CC0-1.0 Modular Catalog (27 Recipes)', () => {
-  it('contains all 27 expected recipes with 9 per world and unique IDs', () => {
-    expect(ALL_RECIPES).toHaveLength(27);
-    expect(Object.keys(CATALOG_BY_ID)).toHaveLength(ALL_RECIPES.length + SURFACE_STAMPS.length);
-    expect(getRecipesByWorld('storybook-castle')).toHaveLength(9);
-    expect(getRecipesByWorld('woodland-camp')).toHaveLength(9);
-    expect(getRecipesByWorld('ocean-island')).toHaveLength(9);
+function hostVFoldIdForWorld(world: CatalogRecipe['world']): string {
+  switch (world) {
+    case 'storybook-castle':
+      return 'castle-keep-vfold';
+    case 'woodland-camp':
+      return 'woodland-mountain-vfold';
+    case 'ocean-island':
+      return 'ocean-cove-vfold';
+    case 'space-station':
+      return 'space-dome-vfold';
+    case 'dino-valley':
+      return 'dino-volcano-vfold';
+    case 'coral-reef':
+      return 'reef-arch-vfold';
+  }
+}
 
-    for (const id of EXPECTED_27_IDS) {
+function buildTestDocForRecipe(
+  recipe: CatalogRecipe,
+  paperStockId: PaperStockId,
+  scale: number,
+): FoldorioDocument {
+  const doc = createBlankStageDocument({
+    preset: 'classroom-1sheet',
+    paperStockId,
+    pageSize: 'A4',
+    locale: 'en',
+    title: `Test ${recipe.id}`,
+  });
+
+  if (recipe.allowedZones.includes('mounted-child') && recipe.allowedZones.length === 1) {
+    const hostObj: PlacedObject = {
+      id: 'test-host-vfold',
+      recipeId: hostVFoldIdForWorld(recipe.world),
+      zone: 'backdrop-spine',
+      xMm: 0,
+      depthSlot: 'far',
+      scale: 1,
+    };
+    const childObj: PlacedObject = {
+      id: `test-${recipe.id}`,
+      recipeId: recipe.id,
+      zone: 'mounted-child',
+      xMm: 0,
+      depthSlot: 'far',
+      scale,
+      parentObjectId: hostObj.id,
+      parentSurface: 'vfold-front-hinge',
+    };
+    return { ...doc, objects: [hostObj, childObj] };
+  }
+
+  const snap = solveSnapPlacement(doc, recipe, { x: 0, z: 22 }, CATALOG_BY_ID, { scale });
+  expect(snap.valid, `${recipe.id} scale=${scale} stock=${paperStockId} snap: ${snap.reason ?? ''}`).toBe(
+    true,
+  );
+  if (snap.placedObject) {
+    return { ...doc, objects: [snap.placedObject] };
+  }
+  if (snap.standee) {
+    return { ...doc, standees: [snap.standee] };
+  }
+  if (snap.decal) {
+    return { ...doc, decals: [snap.decal] };
+  }
+  return doc;
+}
+
+describe('Foldorio CC0-1.0 Modular Catalog (54 Recipes across 6 Worlds)', () => {
+  it('contains all 54 expected recipes with 9 per world, unique IDs, and WinAnsi EN+DE names', () => {
+    expect(ALL_RECIPES).toHaveLength(54);
+    expect(CASTLE_RECIPES).toHaveLength(9);
+    expect(WOODLAND_RECIPES).toHaveLength(9);
+    expect(OCEAN_RECIPES).toHaveLength(9);
+    expect(SPACE_RECIPES).toHaveLength(9);
+    expect(DINO_RECIPES).toHaveLength(9);
+    expect(REEF_RECIPES).toHaveLength(9);
+    expect(Object.keys(CATALOG_BY_ID)).toHaveLength(ALL_RECIPES.length + SURFACE_STAMPS.length);
+
+    for (const world of ALL_SIX_WORLDS) {
+      expect(getRecipesByWorld(world)).toHaveLength(9);
+    }
+
+    for (const id of EXPECTED_54_IDS) {
       const recipe = getRecipeById(id);
       expect(recipe, `Missing recipe ${id}`).toBeDefined();
       expect(recipe?.name.en.trim().length).toBeGreaterThan(0);
       expect(recipe?.name.de.trim().length).toBeGreaterThan(0);
+      expect(isWinAnsiSafe(recipe?.name.en ?? ''), `Non-WinAnsi EN name for ${id}`).toBe(true);
+      expect(isWinAnsiSafe(recipe?.name.de ?? ''), `Non-WinAnsi DE name for ${id}`).toBe(true);
     }
   });
 
-  it('uses matte gouache L* >= 55 colors across all recipes and 6 curated palettes', () => {
+  it('uses matte gouache L* >= 55 colors across all 54 recipes and 6 curated palettes', () => {
     expect(CURATED_SWATCH_PALETTES).toHaveLength(6);
     for (const pal of CURATED_SWATCH_PALETTES) {
       expect(pal.labelEn.trim().length).toBeGreaterThan(0);
@@ -204,7 +352,9 @@ describe('Foldorio CC0-1.0 Modular Catalog (27 Recipes)', () => {
             expect(
               onRidgeBridgeMm,
               `${recipe.id} scale=${scale} on-ridge hinge ratio`,
-            ).toBeGreaterThanOrEqual(sizeMm.widthMm * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO - 0.01);
+            ).toBeGreaterThanOrEqual(
+              sizeMm.widthMm * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO - 0.01,
+            );
           }
         } else if (spec.primitive === 'v-fold') {
           expect(spec.artByPanel['v-front-wing']?.length ?? 0).toBeGreaterThan(0);
@@ -242,12 +392,39 @@ describe('Foldorio CC0-1.0 Modular Catalog (27 Recipes)', () => {
       }
     }
   });
+
+  it('passes verifyScene and scissors-safe across S/M/L scales on 160 gsm and 250 gsm for all 54 recipes', () => {
+    for (const recipe of ALL_RECIPES) {
+      const [minScale, maxScale] = recipe.safeScaleRange;
+      for (const stock of ['school-160', 'cardstock-250'] as const) {
+        const scales = stock === 'school-160' ? [minScale, 1.0, maxScale] : [1.0];
+        for (const scale of scales) {
+          const doc = buildTestDocForRecipe(recipe, stock, scale);
+          const compiled = compileScene(doc, CATALOG_BY_ID);
+          const report = verifyScene(compiled);
+          const errors = report.diagnostics.filter((d) => d.severity === 'error');
+          expect(
+            report.valid,
+            `${recipe.id} (${stock}, scale=${scale}) errors: ${errors.map((e) => e.code).join(', ')}`,
+          ).toBe(true);
+          if (stock === 'school-160') {
+            const flat = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+            const budget = computePrintBudget(compiled, flat, report);
+            expect(
+              budget.scissorsSafe,
+              `${recipe.id} (scale=${scale}) scissorsSafe`,
+            ).toBe('scissors-safe');
+          }
+        }
+      }
+    }
+  });
 });
 
-describe('Foldorio 3 Verified 1-Sheet Starter Scenes', () => {
-  it('defines all 3 starter worlds with classroom-1sheet defaults and valid recipes', () => {
-    expect(STARTER_SCENES).toHaveLength(3);
-    for (const worldId of ['storybook-castle', 'woodland-camp', 'ocean-island'] as const) {
+describe('Foldorio 6 Verified 1-Sheet Starter Scenes', () => {
+  it('defines all 6 starter worlds with classroom-1sheet defaults, valid recipes, and L* >= 55 stage colors', () => {
+    expect(STARTER_SCENES).toHaveLength(6);
+    for (const worldId of ALL_SIX_WORLDS) {
       const scene = getStarterScene(worldId);
       expect(scene.worldThemeId).toBe(worldId);
       expect(scene.stage.preset).toBe('classroom-1sheet');
@@ -256,6 +433,9 @@ describe('Foldorio 3 Verified 1-Sheet Starter Scenes', () => {
       expect(scene.stage.paperStockId).toBe('school-160');
       expect(scene.defaultAngleDeg).toBe(90);
       expect(scene.print.colorMode).toBe('color');
+      expect(hexToCieLightness(scene.stage.floorColor)).toBeGreaterThanOrEqual(55);
+      expect(hexToCieLightness(scene.stage.backdropColor)).toBeGreaterThanOrEqual(55);
+      expect(hexToCieLightness(scene.stage.outerCoverColor)).toBeGreaterThanOrEqual(55);
 
       // 1 backdrop V-fold + 2 compact parallel-stage props
       expect(scene.objects).toHaveLength(3);
@@ -291,6 +471,36 @@ describe('Foldorio 3 Verified 1-Sheet Starter Scenes', () => {
       expect(scene.caption?.author?.length ?? 0).toBeLessThanOrEqual(
         SCISSORS_SAFE_CONSTANTS.CAPTION_AUTHOR_MAX_CHARS,
       );
+    }
+  });
+
+  it('packs all 6 starters onto 1 single sheet on BOTH A4 and US Letter, valid on 160 & 250 gsm, and scissors-safe', () => {
+    for (const starter of STARTER_SCENES) {
+      for (const stock of ['school-160', 'cardstock-250'] as const) {
+        const doc: FoldorioDocument = {
+          ...starter,
+          stage: { ...starter.stage, paperStockId: stock },
+        };
+        const compiled = compileScene(doc, CATALOG_BY_ID);
+        const report = verifyScene(compiled);
+        const errors = report.diagnostics.filter((d) => d.severity === 'error');
+        expect(
+          report.valid,
+          `${starter.id} (${stock}) errors: ${errors.map((e) => `${e.code}(${e.objectId})`).join(', ')}`,
+        ).toBe(true);
+
+        const flatA4 = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+        const flatLetter = unfoldScene(compiled, {
+          pageSize: 'LETTER',
+          colorMode: 'color',
+          locale: 'en',
+        });
+        expect(flatA4.sheets.length, `${starter.id} (${stock}) A4 sheets`).toBe(1);
+        expect(flatLetter.sheets.length, `${starter.id} (${stock}) Letter sheets`).toBe(1);
+
+        const budget = computePrintBudget(compiled, flatA4, report);
+        expect(budget.scissorsSafe, `${starter.id} (${stock}) scissorsSafe`).toBe('scissors-safe');
+      }
     }
   });
 });
@@ -434,7 +644,7 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     const enKeys = Object.keys(EN_MESSAGES).sort();
     const deKeys = Object.keys(DE_MESSAGES).sort();
     expect(deKeys).toEqual(enKeys);
-    expect(enKeys.length).toBeGreaterThan(80);
+    expect(enKeys.length).toBeGreaterThan(140);
 
     const extractPlaceholders = (value: string): string[] =>
       Array.from(value.matchAll(/\{[a-zA-Z0-9_]+\}/g), (m) => m[0]).sort();
@@ -449,7 +659,7 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     }
   });
 
-  it('uses authentic German craft vocabulary and helpers work cleanly', () => {
+  it('uses authentic German craft vocabulary across Wave 1, Wave 2, and Wave 3 worlds & features', () => {
     expect(t('de', 'craftProMountainFold')).toBe('Bergfalte');
     expect(t('de', 'craftProValleyFold')).toBe('Talfalte');
     expect(t('de', 'craftProGlueTab')).toBe('Klebelasche');
@@ -461,6 +671,11 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     expect(t('de', 'worldStorybookCastle')).toBe('Märchenburg');
     expect(t('de', 'worldWoodlandCamp')).toBe('Waldlager');
     expect(t('de', 'worldOceanIsland')).toBe('Schatzinsel');
+    expect(t('de', 'worldSpaceStation')).toBe('Weltraumstation');
+    expect(t('de', 'worldDinoValley')).toBe('Dinotal');
+    expect(t('de', 'worldCoralReef')).toBe('Korallenriff');
+    expect(t('de', 'bookModeBadge')).toBe('Pop-up-Buch');
+    expect(t('de', 'bookSpreadLabel')).toContain('Doppelseite');
 
     expect(getMessages('en')).toBe(EN_MESSAGES);
     expect(getMessages('de')).toBe(DE_MESSAGES);

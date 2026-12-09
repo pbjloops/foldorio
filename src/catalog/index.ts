@@ -1,7 +1,7 @@
 /**
  * Foldorio CC0-1.0 Modular Catalog & Starter Scenes
- * 27 cohesive modular recipes across 3 worlds + 3 verified 1-sheet starter scenes
- * + 6 curated matte-gouache craft-paper swatch palettes (all L* >= 55).
+ * 54 cohesive modular recipes across 6 worlds + 6 verified 1-sheet starter scenes
+ * + 14 scissors-free surface texture stamps + 6 curated matte-gouache palettes (all L* >= 55).
  */
 
 import type {
@@ -12,7 +12,10 @@ import type {
   WorldThemeId,
 } from '../core/types.ts';
 import { CASTLE_RECIPES } from './castle.ts';
+import { DINO_RECIPES } from './dino.ts';
 import { OCEAN_RECIPES } from './ocean.ts';
+import { REEF_RECIPES } from './reef.ts';
+import { SPACE_RECIPES } from './space.ts';
 import { getSurfaceStamps, SURFACE_STAMPS } from './stamps.ts';
 import { getStarterScene, STARTER_SCENES } from './starters.ts';
 import { WOODLAND_RECIPES } from './woodland.ts';
@@ -28,6 +31,9 @@ export const ALL_RECIPES: readonly CatalogRecipe[] = [
   ...CASTLE_RECIPES,
   ...WOODLAND_RECIPES,
   ...OCEAN_RECIPES,
+  ...SPACE_RECIPES,
+  ...DINO_RECIPES,
+  ...REEF_RECIPES,
 ];
 
 export const CATALOG_BY_ID: CatalogMap = Object.freeze(
@@ -127,9 +133,12 @@ export function getRecipesByWorld(
 
 export {
   CASTLE_RECIPES,
+  DINO_RECIPES,
   getStarterScene,
   getSurfaceStamps,
   OCEAN_RECIPES,
+  REEF_RECIPES,
+  SPACE_RECIPES,
   STARTER_SCENES,
   SURFACE_STAMPS,
   WOODLAND_RECIPES,

@@ -72,7 +72,14 @@ export type PageSizeId = 'A4' | 'LETTER';
 export type PrintColorMode = 'color' | 'coloring-page';
 export type FoldGuideStyle = 'on-piece' | 'margin-ticks';
 export type LocaleId = 'en' | 'de';
-export type WorldThemeId = 'storybook-castle' | 'woodland-camp' | 'ocean-island' | 'custom';
+export type WorldThemeId =
+  | 'storybook-castle'
+  | 'woodland-camp'
+  | 'ocean-island'
+  | 'space-station'
+  | 'dino-valley'
+  | 'coral-reef'
+  | 'custom';
 export type ColorRole = 'primary' | 'secondary' | 'roof' | 'foliage' | 'accent' | 'trim';
 export type StageTabPlacement = 'inward' | 'outward';
 
@@ -192,6 +199,12 @@ export const SCISSORS_SAFE_CONSTANTS = {
   CAPTION_AUTHOR_MAX_CHARS: 28,
   CUSTOM_ASSET_MAX_DATA_URL_BYTES: 2_000_000,
   CLASSROOM_BATCH_MAX_ENTRIES: 30,
+  BOOK_MIN_SPREADS: 2,
+  BOOK_MAX_SPREADS: 4,
+  BOOK_COVER_TITLE_MAX_CHARS: 48,
+  BOOK_COVER_AUTHOR_MAX_CHARS: 36,
+  SHARE_QR_MAX_BYTES_L: 858,
+  SHARE_QR_MAX_BYTES_M: 666,
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1073,4 +1086,126 @@ export interface ClassroomBatchResult {
   readonly entriesCount: number;
   readonly allScissorsSafe: boolean;
   readonly rows: readonly ClassroomBatchSummaryRow[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Multi-Spread Pop-Up Books (Wave 3 — 2..4 Linked Spreads + Spine Binding)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface FoldorioBookDocument {
+  readonly schemaVersion: typeof FOLDORIO_SCHEMA_VERSION;
+  readonly kind: 'book';
+  readonly id: string;
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly author?: string;
+  readonly authorDe?: string;
+  readonly coverColor: string;
+  /** 2 to 4 linked pop-up spreads sharing paper stock & stage dimensions. */
+  readonly spreads: readonly FoldorioDocument[];
+  readonly print: PrintOptions;
+}
+
+export interface BookExportOptions {
+  readonly pageSize?: PageSizeId;
+  readonly colorMode?: PrintColorMode;
+  readonly marginMm?: number;
+  readonly includeCalibrationRuler?: boolean;
+  readonly includeGlueOrderStrip?: boolean;
+  readonly foldGuideStyle?: FoldGuideStyle;
+  readonly locale?: LocaleId;
+  /** Default true: prepends the printable Front/Back Cover & Spine-Binding Sheet. */
+  readonly includeCoverSheet?: boolean;
+}
+
+export interface BookSpreadSummary {
+  readonly spreadIndex: number;
+  readonly spreadId: string;
+  readonly title: string;
+  readonly sheetCount: number;
+  readonly estimatedMinutes: number;
+  readonly scissorsSafe: ScissorsSafetyLevel;
+}
+
+export interface BookExportResult {
+  readonly pdfBytes: Uint8Array;
+  readonly totalPages: number;
+  readonly spreadCount: number;
+  readonly hasCoverSheet: boolean;
+  readonly totalSpreadSheets: number;
+  readonly totalEstimatedMinutes: number;
+  readonly allScissorsSafe: boolean;
+  readonly spreadSummaries: readonly BookSpreadSummary[];
+}
+
+export interface BookBudgetSummary {
+  readonly spreadCount: number;
+  readonly totalSheets: number;
+  readonly totalMinutes: number;
+  readonly allScissorsSafe: boolean;
+  readonly worstSafety: ScissorsSafetyLevel;
+  readonly spreadBudgets: readonly PrintBudget[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Zero-Server URL-Hash & Offline QR Share (Wave 3 — Classroom iPad <-> iPad)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type QrErrorCorrectionLevel = 'L' | 'M';
+
+export interface SceneShareEncodeOptions {
+  /** Optional base URL prefix for computing totalUrlBytes against QR limits. */
+  readonly baseUrl?: string;
+  /** Omit raster image data URLs (photo cutouts) so the scene fits in an offline QR code. */
+  readonly stripRasterAssets?: boolean;
+  /** QR error correction level used for qrFits calculation (default 'L'). */
+  readonly ecLevel?: QrErrorCorrectionLevel;
+}
+
+export interface SceneShareEncodeResult {
+  /** Deterministic share hash starting with '#s='. */
+  readonly hash: string;
+  /** Base64url-encoded compressed payload after '#s='. */
+  readonly payload: string;
+  /** Uncompressed UTF-8 byte length of the compact wire JSON. */
+  readonly rawBytes: number;
+  /** Raw RFC-1951 deflate compressed byte length. */
+  readonly compressedBytes: number;
+  /** Total UTF-8 byte length of (baseUrl ?? '') + hash. */
+  readonly totalUrlBytes: number;
+  /** Maximum byte payload capacity of ISO/IEC 18004 Versions 1..20 at the chosen EC level. */
+  readonly qrMaxBytes: number;
+  /** True when totalUrlBytes <= qrMaxBytes. */
+  readonly qrFits: boolean;
+  /** True when the input document contains raster image data URLs on custom assets. */
+  readonly hasRasterAssets: boolean;
+  /** True when raster image data URLs were stripped during encoding. */
+  readonly strippedRasterAssets: boolean;
+  /** Count of raster image data URLs stripped when stripRasterAssets is enabled. */
+  readonly strippedAssetCount: number;
+}
+
+export interface SceneShareDecodeResult {
+  readonly document: FoldorioDocument;
+  readonly compressedBytes: number;
+  readonly rawBytes: number;
+  readonly rasterAssetsStripped: boolean;
+}
+
+export interface QrCodeMatrix {
+  /** ISO/IEC 18004 QR version (1..20). */
+  readonly version: number;
+  /** Module grid side length (21 + 4 * (version - 1)). */
+  readonly size: number;
+  readonly ecLevel: QrErrorCorrectionLevel;
+  /** Row-major boolean array of length size * size (true = dark module). */
+  readonly modules: readonly boolean[];
+}
+
+export interface QrSvgOptions {
+  readonly quietZoneModules?: number;
+  readonly sizePx?: number;
+  readonly darkColor?: string;
+  readonly lightColor?: string;
+  readonly ariaLabel?: string;
 }

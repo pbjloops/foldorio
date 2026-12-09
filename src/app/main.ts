@@ -8,24 +8,37 @@ import './styles.css';
 import { createPaperSfxEngine } from '../audio/index.ts';
 import { CATALOG_BY_ID, getRecipeById, getStarterScene } from '../catalog/index.ts';
 import {
+  addSpreadToBook,
   autoTidyScene,
+  BOOK_MAX_SPREADS,
+  BOOK_MIN_SPREADS,
   compileScene,
+  computeBookBudget,
   computePrintBudget,
   createBlankStageDocument,
+  createBookFromDocument,
   customAssetToRecipe,
+  decodeSceneFromShareHash,
+  exportBookPdf,
   exportCricutSvgPages,
   exportCricutZipBundle,
   exportPrintablePdf,
+  extractShareHashFromUrl,
   listSnapZones,
+  removeSpreadFromBook,
+  reorderBookSpreads,
   SCISSORS_SAFE_CONSTANTS,
   snapSafeCraftProOverrides,
   solveSnapPlacement,
   solveStagePose,
   STAGE_PRESETS,
+  syncBookSpreadsStage,
   unfoldScene,
+  updateBookSpread,
   verifyScene,
 } from '../core/index.ts';
 import type {
+  BookBudgetSummary,
   CatalogRecipe,
   CompiledScene,
   CraftProMechanismOverrides,
@@ -34,6 +47,7 @@ import type {
   ExportOptions,
   FlatNetResult,
   FoldGuideStyle,
+  FoldorioBookDocument,
   FoldorioDocument,
   LocaleId,
   PageSizeId,
@@ -42,25 +56,32 @@ import type {
   PlacedObject,
   PrintBudget,
   PrintColorMode,
+  PrintOptions,
   SceneCaption,
   SnapZoneCandidate,
   StagePresetId,
   StandeeCharacter,
   SurfaceDecal,
   VerificationReport,
+  WorldThemeId,
 } from '../core/index.ts';
 import { detectDefaultLocale, detectDefaultPageSize, t } from '../i18n/index.ts';
 import { createDocumentHistory } from './history.ts';
+import type { DocumentHistory } from './history.ts';
 import {
+  clearBookFromStorage,
   downloadBinaryFile,
+  downloadBookJson,
   downloadDocumentJson,
   downloadTextFile,
   loadNudgeDismissed,
+  loadSavedBook,
   loadSavedDocument,
   loadSavedLocale,
   loadSavedMuted,
-  readAndParseDocumentFile,
+  readAndParseAnyFile,
   sanitizeFilename,
+  saveBookToStorage,
   saveDocumentToStorage,
   saveLocaleToStorage,
   saveMutedToStorage,
@@ -74,6 +95,7 @@ import type {
   StageSelectionHit,
 } from './scene/index.ts';
 import { createBatchPrintModal } from './ui/batchPrintModal.ts';
+import { createBookSpreadBar } from './ui/bookSpreadBar.ts';
 import { createCraftProDrawer } from './ui/craftPro.ts';
 import { createDrawCutoutModal } from './ui/drawCutoutModal.ts';
 import { createFoldBar } from './ui/foldBar.ts';
@@ -81,12 +103,15 @@ import { createPalette } from './ui/palette.ts';
 import { createPhotoCutoutModal } from './ui/photoCutoutModal.ts';
 import { createPrintView } from './ui/printView.ts';
 import { createSelectionBar } from './ui/selectionBar.ts';
+import { createShareModal } from './ui/shareModal.ts';
 import { createTopBar } from './ui/topBar.ts';
 import { el } from './ui/types.ts';
 import type { PaletteTab, SelectionState, StudioAppState, StudioTab } from './ui/types.ts';
 
 interface FoldorioDebugHook {
   readonly getDocument: () => FoldorioDocument;
+  readonly getBook: () => FoldorioBookDocument | null;
+  readonly getActiveSpreadIndex: () => number;
   readonly getBudget: () => PrintBudget;
   readonly getVerificationReport: () => VerificationReport;
   readonly getSheetCount: () => number;
@@ -113,11 +138,16 @@ function getExportOptions(doc: FoldorioDocument, locale: LocaleId): ExportOption
   };
 }
 
-function createInitialDocument(locale: LocaleId): FoldorioDocument {
-  const saved = loadSavedDocument();
-  if (saved) {
-    return saved;
-  }
+const THEMED_WORLD_CYCLE: readonly Exclude<WorldThemeId, 'custom'>[] = [
+  'storybook-castle',
+  'woodland-camp',
+  'ocean-island',
+  'space-station',
+  'dino-valley',
+  'coral-reef',
+];
+
+function createDefaultStarterDocument(locale: LocaleId): FoldorioDocument {
   const pageSize = detectDefaultPageSize(locale);
   const starter = getStarterScene('storybook-castle');
   return {
@@ -127,6 +157,95 @@ function createInitialDocument(locale: LocaleId): FoldorioDocument {
       pageSize,
       locale,
     },
+  };
+}
+
+function createComplementarySpread(
+  existingSpreads: readonly FoldorioDocument[],
+  templateDoc: FoldorioDocument,
+  locale: LocaleId,
+): FoldorioDocument {
+  const usedThemes = new Set(existingSpreads.map((s) => s.worldThemeId));
+  const candidate =
+    THEMED_WORLD_CYCLE.find((w) => !usedThemes.has(w)) ??
+    THEMED_WORLD_CYCLE[existingSpreads.length % THEMED_WORLD_CYCLE.length] ??
+    'woodland-camp';
+  const starter = getStarterScene(candidate);
+  return {
+    ...starter,
+    id: uniqueId(`spread-${candidate}`),
+    stage: {
+      ...starter.stage,
+      preset: templateDoc.stage.preset,
+      widthMm: templateDoc.stage.widthMm,
+      heightMm: templateDoc.stage.heightMm,
+      paperStockId: templateDoc.stage.paperStockId,
+      edgeMarginMm: templateDoc.stage.edgeMarginMm,
+    },
+    print: {
+      ...templateDoc.print,
+      locale,
+    },
+  };
+}
+
+interface InitialBootState {
+  readonly document: FoldorioDocument;
+  readonly book: FoldorioBookDocument | null;
+  readonly activeSpreadIndex: number;
+  readonly startupToast: { readonly message: string; readonly tone: 'info' | 'error' } | null;
+}
+
+function resolveInitialBootState(locale: LocaleId): InitialBootState {
+  // 1. Always check URL hash `#s=...` FIRST (zero-server offline QR / link share)
+  const rawHash = typeof window !== 'undefined' ? window.location.hash : '';
+  const shareHash = rawHash ? extractShareHashFromUrl(rawHash) : null;
+  if (shareHash) {
+    try {
+      const decoded = decodeSceneFromShareHash(shareHash);
+      return {
+        document: decoded.document,
+        book: null,
+        activeSpreadIndex: 0,
+        startupToast: {
+          message: t(locale, 'shareLoadedNotice'),
+          tone: 'info',
+        },
+      };
+    } catch {
+      const fallback = loadSavedDocument() ?? createDefaultStarterDocument(locale);
+      return {
+        document: fallback,
+        book: null,
+        activeSpreadIndex: 0,
+        startupToast: {
+          message: t(locale, 'shareLoadError'),
+          tone: 'error',
+        },
+      };
+    }
+  }
+
+  // 2. Restore saved Pop-Up Book if user was editing a book
+  const savedBook = loadSavedBook();
+  if (savedBook && savedBook.book.spreads.length >= BOOK_MIN_SPREADS) {
+    const activeSpread =
+      savedBook.book.spreads[savedBook.activeSpreadIndex] ?? savedBook.book.spreads[0]!;
+    return {
+      document: activeSpread,
+      book: savedBook.book,
+      activeSpreadIndex: savedBook.activeSpreadIndex,
+      startupToast: null,
+    };
+  }
+
+  // 3. Restore saved single-spread document or fall back to calm 1-sheet starter
+  const savedDoc = loadSavedDocument();
+  return {
+    document: savedDoc ?? createDefaultStarterDocument(locale),
+    book: null,
+    activeSpreadIndex: 0,
+    startupToast: null,
   };
 }
 
@@ -164,9 +283,20 @@ function bootstrap(): void {
     unlockBackOrbit: false,
   };
 
-  const initialDoc = createInitialDocument(locale);
+  const bootState = resolveInitialBootState(locale);
+  const initialDoc = bootState.document;
+  let book: FoldorioBookDocument | null = bootState.book;
+  let activeSpreadIndex = bootState.activeSpreadIndex;
+  let bookBudget: BookBudgetSummary | null = book
+    ? computeBookBudget(book, CATALOG_BY_ID)
+    : null;
+
   let angleDeg = initialDoc.defaultAngleDeg ?? 90;
-  const history = createDocumentHistory(initialDoc);
+  let history: DocumentHistory = createDocumentHistory(initialDoc);
+  const spreadHistories = new Map<string, DocumentHistory>();
+  if (book) {
+    spreadHistories.set(initialDoc.id, history);
+  }
   const audio = createPaperSfxEngine();
   audio.setMuted(muted);
 
@@ -182,12 +312,13 @@ function bootstrap(): void {
   const workspace = el('main', 'f-workspace');
   const buildView = el('div', 'f-build-view');
   const stageArea = el('div', 'f-stage-area');
+  const stageHost = el('div', 'f-stage-host');
   const stageViewport = el('div', 'f-stage-viewport', { 'data-testid': 'stage-viewport' });
 
-  // Hidden file input for .foldorio.json import
+  // Hidden file input for .foldorio.json & .foldorio-book.json import
   const fileInput = el('input', 'hidden', {
     type: 'file',
-    accept: '.json,.foldorio.json,application/json',
+    accept: '.json,.foldorio.json,.foldorio-book.json,application/json',
   });
 
   function getState(): StudioAppState {
@@ -212,6 +343,9 @@ function bootstrap(): void {
       canUndo: history.canUndo(),
       canRedo: history.canRedo(),
       debugOverlays,
+      book,
+      activeSpreadIndex,
+      bookBudget,
     };
   }
 
@@ -233,6 +367,7 @@ function bootstrap(): void {
     const state = getState();
     topBar.update(state);
     palette.update(state);
+    bookSpreadBar.update(state);
     foldBar.update(state);
     selectionBar.update(state);
     printView.update(state);
@@ -242,7 +377,11 @@ function bootstrap(): void {
 
   function recomputeFromDocument(
     doc: FoldorioDocument,
-    options?: { readonly checkBudgetToasts?: boolean; readonly persist?: boolean },
+    options?: {
+      readonly checkBudgetToasts?: boolean;
+      readonly persist?: boolean;
+      readonly syncBook?: boolean;
+    },
   ): void {
     const prevBudget = budget;
     compiled = compileScene(doc, CATALOG_BY_ID);
@@ -250,6 +389,11 @@ function bootstrap(): void {
     report = verifyScene(compiled);
     flatNet = unfoldScene(compiled, getExportOptions(doc, locale));
     budget = computePrintBudget(compiled, flatNet, report);
+
+    if (book && options?.syncBook !== false) {
+      book = updateBookSpread(book, activeSpreadIndex, doc);
+      bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+    }
 
     stage3D.setPose(compiled, pose);
     stage3D.setColorMode(doc.print.colorMode);
@@ -259,7 +403,11 @@ function bootstrap(): void {
     stage3D.setDebugOverlays(debugOverlays);
 
     if (options?.persist !== false) {
-      saveDocumentToStorage(doc);
+      if (book) {
+        saveBookToStorage(book, activeSpreadIndex);
+      } else {
+        saveDocumentToStorage(doc);
+      }
     }
 
     if (options?.checkBudgetToasts) {
@@ -863,8 +1011,285 @@ function bootstrap(): void {
     recomputeFromDocument(next, { checkBudgetToasts: false, persist: true });
   }
 
+  function getSpreadHistory(spread: FoldorioDocument): DocumentHistory {
+    const existing = spreadHistories.get(spread.id);
+    if (existing) {
+      return existing;
+    }
+    const created = createDocumentHistory(spread);
+    spreadHistories.set(spread.id, created);
+    return created;
+  }
+
+  function applyBookPrintPatch(patch: Partial<PrintOptions>): void {
+    if (!book) {
+      return;
+    }
+    book = {
+      ...book,
+      print: { ...book.print, ...patch },
+      spreads: book.spreads.map((sp) => ({
+        ...sp,
+        print: { ...sp.print, ...patch },
+      })),
+    };
+    bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+  }
+
+  function loadBookIntoStudio(nextBook: FoldorioBookDocument, spreadIdx = 0): void {
+    const clampedIdx = Math.max(0, Math.min(nextBook.spreads.length - 1, spreadIdx));
+    book = nextBook;
+    activeSpreadIndex = clampedIdx;
+    bookBudget = computeBookBudget(nextBook, CATALOG_BY_ID);
+    spreadHistories.clear();
+    const activeSpread = nextBook.spreads[clampedIdx]!;
+    history = getSpreadHistory(activeSpread);
+    selection = null;
+    clearPendingPlacement();
+    angleDeg = activeSpread.defaultAngleDeg ?? 90;
+    stage3D.setBookContext?.({
+      spreadIndex: clampedIdx,
+      spreadCount: nextBook.spreads.length,
+    });
+    recomputeFromDocument(activeSpread, {
+      checkBudgetToasts: false,
+      persist: true,
+      syncBook: false,
+    });
+    window.requestAnimationFrame(() => stage3D.resize());
+  }
+
+  function handleTurnIntoBook(): void {
+    if (book) {
+      return;
+    }
+    audio.playPaperFlip();
+    const curr = history.current();
+    const spread1: FoldorioDocument = {
+      ...curr,
+      id: curr.id || uniqueId('spread-1'),
+    };
+    const spread2 = createComplementarySpread([spread1], spread1, locale);
+    const created = createBookFromDocument(spread1, spread2, {
+      title: curr.caption?.title || curr.title || 'My Pop-Up Book',
+      titleDe: curr.caption?.titleDe || curr.titleDe || 'Mein Pop-up-Buch',
+      author: curr.caption?.author,
+      authorDe: curr.caption?.authorDe,
+      coverColor: curr.stage.outerCoverColor || '#e8d7be',
+    });
+    loadBookIntoStudio(created, 0);
+  }
+
+  function handleSelectBookSpread(nextIndex: number): void {
+    if (!book || nextIndex < 0 || nextIndex >= book.spreads.length || nextIndex === activeSpreadIndex) {
+      return;
+    }
+    const flipDirection: -1 | 1 = nextIndex > activeSpreadIndex ? 1 : -1;
+    audio.playPaperFlip();
+    activeSpreadIndex = nextIndex;
+    const targetSpread = book.spreads[nextIndex]!;
+    history = getSpreadHistory(targetSpread);
+    selection = null;
+    clearPendingPlacement();
+    angleDeg = targetSpread.defaultAngleDeg ?? 90;
+    stage3D.setBookContext?.({
+      spreadIndex: activeSpreadIndex,
+      spreadCount: book.spreads.length,
+      flipDirection,
+    });
+    recomputeFromDocument(targetSpread, {
+      checkBudgetToasts: false,
+      persist: true,
+      syncBook: false,
+    });
+  }
+
+  function handleAddBookSpread(): void {
+    if (!book || book.spreads.length >= BOOK_MAX_SPREADS) {
+      return;
+    }
+    audio.playPaperFlip();
+    const curr = history.current();
+    const newSpread = createComplementarySpread(book.spreads, curr, locale);
+    book = addSpreadToBook(book, newSpread);
+    bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+    const nextIdx = book.spreads.length - 1;
+    activeSpreadIndex = nextIdx;
+    const added = book.spreads[nextIdx]!;
+    history = getSpreadHistory(added);
+    selection = null;
+    clearPendingPlacement();
+    angleDeg = added.defaultAngleDeg ?? 90;
+    stage3D.setBookContext?.({
+      spreadIndex: activeSpreadIndex,
+      spreadCount: book.spreads.length,
+      flipDirection: 1,
+    });
+    recomputeFromDocument(added, {
+      checkBudgetToasts: false,
+      persist: true,
+      syncBook: false,
+    });
+  }
+
+  function handleDuplicateBookSpread(): void {
+    if (!book || book.spreads.length >= BOOK_MAX_SPREADS) {
+      return;
+    }
+    audio.playPaperFlip();
+    const curr = history.current();
+    const clone: FoldorioDocument = {
+      ...curr,
+      id: uniqueId('spread-copy'),
+    };
+    const insertIdx = activeSpreadIndex + 1;
+    book = addSpreadToBook(book, clone, insertIdx);
+    bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+    activeSpreadIndex = insertIdx;
+    const inserted = book.spreads[insertIdx]!;
+    history = getSpreadHistory(inserted);
+    selection = null;
+    clearPendingPlacement();
+    stage3D.setBookContext?.({
+      spreadIndex: activeSpreadIndex,
+      spreadCount: book.spreads.length,
+      flipDirection: 1,
+    });
+    recomputeFromDocument(inserted, {
+      checkBudgetToasts: false,
+      persist: true,
+      syncBook: false,
+    });
+  }
+
+  function handleDeleteBookSpread(): void {
+    if (!book || book.spreads.length <= BOOK_MIN_SPREADS) {
+      return;
+    }
+    audio.playButtonClick();
+    const removedSpread = book.spreads[activeSpreadIndex];
+    if (removedSpread) {
+      spreadHistories.delete(removedSpread.id);
+    }
+    book = removeSpreadFromBook(book, activeSpreadIndex);
+    bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+    activeSpreadIndex = Math.max(0, Math.min(book.spreads.length - 1, activeSpreadIndex));
+    const nextSpread = book.spreads[activeSpreadIndex]!;
+    history = getSpreadHistory(nextSpread);
+    selection = null;
+    clearPendingPlacement();
+    stage3D.setBookContext?.({
+      spreadIndex: activeSpreadIndex,
+      spreadCount: book.spreads.length,
+      flipDirection: -1,
+    });
+    recomputeFromDocument(nextSpread, {
+      checkBudgetToasts: false,
+      persist: true,
+      syncBook: false,
+    });
+  }
+
+  function handleMoveBookSpread(delta: -1 | 1): void {
+    if (!book) {
+      return;
+    }
+    const targetIdx = activeSpreadIndex + delta;
+    if (targetIdx < 0 || targetIdx >= book.spreads.length) {
+      return;
+    }
+    audio.playPaperFlip();
+    book = reorderBookSpreads(book, activeSpreadIndex, targetIdx);
+    bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+    activeSpreadIndex = targetIdx;
+    stage3D.setBookContext?.({
+      spreadIndex: activeSpreadIndex,
+      spreadCount: book.spreads.length,
+      flipDirection: delta,
+    });
+    saveBookToStorage(book, activeSpreadIndex);
+    refreshAllUI();
+  }
+
+  function handleExitBookMode(): void {
+    if (!book) {
+      return;
+    }
+    audio.playButtonClick();
+    const keepSpread = history.current();
+    book = null;
+    activeSpreadIndex = 0;
+    bookBudget = null;
+    spreadHistories.clear();
+    clearBookFromStorage();
+    history = createDocumentHistory(keepSpread);
+    selection = null;
+    clearPendingPlacement();
+    stage3D.setBookContext?.(null);
+    recomputeFromDocument(keepSpread, {
+      checkBudgetToasts: false,
+      persist: true,
+      syncBook: false,
+    });
+    window.requestAnimationFrame(() => stage3D.resize());
+  }
+
+  function handleUpdateBookMeta(patch: {
+    readonly title?: string;
+    readonly author?: string;
+    readonly coverColor?: string;
+  }): void {
+    if (!book) {
+      return;
+    }
+    book = {
+      ...book,
+      ...(patch.title !== undefined
+        ? locale === 'de'
+          ? { titleDe: patch.title, title: book.title || patch.title }
+          : { title: patch.title }
+        : {}),
+      ...(patch.author !== undefined
+        ? locale === 'de'
+          ? { authorDe: patch.author, author: book.author || patch.author }
+          : { author: patch.author }
+        : {}),
+      ...(patch.coverColor !== undefined ? { coverColor: patch.coverColor } : {}),
+    };
+    saveBookToStorage(book, activeSpreadIndex);
+    refreshAllUI();
+  }
+
+  function handleSaveBookJson(): void {
+    if (!book) {
+      return;
+    }
+    audio.playButtonClick();
+    downloadBookJson(book);
+    selectionBar.showToast(t(locale, 'bookSavedNotice'), { tone: 'info' });
+  }
+
+  function handleDownloadBookPdf(includeCoverSheet: boolean): void {
+    if (!book) {
+      return;
+    }
+    audio.playButtonClick();
+    const doc = history.current();
+    const res = exportBookPdf(book, CATALOG_BY_ID, {
+      ...getExportOptions(doc, locale),
+      includeCoverSheet,
+    });
+    const filename = `${sanitizeFilename(book.title || book.id, 'foldorio-book')}-popup-book.pdf`;
+    downloadBinaryFile(res.pdfBytes, filename, 'application/pdf');
+  }
+
   function handleSaveJson(): void {
     audio.playButtonClick();
+    if (book) {
+      downloadBookJson(book);
+      selectionBar.showToast(t(locale, 'bookSavedNotice'), { tone: 'info' });
+      return;
+    }
     downloadDocumentJson(history.current());
     selectionBar.showToast(t(locale, 'fileSavedNotice'), { tone: 'info' });
   }
@@ -880,16 +1305,34 @@ function bootstrap(): void {
     if (!file) {
       return;
     }
-    void readAndParseDocumentFile(file).then((result) => {
+    void readAndParseAnyFile(file).then((result) => {
       if (!result.ok) {
         audio.playBumpWarning();
-        selectionBar.showToast(t(locale, 'fileImportError'), { tone: 'error' });
+        selectionBar.showToast(
+          result.isBookFile ? t(locale, 'bookImportError') : t(locale, 'fileImportError'),
+          { tone: 'error' },
+        );
         return;
+      }
+      if (result.kind === 'book') {
+        loadBookIntoStudio(result.book, 0);
+        audio.playSnapPlace();
+        return;
+      }
+      // Single-spread document loaded: exit book mode cleanly if active
+      if (book) {
+        book = null;
+        activeSpreadIndex = 0;
+        bookBudget = null;
+        spreadHistories.clear();
+        clearBookFromStorage();
+        stage3D.setBookContext?.(null);
       }
       selection = null;
       clearPendingPlacement();
       angleDeg = result.document.defaultAngleDeg ?? 90;
       commitDocument(result.document, { checkBudgetToasts: false });
+      window.requestAnimationFrame(() => stage3D.resize());
       audio.playSnapPlace();
     });
   });
@@ -980,6 +1423,22 @@ function bootstrap(): void {
     },
   });
 
+  const shareModal = createShareModal({
+    onCopied() {
+      audio.playButtonClick();
+    },
+  });
+
+  const bookSpreadBar = createBookSpreadBar({
+    onSelectSpread: handleSelectBookSpread,
+    onAddSpread: handleAddBookSpread,
+    onDuplicateSpread: handleDuplicateBookSpread,
+    onDeleteSpread: handleDeleteBookSpread,
+    onMoveLeft: () => handleMoveBookSpread(-1),
+    onMoveRight: () => handleMoveBookSpread(1),
+    onExitBook: handleExitBookMode,
+  });
+
   // Create UI Components
   const topBar = createTopBar({
     onSelectTab(tab) {
@@ -999,6 +1458,10 @@ function bootstrap(): void {
       paletteTab = 'worlds';
       refreshAllUI();
     },
+    onOpenShare() {
+      audio.playButtonClick();
+      shareModal.open(history.current(), locale);
+    },
     onUndo: handleUndo,
     onRedo: handleRedo,
     onToggleMute() {
@@ -1014,6 +1477,9 @@ function bootstrap(): void {
       audio.playButtonClick();
       locale = locale === 'en' ? 'de' : 'en';
       saveLocaleToStorage(locale);
+      if (book) {
+        applyBookPrintPatch({ locale });
+      }
       const doc = history.current();
       const synced: FoldorioDocument = {
         ...doc,
@@ -1044,7 +1510,7 @@ function bootstrap(): void {
       selection = null;
       clearPendingPlacement();
       const curr = history.current();
-      const nextDoc =
+      const baseDoc: FoldorioDocument =
         world === 'blank'
           ? createBlankStageDocument({
               preset: curr.stage.preset === 'standard' ? 'standard' : 'classroom-1sheet',
@@ -1061,21 +1527,53 @@ function bootstrap(): void {
                 locale,
               },
             };
+      // Preserve synced stage dimensions/paper stock & spread ID when in Book Mode
+      const nextDoc: FoldorioDocument = book
+        ? {
+            ...baseDoc,
+            id: curr.id,
+            stage: {
+              ...baseDoc.stage,
+              preset: curr.stage.preset,
+              widthMm: curr.stage.widthMm,
+              heightMm: curr.stage.heightMm,
+              paperStockId: curr.stage.paperStockId,
+              edgeMarginMm: curr.stage.edgeMarginMm,
+            },
+            print: { ...curr.print, locale },
+          }
+        : baseDoc;
       angleDeg = nextDoc.defaultAngleDeg ?? 90;
       commitDocument(nextDoc, { checkBudgetToasts: false });
     },
     onSelectStageSize(preset: Exclude<StagePresetId, 'custom'>) {
       audio.playButtonClick();
       const spec = STAGE_PRESETS[preset];
+      const stagePatch = {
+        preset,
+        widthMm: spec.widthMm,
+        heightMm: spec.heightMm,
+        edgeMarginMm: spec.edgeMarginMm,
+      };
+      if (book) {
+        book = syncBookSpreadsStage(book, stagePatch);
+        bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+        spreadHistories.clear();
+        const syncedSpread = book.spreads[activeSpreadIndex]!;
+        history = getSpreadHistory(syncedSpread);
+        recomputeFromDocument(syncedSpread, {
+          checkBudgetToasts: true,
+          persist: true,
+          syncBook: false,
+        });
+        return;
+      }
       const doc = history.current();
       commitDocument({
         ...doc,
         stage: {
           ...doc.stage,
-          preset,
-          widthMm: spec.widthMm,
-          heightMm: spec.heightMm,
-          edgeMarginMm: spec.edgeMarginMm,
+          ...stagePatch,
         },
       });
     },
@@ -1087,6 +1585,10 @@ function bootstrap(): void {
     },
     onSaveJson: handleSaveJson,
     onOpenJson: handleOpenJson,
+    onTurnIntoBook: handleTurnIntoBook,
+    onUpdateBookMeta: handleUpdateBookMeta,
+    onSaveBookJson: handleSaveBookJson,
+    onOpenBookJson: handleOpenJson,
     onOpenDrawCutout(defaultTarget: CustomTargetPrimitive) {
       audio.playButtonClick();
       drawModal.open(locale, defaultTarget);
@@ -1132,6 +1634,9 @@ function bootstrap(): void {
   const printView = createPrintView({
     onSetColorMode(colorMode: PrintColorMode) {
       audio.playButtonClick();
+      if (book) {
+        applyBookPrintPatch({ colorMode });
+      }
       const doc = history.current();
       commitDocument(
         {
@@ -1143,6 +1648,9 @@ function bootstrap(): void {
     },
     onSetPageSize(pageSize: PageSizeId) {
       audio.playButtonClick();
+      if (book) {
+        applyBookPrintPatch({ pageSize });
+      }
       const doc = history.current();
       commitDocument({
         ...doc,
@@ -1151,6 +1659,19 @@ function bootstrap(): void {
     },
     onSetPaperStock(paperStockId: PaperStockId) {
       audio.playButtonClick();
+      if (book) {
+        book = syncBookSpreadsStage(book, { paperStockId });
+        bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+        spreadHistories.clear();
+        const syncedSpread = book.spreads[activeSpreadIndex]!;
+        history = getSpreadHistory(syncedSpread);
+        recomputeFromDocument(syncedSpread, {
+          checkBudgetToasts: true,
+          persist: true,
+          syncBook: false,
+        });
+        return;
+      }
       const doc = history.current();
       commitDocument({
         ...doc,
@@ -1165,6 +1686,7 @@ function bootstrap(): void {
       const filename = `${sanitizeFilename(doc.title || doc.id)}${suffix}.pdf`;
       downloadBinaryFile(bytes, filename, 'application/pdf');
     },
+    onDownloadBookPdf: handleDownloadBookPdf,
     onPrintNow() {
       audio.playButtonClick();
       window.print();
@@ -1173,6 +1695,7 @@ function bootstrap(): void {
       audio.playButtonClick();
       batchModal.open(history.current(), budget, locale);
     },
+    onSelectBookSpread: handleSelectBookSpread,
   });
 
   const craftPro = createCraftProDrawer({
@@ -1215,6 +1738,9 @@ function bootstrap(): void {
     },
     onSetFoldGuideStyle(foldGuideStyle: FoldGuideStyle) {
       audio.playButtonClick();
+      if (book) {
+        applyBookPrintPatch({ foldGuideStyle });
+      }
       const doc = history.current();
       commitDocument(
         {
@@ -1230,6 +1756,9 @@ function bootstrap(): void {
       const marginMm = enabled
         ? SCISSORS_SAFE_CONSTANTS.COPIER_SAFE_MARGIN_MM
         : SCISSORS_SAFE_CONSTANTS.DEFAULT_MARGIN_MM;
+      if (book) {
+        applyBookPrintPatch({ marginMm });
+      }
       commitDocument({
         ...doc,
         print: { ...doc.print, marginMm },
@@ -1255,12 +1784,13 @@ function bootstrap(): void {
   });
 
   // Assemble DOM tree before mounting WebGL2 renderer so container has real layout dimensions
-  stageArea.append(
+  stageHost.append(
     stageViewport,
     selectionBar.pillRoot,
     selectionBar.warningRoot,
     foldBar.root,
   );
+  stageArea.append(bookSpreadBar.root, stageHost);
   buildView.append(palette.root, stageArea);
   workspace.append(buildView, printView.root, craftPro.root);
   shell.append(
@@ -1271,6 +1801,7 @@ function bootstrap(): void {
     drawModal.root,
     photoModal.root,
     batchModal.root,
+    shareModal.root,
   );
   mount.append(shell);
 
@@ -1334,7 +1865,58 @@ function bootstrap(): void {
   stage3D.setInvalidObjectIds(report.invalidObjectIds);
   stage3D.setDebugOverlays(debugOverlays);
   stage3D.setCameraPreset(cameraPreset);
+  if (book) {
+    stage3D.setBookContext?.({
+      spreadIndex: activeSpreadIndex,
+      spreadCount: book.spreads.length,
+    });
+  }
   refreshAllUI();
+  if (book) {
+    window.requestAnimationFrame(() => stage3D.resize());
+  }
+  if (bootState.startupToast) {
+    selectionBar.showToast(bootState.startupToast.message, {
+      tone: bootState.startupToast.tone,
+    });
+  }
+
+  // Live URL-hash `#s=...` share loading
+  window.addEventListener('hashchange', () => {
+    const shareHash = extractShareHashFromUrl(window.location.hash);
+    if (!shareHash) {
+      return;
+    }
+    try {
+      const decoded = decodeSceneFromShareHash(shareHash);
+      if (book) {
+        book = null;
+        activeSpreadIndex = 0;
+        bookBudget = null;
+        spreadHistories.clear();
+        clearBookFromStorage();
+        stage3D.setBookContext?.(null);
+      }
+      if (shareModal.isOpen()) {
+        shareModal.close();
+      }
+      selection = null;
+      clearPendingPlacement();
+      angleDeg = decoded.document.defaultAngleDeg ?? 90;
+      history = createDocumentHistory(decoded.document);
+      recomputeFromDocument(decoded.document, {
+        checkBudgetToasts: false,
+        persist: true,
+        syncBook: false,
+      });
+      audio.playSnapPlace();
+      selectionBar.showToast(t(locale, 'shareLoadedNotice'), { tone: 'info' });
+      window.requestAnimationFrame(() => stage3D.resize());
+    } catch {
+      audio.playBumpWarning();
+      selectionBar.showToast(t(locale, 'shareLoadError'), { tone: 'error' });
+    }
+  });
 
   // Resize observer
   const onResize = (): void => stage3D.resize();
@@ -1378,6 +1960,10 @@ function bootstrap(): void {
         batchModal.close();
         return;
       }
+      if (shareModal.isOpen()) {
+        shareModal.close();
+        return;
+      }
       if (pendingRecipeId) {
         clearPendingPlacement();
         refreshAllUI();
@@ -1417,6 +2003,8 @@ function bootstrap(): void {
   // Read-only QA Debug Hook
   window.__FOLDORIO_DEBUG__ = {
     getDocument: () => history.current(),
+    getBook: () => book,
+    getActiveSpreadIndex: () => activeSpreadIndex,
     getBudget: () => budget,
     getVerificationReport: () => report,
     getSheetCount: () => flatNet.sheets.length,

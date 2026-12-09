@@ -73,26 +73,45 @@ function validateCricutSvg(svg: string): { ok: boolean; reason?: string } {
   return { ok: true };
 }
 
+const EXPECTED_WORLDS = [
+  'storybook-castle',
+  'woodland-camp',
+  'ocean-island',
+  'space-station',
+  'dino-valley',
+  'coral-reef',
+] as const;
+
+const EXPECTED_RECIPES_PER_WORLD = 9;
+const EXPECTED_TOTAL_RECIPES = EXPECTED_WORLDS.length * EXPECTED_RECIPES_PER_WORLD; // 54
+const EXPECTED_TOTAL_STARTERS = EXPECTED_WORLDS.length; // 6
+
 function hostVFoldIdForWorld(world: CatalogRecipe['world']): string {
-  switch (world) {
-    case 'storybook-castle':
-      return 'castle-keep-vfold';
-    case 'woodland-camp':
-      return 'woodland-mountain-vfold';
-    case 'ocean-island':
-      return 'ocean-cove-vfold';
+  const backdropVFold = ALL_RECIPES.find(
+    (r) =>
+      r.world === world &&
+      r.primitive === 'v-fold' &&
+      r.allowedZones.includes('backdrop-spine'),
+  );
+  if (backdropVFold) {
+    return backdropVFold.id;
   }
+  const anyVFold = ALL_RECIPES.find((r) => r.world === world && r.primitive === 'v-fold');
+  return anyVFold?.id ?? 'castle-keep-vfold';
 }
 
 function hostStageIdForWorld(world: CatalogRecipe['world']): string {
-  switch (world) {
-    case 'storybook-castle':
-      return 'castle-watchtower';
-    case 'woodland-camp':
-      return 'woodland-cabin-stage';
-    case 'ocean-island':
-      return 'ocean-lighthouse-stage';
+  const midStage = ALL_RECIPES.find(
+    (r) =>
+      r.world === world &&
+      r.primitive === 'parallel-stage' &&
+      r.allowedZones.includes('mid-stage'),
+  );
+  if (midStage) {
+    return midStage.id;
   }
+  const anyStage = ALL_RECIPES.find((r) => r.world === world && r.primitive === 'parallel-stage');
+  return anyStage?.id ?? 'castle-watchtower';
 }
 
 function buildTestDocumentForRecipe(
@@ -368,9 +387,21 @@ function auditRecipe(recipe: CatalogRecipe): AuditRow {
 function main(): void {
   const rows: AuditRow[] = [];
 
-  console.log(`Foldorio Catalog & Starter Audit`);
-  console.log(`Recipes loaded: ${ALL_RECIPES.length} (expected 27)`);
-  console.log(`Starter scenes loaded: ${STARTER_SCENES.length} (expected 3)\n`);
+  console.log(`Foldorio Wave 3 Catalog & Starter Audit (60 Gates)`);
+  console.log(`Recipes loaded: ${ALL_RECIPES.length} (expected ${EXPECTED_TOTAL_RECIPES})`);
+  console.log(`Starter scenes loaded: ${STARTER_SCENES.length} (expected ${EXPECTED_TOTAL_STARTERS})`);
+
+  const worldCountFailures: string[] = [];
+  for (const world of EXPECTED_WORLDS) {
+    const count = ALL_RECIPES.filter((r) => r.world === world).length;
+    if (count !== EXPECTED_RECIPES_PER_WORLD) {
+      worldCountFailures.push(`${world}: got ${count}, expected ${EXPECTED_RECIPES_PER_WORLD}`);
+    }
+  }
+  if (worldCountFailures.length > 0) {
+    console.log(`World recipe count mismatches: ${worldCountFailures.join('; ')}`);
+  }
+  console.log('');
 
   for (const recipe of ALL_RECIPES) {
     try {
@@ -472,7 +503,12 @@ function main(): void {
   const failedCount = rows.length - passedCount;
   console.log(`\nSummary: ${passedCount}/${rows.length} passed, ${failedCount} failed.`);
 
-  if (ALL_RECIPES.length !== 27 || STARTER_SCENES.length !== 3 || failedCount > 0) {
+  if (
+    ALL_RECIPES.length !== EXPECTED_TOTAL_RECIPES ||
+    STARTER_SCENES.length !== EXPECTED_TOTAL_STARTERS ||
+    worldCountFailures.length > 0 ||
+    failedCount > 0
+  ) {
     process.exitCode = 1;
   }
 }

@@ -27,6 +27,7 @@ export interface StudioRendererBundle {
     stageHeightMm: number,
     angleDeg: number,
     maxTrayProgress: number,
+    bookDeskDropMm?: number,
   ) => void;
   readonly resize: (width: number, height: number) => void;
   readonly dispose: () => void;
@@ -238,9 +239,14 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     stageHeightMm: number,
     angleDeg: number,
     maxTrayProgress: number,
+    bookDeskDropMm = 0,
   ): void => {
     const halfDepth = stageHeightMm * 0.5;
     const clampedAngle = Math.max(0, Math.min(180, angleDeg));
+    const safeDeskDrop = Math.max(0, bookDeskDropMm);
+
+    // Lower birch desk cleanly beneath multi-spread book cover board (0 in single-spread mode)
+    deskGroup.position.y = -safeDeskDrop;
 
     // Position and size Front Standee Craft Tray cleanly in front of the stage
     const trayWidth = stageWidthMm + 16;
@@ -252,9 +258,11 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     trayBorderLine.scale.set(trayWidth - 5, 1, trayDepth - 5);
     trayBorderMat.opacity = 0.24 + Math.max(0, Math.min(1, maxTrayProgress)) * 0.42;
 
-    // Soft contact shadow directly under front half-page
+    // Soft contact shadow directly under front half-page (or hardcover board in book mode)
+    const shadowScaleW = safeDeskDrop > 0 ? 1.22 : 1.18;
+    const shadowScaleD = safeDeskDrop > 0 ? 1.38 : 1.32;
     stageContactMesh.position.set(0, DESK_TOP_Y + 0.06, halfDepth * 0.5);
-    stageContactMesh.scale.set(stageWidthMm * 1.18, halfDepth * 1.32, 1);
+    stageContactMesh.scale.set(stageWidthMm * shadowScaleW, halfDepth * shadowScaleD, 1);
 
     // Dynamic spine crease contact shading deepens smoothly as theta -> 8°,
     // then hides cleanly when closed flat (<= 3°) so it never pokes through baseBack.

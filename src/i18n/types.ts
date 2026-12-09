@@ -45,7 +45,11 @@ export interface I18nDictionary {
   readonly worldStorybookCastle: string;
   readonly worldWoodlandCamp: string;
   readonly worldOceanIsland: string;
+  readonly worldSpaceStation: string;
+  readonly worldDinoValley: string;
+  readonly worldCoralReef: string;
   readonly worldBlankStage: string;
+  readonly worldFilterAll: string;
   readonly stageSizeLabel: string;
   readonly stageSizeOneSheet: string;
   readonly stageSizeTwoSheet: string;
@@ -211,6 +215,52 @@ export interface I18nDictionary {
   // Wave 2 — Offline PWA
   readonly pwaOfflineReady: string;
   readonly pwaInstallApp: string;
+
+  // Wave 3 — Multi-Spread Pop-Up Books
+  readonly bookTurnIntoBook: string;
+  readonly bookExitToSingle: string;
+  readonly bookModeBadge: string;
+  readonly bookSpreadLabel: string;
+  readonly bookSpreadOf: string;
+  readonly bookAddSpread: string;
+  readonly bookDuplicateSpread: string;
+  readonly bookDeleteSpread: string;
+  readonly bookMoveSpreadLeft: string;
+  readonly bookMoveSpreadRight: string;
+  readonly bookMaxSpreadsHint: string;
+  readonly bookCoverCardTitle: string;
+  readonly bookTitleLabel: string;
+  readonly bookTitlePlaceholder: string;
+  readonly bookAuthorLabel: string;
+  readonly bookAuthorPlaceholder: string;
+  readonly bookCoverColorLabel: string;
+  readonly bookSaveFile: string;
+  readonly bookOpenFile: string;
+  readonly bookSavedNotice: string;
+  readonly bookImportError: string;
+  readonly bookPrintHeading: string;
+  readonly bookPrintDesc: string;
+  readonly bookIncludeCoverSheet: string;
+  readonly bookDownloadPdf: string;
+  readonly bookSheetSummary: string;
+
+  // Wave 3 — Zero-Server URL-Hash & Offline QR Share
+  readonly btnShareWorld: string;
+  readonly shareModalTitle: string;
+  readonly shareModalSubtitle: string;
+  readonly shareOfflineBadge: string;
+  readonly shareLinkLabel: string;
+  readonly shareCopyLink: string;
+  readonly shareCopiedNotice: string;
+  readonly shareQrFitsLabel: string;
+  readonly shareQrTooLargeTitle: string;
+  readonly shareQrTooLargeDesc: string;
+  readonly shareStripPhotosAction: string;
+  readonly shareIncludePhotosAction: string;
+  readonly shareStrippedNotice: string;
+  readonly shareLoadedNotice: string;
+  readonly shareLoadError: string;
+  readonly shareClose: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

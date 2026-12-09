@@ -11,6 +11,7 @@ import type { StudioAppState, StudioTab } from './types.ts';
 export interface TopBarCallbacks {
   readonly onSelectTab: (tab: StudioTab) => void;
   readonly onOpenWorlds: () => void;
+  readonly onOpenShare: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onToggleMute: () => void;
@@ -93,6 +94,12 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
 
   budgetWrap.append(budgetPill, budgetPopover);
 
+  const btnShare = el('button', 'f-btn f-btn-share', {
+    type: 'button',
+    'data-testid': 'btn-share-world',
+  });
+  btnShare.addEventListener('click', () => callbacks.onOpenShare());
+
   const fileGroup = el('div', 'f-btn-group');
   const btnSave = el('button', 'f-icon-btn', {
     type: 'button',
@@ -143,7 +150,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   });
   btnCraftPro.addEventListener('click', () => callbacks.onToggleCraftPro());
 
-  right.append(budgetWrap, fileGroup, historyGroup, btnMute, btnLocale, btnCraftPro);
+  right.append(budgetWrap, btnShare, fileGroup, historyGroup, btnMute, btnLocale, btnCraftPro);
   root.append(left, center, right);
 
   function update(state: StudioAppState): void {
@@ -182,6 +189,13 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
       b.coloringNoteMinutes && b.coloringNoteMinutes > 0
         ? `<div class="f-pop-note">${t(loc, 'budgetColoringExtra')}</div>`
         : '';
+    const bookSummaryLine =
+      state.book && state.bookBudget
+        ? `<div class="f-pop-book-note">${t(loc, 'bookSheetSummary')
+            .replace('{spreads}', String(state.bookBudget.spreadCount))
+            .replace('{sheets}', String(state.bookBudget.totalSheets))
+            .replace('{minutes}', String(state.bookBudget.totalMinutes))}</div>`
+        : '';
     const hasIssues = !state.report.valid || b.offendingObjectIds.length > 0;
     budgetPopover.innerHTML = `
       <div class="f-pop-title">${t(loc, 'budgetPopoverTitle')}</div>
@@ -194,6 +208,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
         <strong>${b.glueTabCount}</strong>
       </div>
       <div class="f-pop-badge" data-band="${worstBand}">${safetyText}</div>
+      ${bookSummaryLine}
       ${coloringLine}
     `;
     if (hasIssues) {
@@ -205,6 +220,12 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
       });
       budgetPopover.append(tidyBtn);
     }
+
+    // Share button
+    const shareLabel = t(loc, 'btnShareWorld');
+    btnShare.innerHTML = `${ICONS.share}<span class="f-share-btn-label">${shareLabel}</span>`;
+    btnShare.title = shareLabel;
+    btnShare.setAttribute('aria-label', shareLabel);
 
     // File buttons
     const saveLabel = t(loc, 'btnSaveFile');

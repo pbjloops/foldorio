@@ -8,6 +8,8 @@ export * from './types.ts';
 export * from './geometry/index.ts';
 export * from './custom/index.ts';
 export * from './model/index.ts';
+export * from './book/index.ts';
+export * from './share/index.ts';
 export * from './snap/index.ts';
 export * from './kinematics/index.ts';
 export * from './verify/index.ts';

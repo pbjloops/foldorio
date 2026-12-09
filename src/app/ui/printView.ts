@@ -9,7 +9,7 @@
 import { exportPreviewSvgPages } from '../../core/index.ts';
 import type { PageSizeId, PaperStockId, PrintColorMode } from '../../core/index.ts';
 import { t } from '../../i18n/index.ts';
-import { el } from './types.ts';
+import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';
 
 export interface PrintViewCallbacks {
@@ -17,8 +17,10 @@ export interface PrintViewCallbacks {
   readonly onSetPageSize: (size: PageSizeId) => void;
   readonly onSetPaperStock: (stock: PaperStockId) => void;
   readonly onDownloadPdf: () => void;
+  readonly onDownloadBookPdf: (includeCoverSheet: boolean) => void;
   readonly onPrintNow: () => void;
   readonly onOpenBatchModal: () => void;
+  readonly onSelectBookSpread?: (spreadIndex: number) => void;
 }
 
 export interface PrintViewComponent {
@@ -34,9 +36,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   // Left/Center (70%): Sheet Preview Area
   const previewPane = el('div', 'f-print-preview-pane');
   const previewToolbar = el('div', 'f-print-preview-toolbar');
+  const spreadTabs = el('div', 'f-sheet-tabs hidden');
   const sheetTabs = el('div', 'f-sheet-tabs');
   const actualSizeNote = el('span', 'f-actual-size-note');
-  previewToolbar.append(sheetTabs, actualSizeNote);
+  previewToolbar.append(spreadTabs, sheetTabs, actualSizeNote);
 
   const previewContainer = el('div', 'f-print-preview-container', {
     'data-testid': 'print-preview-container',
@@ -122,6 +125,42 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   const toolsList = el('ul', 'f-tools-list');
   toolsSection.append(budgetSummary, toolsHeading, toolsList);
 
+  // Pop-Up Book Print Card (visible in Book Mode)
+  let includeCoverSheet = true;
+  let lastBookState: StudioAppState | null = null;
+
+  const bookSection = el('div', 'f-print-section f-book-print-card hidden', {
+    'data-testid': 'book-print-section',
+  });
+  const bookHeading = el('h3', 'f-section-label f-book-print-heading');
+  const bookDesc = el('p', 'f-batch-card-desc');
+  const bookSummaryBadge = el('div', 'f-book-print-summary', {
+    'data-testid': 'book-print-summary',
+  });
+  const bookCoverToggleLabel = el('label', 'f-pro-toggle-row');
+  const bookCoverCheckbox = el('input', 'f-pro-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'book-include-cover-checkbox',
+  });
+  const bookCoverToggleText = el('span');
+  bookCoverToggleLabel.append(bookCoverCheckbox, bookCoverToggleText);
+
+  const btnDownloadBookPdf = el('button', 'f-btn f-btn-primary f-btn-lg', {
+    type: 'button',
+    'data-testid': 'btn-download-book-pdf',
+  });
+  btnDownloadBookPdf.addEventListener('click', () =>
+    callbacks.onDownloadBookPdf(includeCoverSheet),
+  );
+  bookSection.append(
+    bookHeading,
+    bookDesc,
+    bookSummaryBadge,
+    bookCoverToggleLabel,
+    btnDownloadBookPdf,
+  );
+
   // Primary Actions
   const actionsSection = el('div', 'f-print-actions');
   const btnDownloadPdf = el('button', 'f-btn f-btn-primary f-btn-lg', {
@@ -148,6 +187,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   batchSection.append(batchHeading, batchDesc, btnOpenBatch);
 
   controlsPane.append(
+    bookSection,
     styleSection,
     sizeSection,
     weightSection,
@@ -156,6 +196,31 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     batchSection,
   );
   root.append(previewPane, controlsPane);
+
+  function syncBookSummaryText(state: StudioAppState): void {
+    const book = state.book;
+    if (!book) {
+      return;
+    }
+    const loc = state.locale;
+    const spreadCount = state.bookBudget?.spreadCount ?? book.spreads.length;
+    const spreadSheets = state.bookBudget
+      ? state.bookBudget.spreadBudgets.reduce((sum, b) => sum + b.sheets, 0)
+      : book.spreads.length;
+    const totalSheets = spreadSheets + (includeCoverSheet ? 1 : 0);
+    const totalMinutes = state.bookBudget?.totalMinutes ?? state.budget.minutes * spreadCount;
+    bookSummaryBadge.textContent = t(loc, 'bookSheetSummary')
+      .replace('{spreads}', String(spreadCount))
+      .replace('{sheets}', String(totalSheets))
+      .replace('{minutes}', String(totalMinutes));
+  }
+
+  bookCoverCheckbox.addEventListener('change', () => {
+    includeCoverSheet = bookCoverCheckbox.checked;
+    if (lastBookState) {
+      syncBookSummaryText(lastBookState);
+    }
+  });
 
   let lastPreviewSignature = '';
   let activeSheetIndex = 0;
@@ -242,8 +307,40 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       return;
     }
 
+    lastBookState = state;
     const loc = state.locale;
     const doc = state.document;
+
+    // Book Mode print section & spread preview switcher
+    const book = state.book;
+    bookSection.classList.toggle('hidden', !book);
+    spreadTabs.classList.toggle('hidden', !book);
+    if (book) {
+      bookHeading.innerHTML = `${ICONS.book}<span>${t(loc, 'bookPrintHeading')}</span>`;
+      bookDesc.textContent = t(loc, 'bookPrintDesc').replace(
+        '{count}',
+        String(book.spreads.length),
+      );
+      bookCoverCheckbox.checked = includeCoverSheet;
+      bookCoverToggleText.textContent = t(loc, 'bookIncludeCoverSheet');
+      btnDownloadBookPdf.textContent = t(loc, 'bookDownloadPdf');
+      syncBookSummaryText(state);
+
+      spreadTabs.innerHTML = '';
+      book.spreads.forEach((sp, idx) => {
+        const spBtn = el('button', 'f-chip-btn', { type: 'button' });
+        const spTitle = loc === 'de' && sp.titleDe ? sp.titleDe : sp.title;
+        spBtn.textContent = `${idx + 1}. ${spTitle || t(loc, 'bookSpreadLabel').replace('{current}', String(idx + 1))}`;
+        spBtn.classList.toggle('is-active', idx === state.activeSpreadIndex);
+        spBtn.addEventListener('click', () => callbacks.onSelectBookSpread?.(idx));
+        spreadTabs.append(spBtn);
+      });
+    }
+
+    // Demote single-spread PDF button to outline when Book PDF is primary
+    btnDownloadPdf.className = book
+      ? 'f-btn f-btn-outline f-btn-lg'
+      : 'f-btn f-btn-primary f-btn-lg';
 
     actualSizeNote.textContent = t(loc, 'printActualSizeNote');
     styleHeading.textContent = t(loc, 'printStyleHeading');

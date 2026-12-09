@@ -33,6 +33,7 @@ export interface StageOverlaysController {
     scene: CompiledScene | null,
     pose: StagePose3D | null,
     overlays: StageDebugOverlays,
+    bookDeskDropMm?: number,
   ) => void;
   readonly setSnapGhosts: (state: DragGhostState | null) => void;
   readonly setHoveredGhostIndex: (index: number | null) => void;
@@ -410,12 +411,14 @@ export function createStageOverlays(
     scene: CompiledScene | null,
     pose: StagePose3D | null,
     overlays: StageDebugOverlays,
+    bookDeskDropMm = 0,
   ): void => {
     clearDebug();
 
     const stageW = scene?.document.stage.widthMm ?? 180;
     const stageH = scene?.document.stage.heightMm ?? 126;
     ensureCuttingMatGrid(overlays.showCuttingMatGrid, stageW, stageH);
+    gridGroup.position.y = -Math.max(0, bookDeskDropMm);
 
     if (!pose) return;
 

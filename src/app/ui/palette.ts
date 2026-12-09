@@ -29,6 +29,14 @@ export interface PaletteCallbacks {
   readonly onUpdateCaption: (caption: SceneCaption | undefined) => void;
   readonly onSaveJson: () => void;
   readonly onOpenJson: () => void;
+  readonly onTurnIntoBook: () => void;
+  readonly onUpdateBookMeta: (patch: {
+    readonly title?: string;
+    readonly author?: string;
+    readonly coverColor?: string;
+  }) => void;
+  readonly onSaveBookJson: () => void;
+  readonly onOpenBookJson: () => void;
   readonly onOpenDrawCutout: (defaultTarget: CustomTargetPrimitive) => void;
   readonly onOpenPhotoCutout: (defaultTarget: CustomTargetPrimitive) => void;
   readonly onDeleteCustomAsset: (assetId: string) => void;
@@ -40,11 +48,22 @@ export interface PaletteComponent {
 }
 
 type StampFilter = 'all' | 'stage-floor' | 'stage-backdrop';
+type ThemedWorldId = Exclude<WorldThemeId, 'custom'>;
+type WorldFilterId = 'all' | ThemedWorldId;
+
+type WorldTitleKey =
+  | 'worldStorybookCastle'
+  | 'worldWoodlandCamp'
+  | 'worldOceanIsland'
+  | 'worldSpaceStation'
+  | 'worldDinoValley'
+  | 'worldCoralReef'
+  | 'worldBlankStage';
 
 const WORLD_CARDS: readonly {
-  readonly id: Exclude<WorldThemeId, 'custom'> | 'blank';
+  readonly id: ThemedWorldId | 'blank';
   readonly testId: string;
-  readonly titleKey: 'worldStorybookCastle' | 'worldWoodlandCamp' | 'worldOceanIsland' | 'worldBlankStage';
+  readonly titleKey: WorldTitleKey;
   readonly accent: string;
   readonly secondary: string;
   readonly svg: string;
@@ -74,6 +93,30 @@ const WORLD_CARDS: readonly {
     svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="32" width="72" height="18" rx="4" fill="#6fb6cf" stroke="#25292e" stroke-width="1.8"/><ellipse cx="40" cy="36" rx="24" ry="8" fill="#ebd08c" stroke="#25292e" stroke-width="1.6"/><rect x="34" y="14" width="12" height="22" rx="2" fill="#fffdf7" stroke="#25292e" stroke-width="1.7"/><rect x="34" y="20" width="12" height="5" fill="#d95d47"/><polygon points="32,14 40,7 48,14" fill="#d95d47" stroke="#25292e" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
   },
   {
+    id: 'space-station',
+    testId: 'world-card-space-station',
+    titleKey: 'worldSpaceStation',
+    accent: '#6f85b8',
+    secondary: '#e8b954',
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#8ea4c8" stroke="#25292e" stroke-width="1.6"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#d3d0c8" stroke="#25292e" stroke-width="1.8"/><circle cx="17" cy="14" r="2" fill="#fffdf7"/><circle cx="64" cy="12" r="2.2" fill="#f5de8a"/><circle cx="54" cy="18" r="1.4" fill="#fffdf7"/><path d="M18 36a11 11 0 0 1 22 0z" fill="#e6edf5" stroke="#25292e" stroke-width="1.6"/><ellipse cx="55" cy="42" rx="7" ry="2.5" fill="#b8b5ad"/><path d="M51 36V19c0-5 4-10 6-12 2 2 6 7 6 12v17z" fill="#fffdf7" stroke="#25292e" stroke-width="1.7" stroke-linejoin="round"/><circle cx="57" cy="22" r="3" fill="#7cb6d4" stroke="#25292e" stroke-width="1.3"/><polygon points="51,29 45,36 51,36" fill="#d96b52" stroke="#25292e" stroke-width="1.4"/><polygon points="63,29 69,36 63,36" fill="#d96b52" stroke="#25292e" stroke-width="1.4"/></svg>`,
+  },
+  {
+    id: 'dino-valley',
+    testId: 'world-card-dino-valley',
+    titleKey: 'worldDinoValley',
+    accent: '#7ea66d',
+    secondary: '#d98a5e',
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="34" width="72" height="16" rx="4" fill="#b7d18f" stroke="#25292e" stroke-width="1.8"/><polygon points="10,36 27,11 44,36" fill="#b88c6f" stroke="#25292e" stroke-width="1.7" stroke-linejoin="round"/><path d="M22 18 L27 11 L32 18 L29 17 L27 20 L25 17 Z" fill="#e27a53" stroke="#25292e" stroke-width="1.2" stroke-linejoin="round"/><circle cx="26" cy="7" r="3" fill="#f5efe4" stroke="#25292e" stroke-width="1.2"/><circle cx="32" cy="6" r="2.2" fill="#f5efe4" stroke="#25292e" stroke-width="1.2"/><path d="M44 39 C44 31 53 30 57 32 L61 20 C62 17 67 17 67 21 L65 23 L62 23 L60 39 Z" fill="#73a974" stroke="#25292e" stroke-width="1.7" stroke-linejoin="round"/><circle cx="64.5" cy="19.5" r="1" fill="#25292e"/></svg>`,
+  },
+  {
+    id: 'coral-reef',
+    testId: 'world-card-coral-reef',
+    titleKey: 'worldCoralReef',
+    accent: '#e0897c',
+    secondary: '#76bfbe',
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#9ed8dc" stroke="#25292e" stroke-width="1.6"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#efd9ab" stroke="#25292e" stroke-width="1.8"/><path d="M18 39 V25 M18 31 L12 24 M18 29 L24 22 M28 39 V28 M28 32 L34 26" stroke="#e07a6b" stroke-width="4.2" stroke-linecap="round"/><path d="M18 39 V25 M18 31 L12 24 M18 29 L24 22 M28 39 V28 M28 32 L34 26" stroke="#25292e" stroke-width="1.1" stroke-linecap="round" fill="none"/><ellipse cx="53" cy="21" rx="9" ry="5.5" fill="#f0c869" stroke="#25292e" stroke-width="1.6"/><polygon points="62,21 69,16 69,26" fill="#e6945c" stroke="#25292e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="49" cy="20" r="1.2" fill="#25292e"/><circle cx="38" cy="12" r="2" fill="#fffdf7" stroke="#25292e" stroke-width="1"/><circle cx="43" cy="9" r="1.4" fill="#fffdf7" stroke="#25292e" stroke-width="1"/></svg>`,
+  },
+  {
     id: 'blank',
     testId: 'world-card-blank',
     titleKey: 'worldBlankStage',
@@ -81,6 +124,57 @@ const WORLD_CARDS: readonly {
     secondary: '#eadcc6',
     svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><path d="M10 38 L40 46 L70 38 L70 14 L40 22 L10 14 Z" fill="#fffdf7" stroke="#25292e" stroke-width="1.8" stroke-linejoin="round"/><line x1="40" y1="22" x2="40" y2="46" stroke="#2e8b6f" stroke-width="1.8" stroke-dasharray="3 2"/></svg>`,
   },
+];
+
+const WORLD_FILTERS: readonly {
+  readonly id: WorldFilterId;
+  readonly testId: string;
+  readonly titleKey: 'worldFilterAll' | Exclude<WorldTitleKey, 'worldBlankStage'>;
+}[] = [
+  { id: 'all', testId: 'world-filter-all', titleKey: 'worldFilterAll' },
+  {
+    id: 'storybook-castle',
+    testId: 'world-filter-storybook-castle',
+    titleKey: 'worldStorybookCastle',
+  },
+  {
+    id: 'woodland-camp',
+    testId: 'world-filter-woodland-camp',
+    titleKey: 'worldWoodlandCamp',
+  },
+  {
+    id: 'ocean-island',
+    testId: 'world-filter-ocean-island',
+    titleKey: 'worldOceanIsland',
+  },
+  {
+    id: 'space-station',
+    testId: 'world-filter-space-station',
+    titleKey: 'worldSpaceStation',
+  },
+  {
+    id: 'dino-valley',
+    testId: 'world-filter-dino-valley',
+    titleKey: 'worldDinoValley',
+  },
+  {
+    id: 'coral-reef',
+    testId: 'world-filter-coral-reef',
+    titleKey: 'worldCoralReef',
+  },
+];
+
+const BOOK_COVER_SWATCHES: readonly {
+  readonly hex: string;
+  readonly labelEn: string;
+  readonly labelDe: string;
+}[] = [
+  { hex: '#e8d7be', labelEn: 'Birch Parchment', labelDe: 'Birkenpergament' },
+  { hex: '#9fc4a2', labelEn: 'Sage Meadow', labelDe: 'Salbeiwiese' },
+  { hex: '#e09f84', labelEn: 'Terracotta Clay', labelDe: 'Terrakotta' },
+  { hex: '#9cc5dc', labelEn: 'Harbor Sky', labelDe: 'Himmelblau' },
+  { hex: '#ebd084', labelEn: 'Sunlit Gold', labelDe: 'Sonnengold' },
+  { hex: '#dfb5c4', labelEn: 'Berry Blossom', labelDe: 'Beerenblüte' },
 ];
 
 function getStampTarget(recipe: CatalogRecipe): 'stage-floor' | 'stage-backdrop' {
@@ -142,6 +236,21 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   });
   customCtaBar.append(btnDrawCutout, btnUploadCutout);
 
+  // Shared World Filter Pills bar (visible on Buildings & Props and Characters tabs)
+  const worldFilterBar = el('div', 'f-world-filter-bar hidden', {
+    role: 'group',
+    'aria-label': 'Filter by World',
+  });
+  const worldFilterButtons = new Map<WorldFilterId, HTMLButtonElement>();
+  for (const wf of WORLD_FILTERS) {
+    const pill = el('button', 'f-chip-btn f-world-filter-pill', {
+      type: 'button',
+      'data-testid': wf.testId,
+    });
+    worldFilterButtons.set(wf.id, pill);
+    worldFilterBar.append(pill);
+  }
+
   // Scrollable content body
   const body = el('div', 'f-palette-body');
 
@@ -150,7 +259,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const worldGrid = el('div', 'f-world-grid');
   const worldButtons = new Map<string, HTMLButtonElement>();
   for (const w of WORLD_CARDS) {
-    const card = el('button', 'f-world-card', {
+    const cardClass = w.id === 'blank' ? 'f-world-card f-world-card-wide' : 'f-world-card';
+    const card = el('button', cardClass, {
       type: 'button',
       'data-testid': w.testId,
     });
@@ -159,6 +269,86 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     worldButtons.set(w.id, card);
     worldGrid.append(card);
   }
+
+  // Single-Spread -> Pop-Up Book upgrade CTA
+  const bookCtaCard = el('div', 'f-book-cta-card');
+  const btnTurnIntoBook = el('button', 'f-btn f-btn-primary f-book-cta-btn', {
+    type: 'button',
+    'data-testid': 'btn-turn-into-book',
+  });
+  btnTurnIntoBook.addEventListener('click', () => callbacks.onTurnIntoBook());
+  bookCtaCard.append(btnTurnIntoBook);
+
+  // Book Cover & Spine card (shown when in Book Mode)
+  const bookCoverCard = el('section', 'f-book-cover-card hidden', {
+    'data-testid': 'book-cover-card',
+  });
+  const bookCoverHeading = el('h3', 'f-section-label f-book-cover-heading');
+
+  const bookTitleLabel = el('label', 'f-field-label');
+  const bookTitleSpan = el('span');
+  const bookTitleInput = el('input', 'f-input', {
+    type: 'text',
+    maxlength: '48',
+    'data-testid': 'book-title-input',
+  });
+  bookTitleLabel.append(bookTitleSpan, bookTitleInput);
+
+  const bookAuthorLabel = el('label', 'f-field-label');
+  const bookAuthorSpan = el('span');
+  const bookAuthorInput = el('input', 'f-input', {
+    type: 'text',
+    maxlength: '48',
+    'data-testid': 'book-author-input',
+  });
+  bookAuthorLabel.append(bookAuthorSpan, bookAuthorInput);
+
+  const bookColorHeading = el('div', 'f-field-sublabel');
+  const bookColorRow = el('div', 'f-book-cover-swatches');
+  const bookCoverSwatchBtns: { readonly hex: string; readonly btn: HTMLButtonElement }[] = [];
+  BOOK_COVER_SWATCHES.forEach((sw, idx) => {
+    const swBtn = el('button', 'f-book-swatch-btn', {
+      type: 'button',
+      'data-testid': `book-cover-swatch-${idx}`,
+      'aria-label': sw.labelEn,
+      title: sw.labelEn,
+    });
+    swBtn.style.backgroundColor = sw.hex;
+    swBtn.addEventListener('click', () => {
+      callbacks.onUpdateBookMeta({ coverColor: sw.hex });
+    });
+    bookCoverSwatchBtns.push({ hex: sw.hex, btn: swBtn });
+    bookColorRow.append(swBtn);
+  });
+
+  const bookFileRow = el('div', 'f-world-files');
+  const bookSaveBtn = el('button', 'f-btn f-btn-outline', {
+    type: 'button',
+    'data-testid': 'btn-book-save',
+  });
+  const bookOpenBtn = el('button', 'f-btn f-btn-outline', {
+    type: 'button',
+    'data-testid': 'btn-book-open',
+  });
+  bookSaveBtn.addEventListener('click', () => callbacks.onSaveBookJson());
+  bookOpenBtn.addEventListener('click', () => callbacks.onOpenBookJson());
+  bookFileRow.append(bookSaveBtn, bookOpenBtn);
+
+  bookCoverCard.append(
+    bookCoverHeading,
+    bookTitleLabel,
+    bookAuthorLabel,
+    bookColorHeading,
+    bookColorRow,
+    bookFileRow,
+  );
+
+  bookTitleInput.addEventListener('input', () => {
+    callbacks.onUpdateBookMeta({ title: bookTitleInput.value });
+  });
+  bookAuthorInput.addEventListener('input', () => {
+    callbacks.onUpdateBookMeta({ author: bookAuthorInput.value });
+  });
 
   const stageSizeBox = el('div', 'f-stage-size-box');
   const stageSizeHeading = el('div', 'f-section-label');
@@ -183,7 +373,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   worldOpenBtn.addEventListener('click', () => callbacks.onOpenJson());
   worldFileRow.append(worldSaveBtn, worldOpenBtn);
 
-  worldsPanel.append(worldGrid, stageSizeBox, worldFileRow);
+  worldsPanel.append(worldGrid, bookCtaCard, bookCoverCard, stageSizeBox, worldFileRow);
 
   // Panel 2: Buildings & Props (Custom Pop-Ups Shelf + Catalog Grid)
   const buildingsPanel = el('div', 'f-palette-panel hidden');
@@ -288,16 +478,42 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   decorPanel.append(decorGrid, stampsSection, captionBox);
 
   body.append(worldsPanel, buildingsPanel, charactersPanel, decorPanel);
-  root.append(tabsRow, pendingBanner, customCtaBar, body);
+  root.append(tabsRow, pendingBanner, customCtaBar, worldFilterBar, body);
 
   // Caches & local UI state
-  const recipeCards = new Map<string, HTMLButtonElement>();
+  const recipeCards = new Map<
+    string,
+    { readonly btn: HTMLButtonElement; readonly world: ThemedWorldId; readonly filterable: boolean }
+  >();
   const stampCards = new Map<string, { btn: HTMLButtonElement; target: 'stage-floor' | 'stage-backdrop' }>();
   let builtRecipeCount = -1;
   let builtStampCount = -1;
   let lastCustomAssetsSig = '';
   let stampFilter: StampFilter = 'all';
+  let worldFilter: WorldFilterId = 'all';
   let lastState: StudioAppState | null = null;
+
+  function applyWorldFilter(): void {
+    for (const [id, pill] of worldFilterButtons.entries()) {
+      const active = worldFilter === id;
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-pressed', String(active));
+    }
+    for (const entry of recipeCards.values()) {
+      if (!entry.filterable) {
+        continue;
+      }
+      const visible = worldFilter === 'all' || entry.world === worldFilter;
+      entry.btn.classList.toggle('hidden', !visible);
+    }
+  }
+
+  for (const [id, pill] of worldFilterButtons.entries()) {
+    pill.addEventListener('click', () => {
+      worldFilter = id;
+      applyWorldFilter();
+    });
+  }
 
   btnDrawCutout.addEventListener('click', () => {
     const defaultTarget: CustomTargetPrimitive =
@@ -499,7 +715,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         continue;
       }
       const card = createRecipeCard(recipe, 'recipe-card');
-      recipeCards.set(recipe.id, card);
+      const filterable = recipe.primitive !== 'decal';
+      recipeCards.set(recipe.id, { btn: card, world: recipe.world, filterable });
       if (recipe.primitive === 'standee') {
         charactersGrid.append(card);
       } else if (recipe.primitive === 'decal') {
@@ -518,6 +735,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
 
     stampsSection.classList.toggle('hidden', stampRecipes.length === 0);
     applyStampFilter();
+    applyWorldFilter();
   }
 
   function syncCustomShelves(state: StudioAppState): void {
@@ -571,11 +789,19 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     charactersPanel.classList.toggle('hidden', state.paletteTab !== 'characters');
     decorPanel.classList.toggle('hidden', state.paletteTab !== 'decor');
 
-    // Custom Draw / Photo CTA bar shown on Buildings & Props and Characters tabs
+    // Custom Draw / Photo CTA bar + World Filter Pills shown on Buildings & Props and Characters tabs
     const showCustomCta = state.paletteTab === 'buildings' || state.paletteTab === 'characters';
     customCtaBar.classList.toggle('hidden', !showCustomCta);
+    worldFilterBar.classList.toggle('hidden', !showCustomCta);
     btnDrawCutout.innerHTML = `${ICONS.pencil}<span>${t(loc, 'btnDrawCutout')}</span>`;
     btnUploadCutout.innerHTML = `${ICONS.camera}<span>${t(loc, 'btnUploadCutout')}</span>`;
+    for (const wf of WORLD_FILTERS) {
+      const pill = worldFilterButtons.get(wf.id);
+      if (pill) {
+        pill.textContent = t(loc, wf.titleKey);
+      }
+    }
+    applyWorldFilter();
 
     // Pending pick-then-tap banner
     const hasPending = state.pendingRecipeId !== null;
@@ -604,6 +830,45 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       card.classList.toggle('is-active', isCurrent);
     }
 
+    // Pop-Up Book CTA vs Book Cover & Spine Card
+    const book = state.book;
+    bookCtaCard.classList.toggle('hidden', book !== null);
+    bookCoverCard.classList.toggle('hidden', book === null);
+    btnTurnIntoBook.innerHTML = `${ICONS.book}<span>${t(loc, 'bookTurnIntoBook')}</span>`;
+
+    if (book) {
+      bookCoverHeading.innerHTML = `${ICONS.book}<span>${t(loc, 'bookCoverCardTitle')}</span>`;
+      bookTitleSpan.textContent = t(loc, 'bookTitleLabel');
+      bookTitleInput.placeholder = t(loc, 'bookTitlePlaceholder');
+      bookAuthorSpan.textContent = t(loc, 'bookAuthorLabel');
+      bookAuthorInput.placeholder = t(loc, 'bookAuthorPlaceholder');
+      bookColorHeading.textContent = t(loc, 'bookCoverColorLabel');
+      bookSaveBtn.innerHTML = `${ICONS.save}<span>${t(loc, 'bookSaveFile')}</span>`;
+      bookOpenBtn.innerHTML = `${ICONS.open}<span>${t(loc, 'bookOpenFile')}</span>`;
+
+      const bookTitleVal = loc === 'de' && book.titleDe ? book.titleDe : book.title;
+      const bookAuthorVal =
+        (loc === 'de' && book.authorDe ? book.authorDe : book.author) ?? '';
+      if (document.activeElement !== bookTitleInput && bookTitleInput.value !== bookTitleVal) {
+        bookTitleInput.value = bookTitleVal;
+      }
+      if (document.activeElement !== bookAuthorInput && bookAuthorInput.value !== bookAuthorVal) {
+        bookAuthorInput.value = bookAuthorVal;
+      }
+      BOOK_COVER_SWATCHES.forEach((sw, idx) => {
+        const entry = bookCoverSwatchBtns[idx];
+        if (!entry) {
+          return;
+        }
+        const label = loc === 'de' ? sw.labelDe : sw.labelEn;
+        entry.btn.title = label;
+        entry.btn.setAttribute('aria-label', label);
+        const isSelected = book.coverColor.toLowerCase() === sw.hex.toLowerCase();
+        entry.btn.classList.toggle('is-active', isSelected);
+        entry.btn.setAttribute('aria-pressed', String(isSelected));
+      });
+    }
+
     // Stage size toggle
     stageSizeHeading.textContent = t(loc, 'stageSizeLabel');
     btnOneSheet.textContent = t(loc, 'stageSizeOneSheet');
@@ -611,7 +876,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     btnOneSheet.classList.toggle('is-active', state.document.stage.preset === 'classroom-1sheet');
     btnTwoSheet.classList.toggle('is-active', state.document.stage.preset === 'standard');
 
-    // World file buttons
+    // World file buttons (hide single-world save/open when Book Cover card shows Book save/open? Keep visible for opening/saving current spread!)
     worldSaveBtn.innerHTML = `${ICONS.save}<span>${t(loc, 'btnSaveFile')}</span>`;
     worldOpenBtn.innerHTML = `${ICONS.open}<span>${t(loc, 'btnOpenFile')}</span>`;
 
@@ -620,15 +885,15 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       if (recipe.category === 'stamp') {
         continue;
       }
-      const card = recipeCards.get(recipe.id);
-      if (!card) {
+      const entry = recipeCards.get(recipe.id);
+      if (!entry) {
         continue;
       }
-      const lbl = card.querySelector('.f-recipe-name');
+      const lbl = entry.btn.querySelector('.f-recipe-name');
       if (lbl) {
         lbl.textContent = loc === 'de' ? recipe.name.de : recipe.name.en;
       }
-      card.classList.toggle('is-picked', state.pendingRecipeId === recipe.id);
+      entry.btn.classList.toggle('is-picked', state.pendingRecipeId === recipe.id);
     }
 
     // Surface Stamps section labels & card states

@@ -349,7 +349,7 @@ function mapAssetPointToPiece(pt: Vec2, art: FlatCustomArtwork2D): Vec2 {
   return { x, y };
 }
 
-function drawVectorHatchedPolygon(
+export function drawVectorHatchedPolygon(
   s: PdfStreamBuilder,
   sheetPoly: Polygon2D,
   pageH: number,
@@ -405,7 +405,7 @@ function drawTabBadge(
   s.text(centerPdf.x, centerPdf.y - fontPt * 0.34, textStr, fontPt, true, 'center');
 }
 
-function drawCalibrationRuler(
+export function drawCalibrationRuler(
   s: PdfStreamBuilder,
   leftMm: number,
   baselineYMm: number,

@@ -49,6 +49,12 @@ export interface Stage3DOptions {
   readonly callbacks?: Stage3DCallbacks;
 }
 
+export interface StageBookContext {
+  readonly spreadIndex: number;
+  readonly spreadCount: number;
+  readonly flipDirection?: -1 | 1;
+}
+
 export interface Stage3DController {
   /** Updates the rendered 3D scene from a compiled scene and solved pose. */
   setPose(scene: CompiledScene, pose: StagePose3D): void;
@@ -64,6 +70,8 @@ export interface Stage3DController {
   setSnapGhosts(state: DragGhostState | null): void;
   /** Triggers a short 140 ms damped paper-pop spring animation on a newly placed item. */
   pulsePlacement(objectId: string): void;
+  /** Updates stacked book page edges and triggers a tactile spread-flip visual transition. */
+  setBookContext?(info: StageBookContext | null): void;
   /** Applies Craft Pro 3D debug overlay toggles. */
   setDebugOverlays(overlays: StageDebugOverlays): void;
   /** Moves camera smoothly to one of the 3 kid-safe camera chips. */

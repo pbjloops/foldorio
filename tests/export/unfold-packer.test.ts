@@ -491,9 +491,9 @@ describe('R2/R3 Unfold Geometry (A-Frame Standees, Ridge Crests, Cross-Bridges, 
   });
 });
 
-describe('Live Integration Gate: All 3 Real Catalog Starter Scenes (compileScene -> verifyScene -> unfold -> PDF/SVG/ZIP)', () => {
-  it('packs ALL 3 real starter worlds into 1 single sheet on BOTH A4 and US Letter with zero overlap, valid verification, and valid PDF/SVG/ZIP', () => {
-    expect(STARTER_SCENES).toHaveLength(3);
+describe('Live Integration Gate: All 6 Real Catalog Starter Scenes (compileScene -> verifyScene -> unfold -> PDF/SVG/ZIP)', () => {
+  it('packs ALL 6 real starter worlds into 1 single sheet on BOTH A4 and US Letter with zero overlap, valid verification, and valid PDF/SVG/ZIP', () => {
+    expect(STARTER_SCENES).toHaveLength(6);
 
     for (const starterDoc of STARTER_SCENES) {
       const compiled = compileScene(starterDoc, CATALOG_BY_ID);

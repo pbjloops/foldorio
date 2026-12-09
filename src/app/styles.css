@@ -622,9 +622,19 @@ button:disabled {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   position: relative;
   overflow: hidden;
   background: var(--f-bg);
+}
+
+.f-stage-host {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
 }
 
 .f-stage-viewport {
@@ -1203,13 +1213,19 @@ button:disabled {
 
 @media (max-width: 1180px) {
   .f-topbar {
-    gap: 6px;
-    padding: 0 10px;
+    gap: 5px;
+    padding: 0 8px;
   }
 
   .f-topbar-left,
   .f-topbar-right {
-    gap: 5px;
+    gap: 4px;
+  }
+
+  .f-brand {
+    font-size: 16px;
+    gap: 6px;
+    padding-right: 0;
   }
 
   .f-worlds-quick {
@@ -1217,18 +1233,35 @@ button:disabled {
   }
 
   .f-seg-btn {
-    padding: 0 12px;
-    font-size: 13px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
 
   .f-budget-pill {
-    padding: 0 10px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+
+  .f-btn-share {
+    padding: 0 9px;
     font-size: 12px;
   }
 
   .f-btn-pro {
-    padding: 0 10px;
-    font-size: 12.5px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .f-share-btn-label {
+    display: none;
+  }
+
+  .f-btn-share {
+    padding: 0;
+    width: 44px;
   }
 }
 
@@ -1317,6 +1350,7 @@ button:disabled {
   }
 
   .f-topbar,
+  .f-book-spread-bar,
   .f-build-view,
   .f-pro-drawer,
   .f-print-controls,
@@ -1735,5 +1769,413 @@ button:disabled {
 
   .f-batch-meta-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ── Wave 3: Top Bar Share Button & Budget Book Note ──────────────────────── */
+
+.f-btn-share {
+  border-color: rgba(46, 139, 111, 0.45);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+  padding: 0 12px;
+}
+
+.f-btn-share:hover:not(:disabled) {
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+}
+
+.f-pop-book-note {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--f-birch);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-sage);
+}
+
+/* ── Wave 3: Multi-Spread Pop-Up Book Switcher Bar ────────────────────────── */
+
+.f-book-spread-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  background: var(--f-surface);
+  border-bottom: 1.5px solid var(--f-birch);
+  box-shadow: 0 1px 4px rgba(42, 34, 24, 0.05);
+  z-index: 22;
+}
+
+.f-book-bar-left,
+.f-book-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.f-book-bar-left {
+  flex: 1 1 auto;
+}
+
+.f-book-bar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.f-book-spread-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.f-book-spread-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.f-book-spread-tab {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 148px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+  color: var(--f-ink-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.f-book-spread-tab:hover {
+  border-color: var(--f-sage);
+  color: var(--f-ink);
+}
+
+.f-book-spread-tab.is-active {
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-spread-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(37, 41, 46, 0.09);
+  font-size: 11.5px;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+
+.f-book-spread-tab.is-active .f-spread-num {
+  background: rgba(255, 253, 247, 0.24);
+  color: #fffdf7;
+}
+
+.f-spread-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f-book-act-add {
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-color: rgba(46, 139, 111, 0.45);
+  color: var(--f-sage);
+}
+
+.f-book-act-add:hover:not(:disabled) {
+  background: var(--f-sage-soft);
+}
+
+.f-book-exit-btn {
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 1180px) {
+  .f-book-badge-text {
+    display: none;
+  }
+
+  .f-book-bar-badge {
+    padding: 6px 8px;
+  }
+
+  .f-book-spread-tab {
+    max-width: 96px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .f-book-act-add,
+  .f-book-exit-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
+/* ── Wave 3: 6-World Palette, Filter Pills & Book Cover Card ──────────────── */
+
+.f-world-card-wide {
+  grid-column: 1 / -1;
+  min-height: 68px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+.f-world-card-wide .f-world-art {
+  width: 60px;
+  height: 40px;
+}
+
+.f-world-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-bottom: 1.5px solid var(--f-birch);
+  background: var(--f-surface);
+  scrollbar-width: thin;
+}
+
+.f-world-filter-pill {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.f-book-cta-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.f-book-cta-btn {
+  width: 100%;
+  min-height: 46px;
+  font-size: 13.5px;
+}
+
+.f-book-cover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid rgba(46, 139, 111, 0.4);
+  background: var(--f-sage-soft);
+}
+
+.f-book-cover-heading,
+.f-book-print-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--f-sage);
+}
+
+.f-book-cover-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.f-book-swatch-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 2.5px solid var(--f-surface);
+  box-shadow: 0 0 0 1.5px var(--f-birch-deep);
+}
+
+.f-book-swatch-btn.is-active {
+  box-shadow: 0 0 0 2.5px var(--f-sage);
+}
+
+/* ── Wave 3: Pop-Up Book Print Section ────────────────────────────────────── */
+
+.f-book-print-card {
+  padding: 14px;
+  border-radius: var(--f-radius-md);
+  border: 2px solid rgba(46, 139, 111, 0.45);
+  background: var(--f-sage-soft);
+}
+
+.f-book-print-summary {
+  padding: 8px 10px;
+  border-radius: var(--f-radius-sm);
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--f-sage);
+}
+
+/* ── Wave 3: Zero-Server Offline QR Share Modal ───────────────────────────── */
+
+.f-share-modal {
+  max-width: 520px;
+}
+
+.f-share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.f-share-qr-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface-alt);
+  text-align: center;
+}
+
+.f-share-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-share-status[data-state='oversize'] {
+  background: var(--f-marigold-soft);
+  color: #8a560b;
+}
+
+.f-share-qr-frame {
+  padding: 12px;
+  border-radius: var(--f-radius-md);
+  background: #ffffff;
+  border: 1.5px solid var(--f-birch-deep);
+  box-shadow: var(--f-shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.f-share-qr-frame svg {
+  display: block;
+  width: 220px;
+  height: 220px;
+  max-width: 100%;
+}
+
+.f-share-oversize {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--f-radius-sm);
+  background: var(--f-surface);
+  border: 1.5px dashed var(--f-marigold);
+  max-width: 380px;
+}
+
+.f-share-oversize-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #8a560b;
+}
+
+.f-share-oversize-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--f-ink-muted);
+}
+
+.f-share-stripped-notice {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-sage);
+  background: var(--f-surface);
+  padding: 6px 10px;
+  border-radius: var(--f-radius-sm);
+  border: 1px solid rgba(46, 139, 111, 0.3);
+}
+
+.f-share-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.f-share-link-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f-share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.f-share-link-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--f-mono);
+  font-size: 12px;
+}
+
+.f-share-copy-btn {
+  flex: 0 0 auto;
+}
+
+.f-share-copied-msg {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--f-sage);
+}
+
+@media (max-width: 899px) {
+  .f-world-card-wide {
+    flex: 0 0 140px;
+    flex-direction: column;
   }
 }

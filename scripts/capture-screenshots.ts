@@ -5,7 +5,8 @@ import process from 'node:process';
 import { chromium } from 'playwright';
 
 const ARTIFACT_DIR =
-  '/Users/manuelmoepert/.gemini/antigravity/brain/cf043152-1eb5-4f23-bb21-63d2b43a42fa';
+  process.env.FOLDORIO_SCREENSHOT_DIR ??
+  '/Users/manuelmoepert/.gemini/antigravity/brain/b2a37092-a1e4-4ced-a89a-c8693b8d9d7b';
 const BASE_URL = 'http://127.0.0.1:5175';
 
 const SWIFTSHADER_WEBGL_ARGS = [
@@ -53,81 +54,93 @@ async function main(): Promise<void> {
   const browser = await chromium.launch({ args: SWIFTSHADER_WEBGL_ARGS });
 
   const errors: string[] = [];
+  const captured: string[] = [];
 
   try {
-    // 1. Desktop 1280x800 sequence
+    // 1. Desktop 1280x800 Wave 3 captures
     const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await desktopCtx.newPage();
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(`desktop console: ${msg.text()}`);
     });
     page.on('pageerror', (err) => errors.push(`desktop pageerror: ${err.message}`));
+    page.on('request', (req) => {
+      const url = req.url();
+      if (
+        !url.startsWith('http://127.0.0.1:5175') &&
+        !url.startsWith('data:') &&
+        !url.startsWith('blob:')
+      ) {
+        errors.push(`desktop external request: ${url}`);
+      }
+    });
 
     await page.goto(BASE_URL);
     await page.locator('[data-testid="stage-viewport"] canvas').waitFor({ state: 'visible' });
     await page.waitForTimeout(450);
 
-    // Storybook Castle 90 deg (Color)
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-castle-90-color.png') });
-
-    // Woodland Camp 90 deg (Color)
+    // Space Station 90 deg (Color)
     await page.getByTestId('palette-tab-worlds').click();
-    await page.getByTestId('world-card-woodland-camp').click();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-woodland-90-color.png') });
+    await page.getByTestId('world-card-space-station').click();
+    await page.waitForTimeout(450);
+    const desktopSpace = path.join(ARTIFACT_DIR, 'desktop-space-station-90-color.png');
+    await page.screenshot({ path: desktopSpace });
+    captured.push(desktopSpace);
 
-    // Ocean Island 90 deg (Color)
-    await page.getByTestId('world-card-ocean-island').click();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-ocean-90-color.png') });
+    // Dino Valley 90 deg (Color)
+    await page.getByTestId('world-card-dino-valley').click();
+    await page.waitForTimeout(450);
+    const desktopDino = path.join(ARTIFACT_DIR, 'desktop-dino-valley-90-color.png');
+    await page.screenshot({ path: desktopDino });
+    captured.push(desktopDino);
 
-    // Switch back to Storybook Castle for fold, B&W, Print Sheet & Craft Pro shots
-    await page.getByTestId('world-card-storybook-castle').click();
-    await page.waitForTimeout(350);
+    // Coral Reef 90 deg (Color)
+    await page.getByTestId('world-card-coral-reef').click();
+    await page.waitForTimeout(450);
+    const desktopReef = path.join(ARTIFACT_DIR, 'desktop-coral-reef-90-color.png');
+    await page.screenshot({ path: desktopReef });
+    captured.push(desktopReef);
 
-    // Half-folded ~45 deg
-    const slider = page.getByTestId('fold-slider');
-    await slider.fill('45');
-    await slider.dispatchEvent('input');
-    await slider.dispatchEvent('change');
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-castle-45-fold.png') });
+    // Offline QR Share Modal (showing Coral Reef QR code)
+    await page.getByTestId('btn-share-world').click();
+    await page.getByTestId('share-modal').waitFor({ state: 'visible' });
+    await page.waitForTimeout(300);
+    const desktopShare = path.join(ARTIFACT_DIR, 'desktop-share-qr-modal.png');
+    await page.screenshot({ path: desktopShare });
+    captured.push(desktopShare);
+    await page.getByTestId('btn-share-close').click();
+    await page.waitForTimeout(200);
 
-    // Closed flat 0 deg
-    await page.getByTestId('fold-chip-0').click();
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-castle-0-closed.png') });
-
-    // Back to 90 deg & Print Sheet (Color)
-    await page.getByTestId('fold-chip-90').click();
+    // 3-Spread Pop-Up Book (Build World): switch to Space Station, turn into Book, add 3rd spread, flip to middle spread (index 1) so both left & right stacked book leaves show cleanly
+    await page.getByTestId('world-card-space-station').click();
+    await page.waitForTimeout(300);
+    await page.getByTestId('btn-turn-into-book').click();
+    await page.getByTestId('book-spread-bar').waitFor({ state: 'visible' });
+    await page.getByTestId('btn-book-add-spread').click();
     await page.waitForTimeout(250);
+    await page.getByTestId('book-spread-tab-1').click();
+    await page.waitForTimeout(400);
+    const desktopBookBuild = path.join(ARTIFACT_DIR, 'desktop-book-3spread-build.png');
+    await page.screenshot({ path: desktopBookBuild });
+    captured.push(desktopBookBuild);
+
+    // 3-Spread Pop-Up Book (Print Sheet — Color)
     await page.getByTestId('tab-print').click();
     await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-castle-color-print.png') });
+    const desktopBookPrint = path.join(ARTIFACT_DIR, 'desktop-book-3spread-print.png');
+    await page.screenshot({ path: desktopBookPrint });
+    captured.push(desktopBookPrint);
 
-    // B&W Coloring-Page Print Sheet
+    // 3-Spread Pop-Up Book (Print Sheet — B&W Coloring-Page parity)
     await page.getByTestId('print-mode-coloring').click();
     await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-castle-bw-print.png') });
-
-    // B&W Coloring-Page 3D Stage
-    await page.getByTestId('tab-build').click();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-castle-bw-stage.png') });
-
-    // Restore Color mode + open Craft Pro drawer + enable fold lines overlay
-    await page.getByTestId('tab-print').click();
-    await page.getByTestId('print-mode-color').click();
-    await page.getByTestId('tab-build').click();
-    await page.getByTestId('btn-craft-pro').click();
-    await page.waitForTimeout(250);
-    await page.getByTestId('craft-pro-toggle-folds').click();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'desktop-craft-pro-open.png') });
+    const desktopBookPrintBw = path.join(ARTIFACT_DIR, 'desktop-book-3spread-print-bw.png');
+    await page.screenshot({ path: desktopBookPrintBw });
+    captured.push(desktopBookPrintBw);
 
     await desktopCtx.close();
 
-    // 2. iPad Landscape 1024x768 sequence
+    // 2. iPad Landscape 1024x768 Wave 3 captures
     const ipadCtx = await browser.newContext({
       viewport: { width: 1024, height: 768 },
       hasTouch: true,
@@ -137,15 +150,56 @@ async function main(): Promise<void> {
       if (msg.type() === 'error') errors.push(`ipad console: ${msg.text()}`);
     });
     ipadPage.on('pageerror', (err) => errors.push(`ipad pageerror: ${err.message}`));
+    ipadPage.on('request', (req) => {
+      const url = req.url();
+      if (
+        !url.startsWith('http://127.0.0.1:5175') &&
+        !url.startsWith('data:') &&
+        !url.startsWith('blob:')
+      ) {
+        errors.push(`ipad external request: ${url}`);
+      }
+    });
 
     await ipadPage.goto(BASE_URL);
     await ipadPage.locator('[data-testid="stage-viewport"] canvas').waitFor({ state: 'visible' });
     await ipadPage.waitForTimeout(450);
-    await ipadPage.screenshot({ path: path.join(ARTIFACT_DIR, 'ipad-castle-90-color.png') });
 
+    // iPad Space Station starter world
+    await ipadPage.getByTestId('palette-tab-worlds').click();
+    await ipadPage.getByTestId('world-card-space-station').click();
+    await ipadPage.waitForTimeout(450);
+    const ipadSpace = path.join(ARTIFACT_DIR, 'ipad-space-station-90-color.png');
+    await ipadPage.screenshot({ path: ipadSpace });
+    captured.push(ipadSpace);
+
+    // iPad Offline QR Share Modal
+    await ipadPage.getByTestId('btn-share-world').click();
+    await ipadPage.getByTestId('share-modal').waitFor({ state: 'visible' });
+    await ipadPage.waitForTimeout(300);
+    const ipadShare = path.join(ARTIFACT_DIR, 'ipad-share-qr-modal.png');
+    await ipadPage.screenshot({ path: ipadShare });
+    captured.push(ipadShare);
+    await ipadPage.getByTestId('btn-share-close').click();
+    await ipadPage.waitForTimeout(200);
+
+    // iPad 3-Spread Pop-Up Book (Build World)
+    await ipadPage.getByTestId('btn-turn-into-book').click();
+    await ipadPage.getByTestId('book-spread-bar').waitFor({ state: 'visible' });
+    await ipadPage.getByTestId('btn-book-add-spread').click();
+    await ipadPage.waitForTimeout(250);
+    await ipadPage.getByTestId('book-spread-tab-1').click();
+    await ipadPage.waitForTimeout(400);
+    const ipadBookBuild = path.join(ARTIFACT_DIR, 'ipad-book-3spread-build.png');
+    await ipadPage.screenshot({ path: ipadBookBuild });
+    captured.push(ipadBookBuild);
+
+    // iPad 3-Spread Pop-Up Book (Print Sheet)
     await ipadPage.getByTestId('tab-print').click();
     await ipadPage.waitForTimeout(350);
-    await ipadPage.screenshot({ path: path.join(ARTIFACT_DIR, 'ipad-castle-color-print.png') });
+    const ipadBookPrint = path.join(ARTIFACT_DIR, 'ipad-book-3spread-print.png');
+    await ipadPage.screenshot({ path: ipadBookPrint });
+    captured.push(ipadBookPrint);
 
     await ipadCtx.close();
   } finally {
@@ -157,7 +211,10 @@ async function main(): Promise<void> {
     console.error('Errors during screenshot capture:\n' + errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Captured 11 screenshots cleanly in ${ARTIFACT_DIR}`);
+    console.log(`Captured ${captured.length} Wave 3 screenshots cleanly in ${ARTIFACT_DIR}`);
+    for (const file of captured) {
+      console.log(`  - ${file}`);
+    }
   }
 }
 
