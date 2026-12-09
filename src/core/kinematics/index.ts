@@ -371,9 +371,14 @@ function solvePanelDecals(
       normal,
       fill: decal.fill,
       ...(decal.stroke !== undefined ? { stroke: decal.stroke } : {}),
+      ...(decal.colorStroke !== undefined ? { colorStroke: decal.colorStroke } : {}),
       ...(decal.strokeWidthMm !== undefined ? { strokeWidthMm: decal.strokeWidthMm } : {}),
+      ...(decal.colorStrokeWidthMm !== undefined
+        ? { colorStrokeWidthMm: decal.colorStrokeWidthMm }
+        : {}),
       ...(decal.strokeTier !== undefined ? { strokeTier: decal.strokeTier } : {}),
       ...(decal.bwFill !== undefined ? { bwFill: decal.bwFill } : {}),
+      ...(decal.opacity !== undefined ? { opacity: decal.opacity } : {}),
       ...(decal.isPolyline !== undefined ? { isPolyline: decal.isPolyline } : {}),
       ...(decal.doubleSided !== undefined ? { doubleSided: decal.doubleSided } : {}),
     });

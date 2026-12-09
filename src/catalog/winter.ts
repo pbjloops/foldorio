@@ -122,6 +122,7 @@ function buildChaletWingArt(
       role: 'trim',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Warm chalet timber wall terrace along lower wing
     {
@@ -136,6 +137,21 @@ function buildChaletWingArt(
       stroke: 'major',
       bwFill: 'white',
     },
+    // Roof eaves overhang cast shadow onto timber wall
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.3),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.28),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.48, 0.36),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.38),
+      ],
+      role: 'secondary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: -0.22,
+      opacity: 0.28,
+    },
     // Cozy terracotta roof eaves strip
     {
       kind: 'poly',
@@ -149,6 +165,21 @@ function buildChaletWingArt(
       stroke: 'major',
       bwFill: 'white',
     },
+    // Sunlit roof snow-frost highlight
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.43),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.42),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.4, 0.46),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.47),
+      ],
+      role: 'trim',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.18,
+      opacity: 0.42,
+    },
     // Frosted spruce flank along outer wing
     {
       kind: 'poly',
@@ -160,6 +191,19 @@ function buildChaletWingArt(
       role: 'foliage',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
+    },
+    // Warm hearth glow halo behind chalet window
+    {
+      kind: 'circle',
+      cx: windowPt.x,
+      cy: windowPt.y,
+      r: 4.0,
+      role: 'accent',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.18,
+      opacity: 0.34,
     },
     // Glowing golden chalet window
     {
@@ -232,6 +276,19 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
+        // Roof eave cast shadow onto lodge timber logs
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(H - 6.8),
+          w: round2(W - 3),
+          h: 2.8,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
         // Horizontal honey-cedar log courses
         ...timberPlanks(1.5, 2, W - 3, H - 5, 6, 'secondary'),
         // Snow-dusted eave trim along top
@@ -266,6 +323,20 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Warm cozy hearth halo behind lodge window
+        {
+          kind: 'rect',
+          x: round2(W * 0.52),
+          y: round2(H * 0.24),
+          w: round2(W * 0.38),
+          h: round2(H * 0.42),
+          rx: 3.0,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
         },
         // Warm glowing mullioned window
         {
@@ -359,6 +430,18 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Bough cast shadow beneath upper frosted tier
+        {
+          kind: 'poly',
+          points: [pt(W * 0.2, H * 0.44), pt(W * 0.5, H * 0.5), pt(W * 0.8, H * 0.44), pt(W * 0.5, H * 0.38)],
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+          smooth: true,
         },
         // Upper frosted spruce tier
         {
@@ -367,6 +450,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Fresh snow cap resting on upper spruce peak
         {
@@ -375,6 +459,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Cheerful golden star & winter berries
         {
@@ -666,6 +751,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Crystalline frozen skating pond center
         {
@@ -674,6 +760,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Graceful skate-blade figure-eight swirl lines
         {
@@ -686,6 +773,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'secondary',
           stroke: 'detail',
+          smooth: true,
         },
         // Snowy footpath stepping stones left & right
         {
@@ -812,6 +900,29 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Rosy winter-chilled cheeks
+        {
+          kind: 'circle',
+          cx: round2(cx - 2.6),
+          cy: round2(H * 0.68),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.46,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 2.6),
+          cy: round2(H * 0.68),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.46,
+        },
         // Knitted winter beanie cap
         {
           kind: 'arch',
@@ -833,7 +944,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Cheerful eyes
+        // Cheerful eyes & warm smile
         {
           kind: 'circle',
           cx: round2(cx - 2.0),
@@ -851,6 +962,13 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - 1.5, H * 0.67), pt(cx, H * 0.65), pt(cx + 1.5, H * 0.67)],
+          role: 'roof',
+          stroke: 'detail',
+          smooth: true,
         },
       ];
       const backArt: ArtPrimitive[] = [
@@ -923,6 +1041,17 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Soft blue-snow crescent shade on lower snowball
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.17, W * 0.22, H * 0.06, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.1,
+          opacity: 0.34,
+          smooth: true,
+        },
         // Middle snowball torso
         {
           kind: 'circle',
@@ -968,6 +1097,49 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Rosy winter snowman cheeks & bright eyes
+        {
+          kind: 'circle',
+          cx: round2(cx - 2.6),
+          cy: round2(H * 0.69),
+          r: 1.0,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 2.6),
+          cy: round2(H * 0.69),
+          r: 1.0,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - 1.7),
+          cy: round2(H * 0.75),
+          r: 0.75,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 1.7),
+          cy: round2(H * 0.75),
+          r: 0.75,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
         // Cheerful carrot nose
         {
           kind: 'poly',
@@ -979,6 +1151,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Frosty stone buttons
         {

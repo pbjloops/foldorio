@@ -23,6 +23,7 @@ import { compileScene } from '../snap/index.ts';
 import { DEFAULT_MARGIN_MM, unfoldScene } from '../unfold/index.ts';
 import { computePrintBudget, verifyScene } from '../verify/index.ts';
 import {
+  PdfExtGStateRegistry,
   PdfImageRegistry,
   PdfStreamBuilder,
   assemblePdfDocument,
@@ -428,6 +429,7 @@ export function exportClassroomBatchPdf(
   const includeSummary = options.includeTeacherSummarySheet !== false;
 
   const imageRegistry = new PdfImageRegistry();
+  const extGStateRegistry = new PdfExtGStateRegistry();
   const rows: ClassroomBatchSummaryRow[] = [];
   const studentPages: PdfPageSpec[] = [];
   let totalStudentSheets = 0;
@@ -506,12 +508,14 @@ export function exportClassroomBatchPdf(
         includeGlueOrderStrip,
         imageRegistry,
         studentName,
+        extGStateRegistry,
       );
       return {
         widthMm: sheet.pageWidthMm,
         heightMm: sheet.pageHeightMm,
         streamBytes: rendered.streamBytes,
         xObjectNames: rendered.xObjectNames,
+        extGStateNames: rendered.extGStateNames,
       };
     });
 
@@ -550,7 +554,7 @@ export function exportClassroomBatchPdf(
     allPages.push(page);
   }
 
-  const pdfBytes = assemblePdfDocument(allPages, imageRegistry);
+  const pdfBytes = assemblePdfDocument(allPages, imageRegistry, extGStateRegistry);
 
   return {
     pdfBytes,

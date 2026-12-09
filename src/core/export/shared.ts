@@ -15,6 +15,15 @@ import type {
   Vec2,
 } from '../types.ts';
 import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import {
+  BW_STROKE_WIDTH_DETAIL_MM,
+  BW_STROKE_WIDTH_MAJOR_MM,
+  COLOR_STROKE_WIDTH_DETAIL_MM,
+  COLOR_STROKE_WIDTH_MAJOR_MM,
+  DEFAULT_INK_STROKE_COLOR,
+  WARM_ESPRESSO_HEX,
+  computeHarmonizedStrokeColor,
+} from '../geometry/art.ts';
 import { getPlacementSheetBounds, transformPiecePointToSheet } from '../unfold/packer.ts';
 
 export const MM_TO_PT = 72 / 25.4;
@@ -158,26 +167,59 @@ export function resolveArtStroke(
   explicitStroke: string | undefined,
   explicitWidthMm: number | undefined,
   isPolyline = false,
+  colorStroke?: string,
+  colorStrokeWidthMm?: number,
+  fillHex?: string,
 ): { readonly hex: string; readonly rgb: readonly [number, number, number]; readonly widthMm: number } | null {
   const isBw = colorMode === 'coloring-page';
-  if (!isBw && !isPolyline && tier === 'none' && !explicitStroke) {
+  if (isBw) {
+    const bwWidthMm =
+      tier === 'major'
+        ? BW_STROKE_WIDTH_MAJOR_MM
+        : tier === 'detail'
+          ? BW_STROKE_WIDTH_DETAIL_MM
+          : explicitWidthMm !== undefined
+            ? Math.max(0.24, Math.min(BW_STROKE_WIDTH_MAJOR_MM, explicitWidthMm))
+            : BW_STROKE_WIDTH_DETAIL_MM;
+    return { hex: '#222222', rgb: parseHexRgb('#222222'), widthMm: bwWidthMm };
+  }
+
+  if (!isPolyline && tier === 'none' && !explicitStroke && !colorStroke) {
     return null;
   }
-  const widthMm =
-    tier === 'major'
-      ? 0.38
-      : tier === 'detail'
-        ? 0.3
-        : explicitWidthMm !== undefined
-          ? Math.max(0.24, Math.min(0.38, explicitWidthMm))
-          : 0.3;
 
-  if (isBw) {
-    return { hex: '#222222', rgb: parseHexRgb('#222222'), widthMm };
+  const effectiveTier: 'major' | 'detail' = tier === 'major' ? 'major' : 'detail';
+  const colorWidthMm =
+    colorStrokeWidthMm !== undefined
+      ? Math.max(0.16, Math.min(BW_STROKE_WIDTH_MAJOR_MM, colorStrokeWidthMm))
+      : tier === 'major'
+        ? COLOR_STROKE_WIDTH_MAJOR_MM
+        : tier === 'detail'
+          ? COLOR_STROKE_WIDTH_DETAIL_MM
+          : explicitWidthMm !== undefined
+            ? Math.max(0.18, Math.min(BW_STROKE_WIDTH_MAJOR_MM, explicitWidthMm))
+            : COLOR_STROKE_WIDTH_DETAIL_MM;
+
+  const trimmedColorStroke = colorStroke?.trim() ?? '';
+  const trimmedExplicit = explicitStroke?.trim() ?? '';
+  const isDefaultColdInk =
+    trimmedExplicit.toUpperCase() === DEFAULT_INK_STROKE_COLOR.toUpperCase();
+
+  let hex = '';
+  if (trimmedColorStroke.length > 0) {
+    hex = trimmedColorStroke;
+  } else if (trimmedExplicit.length > 0 && !isDefaultColdInk) {
+    hex = trimmedExplicit;
+  } else if (!isPolyline && fillHex && fillHex !== 'none') {
+    hex = computeHarmonizedStrokeColor(fillHex, effectiveTier);
+  } else if (trimmedExplicit.length > 0) {
+    hex = trimmedExplicit;
+  } else if (tier !== undefined || isPolyline) {
+    hex = WARM_ESPRESSO_HEX;
   }
-  const hex = explicitStroke ?? (tier !== undefined || isPolyline ? '#25292E' : '');
+
   if (!hex) return null;
-  return { hex, rgb: parseHexRgb(hex), widthMm };
+  return { hex, rgb: parseHexRgb(hex), widthMm: colorWidthMm };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

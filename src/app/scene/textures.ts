@@ -560,8 +560,11 @@ function buildPanelTextureKey(
         d.id,
         colorMode === 'coloring-page' ? (d.bwFill ?? 'w') : d.fill,
         d.stroke ?? '',
+        d.colorStroke ?? '',
         d.strokeTier ?? '',
         d.strokeWidthMm !== undefined ? String(roundKey(d.strokeWidthMm)) : '',
+        d.colorStrokeWidthMm !== undefined ? String(roundKey(d.colorStrokeWidthMm)) : '',
+        d.opacity !== undefined ? String(Math.round(d.opacity * 1000)) : '',
         d.isPolyline ? 'L' : 'P',
         String(d.vertices.length),
       );
@@ -763,6 +766,231 @@ function computePanelTextureDimensions(
   return { widthPx, heightPx };
 }
 
+let cachedGouacheGrainTile: HTMLCanvasElement | null = null;
+
+/** Lazily creates a deterministic tileable 128x128 warm cotton-paper gouache grain tile (~3% tooth). */
+function getGouacheGrainTile(): HTMLCanvasElement {
+  if (cachedGouacheGrainTile) return cachedGouacheGrainTile;
+
+  const size = 128;
+  const tile = createOffscreenCanvas(size, size);
+  const tCtx = tile.getContext('2d');
+  if (tCtx) {
+    const rng = mulberry32(73319);
+
+    // Subtle warm paper highlights & umber paper-tooth speckles (~3% contrast)
+    for (let i = 0; i < 320; i += 1) {
+      const x = rng() * size;
+      const y = rng() * size;
+      const w = 1 + rng() * 1.4;
+      const h = 1 + rng() * 1.4;
+      tCtx.fillStyle =
+        rng() > 0.5 ? 'rgba(255, 250, 238, 0.032)' : 'rgba(88, 70, 52, 0.032)';
+      tCtx.fillRect(x, y, w, h);
+    }
+
+    // Fine organic cotton paper fibers
+    tCtx.lineWidth = 0.7;
+    for (let i = 0; i < 48; i += 1) {
+      const x = rng() * size;
+      const y = rng() * size;
+      const angle = rng() * Math.PI * 2;
+      const len = 3 + rng() * 6;
+      tCtx.strokeStyle =
+        rng() > 0.5 ? 'rgba(104, 84, 62, 0.024)' : 'rgba(255, 252, 244, 0.026)';
+      tCtx.beginPath();
+      tCtx.moveTo(x, y);
+      tCtx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+      tCtx.stroke();
+    }
+  }
+
+  cachedGouacheGrainTile = tile;
+  return tile;
+}
+
+function parseHexLuminance(hex: string): number {
+  const clean = hex.trim().replace(/^#/, '');
+  let r = 200;
+  let g = 200;
+  let b = 200;
+  if (clean.length === 3) {
+    r = parseInt(clean.charAt(0) + clean.charAt(0), 16);
+    g = parseInt(clean.charAt(1) + clean.charAt(1), 16);
+    b = parseInt(clean.charAt(2) + clean.charAt(2), 16);
+  } else if (clean.length >= 6) {
+    r = parseInt(clean.slice(0, 2), 16);
+    g = parseInt(clean.slice(2, 4), 16);
+    b = parseInt(clean.slice(4, 6), 16);
+  }
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return 0.75;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function resolveColorModeStroke(
+  colorStroke: string | undefined,
+  stroke: string | undefined,
+  fallback: string,
+): string {
+  if (colorStroke) return colorStroke;
+  if (stroke) {
+    if (stroke.trim().toLowerCase() === '#25292e') {
+      return '#4a3d33';
+    }
+    return stroke;
+  }
+  return fallback;
+}
+
+function paintEdgeAOGradient(
+  ctx: CanvasRenderingContext2D,
+  pBase: Vec2,
+  inwardDir: Vec2,
+  depthMm: number,
+  toX: (u: number) => number,
+  toY: (v: number) => number,
+  widthPx: number,
+  heightPx: number,
+): void {
+  const x0 = toX(pBase.x);
+  const y0 = toY(pBase.y);
+  const x1 = toX(pBase.x + inwardDir.x * depthMm);
+  const y1 = toY(pBase.y + inwardDir.y * depthMm);
+  if (Math.hypot(x1 - x0, y1 - y0) < 0.5) return;
+
+  const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+  grad.addColorStop(0.0, 'rgba(61, 48, 40, 0.14)');
+  grad.addColorStop(0.45, 'rgba(61, 48, 40, 0.055)');
+  grad.addColorStop(1.0, 'rgba(61, 48, 40, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, widthPx, heightPx);
+}
+
+/**
+ * Paints a soft warm hinge-crease ambient occlusion gradient (~6 mm deep) along
+ * the physical bottom/hinge edge of standing pop-up panels and standees so pieces
+ * feel grounded on the sunlit craft stage. Color mode only.
+ */
+function paintHingeCreaseAO(
+  ctx: CanvasRenderingContext2D,
+  panel: SolvedPanel3D,
+  basis: PanelProjectionBasis,
+  toX: (u: number) => number,
+  toY: (v: number) => number,
+  widthPx: number,
+  heightPx: number,
+): void {
+  const role = panel.role;
+  const lv = basis.localVertices;
+  if (lv.length < 3) return;
+
+  const AO_DEPTH_MM = 6.0;
+
+  if (role === 'standee-front' || role === 'standee-back') {
+    // Standees always lean upward in world +Y from the horizontal floor edge
+    const worldUp: Vec3 = { x: 0, y: 1, z: 0 };
+    const nDotUp = dot3(worldUp, basis.normal);
+    const inPlaneUp = normalize3(
+      {
+        x: worldUp.x - basis.normal.x * nDotUp,
+        y: worldUp.y - basis.normal.y * nDotUp,
+        z: worldUp.z - basis.normal.z * nDotUp,
+      },
+      basis.vAxis,
+    );
+    const up2D: Vec2 = {
+      x: dot3(inPlaneUp, basis.uAxis),
+      y: dot3(inPlaneUp, basis.vAxis),
+    };
+    const upLen = Math.hypot(up2D.x, up2D.y);
+    if (upLen < 1e-4) return;
+    const dir: Vec2 = { x: up2D.x / upLen, y: up2D.y / upLen };
+
+    let minProj = Infinity;
+    for (let i = 0; i < lv.length; i += 1) {
+      const pt = lv[i];
+      if (!pt) continue;
+      const proj = pt.x * dir.x + pt.y * dir.y;
+      if (proj < minProj) minProj = proj;
+    }
+    if (!Number.isFinite(minProj)) return;
+    paintEdgeAOGradient(
+      ctx,
+      { x: dir.x * minProj, y: dir.y * minProj },
+      dir,
+      AO_DEPTH_MM,
+      toX,
+      toY,
+      widthPx,
+      heightPx,
+    );
+    return;
+  }
+
+  let edgeStartIdx = 0;
+  let edgeEndIdx = 1;
+
+  if (role === 'stage-riser') {
+    edgeStartIdx = 0;
+    edgeEndIdx = 1;
+  } else if (role === 'v-front-wing' || role === 'v-back-wing') {
+    const lastIdx = panel.vertices.length - 1;
+    const v1 = panel.vertices[1];
+    const vLast = panel.vertices[lastIdx];
+    if (!v1 || !vLast) return;
+    if (role === 'v-front-wing') {
+      // Front hinge tip rests on base-front (smaller Y; tie-break larger Z at 180 deg)
+      const useFirst =
+        Math.abs(v1.y - vLast.y) > 0.25 ? v1.y < vLast.y : v1.z >= vLast.z;
+      edgeEndIdx = useFirst ? 1 : lastIdx;
+    } else {
+      // Back hinge tip rests on base-back (smaller Z than forward-projecting ridge tip)
+      edgeEndIdx = v1.z <= vLast.z ? 1 : lastIdx;
+    }
+  } else {
+    return;
+  }
+
+  const pA = lv[edgeStartIdx];
+  const pB = lv[edgeEndIdx];
+  if (!pA || !pB) return;
+
+  const ex = pB.x - pA.x;
+  const ey = pB.y - pA.y;
+  const eLen = Math.hypot(ex, ey);
+  if (eLen < 1e-4) return;
+
+  // Polygon centroid determines which side of the hinge edge is interior
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < lv.length; i += 1) {
+    const pt = lv[i];
+    if (!pt) continue;
+    cx += pt.x;
+    cy += pt.y;
+  }
+  cx /= lv.length;
+  cy /= lv.length;
+
+  let nx = -ey / eLen;
+  let ny = ex / eLen;
+  if ((cx - pA.x) * nx + (cy - pA.y) * ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+
+  paintEdgeAOGradient(
+    ctx,
+    pA,
+    { x: nx, y: ny },
+    AO_DEPTH_MM,
+    toX,
+    toY,
+    widthPx,
+    heightPx,
+  );
+}
+
 function paintPanelCanvas(
   canvas: HTMLCanvasElement,
   panel: SolvedPanel3D,
@@ -784,15 +1012,40 @@ function paintPanelCanvas(
   const toY = (v: number): number => (1 - (v - basis.vMin) / basis.vSpan) * heightPx;
 
   const isColoring = colorMode === 'coloring-page';
+  const isStandeePanel =
+    panel.role === 'standee-front' ||
+    panel.role === 'standee-back' ||
+    panel.role === 'standee-base';
+
   const baseFill = isColoring
     ? '#ffffff'
-    : panel.customArtwork
-      ? '#fffdf7'
-      : panel.color || '#fffdf7';
+    : isStandeePanel
+      ? '#faf7f0'
+      : panel.customArtwork
+        ? '#fffdf7'
+        : panel.color || '#fffdf7';
 
   // Base paper fill across full texture (provides seamless bleed at edges)
   ctx.fillStyle = baseFill;
   ctx.fillRect(0, 0, widthPx, heightPx);
+
+  // Atmospheric horizon-to-zenith sky wash on base-back (Color mode only; horizon at spine/bottom)
+  if (!isColoring && panel.role === 'base-back') {
+    const lum = parseHexLuminance(baseFill);
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, heightPx);
+    if (lum >= 0.45) {
+      skyGrad.addColorStop(0.0, 'rgba(48, 74, 118, 0.10)');
+      skyGrad.addColorStop(0.48, 'rgba(255, 255, 255, 0)');
+      skyGrad.addColorStop(0.82, 'rgba(255, 249, 234, 0.16)');
+      skyGrad.addColorStop(1.0, 'rgba(255, 246, 224, 0.28)');
+    } else {
+      skyGrad.addColorStop(0.0, 'rgba(10, 16, 36, 0.18)');
+      skyGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+      skyGrad.addColorStop(1.0, 'rgba(185, 210, 238, 0.12)');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, widthPx, heightPx);
+  }
 
   // Draw interior artwork & decals clipped cleanly to the panel silhouette
   if (basis.localVertices.length >= 3) {
@@ -831,6 +1084,30 @@ function paintPanelCanvas(
       const decal = decals[i];
       if (!decal || decal.vertices.length < 2) continue;
 
+      // Skip translucent unstroked Color-mode washes in B&W Coloring-Page mode so
+      // glows/shadows/highlights never paint opaque #ffffff over underlying black outlines.
+      if (
+        isColoring &&
+        !decal.isPolyline &&
+        decal.strokeTier === 'none' &&
+        decal.opacity !== undefined &&
+        decal.opacity < 0.999 &&
+        decal.bwFill !== 'light-hatch'
+      ) {
+        continue;
+      }
+
+      const hasColorAlpha =
+        !isColoring &&
+        decal.opacity !== undefined &&
+        decal.opacity > 0 &&
+        decal.opacity < 1;
+
+      if (hasColorAlpha) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, decal.opacity!));
+      }
+
       ctx.beginPath();
       for (let j = 0; j < decal.vertices.length; j += 1) {
         const dv = decal.vertices[j];
@@ -842,15 +1119,19 @@ function paintPanelCanvas(
         else ctx.lineTo(cx, cy);
       }
 
-      const strokeMm =
-        decal.strokeWidthMm ??
-        (decal.strokeTier === 'major' ? 0.38 : 0.3);
-      const strokePx = Math.max(1.0, strokeMm * pxPerMm);
+      const strokeMm = isColoring
+        ? (decal.strokeWidthMm ?? (decal.strokeTier === 'major' ? 0.38 : 0.3))
+        : (decal.colorStrokeWidthMm ?? (decal.strokeTier === 'major' ? 0.34 : 0.22));
+      const strokePx = Math.max(isColoring ? 1.0 : 0.85, strokeMm * pxPerMm);
 
       if (decal.isPolyline) {
         ctx.strokeStyle = isColoring
           ? '#222222'
-          : (decal.stroke ?? decal.fill ?? '#25292e');
+          : resolveColorModeStroke(
+              decal.colorStroke,
+              decal.stroke,
+              decal.fill || '#3d3028',
+            );
         ctx.lineWidth = strokePx;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -871,13 +1152,32 @@ function paintPanelCanvas(
           ctx.fillStyle = decal.fill;
           ctx.fill();
           if (decal.strokeTier !== 'none') {
-            ctx.strokeStyle = decal.stroke ?? '#25292e';
+            ctx.strokeStyle = resolveColorModeStroke(
+              decal.colorStroke,
+              decal.stroke,
+              '#3d3028',
+            );
             ctx.lineWidth = strokePx;
             ctx.lineJoin = 'round';
             ctx.stroke();
           }
         }
       }
+
+      if (hasColorAlpha) {
+        ctx.restore();
+      }
+    }
+
+    // Baked matte cotton-paper gouache grain & hinge-crease AO (Color mode only; zero per-frame GPU cost)
+    if (!isColoring) {
+      const grainPattern = ctx.createPattern(getGouacheGrainTile(), 'repeat');
+      if (grainPattern) {
+        ctx.fillStyle = grainPattern;
+        ctx.fillRect(0, 0, widthPx, heightPx);
+      }
+
+      paintHingeCreaseAO(ctx, panel, basis, toX, toY, widthPx, heightPx);
     }
 
     ctx.restore();
@@ -895,12 +1195,14 @@ function paintPanelCanvas(
     ctx.closePath();
     ctx.strokeStyle = isColoring
       ? '#1a1e22'
-      : panel.customArtwork
-        ? 'rgba(26, 30, 34, 0.52)'
-        : 'rgba(37, 41, 46, 0.42)';
+      : isStandeePanel
+        ? 'rgba(61, 48, 40, 0.34)'
+        : panel.customArtwork
+          ? 'rgba(61, 48, 40, 0.46)'
+          : 'rgba(61, 48, 40, 0.34)';
     ctx.lineWidth = Math.max(
       1.1,
-      (isColoring ? 0.48 : panel.customArtwork ? 0.34 : 0.28) * pxPerMm,
+      (isColoring ? 0.48 : panel.customArtwork ? 0.34 : isStandeePanel ? 0.3 : 0.28) * pxPerMm,
     );
     ctx.lineJoin = 'round';
     ctx.stroke();

@@ -106,8 +106,24 @@ function buildGlacierWingArt(
   ridgeLen: number,
   beta: number,
 ): ArtPrimitive[] {
-  const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.74);
+  const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.17, 0.71);
   return [
+    // Luminous polar aurora glow wash behind upper glacier ribbon
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.47),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.45),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.68),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.7),
+      ],
+      role: 'roof',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.18,
+      opacity: 0.3,
+      smooth: true,
+    },
     // Shimmering aurora mint ribbon across upper glacier slope
     {
       kind: 'poly',
@@ -120,6 +136,7 @@ function buildGlacierWingArt(
       role: 'foliage',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Crystalline glacier facet terrace along lower wing
     {
@@ -133,6 +150,7 @@ function buildGlacierWingArt(
       role: 'secondary',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Fresh snow ledge accent
     {
@@ -145,6 +163,19 @@ function buildGlacierWingArt(
       role: 'trim',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
+    },
+    // Starlight soft glow behind polar star
+    {
+      kind: 'circle',
+      cx: starPt.x,
+      cy: starPt.y,
+      r: round2(Math.min(3.0, wingLen * 0.11)),
+      role: 'accent',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.2,
+      opacity: 0.3,
     },
     // Polar starlight sparkle
     {
@@ -205,6 +236,17 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
+        // Sunlit frost dome highlight along upper igloo
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.84, W * 0.32, H * 0.09, 12),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.42,
+          smooth: true,
+        },
         // Packed snow-block courses across igloo dome
         ...brickCourses(1.5, 2, W - 3, H - 4, 5, 5, 'secondary'),
         // Outer snow-block doorway tunnel arch
@@ -217,6 +259,19 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Soft warm hearth lantern halo spilling around doorway
+        {
+          kind: 'arch',
+          cx: round2(W * 0.5),
+          y: 0.8,
+          w: round2(W * 0.38),
+          h: round2(H * 0.46),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
         },
         // Warm glowing lantern entrance inside tunnel
         {
@@ -288,6 +343,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Snow-crested right ice peak
         {
@@ -300,6 +356,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Polar water wave along floe waterline
         {
@@ -313,6 +370,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'foliage',
           stroke: 'major',
+          smooth: true,
         },
         // Gleaming frost crystal gem
         {
@@ -562,6 +620,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Drifting snow-capped ice floe left
         {
@@ -570,6 +629,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Drifting snow-capped ice floe right
         {
@@ -578,6 +638,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Center floating ice stepping shelf
         {
@@ -586,6 +647,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Aurora water ripple shimmer
         {
@@ -597,6 +659,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'foliage',
           stroke: 'detail',
+          smooth: true,
         },
         // Sparkling frost star on right floe
         {
@@ -655,6 +718,18 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Soft polar belly shadow wash
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.26, W * 0.22, H * 0.08, 10),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.1,
+          opacity: 0.34,
+          smooth: true,
         },
         // Cozy knitted aurora-mint scarf
         {
@@ -668,7 +743,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Round bear ears
+        // Round bear ears with rosy inner tint
         {
           kind: 'circle',
           cx: round2(cx - W * 0.18),
@@ -680,12 +755,32 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'circle',
+          cx: round2(cx - W * 0.18),
+          cy: round2(H * 0.86),
+          r: 1.2,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.55,
+        },
+        {
+          kind: 'circle',
           cx: round2(cx + W * 0.18),
           cy: round2(H * 0.86),
           r: 2.4,
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.18),
+          cy: round2(H * 0.86),
+          r: 1.2,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.55,
         },
         // Friendly polar bear head
         {
@@ -697,6 +792,29 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Soft rosy cub cheeks
+        {
+          kind: 'circle',
+          cx: round2(cx - 3.4),
+          cy: round2(H * 0.69),
+          r: 1.2,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.45,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 3.4),
+          cy: round2(H * 0.69),
+          r: 1.2,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.45,
+        },
         // Soft round snout & button nose
         {
           kind: 'poly',
@@ -704,6 +822,17 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.7),
+          r: 0.85,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
         },
         // Cheerful eyes
         {
@@ -823,6 +952,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -830,6 +960,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Soft slate-blue penguin body
         {
@@ -838,6 +969,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Snow-white belly oval
         {
@@ -846,6 +978,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Round penguin head
         {
@@ -876,6 +1009,29 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Rosy penguin cheeks
+        {
+          kind: 'circle',
+          cx: round2(cx - 3.0),
+          cy: round2(H * 0.73),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.46,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 3.0),
+          cy: round2(H * 0.73),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.46,
+        },
         // Friendly golden beak
         {
           kind: 'poly',
@@ -887,6 +1043,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Bright friendly eyes
         {

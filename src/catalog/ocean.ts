@@ -106,6 +106,22 @@ function buildCoveWingArt(
   beta: number,
 ): ArtPrimitive[] {
   return [
+    // Warm coastal sunlight highlight on upper cliff
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.38),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.34),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.6),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.6),
+      ],
+      role: 'primary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.2,
+      opacity: 0.34,
+      smooth: true,
+    },
     // Layered sandstone cliff strata
     {
       kind: 'polyline',
@@ -115,6 +131,7 @@ function buildCoveWingArt(
       ],
       role: 'secondary',
       stroke: 'detail',
+      smooth: true,
     },
     {
       kind: 'polyline',
@@ -124,6 +141,23 @@ function buildCoveWingArt(
       ],
       role: 'secondary',
       stroke: 'detail',
+      smooth: true,
+    },
+    // Soft palm canopy overhang shadow
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.54),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.5),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.58),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.62),
+      ],
+      role: 'primary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: -0.22,
+      opacity: 0.26,
+      smooth: true,
     },
     // Broad ribbed palm canopy perched on cliff crown
     {
@@ -137,6 +171,7 @@ function buildCoveWingArt(
       role: 'foliage',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Turquoise cove water splash at base
     {
@@ -150,6 +185,7 @@ function buildCoveWingArt(
       role: 'accent',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
   ];
 }
@@ -224,6 +260,20 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Warm beacon glow halo radiating around lantern room
+        {
+          kind: 'rect',
+          x: round2(W * 0.12),
+          y: round2(H * 0.72),
+          w: round2(W * 0.76),
+          h: round2(H * 0.26),
+          rx: 3.0,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
         // Glowing lantern room window at top of riser
         {
           kind: 'rect',
@@ -235,6 +285,19 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Subtle cylindrical tower side shade
+        {
+          kind: 'rect',
+          x: round2(W - 6.5),
+          y: 1.5,
+          w: 4.5,
+          h: round2(H * 0.72),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.24,
         },
         // Cozy arched lighthouse doorway
         {
@@ -288,6 +351,25 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.0, D);
       const riserArt: ArtPrimitive[] = [
+        // Sunlit aqua wave swell wash
+        {
+          kind: 'poly',
+          points: [
+            pt(3, H * 0.62),
+            pt(W * 0.26, H * 0.84),
+            pt(W * 0.5, H * 0.64),
+            pt(W * 0.76, H * 0.84),
+            pt(W - 3, H * 0.62),
+            pt(W - 3, H * 0.44),
+            pt(3, H * 0.44),
+          ],
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.45,
+          smooth: true,
+        },
         // Layered woodblock wave swell arcs
         {
           kind: 'polyline',
@@ -300,6 +382,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'trim',
           stroke: 'major',
+          smooth: true,
         },
         {
           kind: 'polyline',
@@ -311,6 +394,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'secondary',
           stroke: 'detail',
+          smooth: true,
         },
         // Friendly coral tufts along sea floor
         {
@@ -319,6 +403,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -326,6 +411,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
       ];
       const deckArt: ArtPrimitive[] = [
@@ -575,6 +661,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Dotted treasure map trail leading to X marks the spot
         {
@@ -586,6 +673,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'roof',
           stroke: 'detail',
+          smooth: true,
         },
         // Bold Treasure X mark
         {
@@ -677,6 +765,49 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Warm rosy cheeks & cheerful captain eyes
+        {
+          kind: 'circle',
+          cx: round2(cx - 2.6),
+          cy: round2(H * 0.63),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 2.6),
+          cy: round2(H * 0.63),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - 1.8),
+          cy: round2(H * 0.68),
+          r: 0.8,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 1.8),
+          cy: round2(H * 0.68),
+          r: 0.8,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
         // Classic tricorn captain hat
         {
           kind: 'poly',
@@ -689,6 +820,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
       ];
       const backArt: ArtPrimitive[] = [
@@ -768,6 +900,18 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Golden treasure gleam behind lock
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.42),
+          r: round2(W * 0.2),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.3,
+        },
         {
           kind: 'rect',
           x: round2(cx - 2.6),
@@ -784,6 +928,36 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           kind: 'poly',
           points: ovalPolygon(cx, H * 0.68, W * 0.25, H * 0.14, 12),
           role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Rosy crab shell highlight & bright eyes
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.73, W * 0.15, H * 0.06, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.42,
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - 2.0),
+          cy: round2(H * 0.71),
+          r: 0.9,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 2.0),
+          cy: round2(H * 0.71),
+          r: 0.9,
+          role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },

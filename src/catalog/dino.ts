@@ -109,6 +109,22 @@ function buildVolcanoWingArt(
   const puffRx = round2(Math.min(3.4, wingLen * 0.11));
   const puffRy = round2(Math.min(2.2, wingLen * 0.07));
   return [
+    // Warm sunlit canyon slope wash
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.28),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.5, 0.24),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.54),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.54),
+      ],
+      role: 'secondary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.16,
+      opacity: 0.34,
+      smooth: true,
+    },
     // Volcanic rock slope strata lines
     {
       kind: 'polyline',
@@ -118,6 +134,7 @@ function buildVolcanoWingArt(
       ],
       role: 'secondary',
       stroke: 'detail',
+      smooth: true,
     },
     {
       kind: 'polyline',
@@ -127,6 +144,23 @@ function buildVolcanoWingArt(
       ],
       role: 'secondary',
       stroke: 'detail',
+      smooth: true,
+    },
+    // Soft ember glow wash around lava ribbon
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.5),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.25, 0.46),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.17, 0.75),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.8),
+      ],
+      role: 'accent',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.18,
+      opacity: 0.32,
+      smooth: true,
     },
     // Warm flowing lava ribbon near upper summit
     {
@@ -140,6 +174,7 @@ function buildVolcanoWingArt(
       role: 'roof',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Puffy volcanic steam cloud near peak
     {
@@ -148,6 +183,7 @@ function buildVolcanoWingArt(
       role: 'trim',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Prehistoric fern tuft along base
     {
@@ -160,6 +196,7 @@ function buildVolcanoWingArt(
       role: 'foliage',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
   ];
 }
@@ -247,6 +284,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -259,6 +297,22 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit frond highlight wash
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.56, H * 0.58),
+            pt(W * 0.72, H * 0.82),
+            pt(W * 0.84, H * 0.56),
+          ],
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+          smooth: true,
         },
         // Central frond veins
         {
@@ -336,6 +390,19 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'detail',
         },
+        // Soft mesa shadow under upper canyon ledge
+        {
+          kind: 'rect',
+          x: 2,
+          y: round2(H * 0.7),
+          w: round2(W - 4),
+          h: 2.6,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.24,
+        },
         // Printed sunlit canyon arch cave opening (zero cutout!)
         {
           kind: 'arch',
@@ -354,6 +421,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -361,6 +429,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Prehistoric moss shrub on right ledge
         {
@@ -369,6 +438,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
       ];
       const deckArt: ArtPrimitive[] = [
@@ -644,6 +714,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Prehistoric watering pond
         {
@@ -652,6 +723,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Marching 3-toed dino tracks across the left meadow
         ...makeFootprint(marginX + usableW * 0.12, yMin + h * 0.72),
@@ -667,6 +739,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'accent',
           stroke: 'detail',
+          smooth: true,
         },
       ];
       return {
@@ -702,6 +775,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Soft cream belly patch
         {
@@ -710,6 +784,18 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Playful back spots
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.22),
+          cy: round2(H * 0.42),
+          r: 1.5,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.72,
         },
         // Big cheerful rounded T-Rex head
         {
@@ -723,7 +809,33 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Friendly eye & happy cheek dot
+        // Sunlit brow highlight
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.79),
+          w: round2(W * 0.38),
+          h: 1.8,
+          rx: 0.8,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.4,
+        },
+        // Warm rosy cheek glow
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.16),
+          cy: round2(H * 0.67),
+          r: 1.6,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.45,
+        },
+        // Friendly eye & happy smile
         {
           kind: 'circle',
           cx: round2(cx + W * 0.06),
@@ -734,13 +846,11 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(cx + W * 0.16),
-          cy: round2(H * 0.68),
-          r: 1.3,
-          role: 'accent',
+          kind: 'polyline',
+          points: [pt(cx + W * 0.04, H * 0.64), pt(cx + W * 0.14, H * 0.62), pt(cx + W * 0.24, H * 0.65)],
+          role: 'foliage',
           stroke: 'detail',
-          bwFill: 'white',
+          smooth: true,
         },
         // Cute tiny T-Rex waving arm
         {
@@ -817,6 +927,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Broad scalloped crest frill behind head
         {
@@ -828,6 +939,17 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Sunlit frill rim highlight
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.82, W * 0.22, H * 0.06, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.4,
+          smooth: true,
+        },
         // Cheerful Triceratops face
         {
           kind: 'circle',
@@ -837,6 +959,29 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Soft rosy cheeks on Triceratops
+        {
+          kind: 'circle',
+          cx: round2(cx - 3.4),
+          cy: round2(H * 0.56),
+          r: 1.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.42,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 3.4),
+          cy: round2(H * 0.56),
+          r: 1.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.42,
         },
         // Three cute stubby horns
         {
@@ -849,6 +994,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -860,6 +1006,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Friendly eyes
         {
@@ -887,6 +1034,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
       ];
       const backArt: ArtPrimitive[] = [

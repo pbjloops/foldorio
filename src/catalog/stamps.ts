@@ -348,6 +348,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
+          smooth: true,
         },
         // Inner darker-pastel ripple oval
         {
@@ -356,6 +357,9 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
+          shade: -0.1,
+          opacity: 0.65,
+          smooth: true,
         },
         // Three rhythmic scalloped wave crests
         {
@@ -371,6 +375,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           ],
           role: 'trim',
           stroke: 'major',
+          smooth: true,
         },
         {
           kind: 'polyline',
@@ -383,6 +388,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           ],
           role: 'trim',
           stroke: 'major',
+          smooth: true,
         },
         // Little sea-foam bubbles
         {
@@ -517,6 +523,18 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
       }
 
       const art: ArtPrimitive[] = [
+        // Warm firelight glow halo on hearth ground
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(cy),
+          r: round2(Math.min(W, H) * 0.42),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.3,
+        },
         ...stones,
         // Crossed firewood logs
         {
@@ -557,6 +575,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Inner golden flame core
         {
@@ -570,6 +589,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
+          smooth: true,
         },
       ];
       return {
@@ -1041,6 +1061,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -1048,6 +1069,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Frosted spruce bough sprig left
         {
@@ -1106,6 +1128,18 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const unit = Math.min(W, H);
       const art: ArtPrimitive[] = [
+        // Soft starlight glow behind center star
+        {
+          kind: 'circle',
+          cx: round2(W * 0.5),
+          cy: round2(H * 0.56),
+          r: round2(unit * 0.38),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.28,
+        },
         // Main center star
         {
           kind: 'poly',
@@ -1214,6 +1248,17 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           stroke: 'none',
           bwFill: 'white',
         },
+        // Soft sunlit gouache cloud under-shade
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.36, H * 0.32, W * 0.2, H * 0.08, 12),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.1,
+          opacity: 0.35,
+          smooth: true,
+        },
         // Smaller companion cloud on right
         {
           kind: 'circle',
@@ -1223,6 +1268,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          shade: 0.1,
         },
         {
           kind: 'circle',
@@ -1232,6 +1278,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          shade: 0.1,
         },
       ];
       return {
@@ -1260,6 +1307,18 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const unit = Math.min(W, H);
       const art: ArtPrimitive[] = [
+        // Luminous moonbeam halo
+        {
+          kind: 'circle',
+          cx: round2(W * 0.44),
+          cy: round2(H * 0.52),
+          r: round2(unit * 0.44),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.26,
+        },
         // Crescent moon
         {
           kind: 'poly',
@@ -1267,6 +1326,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Companion stars
         {
@@ -1323,6 +1383,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'polyline',
@@ -1335,6 +1396,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           ],
           role: 'primary',
           stroke: 'major',
+          smooth: true,
         },
       ];
 
@@ -1460,21 +1522,17 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const art: ArtPrimitive[] = [
-        // Back right hill
+        // Warm sunbeam halo behind peeking sun
         {
-          kind: 'poly',
-          points: hillMoundPolygon(W * 0.32, W * 0.94, H * 0.12, H * 0.68, 10),
-          role: 'secondary',
-          stroke: 'major',
+          kind: 'circle',
+          cx: round2(W * 0.78),
+          cy: round2(H * 0.76),
+          r: round2(H * 0.21),
+          role: 'accent',
+          stroke: 'none',
           bwFill: 'white',
-        },
-        // Front left hill
-        {
-          kind: 'poly',
-          points: hillMoundPolygon(W * 0.06, W * 0.72, H * 0.12, H * 0.56, 10),
-          role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.28,
         },
         // Little peeking storybook sun
         {
@@ -1486,6 +1544,35 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Back right hill
+        {
+          kind: 'poly',
+          points: hillMoundPolygon(W * 0.32, W * 0.94, H * 0.12, H * 0.68, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit rim highlight along back hill
+        {
+          kind: 'poly',
+          points: hillMoundPolygon(W * 0.44, W * 0.86, H * 0.52, H * 0.22, 8),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+          smooth: true,
+        },
+        // Front left hill
+        {
+          kind: 'poly',
+          points: hillMoundPolygon(W * 0.06, W * 0.72, H * 0.12, H * 0.56, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
         // Gentle meadow path line
         {
           kind: 'polyline',
@@ -1496,6 +1583,7 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           ],
           role: 'trim',
           stroke: 'detail',
+          smooth: true,
         },
       ];
       return {
@@ -1524,6 +1612,26 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const unit = Math.min(W, H);
       const art: ArtPrimitive[] = [
+        // Luminous soft aurora mist glow behind ribbons
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.05, H * 0.4),
+            pt(W * 0.36, H * 0.72),
+            pt(W * 0.7, H * 0.58),
+            pt(W * 0.95, H * 0.76),
+            pt(W * 0.95, H * 0.36),
+            pt(W * 0.68, H * 0.12),
+            pt(W * 0.34, H * 0.24),
+            pt(W * 0.05, H * 0.1),
+          ],
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.28,
+          smooth: true,
+        },
         // Sweeping aurora mint ribbon wave
         {
           kind: 'poly',
@@ -1540,6 +1648,8 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          opacity: 0.82,
+          smooth: true,
         },
         // Upper twilight lavender aurora arc
         {
@@ -1555,6 +1665,8 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          opacity: 0.84,
+          smooth: true,
         },
         // Sparkling polar stars
         {
@@ -1598,6 +1710,29 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const unit = Math.min(W, H);
       const art: ArtPrimitive[] = [
+        // Soft frosty snow halos behind main star flakes
+        {
+          kind: 'circle',
+          cx: round2(W * 0.54),
+          cy: round2(H * 0.46),
+          r: round2(unit * 0.3),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.15,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.22),
+          cy: round2(H * 0.68),
+          r: round2(unit * 0.25),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.15,
+          opacity: 0.28,
+        },
         // Drifting winter star flakes
         {
           kind: 'poly',

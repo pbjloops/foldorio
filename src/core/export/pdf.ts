@@ -81,11 +81,43 @@ export class PdfImageRegistry {
   }
 }
 
+export interface RegisteredPdfExtGState {
+  readonly name: string;
+  readonly alpha: number;
+}
+
+export class PdfExtGStateRegistry {
+  private readonly byKey = new Map<string, RegisteredPdfExtGState>();
+  private readonly entries: RegisteredPdfExtGState[] = [];
+
+  register(alpha: number): RegisteredPdfExtGState | null {
+    if (!Number.isFinite(alpha) || alpha >= 0.999) return null;
+    const clamped = Math.max(0.01, Math.min(1, alpha));
+    const rounded = Math.round(clamped * 1000) / 1000;
+    if (rounded >= 0.999) return null;
+    const key = fmtPt(rounded);
+    const hit = this.byKey.get(key);
+    if (hit) return hit;
+    const entry: RegisteredPdfExtGState = {
+      name: `GS${this.entries.length + 1}`,
+      alpha: rounded,
+    };
+    this.byKey.set(key, entry);
+    this.entries.push(entry);
+    return entry;
+  }
+
+  getAll(): readonly RegisteredPdfExtGState[] {
+    return this.entries;
+  }
+}
+
 export interface PdfPageSpec {
   readonly widthMm: number;
   readonly heightMm: number;
   readonly streamBytes: Uint8Array;
   readonly xObjectNames: readonly string[];
+  readonly extGStateNames?: readonly string[];
 }
 
 export class ByteBuffer {
@@ -485,9 +517,15 @@ export function renderSheetContentStream(
   includeGlueOrderStrip: boolean,
   imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
   studentStampLabel?: string,
-): { readonly streamBytes: Uint8Array; readonly xObjectNames: readonly string[] } {
+  extGStateRegistry: PdfExtGStateRegistry = new PdfExtGStateRegistry(),
+): {
+  readonly streamBytes: Uint8Array;
+  readonly xObjectNames: readonly string[];
+  readonly extGStateNames: readonly string[];
+} {
   const s = new PdfStreamBuilder();
   const usedXObjectNames = new Set<string>();
+  const usedExtGStateNames = new Set<string>();
   const pageW = sheet.pageWidthMm;
   const pageH = sheet.pageHeightMm;
   const copy = getExportCopy(locale);
@@ -523,6 +561,16 @@ export function renderSheetContentStream(
         }
         s.fillPolygon(ptsPt, false);
       } else {
+        if (
+          !isColor &&
+          !fp.isPolyline &&
+          fp.strokeTier === 'none' &&
+          fp.opacity !== undefined &&
+          fp.opacity < 0.999
+        ) {
+          // Omit translucent unstroked Color-mode shadow/glow/wash overlays in B&W Coloring-Page mode
+          continue;
+        }
         const ptsPt = fp.points.map((pt) => mapPt(pt, placement));
         const artStroke = resolveArtStroke(
           colorMode,
@@ -530,10 +578,24 @@ export function renderSheetContentStream(
           fp.stroke,
           fp.strokeWidthMm,
           Boolean(fp.isPolyline),
+          fp.colorStroke,
+          fp.colorStrokeWidthMm,
+          fp.fill,
         );
+        const gsEntry =
+          isColor && fp.opacity !== undefined && fp.opacity < 0.999
+            ? extGStateRegistry.register(fp.opacity)
+            : null;
+        if (gsEntry) {
+          usedExtGStateNames.add(gsEntry.name);
+        }
 
         if (fp.isPolyline) {
           if (artStroke) {
+            if (gsEntry) {
+              s.line('q');
+              s.line(`/${gsEntry.name} gs`);
+            }
             s.setStrokeRgb(
               artStroke.rgb[0],
               artStroke.rgb[1],
@@ -542,11 +604,18 @@ export function renderSheetContentStream(
               [],
             );
             s.polyline(ptsPt, false);
+            if (gsEntry) {
+              s.line('Q');
+            }
           }
           continue;
         }
 
         if (isColor) {
+          if (gsEntry) {
+            s.line('q');
+            s.line(`/${gsEntry.name} gs`);
+          }
           const [r, g, b] = parseHexRgb(fp.fill);
           s.setFillRgb(r, g, b);
           if (artStroke) {
@@ -560,6 +629,9 @@ export function renderSheetContentStream(
             s.fillPolygon(ptsPt, true);
           } else {
             s.fillPolygon(ptsPt, false);
+          }
+          if (gsEntry) {
+            s.line('Q');
           }
         } else {
           // B&W Coloring-Page: 100% #FFFFFF pure white fill + crisp 0.30/0.38 mm dark outline
@@ -997,19 +1069,23 @@ export function renderSheetContentStream(
   return {
     streamBytes: s.toBytes(),
     xObjectNames: [...usedXObjectNames],
+    extGStateNames: [...usedExtGStateNames],
   };
 }
 
 /**
- * Assembles an arbitrary sequence of rendered PDF pages and shared Image XObjects into
- * a standards-compliant binary PDF 1.4 (`%PDF-1.4` .. `%%EOF`).
+ * Assembles an arbitrary sequence of rendered PDF pages, shared Image XObjects, and
+ * translucent ExtGState alpha dictionaries into a standards-compliant binary PDF 1.4
+ * (`%PDF-1.4` .. `%%EOF`).
  */
 export function assemblePdfDocument(
   pages: readonly PdfPageSpec[],
   imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
+  extGStateRegistry: PdfExtGStateRegistry = new PdfExtGStateRegistry(),
 ): Uint8Array {
   const totalPages = pages.length;
   const images = imageRegistry.getAll();
+  const extGStates = extGStateRegistry.getAll();
   const pdf = new ByteBuffer(24576 + totalPages * 4096);
   pdf.pushAscii('%PDF-1.4\n');
   pdf.pushRawBytes([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]);
@@ -1023,13 +1099,18 @@ export function assemblePdfDocument(
   };
 
   // Objects: 1=Catalog, 2=Pages, 3=/F1 Helvetica, 4=/F2 Helvetica-Bold,
-  // 5..(4+images.length)=Image XObjects, then pairs (stream, page)
+  // 5..(4+images.length)=Image XObjects, then ExtGState objects, then pairs (stream, page)
   const firstImageObj = 5;
   const imageObjByName = new Map<string, number>();
   for (let i = 0; i < images.length; i++) {
     imageObjByName.set(images[i]!.name, firstImageObj + i);
   }
-  const firstPagePairObj = firstImageObj + images.length;
+  const firstExtGStateObj = firstImageObj + images.length;
+  const extGStateObjByName = new Map<string, number>();
+  for (let i = 0; i < extGStates.length; i++) {
+    extGStateObjByName.set(extGStates[i]!.name, firstExtGStateObj + i);
+  }
+  const firstPagePairObj = firstExtGStateObj + extGStates.length;
   const pageObjNums = Array.from({ length: totalPages }, (_, i) => firstPagePairObj + 2 * i + 1);
 
   recordObj(1, () => {
@@ -1066,6 +1147,15 @@ export function assemblePdfDocument(
     });
   }
 
+  for (let i = 0; i < extGStates.length; i++) {
+    const gs = extGStates[i]!;
+    const objNum = firstExtGStateObj + i;
+    const alphaStr = fmtPt(gs.alpha);
+    recordObj(objNum, () => {
+      pdf.pushAscii(`<< /Type /ExtGState /ca ${alphaStr} /CA ${alphaStr} >>`);
+    });
+  }
+
   for (let i = 0; i < totalPages; i++) {
     const page = pages[i]!;
     const streamObjNum = firstPagePairObj + 2 * i;
@@ -1088,9 +1178,17 @@ export function assemblePdfDocument(
       .filter((entry) => entry.length > 0);
     const xObjDict = xObjRefs.length > 0 ? ` /XObject << ${xObjRefs.join(' ')} >>` : '';
 
+    const gsRefs = (page.extGStateNames ?? [])
+      .map((name) => {
+        const ref = extGStateObjByName.get(name);
+        return ref !== undefined ? `/${name} ${ref} 0 R` : '';
+      })
+      .filter((entry) => entry.length > 0);
+    const extGStateDict = gsRefs.length > 0 ? ` /ExtGState << ${gsRefs.join(' ')} >>` : '';
+
     recordObj(pageObjNum, () => {
       pdf.pushAscii(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaW} ${mediaH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjDict} >> /Contents ${streamObjNum} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaW} ${mediaH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjDict}${extGStateDict} >> /Contents ${streamObjNum} 0 R >>`,
       );
     });
   }
@@ -1113,10 +1211,10 @@ export function assemblePdfDocument(
 
 /**
  * Pure client-side PDF 1.4 binary writer (`MM_TO_PT = 72 / 25.4`).
- * Supports Color Print (matte fills + 1.5 mm bleed) and Coloring-Page B&W (100% #FFFFFF fills),
- * custom raster/vector artwork XObjects, 24 mm Sheet 1 Glue-Order & Material Strip, 50 mm
- * actual-size calibration ruler (141.7323 pt), vector-clipped 45° diagonal glue hatch,
- * vector circled ASCII tab badges, and strict WinAnsi EN+DE.
+ * Supports Color Print (matte fills + 1.5 mm bleed + ExtGState alpha washes) and Coloring-Page
+ * B&W (100% #FFFFFF fills), custom raster/vector artwork XObjects, 24 mm Sheet 1 Glue-Order &
+ * Material Strip, 50 mm actual-size calibration ruler (141.7323 pt), vector-clipped 45° diagonal
+ * glue hatch, vector circled ASCII tab badges, and strict WinAnsi EN+DE.
  */
 export function exportPrintablePdf(
   scene: CompiledScene,
@@ -1149,6 +1247,7 @@ export function exportPrintablePdf(
 
   const totalPages = sheets.length;
   const imageRegistry = new PdfImageRegistry();
+  const extGStateRegistry = new PdfExtGStateRegistry();
   const pages: PdfPageSpec[] = sheets.map((sheet) => {
     const rendered = renderSheetContentStream(
       scene,
@@ -1161,14 +1260,17 @@ export function exportPrintablePdf(
       includeCalibrationRuler,
       includeGlueOrderStrip,
       imageRegistry,
+      undefined,
+      extGStateRegistry,
     );
     return {
       widthMm: sheet.pageWidthMm,
       heightMm: sheet.pageHeightMm,
       streamBytes: rendered.streamBytes,
       xObjectNames: rendered.xObjectNames,
+      extGStateNames: rendered.extGStateNames,
     };
   });
 
-  return assemblePdfDocument(pages, imageRegistry);
+  return assemblePdfDocument(pages, imageRegistry, extGStateRegistry);
 }

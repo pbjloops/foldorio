@@ -88,6 +88,22 @@ function buildMountainWingArt(
   beta: number,
 ): ArtPrimitive[] {
   return [
+    // Soft alpine morning sunlight wash on upper granite face
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.34),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.34),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.64),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.64),
+      ],
+      role: 'secondary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.18,
+      opacity: 0.34,
+      smooth: true,
+    },
     // Snow-cap peak near the upper ridge
     {
       kind: 'poly',
@@ -100,6 +116,22 @@ function buildMountainWingArt(
       role: 'roof',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
+    },
+    // Soft forest shadow behind pine flank
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.05),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.76, 0.05),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.28),
+      ],
+      role: 'foliage',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: -0.2,
+      opacity: 0.28,
+      smooth: true,
     },
     // Evergreen flank triangle along lower wing
     {
@@ -112,6 +144,7 @@ function buildMountainWingArt(
       role: 'foliage',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Ridge contour line
     {
@@ -123,6 +156,7 @@ function buildMountainWingArt(
       ],
       role: 'secondary',
       stroke: 'detail',
+      smooth: true,
     },
   ];
 }
@@ -175,6 +209,19 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
+        // Roof overhang cast shadow along upper cabin wall
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(H - 5.2),
+          w: round2(W - 3),
+          h: 3.8,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
         // Horizontal honey-cedar log bands
         ...timberPlanks(1.5, 2, W - 3, H - 4, 6, 'secondary'),
         // Cozy arched timber door
@@ -187,6 +234,20 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Warm glowing lantern halo behind cabin window
+        {
+          kind: 'rect',
+          x: round2(W * 0.52),
+          y: round2(H * 0.26),
+          w: round2(W * 0.38),
+          h: round2(H * 0.4),
+          rx: 3.0,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
         },
         // Warm glowing cabin window with shutters
         {
@@ -277,6 +338,23 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Soft bough cast shadow under upper tier
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.2, H * 0.46),
+            pt(W * 0.5, H * 0.54),
+            pt(W * 0.8, H * 0.46),
+            pt(W * 0.5, H * 0.4),
+          ],
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -288,6 +366,22 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit upper pine crown glint
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.34, H * 0.68),
+            pt(W * 0.5, H * 0.88),
+            pt(W * 0.62, H * 0.68),
+          ],
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+          smooth: true,
         },
       ];
       const deckArt: ArtPrimitive[] = [
@@ -555,6 +649,19 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Warm firelight glow around campfire ring
+        {
+          kind: 'circle',
+          cx: round2(cx - usableW * 0.16),
+          cy: round2(yMin + h * 0.24),
+          r: 8.6,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.28,
         },
         // Cozy stone campfire ring in meadow clearing
         {
@@ -628,6 +735,18 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Fluffy cream tail tip
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.33),
+          cy: round2(H * 0.31),
+          r: round2(W * 0.08),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.85,
         },
         // Soft cream chest & body
         {
@@ -636,6 +755,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Scout neckerchief
         {
@@ -648,6 +768,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Pointy fox ears
         {
@@ -660,6 +781,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -671,6 +793,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Fox face
         {
@@ -682,7 +805,40 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Bright curious eyes
+        // Soft cream cheek tufts & snout highlight
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.62, W * 0.16, H * 0.08, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.75,
+          smooth: true,
+        },
+        // Warm rosy fox cheeks
+        {
+          kind: 'circle',
+          cx: round2(cx - 3.2),
+          cy: round2(H * 0.64),
+          r: 1.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.42,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 3.2),
+          cy: round2(H * 0.64),
+          r: 1.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.42,
+        },
+        // Bright curious eyes & tiny button nose
         {
           kind: 'circle',
           cx: round2(cx - 2.2),
@@ -700,6 +856,16 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.63),
+          r: 0.85,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
         },
       ];
       const backArt: ArtPrimitive[] = [
@@ -758,6 +924,18 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Warm glowing lantern halo
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.26),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.16),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
         // Glowing camp lantern held on left side
         {
           kind: 'rect',
@@ -780,6 +958,49 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Soft rosy scout cheeks & cheerful eyes
+        {
+          kind: 'circle',
+          cx: round2(cx - 2.6),
+          cy: round2(H * 0.62),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 2.6),
+          cy: round2(H * 0.62),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - 1.8),
+          cy: round2(H * 0.68),
+          r: 0.8,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 1.8),
+          cy: round2(H * 0.68),
+          r: 0.8,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
         // Wide explorer sun hat
         {
           kind: 'poly',
@@ -787,6 +1008,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'arch',

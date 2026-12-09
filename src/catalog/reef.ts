@@ -109,6 +109,22 @@ function buildReefArchWingArt(
   const bubble1 = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.62);
   const bubble2 = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.52);
   return [
+    // Soft shimmering sunbeam reef caustic wash
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.36),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.32),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.72),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.76),
+      ],
+      role: 'accent',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.2,
+      opacity: 0.26,
+      smooth: true,
+    },
     // Layered coral fan terrace along lower wing
     {
       kind: 'poly',
@@ -121,6 +137,7 @@ function buildReefArchWingArt(
       role: 'roof',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
     },
     // Swaying sea-grass frond ribbon
     {
@@ -133,6 +150,19 @@ function buildReefArchWingArt(
       role: 'foliage',
       stroke: 'major',
       bwFill: 'white',
+      smooth: true,
+    },
+    // Soft translucent bubble shimmer halo
+    {
+      kind: 'circle',
+      cx: bubble1.x,
+      cy: bubble1.y,
+      r: 3.6,
+      role: 'trim',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.15,
+      opacity: 0.32,
     },
     // Rising reef bubbles
     {
@@ -210,12 +240,14 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           points: [pt(W * 0.24, 1), pt(W * 0.2, H * 0.45), pt(W * 0.28, H * 0.9)],
           role: 'foliage',
           stroke: 'major',
+          smooth: true,
         },
         {
           kind: 'polyline',
           points: [pt(W * 0.72, 1), pt(W * 0.78, H * 0.48), pt(W * 0.7, H * 0.9)],
           role: 'foliage',
           stroke: 'major',
+          smooth: true,
         },
         // Broad swaying kelp leaf ovals
         {
@@ -224,6 +256,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -231,6 +264,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -238,6 +272,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Friendly little coral fish peeking in center
         {
@@ -246,6 +281,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Rising bubbles
         {
@@ -318,6 +354,17 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Sunlit anemone crown highlight
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.32, H * 0.52, W * 0.12, H * 0.08, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.38,
+          smooth: true,
+        },
         // Apricot brain-coral dome
         {
           kind: 'arch',
@@ -328,6 +375,17 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Sunlit coral dome highlight
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.68, H * 0.42, W * 0.11, H * 0.07, 10),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+          smooth: true,
         },
         // Cheerful starfish perched in foreground
         {
@@ -578,6 +636,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Turquoise reef pool center
         {
@@ -586,6 +645,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Bold coral starfish left & right
         {
@@ -657,6 +717,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -664,6 +725,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Patterned oval turtle carapace
         {
@@ -672,6 +734,18 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit carapace top sheen
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.06, H * 0.46, W * 0.14, H * 0.07, 10),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+          smooth: true,
         },
         // Inner scute medallion
         {
@@ -680,6 +754,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
+          smooth: true,
         },
         // Cheerful sea turtle head
         {
@@ -690,6 +765,29 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Soft rosy turtle cheeks & smile
+        {
+          kind: 'circle',
+          cx: round2(cx - 3.2),
+          cy: round2(H * 0.68),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 3.2),
+          cy: round2(H * 0.68),
+          r: 1.1,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.44,
         },
         // Friendly eyes
         {
@@ -709,6 +807,13 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - 1.8, H * 0.67), pt(cx, H * 0.64), pt(cx + 1.8, H * 0.67)],
+          role: 'foliage',
+          stroke: 'detail',
+          smooth: true,
         },
       ];
       const backArt: ArtPrimitive[] = [
@@ -790,6 +895,18 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit mantle highlight
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.08, H * 0.76, W * 0.14, H * 0.07, 10),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.38,
+          smooth: true,
         },
         // Cute lavender mantle spots
         {
@@ -810,7 +927,30 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        // Big cheerful eyes
+        // Rosy octopus cheeks
+        {
+          kind: 'circle',
+          cx: round2(cx - 4.0),
+          cy: round2(H * 0.51),
+          r: 1.3,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.44,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 4.0),
+          cy: round2(H * 0.51),
+          r: 1.3,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.44,
+        },
+        // Big cheerful eyes & happy smile
         {
           kind: 'circle',
           cx: round2(cx - 2.6),
@@ -828,6 +968,13 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - 2.0, H * 0.5), pt(cx, H * 0.47), pt(cx + 2.0, H * 0.5)],
+          role: 'roof',
+          stroke: 'detail',
+          smooth: true,
         },
       ];
       const backArt: ArtPrimitive[] = [

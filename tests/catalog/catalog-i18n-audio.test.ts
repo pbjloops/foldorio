@@ -479,20 +479,27 @@ describe('Foldorio 8 Verified 1-Sheet Starter Scenes', () => {
         expect(recipe?.world).toBe(worldId);
       }
 
-      // 2 closed-base A-frame standees separated cleanly and clear of front-apron caption
+      // 2 closed-base A-frame standees spread wide for clear center hero sightline
       expect(scene.standees).toHaveLength(2);
       const [s0, s1] = scene.standees;
       expect(s0?.baseKind).toBe('a-frame');
       expect(s1?.baseKind).toBe('a-frame');
       if (s0 && s1) {
-        expect(Math.abs(s0.stagePosMm.x - s1.stagePosMm.x)).toBeGreaterThanOrEqual(32);
+        expect(Math.abs(s0.stagePosMm.x - s1.stagePosMm.x)).toBeGreaterThanOrEqual(60);
         expect(s0.stagePosMm.z).toBeLessThanOrEqual(40);
         expect(s1.stagePosMm.z).toBeLessThanOrEqual(40);
       }
 
-      // 1 stage-parametric floor decal
-      expect(scene.decals).toHaveLength(1);
-      expect(getRecipeById(scene.decals[0]?.recipeId ?? '')?.primitive).toBe('decal');
+      // 1 stage-parametric floor decal + 1-2 zero-cut backdrop stamps framing the center hero
+      expect(scene.decals.length).toBeGreaterThanOrEqual(2);
+      expect(scene.decals.length).toBeLessThanOrEqual(3);
+      expect(scene.decals.filter((d) => d.target === 'stage-floor')).toHaveLength(1);
+      expect(scene.decals.filter((d) => d.target === 'stage-backdrop').length).toBeGreaterThanOrEqual(
+        1,
+      );
+      for (const dec of scene.decals) {
+        expect(getRecipeById(dec.recipeId)?.primitive).toBe('decal');
+      }
 
       // Bilingual front-apron SceneCaption within WinAnsi character caps
       expect(scene.caption).toBeDefined();
@@ -534,6 +541,65 @@ describe('Foldorio 8 Verified 1-Sheet Starter Scenes', () => {
 
         const budget = computePrintBudget(compiled, flatA4, report);
         expect(budget.scissorsSafe, `${starter.id} (${stock}) scissorsSafe`).toBe('scissors-safe');
+      }
+    }
+  });
+
+  it('validates Wave 5 storybook gouache art fields (shade, smooth, opacity) across catalog & stamps', () => {
+    let polishedWorldRecipes = 0;
+
+    const inspectArt = (id: string, art: readonly ArtPrimitive[] | undefined): boolean => {
+      if (!art) return false;
+      let usesWave5 = false;
+      for (const prim of art) {
+        if (prim.shade !== undefined) {
+          expect(prim.shade, `${id} shade`).toBeGreaterThanOrEqual(-0.35);
+          expect(prim.shade, `${id} shade`).toBeLessThanOrEqual(0.35);
+          usesWave5 = true;
+        }
+        if (prim.opacity !== undefined) {
+          expect(prim.opacity, `${id} opacity`).toBeGreaterThan(0);
+          expect(prim.opacity, `${id} opacity`).toBeLessThanOrEqual(1);
+          usesWave5 = true;
+        }
+        if ((prim.kind === 'poly' || prim.kind === 'polyline') && prim.smooth === true) {
+          usesWave5 = true;
+        }
+      }
+      return usesWave5;
+    };
+
+    for (const recipe of ALL_RECIPES) {
+      const spec = recipe.buildProfile(recipe.nominalSizeMm, recipe.defaultPalette, {
+        stageWidthMm: 180,
+        stageHalfDepthMm: 63,
+      });
+      let used = false;
+      if (spec.primitive === 'parallel-stage') {
+        used =
+          inspectArt(recipe.id, spec.artByPanel['stage-riser']) ||
+          inspectArt(recipe.id, spec.artByPanel['stage-deck']);
+      } else if (spec.primitive === 'v-fold') {
+        used =
+          inspectArt(recipe.id, spec.artByPanel['v-front-wing']) ||
+          inspectArt(recipe.id, spec.artByPanel['v-back-wing']);
+      } else if (spec.primitive === 'cross-bridge') {
+        used = inspectArt(recipe.id, spec.artByPanel['cross-bridge']);
+      } else if (spec.primitive === 'standee') {
+        used =
+          inspectArt(recipe.id, spec.frontArt) || inspectArt(recipe.id, spec.backArt);
+      } else if (spec.primitive === 'decal') {
+        used = inspectArt(recipe.id, spec.art);
+      }
+      if (used) polishedWorldRecipes += 1;
+    }
+
+    expect(polishedWorldRecipes).toBeGreaterThanOrEqual(40);
+
+    for (const stamp of SURFACE_STAMPS) {
+      const spec = stamp.buildProfile(stamp.nominalSizeMm, stamp.defaultPalette);
+      if (spec.primitive === 'decal') {
+        inspectArt(stamp.id, spec.art);
       }
     }
   });

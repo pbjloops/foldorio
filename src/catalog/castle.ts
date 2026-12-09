@@ -83,6 +83,36 @@ function buildCastleKeepWingArt(
   beta: number,
 ): ArtPrimitive[] {
   const art: ArtPrimitive[] = [];
+  // Warm sunlit stone upper facet wash
+  art.push({
+    kind: 'poly',
+    points: [
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.42),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.48, 0.38),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.66),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.66),
+    ],
+    role: 'primary',
+    stroke: 'none',
+    bwFill: 'white',
+    shade: 0.18,
+    opacity: 0.32,
+  });
+  // Soft grounded base masonry shadow
+  art.push({
+    kind: 'poly',
+    points: [
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.04),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.82, 0.04),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.72, 0.16),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.16),
+    ],
+    role: 'secondary',
+    stroke: 'none',
+    bwFill: 'white',
+    shade: -0.2,
+    opacity: 0.26,
+  });
   // Stone masonry courses along the wing
   for (const v of [0.18, 0.34, 0.5, 0.66]) {
     const uMax = Math.max(0.12, 0.88 - v);
@@ -96,6 +126,24 @@ function buildCastleKeepWingArt(
       stroke: 'detail',
     });
   }
+  // Warm glowing candlelit halo behind castle window
+  const wGlow = [
+    vFoldWingPt(wingLen, ridgeLen, beta, 0.19, 0.11),
+    vFoldWingPt(wingLen, ridgeLen, beta, 0.49, 0.11),
+    vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.41),
+    vFoldWingPt(wingLen, ridgeLen, beta, 0.31, 0.54),
+    vFoldWingPt(wingLen, ridgeLen, beta, 0.17, 0.41),
+  ];
+  art.push({
+    kind: 'poly',
+    points: wGlow,
+    role: 'accent',
+    stroke: 'none',
+    bwFill: 'white',
+    shade: 0.18,
+    opacity: 0.32,
+    smooth: true,
+  });
   // Tall pointed-arch castle window (printed, zero cutout)
   const wPoly = [
     vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.14),
@@ -111,6 +159,31 @@ function buildCastleKeepWingArt(
     stroke: 'major',
     bwFill: 'white',
   });
+  // Window mullion glint
+  art.push({
+    kind: 'polyline',
+    points: [
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.33, 0.16),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.43),
+    ],
+    role: 'trim',
+    stroke: 'detail',
+  });
+  // Overhang shadow beneath terracotta roof cornice
+  art.push({
+    kind: 'poly',
+    points: [
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.62),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.62),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.68),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.68),
+    ],
+    role: 'primary',
+    stroke: 'none',
+    bwFill: 'white',
+    shade: -0.22,
+    opacity: 0.28,
+  });
   // Decorative crenellation band near upper ridge
   const bandPoly = [
     vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.68),
@@ -124,6 +197,21 @@ function buildCastleKeepWingArt(
     role: 'roof',
     stroke: 'major',
     bwFill: 'white',
+  });
+  // Sunlit terracotta turret highlight
+  art.push({
+    kind: 'poly',
+    points: [
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.74),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.2, 0.74),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.78),
+      vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.78),
+    ],
+    role: 'roof',
+    stroke: 'none',
+    bwFill: 'white',
+    shade: 0.2,
+    opacity: 0.36,
   });
   return art;
 }
@@ -176,6 +264,19 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.0, D);
       const riserArt: ArtPrimitive[] = [
+        // Roof overhang cast shadow beneath cornice
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(H - 8.2),
+          w: round2(W - 3),
+          h: 2.8,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
         // Roof cornice band
         {
           kind: 'rect',
@@ -188,7 +289,34 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Sunlit top cornice highlight
+        {
+          kind: 'rect',
+          x: 2.2,
+          y: round2(H - 2.6),
+          w: round2(W - 4.4),
+          h: 1.4,
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
         ...brickCourses(2, 2, W - 4, H - 8.5, 4, 3, 'secondary'),
+        // Warm glowing lantern halo behind arched window
+        {
+          kind: 'arch',
+          cx: round2(W / 2),
+          y: round2(H * 0.31),
+          w: round2(W * 0.48),
+          h: round2(H * 0.42),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
         ...archWindow(W / 2, H * 0.34, W * 0.36, H * 0.34, 'accent', 'trim'),
         // Base plinth band
         {
@@ -200,6 +328,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
+          shade: -0.1,
         },
       ];
       const deckArt: ArtPrimitive[] = [
@@ -244,7 +373,30 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(7.5, D);
       const riserArt: ArtPrimitive[] = [
+        // Soft shadow under battlement parapet
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(H - 4.2),
+          w: round2(W - 3),
+          h: 3.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+        },
         ...brickCourses(2, 2, W - 4, H - 4, 4, 4, 'secondary'),
+        // Soft courtyard ivy cluster along right base
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.84, H * 0.16, W * 0.1, H * 0.1, 10),
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.72,
+          smooth: true,
+        },
         // Arched wooden courtyard gate (printed, zero cutout)
         {
           kind: 'arch',
@@ -255,6 +407,19 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Sunlit warm oak gate highlight
+        {
+          kind: 'arch',
+          cx: round2(W / 2),
+          y: round2(H * 0.1),
+          w: round2(W * 0.28),
+          h: round2(H * 0.34),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.28,
         },
         // Iron gate crossbars
         {
@@ -435,6 +600,18 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const cloudCenter = vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.24);
       const moonCenter = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.52);
       const wingArt: ArtPrimitive[] = [
+        // Moonbeam soft halo
+        {
+          kind: 'circle',
+          cx: moonCenter.x,
+          cy: moonCenter.y,
+          r: 4.2,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.28,
+        },
         // Puffy cloud puffs
         {
           kind: 'poly',
@@ -442,6 +619,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Golden storybook moon
         {
@@ -535,6 +713,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'accent',
           stroke: 'detail',
+          smooth: true,
         },
         {
           kind: 'polyline',
@@ -545,6 +724,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'accent',
           stroke: 'detail',
+          smooth: true,
         },
       ];
       return {
@@ -573,6 +753,17 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
       const frontArt: ArtPrimitive[] = [
+        // Subtle grounding shadow beneath knight boots
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, 2.4, W * 0.34, 1.4, 10),
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+          smooth: true,
+        },
         // Tunic body
         {
           kind: 'rect',
@@ -585,6 +776,20 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Tunic shoulder highlight
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.38),
+          w: round2(W * 0.48),
+          h: round2(H * 0.07),
+          rx: 1.2,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
         // Friendly helmet & visor
         {
           kind: 'circle',
@@ -594,6 +799,18 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Metallic cream sheen on top-left of helmet
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.08),
+          cy: round2(H * 0.74),
+          r: round2(W * 0.09),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.24,
+          opacity: 0.45,
         },
         {
           kind: 'rect',
@@ -606,6 +823,27 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
+        // Bright friendly eyes peeking through visor
+        {
+          kind: 'circle',
+          cx: round2(cx - 1.8),
+          cy: round2(H * 0.69),
+          r: 0.7,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 1.8),
+          cy: round2(H * 0.69),
+          r: 0.7,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.25,
+        },
         // Plume crest
         {
           kind: 'poly',
@@ -613,6 +851,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Open heraldic coloring shield
         {
@@ -694,6 +933,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -706,6 +946,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Friendly round dragon belly
         {
@@ -714,6 +955,18 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Warm belly sheen
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.36, W * 0.14, H * 0.12, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.38,
+          smooth: true,
         },
         // Smiling dragon head
         {
@@ -725,7 +978,30 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Cute eyes & cheek dots
+        // Soft rosy dragon cheeks
+        {
+          kind: 'circle',
+          cx: round2(cx - 3.4),
+          cy: round2(H * 0.64),
+          r: 1.3,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.45,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + 3.4),
+          cy: round2(H * 0.64),
+          r: 1.3,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.08,
+          opacity: 0.45,
+        },
+        // Cute eyes & happy smile
         {
           kind: 'circle',
           cx: round2(cx - 2.2),
@@ -743,6 +1019,13 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - 2.0, H * 0.63), pt(cx, H * 0.6), pt(cx + 2.0, H * 0.63)],
+          role: 'foliage',
+          stroke: 'detail',
+          smooth: true,
         },
         // Golden tiny crown
         {

@@ -519,7 +519,7 @@ export function createStageMeshBuilder(
         map: frontTexture,
         bumpMap: paperBump,
         bumpScale,
-        roughness: 0.88,
+        roughness: isColoring ? 0.88 : 0.92,
         metalness: 0.0,
         side: THREE.FrontSide,
         emissive: isInvalid
@@ -564,7 +564,7 @@ export function createStageMeshBuilder(
             map: frontTexture,
             bumpMap: paperBump,
             bumpScale: bumpScale * 0.85,
-            roughness: 0.88,
+            roughness: isColoring ? 0.88 : 0.92,
             metalness: 0.0,
             side: THREE.FrontSide,
             emissive: isInvalid

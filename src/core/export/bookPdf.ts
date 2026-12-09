@@ -26,6 +26,7 @@ import { compileScene } from '../snap/index.ts';
 import { DEFAULT_MARGIN_MM, unfoldScene } from '../unfold/index.ts';
 import { computePrintBudget, verifyScene } from '../verify/index.ts';
 import {
+  PdfExtGStateRegistry,
   PdfImageRegistry,
   PdfStreamBuilder,
   assemblePdfDocument,
@@ -700,6 +701,7 @@ export function exportBookPdf(
 
   const copy = getBookPdfCopy(locale);
   const imageRegistry = new PdfImageRegistry();
+  const extGStateRegistry = new PdfExtGStateRegistry();
   const spreadPages: PdfPageSpec[] = [];
   const spreadSummaries: BookSpreadSummary[] = [];
 
@@ -767,12 +769,14 @@ export function exportBookPdf(
         includeGlueOrderStrip,
         imageRegistry,
         spreadTag,
+        extGStateRegistry,
       );
       spreadPages.push({
         widthMm: sheet.pageWidthMm,
         heightMm: sheet.pageHeightMm,
         streamBytes: rendered.streamBytes,
         xObjectNames: rendered.xObjectNames,
+        extGStateNames: rendered.extGStateNames,
       });
     }
   }
@@ -801,7 +805,7 @@ export function exportBookPdf(
     allPages.push(p);
   }
 
-  const pdfBytes = assemblePdfDocument(allPages, imageRegistry);
+  const pdfBytes = assemblePdfDocument(allPages, imageRegistry, extGStateRegistry);
   const bindingMinutes = includeCoverSheet ? 2 + book.spreads.length : book.spreads.length;
 
   return {

@@ -260,6 +260,16 @@ function renderSheetSvg(
         const fillHex = isColor ? fp.fill : '#FFFFFF';
         artworkEls.push(`    <path d="${d}" fill="${escapeXml(fillHex)}" stroke="none" />`);
       } else {
+        if (
+          !isColor &&
+          !fp.isPolyline &&
+          fp.strokeTier === 'none' &&
+          fp.opacity !== undefined &&
+          fp.opacity < 0.999
+        ) {
+          // Omit translucent unstroked Color-mode shadow/glow/wash overlays in B&W Coloring-Page mode
+          continue;
+        }
         const pts = fp.points.map(mapPt);
         const d = pointsToSvgPath(pts, !fp.isPolyline, scale);
         if (!d) continue;
@@ -269,22 +279,36 @@ function renderSheetSvg(
           fp.stroke,
           fp.strokeWidthMm,
           Boolean(fp.isPolyline),
+          fp.colorStroke,
+          fp.colorStrokeWidthMm,
+          fp.fill,
         );
+        const hasAlpha =
+          isColor &&
+          fp.opacity !== undefined &&
+          Number.isFinite(fp.opacity) &&
+          fp.opacity < 0.999;
+        const alphaStr = hasAlpha ? fmt(Math.max(0.01, Math.min(1, fp.opacity!))) : '';
 
         if (fp.isPolyline) {
           if (artStroke) {
+            const strokeOpAttr = hasAlpha ? ` stroke-opacity="${alphaStr}"` : '';
             artworkEls.push(
-              `    <path d="${d}" fill="none" stroke="${escapeXml(artStroke.hex)}" stroke-width="${s(artStroke.widthMm)}" stroke-linecap="round" stroke-linejoin="round" />`,
+              `    <path d="${d}" fill="none" stroke="${escapeXml(artStroke.hex)}" stroke-width="${s(artStroke.widthMm)}"${strokeOpAttr} stroke-linecap="round" stroke-linejoin="round" />`,
             );
           }
           continue;
         }
 
         const fillHex = isColor ? fp.fill : '#FFFFFF';
+        const fillOpAttr = hasAlpha ? ` fill-opacity="${alphaStr}"` : '';
+        const strokeOpAttr = hasAlpha && artStroke ? ` stroke-opacity="${alphaStr}"` : '';
         const strokeAttr = artStroke
-          ? ` stroke="${escapeXml(artStroke.hex)}" stroke-width="${s(artStroke.widthMm)}" stroke-linejoin="round"`
+          ? ` stroke="${escapeXml(artStroke.hex)}" stroke-width="${s(artStroke.widthMm)}"${strokeOpAttr} stroke-linejoin="round"`
           : ' stroke="none"';
-        artworkEls.push(`    <path d="${d}" fill="${escapeXml(fillHex)}"${strokeAttr} />`);
+        artworkEls.push(
+          `    <path d="${d}" fill="${escapeXml(fillHex)}"${fillOpAttr}${strokeAttr} />`,
+        );
       }
     }
 

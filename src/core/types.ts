@@ -395,6 +395,12 @@ export type ArtPrimitive =
       readonly role: ColorRole;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
+      /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
+      readonly shade?: number;
+      /** When true, deterministically subdivides vertices into smooth organic storybook curves. */
+      readonly smooth?: boolean;
+      /** Optional alpha opacity in (0, 1] for glowing windows, mist, aurora washes, and cast shadows. */
+      readonly opacity?: number;
     }
   | {
       readonly kind: 'rect';
@@ -406,6 +412,10 @@ export type ArtPrimitive =
       readonly role: ColorRole;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
+      /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
+      readonly shade?: number;
+      /** Optional alpha opacity in (0, 1] for glowing windows, mist, aurora washes, and cast shadows. */
+      readonly opacity?: number;
     }
   | {
       readonly kind: 'circle';
@@ -415,6 +425,10 @@ export type ArtPrimitive =
       readonly role: ColorRole;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
+      /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
+      readonly shade?: number;
+      /** Optional alpha opacity in (0, 1] for glowing windows, mist, aurora washes, and cast shadows. */
+      readonly opacity?: number;
     }
   | {
       readonly kind: 'arch';
@@ -425,12 +439,22 @@ export type ArtPrimitive =
       readonly role: ColorRole;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
+      /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
+      readonly shade?: number;
+      /** Optional alpha opacity in (0, 1] for glowing windows, mist, aurora washes, and cast shadows. */
+      readonly opacity?: number;
     }
   | {
       readonly kind: 'polyline';
       readonly points: readonly Vec2[];
       readonly role: ColorRole;
       readonly stroke: 'major' | 'detail';
+      /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
+      readonly shade?: number;
+      /** When true, deterministically subdivides vertices into smooth organic storybook curves. */
+      readonly smooth?: boolean;
+      /** Optional alpha opacity in (0, 1] for soft accent strokes. */
+      readonly opacity?: number;
     };
 
 export type RecipeProfileSpec =
@@ -532,9 +556,15 @@ export interface PanelDecal {
   readonly points: Polygon2D;
   readonly fill: string;
   readonly stroke?: string;
+  /** Optional Color-mode harmonized warm stroke hex (B&W mode always stays crisp #222222). */
+  readonly colorStroke?: string;
   readonly strokeWidthMm?: number;
+  /** Optional Color-mode stroke width in mm (e.g. 0.34 major / 0.22 detail; B&W stays 0.38 / 0.30 mm). */
+  readonly colorStrokeWidthMm?: number;
   readonly strokeTier?: ArtStrokeTier;
   readonly bwFill?: ArtBwFill;
+  /** Optional alpha opacity in (0, 1] for soft glows, washes, mist, and cast shadows. */
+  readonly opacity?: number;
   readonly isPolyline?: boolean;
   readonly doubleSided?: boolean;
 }
@@ -721,9 +751,15 @@ export interface SolvedDecal3D {
   readonly normal: Vec3;
   readonly fill: string;
   readonly stroke?: string;
+  /** Optional Color-mode harmonized warm stroke hex (B&W mode always stays crisp #222222). */
+  readonly colorStroke?: string;
   readonly strokeWidthMm?: number;
+  /** Optional Color-mode stroke width in mm (e.g. 0.34 major / 0.22 detail; B&W stays 0.38 / 0.30 mm). */
+  readonly colorStrokeWidthMm?: number;
   readonly strokeTier?: ArtStrokeTier;
   readonly bwFill?: ArtBwFill;
+  /** Optional alpha opacity in (0, 1] for soft glows, washes, mist, and cast shadows. */
+  readonly opacity?: number;
   readonly isPolyline?: boolean;
   readonly doubleSided?: boolean;
 }
@@ -911,9 +947,15 @@ export interface FlatFillPolygon2D {
   readonly bleedPoints?: Polygon2D;
   readonly fill: string;
   readonly stroke?: string;
+  /** Optional Color-mode harmonized warm stroke hex (B&W mode always stays crisp #222222). */
+  readonly colorStroke?: string;
   readonly strokeWidthMm?: number;
+  /** Optional Color-mode stroke width in mm (e.g. 0.34 major / 0.22 detail; B&W stays 0.38 / 0.30 mm). */
+  readonly colorStrokeWidthMm?: number;
   readonly strokeTier?: ArtStrokeTier;
   readonly bwFill?: ArtBwFill;
+  /** Optional alpha opacity in (0, 1] for soft glows, washes, mist, and cast shadows. */
+  readonly opacity?: number;
   readonly isPolyline?: boolean;
   readonly layer: 'panel' | 'decal';
 }

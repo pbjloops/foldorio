@@ -108,6 +108,22 @@ function buildSpaceDomeWingArt(
   const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.66);
   const portPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.3);
   return [
+    // Luminous metallic orbital sheen on upper dome
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.56),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.56),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.8),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.82),
+      ],
+      role: 'primary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.22,
+      opacity: 0.36,
+      smooth: true,
+    },
     // Geodesic dome structural rib curves
     {
       kind: 'polyline',
@@ -127,7 +143,21 @@ function buildSpaceDomeWingArt(
       role: 'secondary',
       stroke: 'detail',
     },
-    // Mission stripe collar near upper dome
+    // Mission stripe collar shadow & band near upper dome
+    {
+      kind: 'poly',
+      points: [
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.47),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.41, 0.47),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.52),
+        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.52),
+      ],
+      role: 'primary',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: -0.22,
+      opacity: 0.26,
+    },
     {
       kind: 'poly',
       points: [
@@ -140,6 +170,18 @@ function buildSpaceDomeWingArt(
       stroke: 'major',
       bwFill: 'white',
     },
+    // Glowing viewport halo behind command porthole
+    {
+      kind: 'circle',
+      cx: portPt.x,
+      cy: portPt.y,
+      r: round2(Math.min(5.8, wingLen * 0.2)),
+      role: 'accent',
+      stroke: 'none',
+      bwFill: 'white',
+      shade: 0.18,
+      opacity: 0.32,
+    },
     // Panoramic command viewport porthole (printed, zero cutout)
     {
       kind: 'circle',
@@ -149,6 +191,17 @@ function buildSpaceDomeWingArt(
       role: 'secondary',
       stroke: 'major',
       bwFill: 'white',
+    },
+    // Specular window glint inside porthole
+    {
+      kind: 'circle',
+      cx: round2(portPt.x - 1.2),
+      cy: round2(portPt.y + 1.2),
+      r: 1.1,
+      role: 'trim',
+      stroke: 'none',
+      bwFill: 'white',
+      opacity: 0.7,
     },
     // Mission star emblem near dome summit
     {
@@ -257,6 +310,20 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Soft fuselage shading along right edge of cylinder
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.17),
+          w: round2(W * 0.11),
+          h: round2(H * 0.51),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.28,
+        },
         // Nosecone stripe band
         {
           kind: 'rect',
@@ -269,6 +336,18 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Warm glow halo behind cabin porthole
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.5),
+          r: round2(Math.min(5.6, W * 0.16)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
         // Glowing round cabin porthole
         {
           kind: 'circle',
@@ -278,6 +357,17 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Thruster warm flame glow
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, 6.2, W * 0.22, 3.2, 10),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.32,
+          smooth: true,
         },
         // Thruster nozzle trapezoid
         {
@@ -345,6 +435,20 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Solar sheen highlight strip left
+        {
+          kind: 'rect',
+          x: 3.5,
+          y: round2(H * 0.62),
+          w: round2(W * 0.34),
+          h: round2(H * 0.16),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
+        },
         // Right solar cell wing frame
         {
           kind: 'rect',
@@ -356,6 +460,20 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Solar sheen highlight strip right
+        {
+          kind: 'rect',
+          x: round2(W - 3.5 - W * 0.34),
+          y: round2(H * 0.62),
+          w: round2(W * 0.34),
+          h: round2(H * 0.16),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
         },
         // Clean solar grid lines (left & right)
         {
@@ -684,6 +802,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
@@ -691,6 +810,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         // Right moon crater & rover wheel tracks
         {
@@ -699,6 +819,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'polyline',
@@ -709,6 +830,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           ],
           role: 'foliage',
           stroke: 'detail',
+          smooth: true,
         },
       ];
       return {
@@ -786,6 +908,17 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Crisp sunlit visor reflection sheen
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.06, H * 0.76, W * 0.07, H * 0.04, 10),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.65,
+          smooth: true,
         },
         // Space boot cuffs
         {
@@ -910,6 +1043,29 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Twin glowing eye halos
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.12),
+          cy: round2(H * 0.7),
+          r: 2.9,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.12),
+          cy: round2(H * 0.7),
+          r: 2.9,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
         // Twin bright circular eyes
         {
           kind: 'circle',
@@ -928,6 +1084,14 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Cheerful bot smile line
+        {
+          kind: 'polyline',
+          points: [pt(cx - 2.2, H * 0.62), pt(cx, H * 0.59), pt(cx + 2.2, H * 0.62)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
         },
         // Antenna beacon ball on top
         {
