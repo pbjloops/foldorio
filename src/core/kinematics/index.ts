@@ -7,6 +7,7 @@
 import type {
   CompiledScene,
   CrossBridgeMechanism,
+  CustomAssetSpec,
   DecalTargetPanel,
   MechanismPose3D,
   PanelDecal,
@@ -17,6 +18,7 @@ import type {
   ResolvedStandee,
   SolvedCaption3D,
   SolvedCrease3D,
+  SolvedCustomArtwork3D,
   SolvedDecal3D,
   SolvedGlueTab3D,
   SolvedPanel3D,
@@ -604,12 +606,31 @@ function solveVFoldInternal(
   };
 }
 
+function buildSolvedCustomArtwork3D(
+  asset: CustomAssetSpec,
+  quad: readonly [Vec3, Vec3, Vec3, Vec3],
+  mirrorX: boolean,
+): SolvedCustomArtwork3D {
+  return {
+    assetId: asset.id,
+    kind: asset.kind,
+    widthMm: asset.widthMm,
+    heightMm: asset.heightMm,
+    ...(asset.colorImageDataUrl !== undefined ? { colorImageDataUrl: asset.colorImageDataUrl } : {}),
+    ...(asset.bwOutlineDataUrl !== undefined ? { bwOutlineDataUrl: asset.bwOutlineDataUrl } : {}),
+    ...(asset.vectorStrokes !== undefined ? { vectorStrokes: asset.vectorStrokes } : {}),
+    mirrorX,
+    quad,
+  };
+}
+
 function solveParallelStageInternal(
   stage: ParallelStageMechanism,
   frame: HingeFrame,
   mountError?: string,
   skipVisuals = false,
   baseFrame?: BaseStageFrame,
+  customAssets?: Readonly<Record<string, CustomAssetSpec>>,
 ): SolvedStageInternal {
   const f = stage.frontOffsetMm;
   const b = stage.backOffsetMm;
@@ -738,6 +759,25 @@ function solveParallelStageInternal(
     ? []
     : solvePanelDecals(stage.decals, 'stage-deck', bL, frame.eX, deckEY, deckNormal);
 
+  let riserCustomArtwork: SolvedCustomArtwork3D | undefined;
+  if (!skipVisuals && stage.customAssetId) {
+    const asset = customAssets?.[stage.customAssetId];
+    if (asset) {
+      const totalH =
+        stage.ridgeCrestProfile && stage.ridgeCrestProfile.length > 0
+          ? Math.max(safeLr, ...stage.ridgeCrestProfile.map((p) => p.y))
+          : safeLr;
+      const lift = vec3Scale(riserNormal, DECAL_NORMAL_OFFSET_MM);
+      const quad: readonly [Vec3, Vec3, Vec3, Vec3] = [
+        vec3Add(fL, lift),
+        vec3Add(fR, lift),
+        vec3Add(vec3Add(fR, vec3Scale(riserEY, totalH)), lift),
+        vec3Add(vec3Add(fL, vec3Scale(riserEY, totalH)), lift),
+      ];
+      riserCustomArtwork = buildSolvedCustomArtwork3D(asset, quad, Boolean(stage.flipX));
+    }
+  }
+
   const mountDepth: 0 | 1 = stage.parentMount ? 1 : 0;
   const riserPanel: SolvedPanel3D = {
     id: `${stage.id}-riser`,
@@ -749,6 +789,7 @@ function solveParallelStageInternal(
     mountDepth,
     thicknessMm: frame.thicknessMm,
     ...(riserDecals.length > 0 ? { decals: riserDecals } : {}),
+    ...(riserCustomArtwork !== undefined ? { customArtwork: riserCustomArtwork } : {}),
   };
 
   const deckPanel: SolvedPanel3D = {
@@ -1492,6 +1533,7 @@ function solveStandee3D(
   stageHalfDepthMm: number,
   thicknessMm: number,
   trayProgress: number,
+  customAssets?: Readonly<Record<string, CustomAssetSpec>>,
 ): SolvedStandee3D {
   const w = Math.max(8, standee.widthMm);
   const h = Math.max(10, standee.heightMm);
@@ -1584,6 +1626,32 @@ function solveStandee3D(
     backNormal,
   );
 
+  let frontCustomArtwork: SolvedCustomArtwork3D | undefined;
+  let backCustomArtwork: SolvedCustomArtwork3D | undefined;
+  if (standee.customAssetId) {
+    const asset = customAssets?.[standee.customAssetId];
+    if (asset) {
+      const fLift = vec3Scale(frontNormal, DECAL_NORMAL_OFFSET_MM);
+      const frontQuad: readonly [Vec3, Vec3, Vec3, Vec3] = [
+        vec3Add(frontOrigin, fLift),
+        vec3Add(vec3Add(frontOrigin, vec3Scale(frontE1, w)), fLift),
+        vec3Add(vec3Add(frontOrigin, vec3Add(vec3Scale(frontE1, w), vec3Scale(frontE2, h))), fLift),
+        vec3Add(vec3Add(frontOrigin, vec3Scale(frontE2, h)), fLift),
+      ];
+      frontCustomArtwork = buildSolvedCustomArtwork3D(asset, frontQuad, false);
+
+      // Outward-facing CCW quad from viewer facing backNormal; mirrorX: true aligns asset x=0 with backOrigin (BR)
+      const bLift = vec3Scale(backNormal, DECAL_NORMAL_OFFSET_MM);
+      const backQuad: readonly [Vec3, Vec3, Vec3, Vec3] = [
+        vec3Add(vec3Add(backOrigin, vec3Scale(backE1, w)), bLift),
+        vec3Add(backOrigin, bLift),
+        vec3Add(vec3Add(backOrigin, vec3Scale(backE2, h)), bLift),
+        vec3Add(vec3Add(backOrigin, vec3Add(vec3Scale(backE1, w), vec3Scale(backE2, h))), bLift),
+      ];
+      backCustomArtwork = buildSolvedCustomArtwork3D(asset, backQuad, true);
+    }
+  }
+
   const frontPanel: SolvedPanel3D = {
     id: `${standee.id}-front`,
     mechanismId: standee.id,
@@ -1593,6 +1661,7 @@ function solveStandee3D(
     color: standee.color,
     thicknessMm,
     ...(frontDecals.length > 0 ? { decals: frontDecals } : {}),
+    ...(frontCustomArtwork !== undefined ? { customArtwork: frontCustomArtwork } : {}),
   };
 
   const backPanel: SolvedPanel3D = {
@@ -1604,6 +1673,7 @@ function solveStandee3D(
     color: standee.secondaryColor ?? standee.color,
     thicknessMm,
     ...(backDecals.length > 0 ? { decals: backDecals } : {}),
+    ...(backCustomArtwork !== undefined ? { customArtwork: backCustomArtwork } : {}),
   };
 
   const basePanel: SolvedPanel3D = {
@@ -2179,7 +2249,14 @@ export function solveStagePose(scene: CompiledScene, angleDeg: number): StagePos
       parentCache.set(mech.id, { kind: 'v-fold', mech, data: solved });
       posesByIndex[i] = solved.pose;
     } else if (mech.kind === 'parallel-stage') {
-      const solved = solveParallelStageInternal(mech, baseHinge, undefined, false, frame);
+      const solved = solveParallelStageInternal(
+        mech,
+        baseHinge,
+        undefined,
+        false,
+        frame,
+        scene.customAssets,
+      );
       parentCache.set(mech.id, { kind: 'parallel-stage', mech, data: solved });
       stageCache.set(mech.id, solved);
       posesByIndex[i] = solved.pose;
@@ -2201,7 +2278,14 @@ export function solveStagePose(scene: CompiledScene, angleDeg: number): StagePos
     if (mech.kind === 'v-fold') {
       posesByIndex[i] = solveVFoldInternal(mech, childFrame, mountError, false, frame).pose;
     } else if (mech.kind === 'parallel-stage') {
-      const solved = solveParallelStageInternal(mech, childFrame, mountError, false, frame);
+      const solved = solveParallelStageInternal(
+        mech,
+        childFrame,
+        mountError,
+        false,
+        frame,
+        scene.customAssets,
+      );
       stageCache.set(mech.id, solved);
       posesByIndex[i] = solved.pose;
     }
@@ -2249,6 +2333,7 @@ export function solveStagePose(scene: CompiledScene, angleDeg: number): StagePos
       halfH,
       frame.thicknessMm,
       trayProgress,
+      scene.customAssets,
     ),
   );
 

@@ -12,6 +12,7 @@ import {
   compileScene,
   computePrintBudget,
   createBlankStageDocument,
+  customAssetToRecipe,
   exportCricutSvgPages,
   exportCricutZipBundle,
   exportPrintablePdf,
@@ -28,6 +29,8 @@ import type {
   CatalogRecipe,
   CompiledScene,
   CraftProMechanismOverrides,
+  CustomAssetSpec,
+  CustomTargetPrimitive,
   ExportOptions,
   FlatNetResult,
   FoldGuideStyle,
@@ -70,9 +73,12 @@ import type {
   StageDebugOverlays,
   StageSelectionHit,
 } from './scene/index.ts';
+import { createBatchPrintModal } from './ui/batchPrintModal.ts';
 import { createCraftProDrawer } from './ui/craftPro.ts';
+import { createDrawCutoutModal } from './ui/drawCutoutModal.ts';
 import { createFoldBar } from './ui/foldBar.ts';
 import { createPalette } from './ui/palette.ts';
+import { createPhotoCutoutModal } from './ui/photoCutoutModal.ts';
 import { createPrintView } from './ui/printView.ts';
 import { createSelectionBar } from './ui/selectionBar.ts';
 import { createTopBar } from './ui/topBar.ts';
@@ -345,6 +351,19 @@ function bootstrap(): void {
     foldTestRaf = window.requestAnimationFrame(step);
   }
 
+  function resolveRecipeById(doc: FoldorioDocument, recipeId: string): CatalogRecipe | undefined {
+    const catalogHit = getRecipeById(recipeId);
+    if (catalogHit) {
+      return catalogHit;
+    }
+    const customHit = doc.customAssets?.find((a) => a.id === recipeId);
+    return customHit ? customAssetToRecipe(customHit) : undefined;
+  }
+
+  function isCustomAssetId(doc: FoldorioDocument, recipeId: string): boolean {
+    return Boolean(doc.customAssets?.some((a) => a.id === recipeId));
+  }
+
   function commitPlacementFromCandidate(
     recipe: CatalogRecipe,
     candidate: SnapZoneCandidate,
@@ -364,28 +383,36 @@ function bootstrap(): void {
       return false;
     }
 
+    const customSource = isCustomAssetId(doc, recipe.id) ? ('custom' as const) : undefined;
+
     if (res.placedObject) {
+      const placed: PlacedObject = customSource
+        ? { ...res.placedObject, source: customSource }
+        : res.placedObject;
       const nextDoc: FoldorioDocument = {
         ...doc,
-        objects: [...doc.objects, res.placedObject],
+        objects: [...doc.objects, placed],
       };
-      selection = { kind: 'object', id: res.placedObject.id };
+      selection = { kind: 'object', id: placed.id };
       clearPendingPlacement();
       commitDocument(nextDoc);
-      stage3D.pulsePlacement(res.placedObject.id);
+      stage3D.pulsePlacement(placed.id);
       audio.playSnapPlace();
       return true;
     }
 
     if (res.standee) {
+      const placed: StandeeCharacter = customSource
+        ? { ...res.standee, source: customSource }
+        : res.standee;
       const nextDoc: FoldorioDocument = {
         ...doc,
-        standees: [...doc.standees, res.standee],
+        standees: [...doc.standees, placed],
       };
-      selection = { kind: 'standee', id: res.standee.id };
+      selection = { kind: 'standee', id: placed.id };
       clearPendingPlacement();
       commitDocument(nextDoc);
-      stage3D.pulsePlacement(res.standee.id);
+      stage3D.pulsePlacement(placed.id);
       audio.playSnapPlace();
       return true;
     }
@@ -415,7 +442,7 @@ function bootstrap(): void {
       refreshAllUI();
       return;
     }
-    const recipe = getRecipeById(recipeId);
+    const recipe = resolveRecipeById(history.current(), recipeId);
     if (!recipe) {
       clearPendingPlacement();
       refreshAllUI();
@@ -531,7 +558,7 @@ function bootstrap(): void {
 
     if (hit.kind === 'object') {
       const obj = doc.objects.find((o) => o.id === hit.id);
-      const recipe = obj ? getRecipeById(obj.recipeId) : undefined;
+      const recipe = obj ? resolveRecipeById(doc, obj.recipeId) : undefined;
       if (obj && recipe) {
         const res = solveSnapPlacement(doc, recipe, stagePointMm, CATALOG_BY_ID, {
           excludeObjectId: obj.id,
@@ -555,7 +582,7 @@ function bootstrap(): void {
       }
     } else if (hit.kind === 'standee') {
       const st = doc.standees.find((s) => s.id === hit.id);
-      const recipe = st ? getRecipeById(st.recipeId) : undefined;
+      const recipe = st ? resolveRecipeById(doc, st.recipeId) : undefined;
       if (st && recipe) {
         const res = solveSnapPlacement(doc, recipe, stagePointMm, CATALOG_BY_ID, {
           excludeObjectId: st.id,
@@ -677,7 +704,7 @@ function bootstrap(): void {
     } else {
       recipeId = doc.decals.find((d) => d.id === selection?.id)?.recipeId;
     }
-    const recipe = recipeId ? getRecipeById(recipeId) : undefined;
+    const recipe = recipeId ? resolveRecipeById(doc, recipeId) : undefined;
     const minS = recipe ? recipe.safeScaleRange[0] : 0.85;
     const maxS = recipe ? recipe.safeScaleRange[1] : 1.15;
     const scale = tier === 's' ? minS : tier === 'l' ? maxS : 1.0;
@@ -714,7 +741,7 @@ function bootstrap(): void {
     const doc = history.current();
     if (selection.kind === 'object') {
       const orig = doc.objects.find((o) => o.id === selection?.id);
-      const recipe = orig ? getRecipeById(orig.recipeId) : undefined;
+      const recipe = orig ? resolveRecipeById(doc, orig.recipeId) : undefined;
       if (!orig || !recipe) {
         return;
       }
@@ -742,7 +769,7 @@ function bootstrap(): void {
       }
     } else if (selection.kind === 'standee') {
       const orig = doc.standees.find((s) => s.id === selection?.id);
-      const recipe = orig ? getRecipeById(orig.recipeId) : undefined;
+      const recipe = orig ? resolveRecipeById(doc, orig.recipeId) : undefined;
       if (!orig || !recipe) {
         return;
       }
@@ -867,6 +894,92 @@ function bootstrap(): void {
     });
   });
 
+  function handleCreateCustomAsset(asset: CustomAssetSpec): void {
+    const doc = history.current();
+    const docWithAsset: FoldorioDocument = {
+      ...doc,
+      customAssets: [...(doc.customAssets ?? []), asset],
+    };
+    const recipe = customAssetToRecipe(asset);
+    const preferredZone = asset.targetPrimitive === 'standee' ? 'floor-standee' : 'mid-stage';
+    const res = solveSnapPlacement(
+      docWithAsset,
+      recipe,
+      { x: 0, z: asset.targetPrimitive === 'standee' ? 28 : 24 },
+      CATALOG_BY_ID,
+      { preferredZone },
+    );
+
+    clearPendingPlacement();
+    if (res.valid && res.standee) {
+      const placed: StandeeCharacter = { ...res.standee, source: 'custom' };
+      selection = { kind: 'standee', id: placed.id };
+      commitDocument({
+        ...docWithAsset,
+        standees: [...docWithAsset.standees, placed],
+      });
+      stage3D.pulsePlacement(placed.id);
+      audio.playSnapPlace();
+      return;
+    }
+
+    if (res.valid && res.placedObject) {
+      const placed: PlacedObject = { ...res.placedObject, source: 'custom' };
+      selection = { kind: 'object', id: placed.id };
+      commitDocument({
+        ...docWithAsset,
+        objects: [...docWithAsset.objects, placed],
+      });
+      stage3D.pulsePlacement(placed.id);
+      audio.playSnapPlace();
+      return;
+    }
+
+    // Save asset in shelf even if stage is full
+    commitDocument(docWithAsset, { checkBudgetToasts: false });
+    audio.playBumpWarning();
+    selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+  }
+
+  function handleDeleteCustomAsset(assetId: string): void {
+    audio.playButtonClick();
+    const doc = history.current();
+    if (pendingRecipeId === assetId) {
+      clearPendingPlacement();
+    }
+    const nextAssets = (doc.customAssets ?? []).filter((a) => a.id !== assetId);
+    const nextObjects = doc.objects.filter((o) => o.recipeId !== assetId);
+    const nextStandees = doc.standees.filter((s) => s.recipeId !== assetId);
+    if (
+      selection &&
+      !nextObjects.some((o) => o.id === selection?.id) &&
+      !nextStandees.some((s) => s.id === selection?.id) &&
+      !doc.decals.some((d) => d.id === selection?.id)
+    ) {
+      selection = null;
+    }
+    commitDocument({
+      ...doc,
+      customAssets: nextAssets,
+      objects: nextObjects,
+      standees: nextStandees,
+    });
+  }
+
+  const drawModal = createDrawCutoutModal({
+    onSubmit: handleCreateCustomAsset,
+  });
+
+  const photoModal = createPhotoCutoutModal({
+    onSubmit: handleCreateCustomAsset,
+  });
+
+  const batchModal = createBatchPrintModal({
+    onDownloaded() {
+      audio.playSnapPlace();
+    },
+  });
+
   // Create UI Components
   const topBar = createTopBar({
     onSelectTab(tab) {
@@ -974,6 +1087,15 @@ function bootstrap(): void {
     },
     onSaveJson: handleSaveJson,
     onOpenJson: handleOpenJson,
+    onOpenDrawCutout(defaultTarget: CustomTargetPrimitive) {
+      audio.playButtonClick();
+      drawModal.open(locale, defaultTarget);
+    },
+    onOpenPhotoCutout(defaultTarget: CustomTargetPrimitive) {
+      audio.playButtonClick();
+      photoModal.open(locale, defaultTarget);
+    },
+    onDeleteCustomAsset: handleDeleteCustomAsset,
   });
 
   const foldBar = createFoldBar({
@@ -1046,6 +1168,10 @@ function bootstrap(): void {
     onPrintNow() {
       audio.playButtonClick();
       window.print();
+    },
+    onOpenBatchModal() {
+      audio.playButtonClick();
+      batchModal.open(history.current(), budget, locale);
     },
   });
 
@@ -1137,7 +1263,15 @@ function bootstrap(): void {
   );
   buildView.append(palette.root, stageArea);
   workspace.append(buildView, printView.root, craftPro.root);
-  shell.append(topBar.root, workspace, selectionBar.toastRoot, fileInput);
+  shell.append(
+    topBar.root,
+    workspace,
+    selectionBar.toastRoot,
+    fileInput,
+    drawModal.root,
+    photoModal.root,
+    batchModal.root,
+  );
   mount.append(shell);
 
   // Initialize Three.js WebGL2 Stage Controller
@@ -1163,7 +1297,7 @@ function bootstrap(): void {
         if (!pendingRecipeId) {
           return;
         }
-        const recipe = getRecipeById(pendingRecipeId);
+        const recipe = resolveRecipeById(history.current(), pendingRecipeId);
         if (!recipe) {
           return;
         }
@@ -1182,7 +1316,7 @@ function bootstrap(): void {
         if (!pendingRecipeId) {
           return;
         }
-        const recipe = getRecipeById(pendingRecipeId);
+        const recipe = resolveRecipeById(history.current(), pendingRecipeId);
         if (!recipe) {
           return;
         }
@@ -1232,6 +1366,18 @@ function bootstrap(): void {
       return;
     }
     if (e.key === 'Escape') {
+      if (drawModal.isOpen()) {
+        drawModal.close();
+        return;
+      }
+      if (photoModal.isOpen()) {
+        photoModal.close();
+        return;
+      }
+      if (batchModal.isOpen()) {
+        batchModal.close();
+        return;
+      }
       if (pendingRecipeId) {
         clearPendingPlacement();
         refreshAllUI();
@@ -1246,6 +1392,26 @@ function bootstrap(): void {
       e.preventDefault();
       deleteSelection();
     }
+  });
+
+  // Offline PWA Service Worker registration (production / preview only, never interferes with Vite HMR)
+  const isDevServer =
+    (import.meta as ImportMeta & { readonly env?: { readonly DEV?: boolean } }).env?.DEV === true;
+  if (
+    !isDevServer &&
+    'serviceWorker' in navigator &&
+    (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+  ) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {
+        // Ignore SW registration failure in restricted webviews
+      });
+    });
+  }
+
+  // Capture optional PWA install prompt cleanly without console warnings
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
   });
 
   // Read-only QA Debug Hook

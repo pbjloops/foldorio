@@ -83,6 +83,94 @@ function pointInPolygon2D(pt: Vec2, poly: readonly Vec2[]): boolean {
   return inside;
 }
 
+function pointToSegmentDistSq2D(pt: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-9) {
+    return (pt.x - a.x) * (pt.x - a.x) + (pt.y - a.y) * (pt.y - a.y);
+  }
+  const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq));
+  const px = a.x + t * dx;
+  const py = a.y + t * dy;
+  return (pt.x - px) * (pt.x - px) + (pt.y - py) * (pt.y - py);
+}
+
+function pointNearPolyline2D(pt: Vec2, line: readonly Vec2[], maxDistMm: number): boolean {
+  const maxDistSq = maxDistMm * maxDistMm;
+  for (let i = 0; i < line.length - 1; i += 1) {
+    const a = line[i];
+    const b = line[i + 1];
+    if (!a || !b) continue;
+    if (pointToSegmentDistSq2D(pt, a, b) <= maxDistSq) return true;
+  }
+  return false;
+}
+
+function buildSelectedDecalFrameGeometry(
+  panel: SolvedPanel3D,
+  basis: PanelProjectionBasis,
+  decalToParentId: ReadonlyMap<string, string>,
+  selectedDecalId: string,
+): THREE.BufferGeometry | null {
+  const decals = panel.decals;
+  if (!decals || decals.length === 0) return null;
+
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  let found = false;
+
+  for (let i = 0; i < decals.length; i += 1) {
+    const d = decals[i];
+    if (!d) continue;
+    const parentId = decalToParentId.get(d.id) ?? d.id;
+    if (parentId !== selectedDecalId) continue;
+    for (let j = 0; j < d.vertices.length; j += 1) {
+      const v = d.vertices[j];
+      if (!v) continue;
+      const p2 = projectPointToBasis(v, basis);
+      if (p2.x < minU) minU = p2.x;
+      if (p2.x > maxU) maxU = p2.x;
+      if (p2.y < minV) minV = p2.y;
+      if (p2.y > maxV) maxV = p2.y;
+      found = true;
+    }
+  }
+
+  if (!found || !Number.isFinite(minU)) return null;
+
+  const pad = 1.5;
+  const u0 = minU - pad;
+  const u1 = maxU + pad;
+  const v0 = minV - pad;
+  const v1 = maxV + pad;
+  const off = 0.18;
+
+  const toWorld = (u: number, v: number): Vec3 => ({
+    x: basis.origin.x + basis.uAxis.x * u + basis.vAxis.x * v + basis.normal.x * off,
+    y: basis.origin.y + basis.uAxis.y * u + basis.vAxis.y * v + basis.normal.y * off,
+    z: basis.origin.z + basis.uAxis.z * u + basis.vAxis.z * v + basis.normal.z * off,
+  });
+
+  const c0 = toWorld(u0, v0);
+  const c1 = toWorld(u1, v0);
+  const c2 = toWorld(u1, v1);
+  const c3 = toWorld(u0, v1);
+
+  const positions = new Float32Array([
+    c0.x, c0.y, c0.z,
+    c1.x, c1.y, c1.z,
+    c2.x, c2.y, c2.z,
+    c3.x, c3.y, c3.z,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 /** Triangulates a planar polygon in its right-handed local 2D basis, guaranteeing +normal winding. */
 function triangulateBasisPolygon(basis: PanelProjectionBasis): {
   readonly contourIndices: readonly number[];
@@ -770,11 +858,15 @@ export function createStageMeshBuilder(
           transparent: true,
           opacity: 0.42,
           depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
         }),
       );
       const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
       shadowMesh.rotation.x = -Math.PI / 2;
       shadowMesh.position.set(0, -0.06, 0);
+      shadowMesh.renderOrder = 2;
       standeeGroup.add(shadowMesh);
 
       root.add(standeeGroup);
@@ -817,6 +909,34 @@ export function createStageMeshBuilder(
         interactiveMeshes.push(captionMesh);
       } else {
         geometry.dispose();
+      }
+    }
+
+    // 4.5. Selection frame for a selected floor/backdrop surface stamp or decal
+    if (selectedId && pose.angleDeg > 3) {
+      for (const meta of basePanelMeta.values()) {
+        const frameGeo = buildSelectedDecalFrameGeometry(
+          meta.panel,
+          meta.basis,
+          decalToParentId,
+          selectedId,
+        );
+        if (frameGeo) {
+          trackGeo(frameGeo);
+          const frameMat = trackMat(
+            new THREE.LineBasicMaterial({
+              color: SELECTION_SAGE,
+              transparent: true,
+              opacity: 0.92,
+              depthTest: true,
+            }),
+          );
+          const frameLoop = new THREE.LineLoop(frameGeo, frameMat);
+          frameLoop.name = `decal-selection-${selectedId}`;
+          frameLoop.renderOrder = 6;
+          root.add(frameLoop);
+          break;
+        }
       }
     }
 
@@ -900,14 +1020,68 @@ export function createStageMeshBuilder(
               { x: firstBase.point.x, y: firstBase.point.y, z: firstBase.point.z },
               meta.basis,
             );
-            // Check decals in reverse paint order (topmost first)
-            for (let i = meta.panel.decals.length - 1; i >= 0; i -= 1) {
+            // Group decals by parent ID preserving paint order, then test topmost first
+            const parentOrder: string[] = [];
+            const parentGroups = new Map<string, SolvedDecal3D[]>();
+            for (let i = 0; i < meta.panel.decals.length; i += 1) {
               const decal: SolvedDecal3D | undefined = meta.panel.decals[i];
-              if (!decal || decal.isPolyline || decal.vertices.length < 3) continue;
-              const poly2 = decal.vertices.map((v) => projectPointToBasis(v, meta.basis));
-              if (pointInPolygon2D(pt2, poly2)) {
-                const parentDecalId = decalToParentId.get(decal.id) ?? decal.id;
-                return { kind: 'decal', id: parentDecalId };
+              if (!decal || decal.vertices.length < 2) continue;
+              const parentId = decalToParentId.get(decal.id) ?? decal.id;
+              const group = parentGroups.get(parentId);
+              if (group) group.push(decal);
+              else {
+                parentOrder.push(parentId);
+                parentGroups.set(parentId, [decal]);
+              }
+            }
+
+            // Check decals in reverse paint order (user-placed stamps sit above world decals)
+            for (let gIdx = parentOrder.length - 1; gIdx >= 0; gIdx -= 1) {
+              const parentId = parentOrder[gIdx];
+              if (!parentId) continue;
+              const group = parentGroups.get(parentId);
+              if (!group) continue;
+
+              let minU = Infinity;
+              let maxU = -Infinity;
+              let minV = Infinity;
+              let maxV = -Infinity;
+
+              for (let i = group.length - 1; i >= 0; i -= 1) {
+                const decal = group[i];
+                if (!decal || decal.vertices.length < 2) continue;
+                const poly2 = decal.vertices.map((v) => projectPointToBasis(v, meta.basis));
+                for (let j = 0; j < poly2.length; j += 1) {
+                  const p = poly2[j];
+                  if (!p) continue;
+                  if (p.x < minU) minU = p.x;
+                  if (p.x > maxU) maxU = p.x;
+                  if (p.y < minV) minV = p.y;
+                  if (p.y > maxV) maxV = p.y;
+                }
+                if (decal.isPolyline) {
+                  if (pointNearPolyline2D(pt2, poly2, 2.5)) {
+                    return { kind: 'decal', id: parentId };
+                  }
+                } else if (poly2.length >= 3 && pointInPolygon2D(pt2, poly2)) {
+                  return { kind: 'decal', id: parentId };
+                }
+              }
+
+              // Compact multi-primitive surface stamps (flowers, stars, footprints, etc.):
+              // allow crisp padded bounding-box selection so clicking between tiny petals still hits.
+              const spanU = maxU - minU;
+              const spanV = maxV - minV;
+              if (
+                Number.isFinite(minU) &&
+                spanU <= 62 &&
+                spanV <= 46 &&
+                pt2.x >= minU - 1.5 &&
+                pt2.x <= maxU + 1.5 &&
+                pt2.y >= minV - 1.5 &&
+                pt2.y <= maxV + 1.5
+              ) {
+                return { kind: 'decal', id: parentId };
               }
             }
           }

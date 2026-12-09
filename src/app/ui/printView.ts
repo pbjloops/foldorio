@@ -18,6 +18,7 @@ export interface PrintViewCallbacks {
   readonly onSetPaperStock: (stock: PaperStockId) => void;
   readonly onDownloadPdf: () => void;
   readonly onPrintNow: () => void;
+  readonly onOpenBatchModal: () => void;
 }
 
 export interface PrintViewComponent {
@@ -135,7 +136,25 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   btnPrintNow.addEventListener('click', () => callbacks.onPrintNow());
   actionsSection.append(btnDownloadPdf, btnPrintNow);
 
-  controlsPane.append(styleSection, sizeSection, weightSection, toolsSection, actionsSection);
+  // Classroom Pack (Teachers) Card
+  const batchSection = el('div', 'f-print-section f-batch-card');
+  const batchHeading = el('h3', 'f-section-label');
+  const batchDesc = el('p', 'f-batch-card-desc');
+  const btnOpenBatch = el('button', 'f-btn f-btn-outline f-btn-lg', {
+    type: 'button',
+    'data-testid': 'btn-open-batch-modal',
+  });
+  btnOpenBatch.addEventListener('click', () => callbacks.onOpenBatchModal());
+  batchSection.append(batchHeading, batchDesc, btnOpenBatch);
+
+  controlsPane.append(
+    styleSection,
+    sizeSection,
+    weightSection,
+    toolsSection,
+    actionsSection,
+    batchSection,
+  );
   root.append(previewPane, controlsPane);
 
   let lastPreviewSignature = '';
@@ -160,6 +179,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       JSON.stringify(doc.objects),
       JSON.stringify(doc.standees),
       JSON.stringify(doc.decals),
+      JSON.stringify(doc.customAssets?.map((a) => a.id) ?? []),
     ].join('|');
 
     if (sig === lastPreviewSignature) {
@@ -273,6 +293,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
     btnDownloadPdf.textContent = t(loc, 'printDownloadPdf');
     btnPrintNow.textContent = t(loc, 'printNow');
+
+    batchHeading.textContent = t(loc, 'batchSectionTitle');
+    batchDesc.textContent = t(loc, 'batchSectionDesc');
+    btnOpenBatch.textContent = t(loc, 'batchOpenModal');
 
     renderPreview(state);
   }

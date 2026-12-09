@@ -1,13 +1,17 @@
 /**
  * 4-Tab Story Palette Component:
- * Worlds | Buildings & Props | Characters | Decor & Title (including Book-Report SceneCaption editor).
+ * Worlds | Buildings & Props | Characters | Decor & Title
+ * (including Draw/Photo Custom Cutouts Shelf, Surface Texture Stamps 0-Cuts Shelf,
+ * and Book-Report SceneCaption editor).
  * Supports both 1-tap Pick-then-Tap-Zone placement and pointer Drag-and-Drop onto the 3D stage.
  */
 
-import { ALL_RECIPES } from '../../catalog/index.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../../core/index.ts';
+import { ALL_RECIPES, CATALOG_BY_ID } from '../../catalog/index.ts';
+import { customAssetToRecipe, SCISSORS_SAFE_CONSTANTS } from '../../core/index.ts';
 import type {
   CatalogRecipe,
+  CustomAssetSpec,
+  CustomTargetPrimitive,
   SceneCaption,
   StagePresetId,
   WorldThemeId,
@@ -25,12 +29,17 @@ export interface PaletteCallbacks {
   readonly onUpdateCaption: (caption: SceneCaption | undefined) => void;
   readonly onSaveJson: () => void;
   readonly onOpenJson: () => void;
+  readonly onOpenDrawCutout: (defaultTarget: CustomTargetPrimitive) => void;
+  readonly onOpenPhotoCutout: (defaultTarget: CustomTargetPrimitive) => void;
+  readonly onDeleteCustomAsset: (assetId: string) => void;
 }
 
 export interface PaletteComponent {
   readonly root: HTMLElement;
   update(state: StudioAppState): void;
 }
+
+type StampFilter = 'all' | 'stage-floor' | 'stage-backdrop';
 
 const WORLD_CARDS: readonly {
   readonly id: Exclude<WorldThemeId, 'custom'> | 'blank';
@@ -74,6 +83,21 @@ const WORLD_CARDS: readonly {
   },
 ];
 
+function getStampTarget(recipe: CatalogRecipe): 'stage-floor' | 'stage-backdrop' {
+  try {
+    const spec = recipe.buildProfile(recipe.nominalSizeMm, recipe.defaultPalette, {
+      stageWidthMm: 180,
+      stageHalfDepthMm: 63,
+    });
+    if (spec.primitive === 'decal') {
+      return spec.target;
+    }
+  } catch {
+    // Fallback below
+  }
+  return 'stage-floor';
+}
+
 export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const root = el('aside', 'f-palette', {
     'data-testid': 'palette-drawer',
@@ -105,6 +129,18 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const pendingCancel = el('button', 'f-btn f-btn-ghost f-btn-sm', { type: 'button' });
   pendingCancel.addEventListener('click', () => callbacks.onPickRecipe(null));
   pendingBanner.append(pendingText, pendingCancel);
+
+  // Shared Draw / Photo Cutout CTA bar (visible on Buildings & Props and Characters tabs)
+  const customCtaBar = el('div', 'f-custom-cta-bar hidden');
+  const btnDrawCutout = el('button', 'f-btn f-btn-primary f-custom-cta-btn', {
+    type: 'button',
+    'data-testid': 'btn-draw-cutout',
+  });
+  const btnUploadCutout = el('button', 'f-btn f-btn-outline f-custom-cta-btn', {
+    type: 'button',
+    'data-testid': 'btn-upload-cutout',
+  });
+  customCtaBar.append(btnDrawCutout, btnUploadCutout);
 
   // Scrollable content body
   const body = el('div', 'f-palette-body');
@@ -149,20 +185,52 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
 
   worldsPanel.append(worldGrid, stageSizeBox, worldFileRow);
 
-  // Panel 2: Buildings & Props
+  // Panel 2: Buildings & Props (Custom Pop-Ups Shelf + Catalog Grid)
   const buildingsPanel = el('div', 'f-palette-panel hidden');
+  const customPropsSection = el('section', 'f-custom-shelf hidden');
+  const customPropsHeading = el('h3', 'f-section-label');
+  const customPropsGrid = el('div', 'f-recipe-grid');
+  customPropsSection.append(customPropsHeading, customPropsGrid);
   const buildingsGrid = el('div', 'f-recipe-grid');
-  buildingsPanel.append(buildingsGrid);
+  buildingsPanel.append(customPropsSection, buildingsGrid);
 
-  // Panel 3: Characters
+  // Panel 3: Characters (Custom Standees Shelf + Catalog Grid)
   const charactersPanel = el('div', 'f-palette-panel hidden');
+  const customCharsSection = el('section', 'f-custom-shelf hidden');
+  const customCharsHeading = el('h3', 'f-section-label');
+  const customCharsGrid = el('div', 'f-recipe-grid');
+  customCharsSection.append(customCharsHeading, customCharsGrid);
   const charactersGrid = el('div', 'f-recipe-grid');
-  charactersPanel.append(charactersGrid);
+  charactersPanel.append(customCharsSection, charactersGrid);
 
-  // Panel 4: Decor & Title (Decals + Book-Report Caption Editor)
+  // Panel 4: Decor & Title (Decals + Surface Stamps 0-Cuts Shelf + Book-Report Caption Editor)
   const decorPanel = el('div', 'f-palette-panel hidden');
   const decorGrid = el('div', 'f-recipe-grid');
 
+  // Surface Stamps (0 Cuts) Shelf
+  const stampsSection = el('section', 'f-stamps-section hidden', {
+    'data-testid': 'stamps-section',
+  });
+  const stampsHeading = el('h3', 'f-section-label');
+  const stampsHint = el('p', 'f-stamps-hint');
+  const stampsFilterRow = el('div', 'f-stamps-filter-row');
+  const btnFilterAll = el('button', 'f-chip-btn f-stamps-filter-btn', {
+    type: 'button',
+    'data-testid': 'stamps-filter-all',
+  });
+  const btnFilterFloor = el('button', 'f-chip-btn f-stamps-filter-btn', {
+    type: 'button',
+    'data-testid': 'stamps-filter-floor',
+  });
+  const btnFilterBackdrop = el('button', 'f-chip-btn f-stamps-filter-btn', {
+    type: 'button',
+    'data-testid': 'stamps-filter-backdrop',
+  });
+  stampsFilterRow.append(btnFilterAll, btnFilterFloor, btnFilterBackdrop);
+  const stampsGrid = el('div', 'f-recipe-grid');
+  stampsSection.append(stampsHeading, stampsHint, stampsFilterRow, stampsGrid);
+
+  // Caption Editor
   const captionBox = el('section', 'f-caption-editor');
   const captionHeading = el('h3', 'f-section-label');
 
@@ -217,15 +285,54 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     styleHeading,
     styleRow,
   );
-  decorPanel.append(decorGrid, captionBox);
+  decorPanel.append(decorGrid, stampsSection, captionBox);
 
   body.append(worldsPanel, buildingsPanel, charactersPanel, decorPanel);
-  root.append(tabsRow, pendingBanner, body);
+  root.append(tabsRow, pendingBanner, customCtaBar, body);
 
-  // Recipe cards cache (rebuilt lazily once ALL_RECIPES is populated)
+  // Caches & local UI state
   const recipeCards = new Map<string, HTMLButtonElement>();
+  const stampCards = new Map<string, { btn: HTMLButtonElement; target: 'stage-floor' | 'stage-backdrop' }>();
   let builtRecipeCount = -1;
+  let builtStampCount = -1;
+  let lastCustomAssetsSig = '';
+  let stampFilter: StampFilter = 'all';
   let lastState: StudioAppState | null = null;
+
+  btnDrawCutout.addEventListener('click', () => {
+    const defaultTarget: CustomTargetPrimitive =
+      lastState?.paletteTab === 'characters' ? 'standee' : 'parallel-stage';
+    callbacks.onOpenDrawCutout(defaultTarget);
+  });
+
+  btnUploadCutout.addEventListener('click', () => {
+    const defaultTarget: CustomTargetPrimitive =
+      lastState?.paletteTab === 'characters' ? 'standee' : 'parallel-stage';
+    callbacks.onOpenPhotoCutout(defaultTarget);
+  });
+
+  function applyStampFilter(): void {
+    btnFilterAll.classList.toggle('is-active', stampFilter === 'all');
+    btnFilterFloor.classList.toggle('is-active', stampFilter === 'stage-floor');
+    btnFilterBackdrop.classList.toggle('is-active', stampFilter === 'stage-backdrop');
+    for (const entry of stampCards.values()) {
+      const visible = stampFilter === 'all' || entry.target === stampFilter;
+      entry.btn.classList.toggle('hidden', !visible);
+    }
+  }
+
+  btnFilterAll.addEventListener('click', () => {
+    stampFilter = 'all';
+    applyStampFilter();
+  });
+  btnFilterFloor.addEventListener('click', () => {
+    stampFilter = 'stage-floor';
+    applyStampFilter();
+  });
+  btnFilterBackdrop.addEventListener('click', () => {
+    stampFilter = 'stage-backdrop';
+    applyStampFilter();
+  });
 
   function emitCaptionChange(
     patch: Partial<{
@@ -270,18 +377,11 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   btnStyleRibbon.addEventListener('click', () => emitCaptionChange({ style: 'ribbon' }));
   btnStyleMinimal.addEventListener('click', () => emitCaptionChange({ style: 'minimal' }));
 
-  function createRecipeCard(recipe: CatalogRecipe): HTMLButtonElement {
-    const card = el('button', 'f-recipe-card', {
-      type: 'button',
-      'data-testid': `recipe-card-${recipe.id}`,
-    });
-    const thumbWrap = el('div', 'f-recipe-thumb-wrap');
-    thumbWrap.innerHTML = renderRecipeThumbnailSvg(recipe);
-    const label = el('span', 'f-recipe-name');
-    label.textContent = recipe.name.en;
-    card.append(thumbWrap, label);
-
-    // Support both Tap-to-Pick AND Pointer Drag-and-Drop
+  function wireRecipePointerHandlers(
+    card: HTMLElement,
+    recipe: CatalogRecipe,
+    recipeId: string,
+  ): void {
     let pointerStart: { x: number; y: number; pointerId: number } | null = null;
     let didDrag = false;
 
@@ -318,25 +418,87 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         didDrag = false;
         return;
       }
-      const isAlreadyPicked = lastState?.pendingRecipeId === recipe.id;
-      callbacks.onPickRecipe(isAlreadyPicked ? null : recipe.id);
+      const isAlreadyPicked = lastState?.pendingRecipeId === recipeId;
+      callbacks.onPickRecipe(isAlreadyPicked ? null : recipeId);
     });
+  }
 
+  function createRecipeCard(recipe: CatalogRecipe, testIdPrefix = 'recipe-card'): HTMLButtonElement {
+    const card = el('button', 'f-recipe-card', {
+      type: 'button',
+      'data-testid': `${testIdPrefix}-${recipe.id}`,
+    });
+    const thumbWrap = el('div', 'f-recipe-thumb-wrap');
+    thumbWrap.innerHTML = renderRecipeThumbnailSvg(recipe);
+    const label = el('span', 'f-recipe-name');
+    label.textContent = recipe.name.en;
+    card.append(thumbWrap, label);
+    wireRecipePointerHandlers(card, recipe, recipe.id);
     return card;
   }
 
+  function createCustomAssetCard(asset: CustomAssetSpec, state: StudioAppState): HTMLElement {
+    const recipe = customAssetToRecipe(asset);
+    const wrap = el('div', 'f-custom-card-wrap');
+
+    const card = el('button', 'f-recipe-card f-custom-asset-card', {
+      type: 'button',
+      'data-testid': `custom-asset-card-${asset.id}`,
+    });
+    card.classList.toggle('is-picked', state.pendingRecipeId === asset.id);
+
+    const thumbWrap = el('div', 'f-recipe-thumb-wrap');
+    if (asset.colorImageDataUrl) {
+      const img = el('img', 'f-custom-thumb-img', {
+        src: asset.colorImageDataUrl,
+        alt: asset.name,
+      });
+      thumbWrap.append(img);
+    } else {
+      thumbWrap.innerHTML = renderRecipeThumbnailSvg(recipe);
+    }
+
+    const label = el('span', 'f-recipe-name');
+    label.textContent = state.locale === 'de' && asset.nameDe ? asset.nameDe : asset.name;
+    card.append(thumbWrap, label);
+    wireRecipePointerHandlers(card, recipe, asset.id);
+
+    const delBtn = el('button', 'f-custom-del-btn', {
+      type: 'button',
+      title: t(state.locale, 'customDeleteAsset'),
+      'aria-label': t(state.locale, 'customDeleteAsset'),
+      'data-testid': `custom-asset-delete-${asset.id}`,
+    });
+    delBtn.innerHTML = ICONS.close;
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onDeleteCustomAsset(asset.id);
+    });
+
+    wrap.append(card, delBtn);
+    return wrap;
+  }
+
   function ensureRecipeCards(): void {
-    if (builtRecipeCount === ALL_RECIPES.length) {
+    const stampRecipes = Object.values(CATALOG_BY_ID).filter((r) => r.category === 'stamp');
+    if (builtRecipeCount === ALL_RECIPES.length && builtStampCount === stampRecipes.length) {
       return;
     }
     builtRecipeCount = ALL_RECIPES.length;
+    builtStampCount = stampRecipes.length;
+
     buildingsGrid.innerHTML = '';
     charactersGrid.innerHTML = '';
     decorGrid.innerHTML = '';
+    stampsGrid.innerHTML = '';
     recipeCards.clear();
+    stampCards.clear();
 
     for (const recipe of ALL_RECIPES) {
-      const card = createRecipeCard(recipe);
+      if (recipe.category === 'stamp') {
+        continue;
+      }
+      const card = createRecipeCard(recipe, 'recipe-card');
       recipeCards.set(recipe.id, card);
       if (recipe.primitive === 'standee') {
         charactersGrid.append(card);
@@ -346,11 +508,48 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         buildingsGrid.append(card);
       }
     }
+
+    for (const stamp of stampRecipes) {
+      const card = createRecipeCard(stamp, 'stamp-card');
+      const target = getStampTarget(stamp);
+      stampCards.set(stamp.id, { btn: card, target });
+      stampsGrid.append(card);
+    }
+
+    stampsSection.classList.toggle('hidden', stampRecipes.length === 0);
+    applyStampFilter();
+  }
+
+  function syncCustomShelves(state: StudioAppState): void {
+    const assets = state.document.customAssets ?? [];
+    const sig = `${state.locale}|${state.pendingRecipeId ?? ''}|${assets.map((a) => `${a.id}:${a.name}`).join(',')}`;
+    if (sig === lastCustomAssetsSig) {
+      return;
+    }
+    lastCustomAssetsSig = sig;
+
+    const standeeAssets = assets.filter((a) => a.targetPrimitive === 'standee');
+    const propAssets = assets.filter((a) => a.targetPrimitive === 'parallel-stage');
+
+    customCharsHeading.textContent = t(state.locale, 'customSectionTitle');
+    customCharsGrid.innerHTML = '';
+    for (const asset of standeeAssets) {
+      customCharsGrid.append(createCustomAssetCard(asset, state));
+    }
+    customCharsSection.classList.toggle('hidden', standeeAssets.length === 0);
+
+    customPropsHeading.textContent = t(state.locale, 'customSectionTitle');
+    customPropsGrid.innerHTML = '';
+    for (const asset of propAssets) {
+      customPropsGrid.append(createCustomAssetCard(asset, state));
+    }
+    customPropsSection.classList.toggle('hidden', propAssets.length === 0);
   }
 
   function update(state: StudioAppState): void {
     lastState = state;
     ensureRecipeCards();
+    syncCustomShelves(state);
     const loc = state.locale;
 
     // Tab labels & active state
@@ -371,6 +570,12 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     buildingsPanel.classList.toggle('hidden', state.paletteTab !== 'buildings');
     charactersPanel.classList.toggle('hidden', state.paletteTab !== 'characters');
     decorPanel.classList.toggle('hidden', state.paletteTab !== 'decor');
+
+    // Custom Draw / Photo CTA bar shown on Buildings & Props and Characters tabs
+    const showCustomCta = state.paletteTab === 'buildings' || state.paletteTab === 'characters';
+    customCtaBar.classList.toggle('hidden', !showCustomCta);
+    btnDrawCutout.innerHTML = `${ICONS.pencil}<span>${t(loc, 'btnDrawCutout')}</span>`;
+    btnUploadCutout.innerHTML = `${ICONS.camera}<span>${t(loc, 'btnUploadCutout')}</span>`;
 
     // Pending pick-then-tap banner
     const hasPending = state.pendingRecipeId !== null;
@@ -412,6 +617,9 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
 
     // Recipe card names & selected state
     for (const recipe of ALL_RECIPES) {
+      if (recipe.category === 'stamp') {
+        continue;
+      }
       const card = recipeCards.get(recipe.id);
       if (!card) {
         continue;
@@ -421,6 +629,24 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         lbl.textContent = loc === 'de' ? recipe.name.de : recipe.name.en;
       }
       card.classList.toggle('is-picked', state.pendingRecipeId === recipe.id);
+    }
+
+    // Surface Stamps section labels & card states
+    stampsHeading.textContent = t(loc, 'stampsSectionTitle');
+    stampsHint.textContent = t(loc, 'stampsSectionHint');
+    btnFilterAll.textContent = t(loc, 'stampsFilterAll');
+    btnFilterFloor.textContent = t(loc, 'stampsFilterFloor');
+    btnFilterBackdrop.textContent = t(loc, 'stampsFilterBackdrop');
+    for (const [id, entry] of stampCards.entries()) {
+      const recipe = CATALOG_BY_ID[id];
+      if (!recipe) {
+        continue;
+      }
+      const lbl = entry.btn.querySelector('.f-recipe-name');
+      if (lbl) {
+        lbl.textContent = loc === 'de' ? recipe.name.de : recipe.name.en;
+      }
+      entry.btn.classList.toggle('is-picked', state.pendingRecipeId === id);
     }
 
     // Caption editor

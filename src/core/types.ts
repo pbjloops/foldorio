@@ -190,6 +190,8 @@ export const SCISSORS_SAFE_CONSTANTS = {
   STANDEE_MIN_TOP_BRIDGE_MM: 12.0,
   CAPTION_TITLE_MAX_CHARS: 32,
   CAPTION_AUTHOR_MAX_CHARS: 28,
+  CUSTOM_ASSET_MAX_DATA_URL_BYTES: 2_000_000,
+  CLASSROOM_BATCH_MAX_ENTRIES: 30,
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -281,6 +283,72 @@ export interface PrintOptions {
   readonly locale: LocaleId;
 }
 
+export type CustomAssetKind = 'drawing' | 'image';
+export type CustomTargetPrimitive = 'standee' | 'parallel-stage';
+
+export interface CustomVectorStroke {
+  /** Points in asset-local mm: x in [0..widthMm], y in [0..heightMm] (y=0 bottom/base, +y up). */
+  readonly points: readonly Vec2[];
+  readonly color: string;
+  readonly widthMm: number;
+  readonly closed?: boolean;
+  readonly fill?: string;
+}
+
+export interface CustomAssetSpec {
+  readonly id: string;
+  readonly name: string;
+  readonly nameDe?: string;
+  readonly kind: CustomAssetKind;
+  readonly targetPrimitive: CustomTargetPrimitive;
+  /** Closed scissors-safe outer silhouette in local [0..widthMm] x [0..heightMm] (y=0 at bottom/base). */
+  readonly outlineMm: Polygon2D;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  /** Optional depth for parallel-stage targets (defaults to 14 mm when omitted). */
+  readonly depthMm?: number;
+  /** Standee top mountain-bridge width in mm (>= 12 mm for scissors-safe A-frame standees). */
+  readonly topBridgeWidthMm?: number;
+  /** Optional local PNG/JPEG data URL for Color mode (never uploaded to any server). */
+  readonly colorImageDataUrl?: string;
+  /** Optional local PNG/JPEG data URL for B&W Coloring-Page mode. */
+  readonly bwOutlineDataUrl?: string;
+  /** Optional vector drawing strokes for crisp resolution-independent PDF/SVG/3D rendering. */
+  readonly vectorStrokes?: readonly CustomVectorStroke[];
+}
+
+export interface ContourSmoothingOptions {
+  readonly targetPrimitive: CustomTargetPrimitive;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly minFeatureWidthMm?: number;
+  readonly minConcaveOpeningMm?: number;
+  readonly minConcaveAngleDeg?: number;
+  readonly minTopBridgeWidthMm?: number;
+  readonly marginMm?: number;
+}
+
+export interface SmoothedContourResult {
+  readonly outlineMm: Polygon2D;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly topBridgeWidthMm?: number;
+  readonly minFeatureWidthMm: number;
+  readonly concaveNotchCount: number;
+  readonly wasSmoothed: boolean;
+  readonly scissorsSafe: boolean;
+}
+
+export interface CustomAssetValidationResult {
+  readonly valid: boolean;
+  readonly scissorsSafe: boolean;
+  readonly errors: readonly string[];
+  readonly warnings: readonly string[];
+  readonly minFeatureWidthMm: number;
+  readonly concaveNotchCount: number;
+  readonly topBridgeWidthMm?: number;
+}
+
 export interface FoldorioDocument {
   readonly schemaVersion: typeof FOLDORIO_SCHEMA_VERSION;
   readonly id: string;
@@ -292,6 +360,8 @@ export interface FoldorioDocument {
   readonly objects: readonly PlacedObject[];
   readonly standees: readonly StandeeCharacter[];
   readonly decals: readonly SurfaceDecal[];
+  /** Wave 2 custom drawings & local photo cutouts referenced by source: 'custom' items. */
+  readonly customAssets?: readonly CustomAssetSpec[];
   readonly caption?: SceneCaption;
   readonly print: PrintOptions;
 }
@@ -408,6 +478,8 @@ export interface CatalogStageContext {
 export interface CatalogRecipe {
   readonly id: string;
   readonly world: Exclude<WorldThemeId, 'custom'>;
+  /** Optional catalog category; 'stamp' marks 0-cut floor/backdrop texture stamps in Decor & Title. */
+  readonly category?: 'world-item' | 'stamp';
   readonly name: { readonly en: string; readonly de: string };
   readonly primitive: CatalogPrimitiveKind;
   readonly allowedZones: readonly SnapZoneId[];
@@ -504,6 +576,8 @@ export interface ParallelStageMechanism {
   readonly deckRightProfile?: readonly Vec2[];
   readonly ridgeCrestProfile?: readonly Vec2[];
   readonly decals?: readonly PanelDecal[];
+  readonly customAssetId?: string;
+  readonly flipX?: boolean;
 }
 
 export interface CrossBridgeMechanism {
@@ -546,6 +620,7 @@ export interface ResolvedStandee {
   readonly secondaryColor?: string;
   readonly frontDecals: readonly PanelDecal[];
   readonly backDecals: readonly PanelDecal[];
+  readonly customAssetId?: string;
 }
 
 export interface ResolvedDecal {
@@ -574,6 +649,7 @@ export interface CompiledScene {
   readonly standees: readonly ResolvedStandee[];
   readonly decals: readonly ResolvedDecal[];
   readonly stageDecals: readonly PanelDecal[];
+  readonly customAssets?: Readonly<Record<string, CustomAssetSpec>>;
   readonly caption?: ResolvedCaption;
 }
 
@@ -637,6 +713,20 @@ export interface SolvedDecal3D {
   readonly doubleSided?: boolean;
 }
 
+export interface SolvedCustomArtwork3D {
+  readonly assetId: string;
+  readonly kind: CustomAssetKind;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly colorImageDataUrl?: string;
+  readonly bwOutlineDataUrl?: string;
+  readonly vectorStrokes?: readonly CustomVectorStroke[];
+  /** Optional horizontal mirror (e.g., standee back silhouette or flipped pop-up). */
+  readonly mirrorX?: boolean;
+  /** Four 3D corners mapping asset local [0..widthMm]x[0..heightMm]: BL, BR, TR, TL. */
+  readonly quad: readonly [Vec3, Vec3, Vec3, Vec3];
+}
+
 export interface SolvedPanel3D {
   readonly id: string;
   readonly mechanismId: string;
@@ -645,6 +735,7 @@ export interface SolvedPanel3D {
   readonly normal: Vec3;
   readonly color: string;
   readonly decals?: readonly SolvedDecal3D[];
+  readonly customArtwork?: SolvedCustomArtwork3D;
   readonly mountDepth?: 0 | 1;
   readonly backColor?: string;
   readonly thicknessMm?: number;
@@ -749,7 +840,9 @@ export type DiagnosticCode =
   | 'STANDEE_COLLISION'
   | 'CAPTION_OUT_OF_BOUNDS'
   | 'CONCAVE_NOTCH_TOO_NARROW'
-  | 'TAB_TOO_SMALL';
+  | 'TAB_TOO_SMALL'
+  | 'CUSTOM_ASSET_MISSING'
+  | 'CUSTOM_ASSET_INVALID';
 
 export type DiagnosticSeverity = 'error' | 'warning';
 
@@ -844,6 +937,23 @@ export interface FlatCaption2D {
 
 export type FlatPieceKind = 'stage-base' | 'popup' | 'standee';
 
+export interface FlatCustomArtwork2D {
+  readonly assetId: string;
+  readonly kind: CustomAssetKind;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  /** Placement rectangle in flat-piece local mm coordinates. */
+  readonly rectMm: AABB2D;
+  /** Clipping outline in flat-piece local mm coordinates. */
+  readonly clipPolygonMm: Polygon2D;
+  readonly flipX?: boolean;
+  /** Vertical flip for standee back panels inverted across the top mountain fold. */
+  readonly flipY?: boolean;
+  readonly colorImageDataUrl?: string;
+  readonly bwOutlineDataUrl?: string;
+  readonly vectorStrokes?: readonly CustomVectorStroke[];
+}
+
 export interface FlatPiece2D {
   readonly id: string;
   readonly objectId: string;
@@ -858,6 +968,7 @@ export interface FlatPiece2D {
   readonly glueTabs: readonly GlueTab2D[];
   readonly fillPolygons: readonly FlatFillPolygon2D[];
   readonly glueZones: readonly GlueZone2D[];
+  readonly customArtworks?: readonly FlatCustomArtwork2D[];
   readonly caption?: FlatCaption2D;
   readonly bounds: AABB2D;
 }
@@ -913,4 +1024,53 @@ export interface SvgSheetPage {
   readonly svg: string;
   readonly widthMm: number;
   readonly heightMm: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Classroom Batch PDF Types (Wave 2 — Teachers)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ClassroomBatchEntry {
+  /** Student or group display name (WinAnsi-sanitized in PDF). */
+  readonly studentName: string;
+  readonly classLabel?: string;
+  readonly document: FoldorioDocument;
+  /** Number of copies of this playset to print (default 1, clamped 1..30). */
+  readonly copies?: number;
+}
+
+export interface ClassroomBatchOptions {
+  readonly batchTitle?: string;
+  readonly teacherName?: string;
+  readonly className?: string;
+  readonly pageSize?: PageSizeId;
+  readonly colorMode?: PrintColorMode;
+  readonly marginMm?: number;
+  readonly includeCalibrationRuler?: boolean;
+  readonly includeGlueOrderStrip?: boolean;
+  readonly foldGuideStyle?: FoldGuideStyle;
+  readonly locale?: LocaleId;
+  /** Default true: prepends a 1-page Teacher Prep Summary Sheet. */
+  readonly includeTeacherSummarySheet?: boolean;
+}
+
+export interface ClassroomBatchSummaryRow {
+  readonly studentName: string;
+  readonly sceneTitle: string;
+  readonly copies: number;
+  readonly sheetsPerCopy: number;
+  readonly totalSheets: number;
+  readonly estimatedMinutes: number;
+  readonly paperStockId: PaperStockId;
+  readonly scissorsSafe: ScissorsSafetyLevel;
+}
+
+export interface ClassroomBatchResult {
+  readonly pdfBytes: Uint8Array;
+  readonly totalPages: number;
+  readonly totalStudentSheets: number;
+  readonly hasSummarySheet: boolean;
+  readonly entriesCount: number;
+  readonly allScissorsSafe: boolean;
+  readonly rows: readonly ClassroomBatchSummaryRow[];
 }

@@ -1,6 +1,7 @@
 import type {
   CompiledScene,
   ExportOptions,
+  FlatCustomArtwork2D,
   FlatNetResult,
   FlatPiece2D,
   FoldGuideStyle,
@@ -18,6 +19,7 @@ import {
   SHEET2_FOOTER_RESERVE_MM,
   transformPiecePointToSheet,
 } from '../unfold/packer.ts';
+import { decodeImageDataUrlForPdf, type DecodedPdfImage } from './imageCodec.ts';
 import {
   CALIBRATION_RULER_MM,
   GLUE_HATCH_PITCH_MM,
@@ -46,12 +48,47 @@ import {
   wrapGlueOrderLines,
 } from './shared.ts';
 
-function fmtPt(value: number): string {
+export function fmtPt(value: number): string {
   const rounded = Math.round(value * 10000) / 10000;
   return String(rounded === 0 ? 0 : rounded);
 }
 
-class ByteBuffer {
+export interface RegisteredPdfImage {
+  readonly name: string;
+  readonly image: DecodedPdfImage;
+}
+
+export class PdfImageRegistry {
+  private readonly byUrl = new Map<string, RegisteredPdfImage>();
+  private readonly entries: RegisteredPdfImage[] = [];
+
+  register(dataUrl: string): RegisteredPdfImage | null {
+    const hit = this.byUrl.get(dataUrl);
+    if (hit) return hit;
+    const decoded = decodeImageDataUrlForPdf(dataUrl);
+    if (!decoded) return null;
+    const entry: RegisteredPdfImage = {
+      name: `Im${this.entries.length + 1}`,
+      image: decoded,
+    };
+    this.byUrl.set(dataUrl, entry);
+    this.entries.push(entry);
+    return entry;
+  }
+
+  getAll(): readonly RegisteredPdfImage[] {
+    return this.entries;
+  }
+}
+
+export interface PdfPageSpec {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly streamBytes: Uint8Array;
+  readonly xObjectNames: readonly string[];
+}
+
+export class ByteBuffer {
   private buf: Uint8Array;
   private len = 0;
 
@@ -140,7 +177,7 @@ class ByteBuffer {
   }
 }
 
-class PdfStreamBuilder {
+export class PdfStreamBuilder {
   private readonly buf = new ByteBuffer(8192);
 
   line(cmd: string): void {
@@ -202,6 +239,30 @@ class PdfStreamBuilder {
     if (pointsPt.length < 3) return;
     this.emitPathPoints(pointsPt, true);
     this.line(alsoStroke ? 'B' : 'f');
+  }
+
+  clipPolygon(pointsPt: readonly Vec2[]): void {
+    if (pointsPt.length < 3) return;
+    this.emitPathPoints(pointsPt, true);
+    this.line('W n');
+  }
+
+  drawImageXObject(
+    imageName: string,
+    blPt: Vec2,
+    brPt: Vec2,
+    tlPt: Vec2,
+  ): void {
+    const a = brPt.x - blPt.x;
+    const b = brPt.y - blPt.y;
+    const c = tlPt.x - blPt.x;
+    const d = tlPt.y - blPt.y;
+    const e = blPt.x;
+    const f = blPt.y;
+    this.line('q');
+    this.line(`${fmtPt(a)} ${fmtPt(b)} ${fmtPt(c)} ${fmtPt(d)} ${fmtPt(e)} ${fmtPt(f)} cm`);
+    this.line(`/${imageName} Do`);
+    this.line('Q');
   }
 
   rect(xPt: number, yPt: number, wPt: number, hPt: number, fillAndStroke = false): void {
@@ -270,11 +331,22 @@ class PdfStreamBuilder {
   }
 }
 
-function sheetToPdfPoint(sheetPt: Vec2, pageHeightMm: number): Vec2 {
+export function sheetToPdfPoint(sheetPt: Vec2, pageHeightMm: number): Vec2 {
   return {
     x: sheetPt.x * MM_TO_PT,
     y: (pageHeightMm - sheetPt.y) * MM_TO_PT,
   };
+}
+
+function mapAssetPointToPiece(pt: Vec2, art: FlatCustomArtwork2D): Vec2 {
+  const r = art.rectMm;
+  const rectW = r.maxX - r.minX;
+  const rectH = r.maxY - r.minY;
+  const u = art.widthMm > 0 ? pt.x / art.widthMm : 0;
+  const v = art.heightMm > 0 ? pt.y / art.heightMm : 0;
+  const x = art.flipX ? r.maxX - u * rectW : r.minX + u * rectW;
+  const y = art.flipY ? r.minY + v * rectH : r.maxY - v * rectH;
+  return { x, y };
 }
 
 function drawVectorHatchedPolygon(
@@ -401,7 +473,7 @@ function drawLegendTriangle(
   );
 }
 
-function renderSheetContentStream(
+export function renderSheetContentStream(
   scene: CompiledScene,
   flatNet: FlatNetResult,
   sheet: PageSheetLayout,
@@ -411,12 +483,16 @@ function renderSheetContentStream(
   foldGuideStyle: FoldGuideStyle,
   includeCalibrationRuler: boolean,
   includeGlueOrderStrip: boolean,
-): Uint8Array {
+  imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
+  studentStampLabel?: string,
+): { readonly streamBytes: Uint8Array; readonly xObjectNames: readonly string[] } {
   const s = new PdfStreamBuilder();
+  const usedXObjectNames = new Set<string>();
   const pageW = sheet.pageWidthMm;
   const pageH = sheet.pageHeightMm;
   const copy = getExportCopy(locale);
   const title = resolveSceneTitle(scene, locale);
+  const sanitizedStudent = studentStampLabel ? sanitizeWinAnsi(studentStampLabel, 36) : '';
   const isColor = colorMode === 'color';
   const isColoring = colorMode === 'coloring-page';
   const effectiveFoldStyle = resolveEffectiveFoldStyle(colorMode, foldGuideStyle);
@@ -501,6 +577,57 @@ function renderSheetContentStream(
             s.fillPolygon(ptsPt, false);
           }
         }
+      }
+    }
+
+    // 1b. Wave 2 Custom Artworks (clipped raster Image XObjects + crisp vector strokes)
+    if (piece.customArtworks && piece.customArtworks.length > 0) {
+      for (const art of piece.customArtworks) {
+        s.line('q');
+        if (art.clipPolygonMm.length >= 3) {
+          s.clipPolygon(art.clipPolygonMm.map((pt) => mapPt(pt, placement)));
+        }
+
+        const rasterUrl = isColor
+          ? art.colorImageDataUrl ?? art.bwOutlineDataUrl
+          : art.bwOutlineDataUrl;
+        if (rasterUrl) {
+          const registered = imageRegistry.register(rasterUrl);
+          if (registered) {
+            usedXObjectNames.add(registered.name);
+            const blPt = mapPt(mapAssetPointToPiece({ x: 0, y: 0 }, art), placement);
+            const brPt = mapPt(mapAssetPointToPiece({ x: art.widthMm, y: 0 }, art), placement);
+            const tlPt = mapPt(mapAssetPointToPiece({ x: 0, y: art.heightMm }, art), placement);
+            s.drawImageXObject(registered.name, blPt, brPt, tlPt);
+          }
+        }
+
+        if (art.vectorStrokes && art.vectorStrokes.length > 0) {
+          const rectW = Math.max(1, art.rectMm.maxX - art.rectMm.minX);
+          const strokeScale = art.widthMm > 0 ? rectW / art.widthMm : 1;
+          for (const st of art.vectorStrokes) {
+            if (st.points.length < 2) continue;
+            const ptsPt = st.points.map((pt) => mapPt(mapAssetPointToPiece(pt, art), placement));
+            const [sr, sg, sb] = parseHexRgb(st.color);
+            const isWhiteEraser = sr > 0.94 && sg > 0.94 && sb > 0.94;
+            const strokeRgb = isColor
+              ? ([sr, sg, sb] as const)
+              : isWhiteEraser
+                ? ([1, 1, 1] as const)
+                : parseHexRgb('#222222');
+            const widthPt = Math.max(0.25, st.widthMm * strokeScale) * MM_TO_PT;
+            s.setStrokeRgb(strokeRgb[0], strokeRgb[1], strokeRgb[2], widthPt, []);
+            if (st.closed && st.fill && ptsPt.length >= 3) {
+              const fillRgb = isColor ? parseHexRgb(st.fill) : ([1, 1, 1] as const);
+              s.setFillRgb(fillRgb[0], fillRgb[1], fillRgb[2]);
+              s.fillPolygon(ptsPt, true);
+            } else {
+              s.polyline(ptsPt, Boolean(st.closed));
+            }
+          }
+        }
+
+        s.line('Q');
       }
     }
 
@@ -726,10 +853,11 @@ function renderSheetContentStream(
     const col3W = Math.max(40, textRightMm - col3X);
 
     // Title + Paper spec
+    const headerTitle = sanitizedStudent ? `${sanitizedStudent} · ${title}` : title;
     const titlePt = sheetToPdfPoint({ x: textLeftMm, y: stripTopMm + 3.8 }, pageH);
-    const titleFontPt = fitTextFontSizePt(title, 7.5, col1W, 5.5);
+    const titleFontPt = fitTextFontSizePt(headerTitle, 7.5, col1W, 5.0);
     s.setFillRgb(0.1, 0.12, 0.14);
-    s.text(titlePt.x, titlePt.y, title, titleFontPt, true, 'left');
+    s.text(titlePt.x, titlePt.y, headerTitle, titleFontPt, true, 'left');
 
     const metaPt = sheetToPdfPoint({ x: textLeftMm, y: stripTopMm + 6.9 }, pageH);
     s.setFillRgb(0.32, 0.32, 0.32);
@@ -756,7 +884,8 @@ function renderSheetContentStream(
     s.text(toolPt.x, toolPt.y, toolLine, fitTextFontSizePt(toolLine, 5.0, col1W + 6, 4.2), false, 'left');
 
     if (includeCalibrationRuler) {
-      drawCalibrationRuler(s, textLeftMm, stripTopMm + 18.2, pageH, copy.rulerNote);
+      const rulerLabel = sanitizedStudent ? `${copy.rulerNote} · ${sanitizedStudent}` : copy.rulerNote;
+      drawCalibrationRuler(s, textLeftMm, stripTopMm + 18.2, pageH, rulerLabel);
     }
 
     // ── Block 2 (~25%): Vector Line Key (Cut, Mountain ▲, Valley ▼, 45°-Hatched Glue Tab) ──
@@ -813,16 +942,20 @@ function renderSheetContentStream(
   } else {
     // Sheet 2+ Compact 14 mm Footer
     const row1Y = stripTopMm + 3.8;
+    const footerTitle = sanitizedStudent
+      ? `${sanitizedStudent} · ${title} · ${paperText} · ${modeTag}`
+      : `${title} · ${paperText} · ${modeTag}`;
     const titlePt = sheetToPdfPoint({ x: textLeftMm, y: row1Y }, pageH);
     s.setFillRgb(0.1, 0.12, 0.14);
-    s.text(titlePt.x, titlePt.y, `${title} · ${paperText} · ${modeTag}`, 6.4, true, 'left');
+    s.text(titlePt.x, titlePt.y, footerTitle, fitTextFontSizePt(footerTitle, 6.4, usableW - 28, 4.8), true, 'left');
 
     const pagePt = sheetToPdfPoint({ x: textRightMm, y: row1Y }, pageH);
     s.setFillRgb(0.32, 0.32, 0.32);
     s.text(pagePt.x, pagePt.y, copy.pageLabel(sheet.pageIndex + 1, totalPages), 6.0, false, 'right');
 
     if (includeCalibrationRuler) {
-      drawCalibrationRuler(s, textLeftMm, stripTopMm + 10.2, pageH, copy.rulerNote);
+      const rulerLabel = sanitizedStudent ? `${copy.rulerNote} · ${sanitizedStudent}` : copy.rulerNote;
+      drawCalibrationRuler(s, textLeftMm, stripTopMm + 10.2, pageH, rulerLabel);
     }
 
     // Compact legend on right
@@ -853,14 +986,137 @@ function renderSheetContentStream(
     }
   }
 
-  return s.toBytes();
+  // Subtle top-right margin student badge for classroom batch handout sorting
+  if (sanitizedStudent) {
+    const badgeY = Math.max(4.5, sheet.marginMm - 3.5);
+    const badgePt = sheetToPdfPoint({ x: textRightMm, y: badgeY }, pageH);
+    s.setFillRgb(0.24, 0.28, 0.32);
+    s.text(badgePt.x, badgePt.y, sanitizedStudent, 6.5, true, 'right');
+  }
+
+  return {
+    streamBytes: s.toBytes(),
+    xObjectNames: [...usedXObjectNames],
+  };
+}
+
+/**
+ * Assembles an arbitrary sequence of rendered PDF pages and shared Image XObjects into
+ * a standards-compliant binary PDF 1.4 (`%PDF-1.4` .. `%%EOF`).
+ */
+export function assemblePdfDocument(
+  pages: readonly PdfPageSpec[],
+  imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
+): Uint8Array {
+  const totalPages = pages.length;
+  const images = imageRegistry.getAll();
+  const pdf = new ByteBuffer(24576 + totalPages * 4096);
+  pdf.pushAscii('%PDF-1.4\n');
+  pdf.pushRawBytes([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]);
+
+  const offsets: number[] = [0];
+  const recordObj = (objNum: number, writeBody: () => void): void => {
+    offsets[objNum] = pdf.length;
+    pdf.pushAscii(`${objNum} 0 obj\n`);
+    writeBody();
+    pdf.pushAscii('\nendobj\n');
+  };
+
+  // Objects: 1=Catalog, 2=Pages, 3=/F1 Helvetica, 4=/F2 Helvetica-Bold,
+  // 5..(4+images.length)=Image XObjects, then pairs (stream, page)
+  const firstImageObj = 5;
+  const imageObjByName = new Map<string, number>();
+  for (let i = 0; i < images.length; i++) {
+    imageObjByName.set(images[i]!.name, firstImageObj + i);
+  }
+  const firstPagePairObj = firstImageObj + images.length;
+  const pageObjNums = Array.from({ length: totalPages }, (_, i) => firstPagePairObj + 2 * i + 1);
+
+  recordObj(1, () => {
+    pdf.pushAscii('<< /Type /Catalog /Pages 2 0 R >>');
+  });
+
+  recordObj(2, () => {
+    pdf.pushAscii(
+      `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${totalPages} >>`,
+    );
+  });
+
+  recordObj(3, () => {
+    pdf.pushAscii(
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    );
+  });
+
+  recordObj(4, () => {
+    pdf.pushAscii(
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    );
+  });
+
+  for (let i = 0; i < images.length; i++) {
+    const img = images[i]!.image;
+    const objNum = firstImageObj + i;
+    recordObj(objNum, () => {
+      pdf.pushAscii(
+        `<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace ${img.colorSpace} /BitsPerComponent ${img.bitsPerComponent} /Filter ${img.filter} /Length ${img.data.length} >>\nstream\n`,
+      );
+      pdf.pushRawBytes(img.data);
+      pdf.pushAscii('\nendstream');
+    });
+  }
+
+  for (let i = 0; i < totalPages; i++) {
+    const page = pages[i]!;
+    const streamObjNum = firstPagePairObj + 2 * i;
+    const pageObjNum = firstPagePairObj + 2 * i + 1;
+
+    recordObj(streamObjNum, () => {
+      pdf.pushAscii(`<< /Length ${page.streamBytes.length} >>\nstream\n`);
+      pdf.pushRawBytes(page.streamBytes);
+      pdf.pushAscii('\nendstream');
+    });
+
+    const mediaW = fmtPt(page.widthMm * MM_TO_PT);
+    const mediaH = fmtPt(page.heightMm * MM_TO_PT);
+
+    const xObjRefs = page.xObjectNames
+      .map((name) => {
+        const ref = imageObjByName.get(name);
+        return ref !== undefined ? `/${name} ${ref} 0 R` : '';
+      })
+      .filter((entry) => entry.length > 0);
+    const xObjDict = xObjRefs.length > 0 ? ` /XObject << ${xObjRefs.join(' ')} >>` : '';
+
+    recordObj(pageObjNum, () => {
+      pdf.pushAscii(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaW} ${mediaH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjDict} >> /Contents ${streamObjNum} 0 R >>`,
+      );
+    });
+  }
+
+  const totalObjects = firstPagePairObj + 2 * totalPages;
+  const xrefOffset = pdf.length;
+  pdf.pushAscii(`xref\n0 ${totalObjects}\n`);
+  pdf.pushAscii('0000000000 65535 f \n');
+  for (let objNum = 1; objNum < totalObjects; objNum++) {
+    const off = offsets[objNum] ?? 0;
+    pdf.pushAscii(`${String(off).padStart(10, '0')} 00000 n \n`);
+  }
+
+  pdf.pushAscii(
+    `trailer\n<< /Size ${totalObjects} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`,
+  );
+
+  return pdf.toUint8Array();
 }
 
 /**
  * Pure client-side PDF 1.4 binary writer (`MM_TO_PT = 72 / 25.4`).
  * Supports Color Print (matte fills + 1.5 mm bleed) and Coloring-Page B&W (100% #FFFFFF fills),
- * 24 mm Sheet 1 Glue-Order & Material Strip, 50 mm actual-size calibration ruler (141.7323 pt),
- * vector-clipped 45° diagonal glue hatch, vector circled ASCII tab badges, and strict WinAnsi EN+DE.
+ * custom raster/vector artwork XObjects, 24 mm Sheet 1 Glue-Order & Material Strip, 50 mm
+ * actual-size calibration ruler (141.7323 pt), vector-clipped 45° diagonal glue hatch,
+ * vector circled ASCII tab badges, and strict WinAnsi EN+DE.
  */
 export function exportPrintablePdf(
   scene: CompiledScene,
@@ -892,46 +1148,9 @@ export function exportPrintablePdf(
         ];
 
   const totalPages = sheets.length;
-  const pdf = new ByteBuffer(24576);
-  pdf.pushAscii('%PDF-1.4\n');
-  pdf.pushRawBytes([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]);
-
-  const offsets: number[] = [0];
-  const recordObj = (objNum: number, writeBody: () => void): void => {
-    offsets[objNum] = pdf.length;
-    pdf.pushAscii(`${objNum} 0 obj\n`);
-    writeBody();
-    pdf.pushAscii('\nendobj\n');
-  };
-
-  // Objects: 1=Catalog, 2=Pages, 3=/F1 Helvetica, 4=/F2 Helvetica-Bold, then pairs (stream, page)
-  const pageObjNums = Array.from({ length: totalPages }, (_, i) => 6 + 2 * i);
-
-  recordObj(1, () => {
-    pdf.pushAscii('<< /Type /Catalog /Pages 2 0 R >>');
-  });
-
-  recordObj(2, () => {
-    pdf.pushAscii(
-      `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${totalPages} >>`,
-    );
-  });
-
-  recordObj(3, () => {
-    pdf.pushAscii(
-      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    );
-  });
-
-  recordObj(4, () => {
-    pdf.pushAscii(
-      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    );
-  });
-
-  for (let i = 0; i < totalPages; i++) {
-    const sheet = sheets[i]!;
-    const streamBytes = renderSheetContentStream(
+  const imageRegistry = new PdfImageRegistry();
+  const pages: PdfPageSpec[] = sheets.map((sheet) => {
+    const rendered = renderSheetContentStream(
       scene,
       flatNet,
       sheet,
@@ -941,38 +1160,15 @@ export function exportPrintablePdf(
       foldGuideStyle,
       includeCalibrationRuler,
       includeGlueOrderStrip,
+      imageRegistry,
     );
-    const streamObjNum = 5 + 2 * i;
-    const pageObjNum = 6 + 2 * i;
+    return {
+      widthMm: sheet.pageWidthMm,
+      heightMm: sheet.pageHeightMm,
+      streamBytes: rendered.streamBytes,
+      xObjectNames: rendered.xObjectNames,
+    };
+  });
 
-    recordObj(streamObjNum, () => {
-      pdf.pushAscii(`<< /Length ${streamBytes.length} >>\nstream\n`);
-      pdf.pushRawBytes(streamBytes);
-      pdf.pushAscii('\nendstream');
-    });
-
-    const mediaW = fmtPt(sheet.pageWidthMm * MM_TO_PT);
-    const mediaH = fmtPt(sheet.pageHeightMm * MM_TO_PT);
-
-    recordObj(pageObjNum, () => {
-      pdf.pushAscii(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaW} ${mediaH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${streamObjNum} 0 R >>`,
-      );
-    });
-  }
-
-  const totalObjects = 5 + 2 * totalPages;
-  const xrefOffset = pdf.length;
-  pdf.pushAscii(`xref\n0 ${totalObjects}\n`);
-  pdf.pushAscii('0000000000 65535 f \n');
-  for (let objNum = 1; objNum < totalObjects; objNum++) {
-    const off = offsets[objNum] ?? 0;
-    pdf.pushAscii(`${String(off).padStart(10, '0')} 00000 n \n`);
-  }
-
-  pdf.pushAscii(
-    `trailer\n<< /Size ${totalObjects} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`,
-  );
-
-  return pdf.toUint8Array();
+  return assemblePdfDocument(pages, imageRegistry);
 }

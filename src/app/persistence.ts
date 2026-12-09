@@ -21,11 +21,21 @@ function safeGetItem(key: string): string | null {
   }
 }
 
-function safeSetItem(key: string, value: string): void {
+function safeSetItem(key: string, value: string): boolean {
   try {
     window.localStorage.setItem(key, value);
-  } catch {
-    // Ignore quota or private-mode errors gracefully
+    return true;
+  } catch (err) {
+    // Gracefully handle QuotaExceededError (e.g. large local photo cutouts) or private browsing
+    const isQuota =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22);
+    if (isQuota) {
+      return false;
+    }
+    return false;
   }
 }
 
@@ -41,12 +51,13 @@ export function loadSavedDocument(): FoldorioDocument | null {
   }
 }
 
-export function saveDocumentToStorage(doc: FoldorioDocument): void {
+export function saveDocumentToStorage(doc: FoldorioDocument): boolean {
   try {
     const serialized = serializeDocument(doc);
-    safeSetItem(STORAGE_KEYS.document, serialized);
+    return safeSetItem(STORAGE_KEYS.document, serialized);
   } catch {
-    // Ignore serialization errors during transient states
+    // Ignore serialization or quota errors during transient states
+    return false;
   }
 }
 

@@ -4,5 +4,6 @@
  */
 
 export { exportPrintablePdf } from './pdf.ts';
+export { exportClassroomBatchPdf } from './batchPdf.ts';
 export { exportPreviewSvgPages, exportCricutSvgPages } from './svg.ts';
 export { createZipArchive, exportCricutZipBundle } from './zip.ts';

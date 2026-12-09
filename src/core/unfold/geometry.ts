@@ -2,7 +2,9 @@ import type {
   AABB2D,
   CompiledScene,
   CrossBridgeMechanism,
+  CustomAssetSpec,
   FlatCaption2D,
+  FlatCustomArtwork2D,
   FlatFillPolygon2D,
   FlatPath2D,
   FlatPiece2D,
@@ -500,6 +502,7 @@ function normalizePieceToOrigin(
   glueTabs: readonly GlueTab2D[],
   fillPolygons: readonly FlatFillPolygon2D[],
   glueZones: readonly GlueZone2D[] = [],
+  customArtworks?: readonly FlatCustomArtwork2D[],
 ): UnfoldedPieceInternal {
   const rawBounds = computeBounds2D(collectPiecePoints(cutOutlines, paths, glueTabs));
   const dx = -rawBounds.minX;
@@ -547,6 +550,19 @@ function normalizePieceToOrigin(
       ? { bleedPoints: fp.bleedPoints.map((p) => translatePoint(p, dx, dy)) }
       : {}),
   }));
+  const normCustomArtworks: FlatCustomArtwork2D[] | undefined =
+    customArtworks && customArtworks.length > 0
+      ? customArtworks.map((art) => ({
+          ...art,
+          rectMm: {
+            minX: art.rectMm.minX + dx,
+            minY: art.rectMm.minY + dy,
+            maxX: art.rectMm.maxX + dx,
+            maxY: art.rectMm.maxY + dy,
+          },
+          clipPolygonMm: art.clipPolygonMm.map((p) => translatePoint(p, dx, dy)),
+        }))
+      : undefined;
 
   const widthMm = rawBounds.maxX - rawBounds.minX;
   const heightMm = rawBounds.maxY - rawBounds.minY;
@@ -565,6 +581,7 @@ function normalizePieceToOrigin(
     glueTabs: normTabs,
     fillPolygons: normFills,
     glueZones: normZones,
+    ...(normCustomArtworks !== undefined ? { customArtworks: normCustomArtworks } : {}),
     bounds: {
       minX: 0,
       minY: 0,
@@ -1295,6 +1312,41 @@ export function unfoldParallelStageInternal(
     { kind: baseHingeKind, points: [frontLeft, frontRight], closed: false },
   ];
 
+  let customArtworks: FlatCustomArtwork2D[] | undefined;
+  if (stage.customAssetId) {
+    const asset = scene.customAssets?.[stage.customAssetId];
+    if (asset) {
+      const totalRiserH =
+        stage.ridgeCrestProfile && stage.ridgeCrestProfile.length > 0
+          ? Math.max(riserLen, ...stage.ridgeCrestProfile.map((p) => p.y))
+          : riserLen;
+      customArtworks = [
+        {
+          assetId: asset.id,
+          kind: asset.kind,
+          widthMm: asset.widthMm,
+          heightMm: asset.heightMm,
+          rectMm: {
+            minX: 0,
+            minY: totalStripLen - totalRiserH,
+            maxX: w,
+            maxY: totalStripLen,
+          },
+          clipPolygonMm: riserPoly,
+          flipX: Boolean(stage.flipX),
+          flipY: false,
+          ...(asset.colorImageDataUrl !== undefined
+            ? { colorImageDataUrl: asset.colorImageDataUrl }
+            : {}),
+          ...(asset.bwOutlineDataUrl !== undefined
+            ? { bwOutlineDataUrl: asset.bwOutlineDataUrl }
+            : {}),
+          ...(asset.vectorStrokes !== undefined ? { vectorStrokes: asset.vectorStrokes } : {}),
+        },
+      ];
+    }
+  }
+
   return normalizePieceToOrigin(
     `piece-${stage.id}`,
     stage.id,
@@ -1306,6 +1358,8 @@ export function unfoldParallelStageInternal(
     paths,
     glueTabs,
     fillPolygons,
+    [],
+    customArtworks,
   );
 }
 
@@ -1672,6 +1726,7 @@ export function unfoldAFrameStandeeInternal(
   standee: ResolvedStandee,
   startTabNumber: number,
   options: UnfoldPieceOptions = {},
+  customAssets?: Readonly<Record<string, CustomAssetSpec>>,
 ): UnfoldedPieceInternal {
   const bleedMm = options.bleedMm ?? DEFAULT_BLEED_MM;
   const w = Math.max(12, standee.widthMm);
@@ -1837,6 +1892,44 @@ export function unfoldAFrameStandeeInternal(
     { kind: 'glue-slot', points: [floorTopLeft, floorTopRight], closed: false, label: String(startTabNumber) },
   ];
 
+  let customArtworks: FlatCustomArtwork2D[] | undefined;
+  if (standee.customAssetId) {
+    const asset = customAssets?.[standee.customAssetId];
+    if (asset) {
+      const sharedFields = {
+        assetId: asset.id,
+        kind: asset.kind,
+        widthMm: asset.widthMm,
+        heightMm: asset.heightMm,
+        ...(asset.colorImageDataUrl !== undefined
+          ? { colorImageDataUrl: asset.colorImageDataUrl }
+          : {}),
+        ...(asset.bwOutlineDataUrl !== undefined
+          ? { bwOutlineDataUrl: asset.bwOutlineDataUrl }
+          : {}),
+        ...(asset.vectorStrokes !== undefined ? { vectorStrokes: asset.vectorStrokes } : {}),
+      };
+      // Front silhouette has feet at yFrontBase (top) and head at yRidge (bottom) -> flipY: true
+      // Back silhouette has head at yRidge (top) and feet at yBackBase (bottom) -> flipY: false
+      customArtworks = [
+        {
+          ...sharedFields,
+          rectMm: { minX: 0, minY: yFrontBase, maxX: w, maxY: yRidge },
+          clipPolygonMm: frontPoly,
+          flipX: false,
+          flipY: true,
+        },
+        {
+          ...sharedFields,
+          rectMm: { minX: 0, minY: yRidge, maxX: w, maxY: yBackBase },
+          clipPolygonMm: backPoly,
+          flipX: false,
+          flipY: false,
+        },
+      ];
+    }
+  }
+
   return normalizePieceToOrigin(
     pieceId,
     standee.id,
@@ -1849,6 +1942,7 @@ export function unfoldAFrameStandeeInternal(
     glueTabs,
     fillPolygons,
     glueZones,
+    customArtworks,
   );
 }
 

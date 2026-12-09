@@ -12,6 +12,7 @@ import type {
   ColorRole,
   CompiledScene,
   CrossBridgeMechanism,
+  CustomAssetSpec,
   DecalTargetPanel,
   FoldorioDocument,
   HostedTabFootprint,
@@ -47,6 +48,7 @@ import {
   sanitizeWinAnsiText,
   vec3,
 } from '../geometry/index.ts';
+import { customAssetToRecipe } from '../custom/index.ts';
 import { getPaperStock } from '../model/index.ts';
 import { computeMechanismTabFootprints, computePanelTriangulationIndices, trianglesIntersect3D, verifyScene } from '../verify/index.ts';
 import { solveSingleMechanismForVerify } from '../kinematics/index.ts';
@@ -75,20 +77,67 @@ interface CachedProtoTier {
 const BASE_SNAP_CACHE = new WeakMap<FoldorioDocument, Map<string, CachedBaseSnapData>>();
 const PROTO_TIER_CACHE = new WeakMap<CatalogRecipe, Map<string, readonly CachedProtoTier[]>>();
 
+function buildCustomAssetsMap(
+  doc: FoldorioDocument,
+): Readonly<Record<string, CustomAssetSpec>> | undefined {
+  if (!doc.customAssets || doc.customAssets.length === 0) return undefined;
+  const map: Record<string, CustomAssetSpec> = {};
+  for (const asset of doc.customAssets) {
+    if (asset.id) {
+      map[asset.id] = asset;
+    }
+  }
+  return Object.keys(map).length > 0 ? map : undefined;
+}
+
+function resolveRecipeForItem(
+  recipeId: string,
+  source: 'catalog' | 'custom' | undefined,
+  catalog: CatalogMap,
+  customAssets?: Readonly<Record<string, CustomAssetSpec>>,
+): { readonly recipe: CatalogRecipe; readonly customAsset?: CustomAssetSpec } | undefined {
+  if (source === 'custom') {
+    const asset = customAssets?.[recipeId];
+    if (asset) {
+      return { recipe: customAssetToRecipe(asset), customAsset: asset };
+    }
+    return undefined;
+  }
+  const catRecipe = catalog[recipeId];
+  if (catRecipe) {
+    return { recipe: catRecipe };
+  }
+  const customAsset = customAssets?.[recipeId];
+  if (customAsset) {
+    return { recipe: customAssetToRecipe(customAsset), customAsset };
+  }
+  return undefined;
+}
+
+function buildEffectiveCatalog(catalog: CatalogMap, recipe: CatalogRecipe): CatalogMap {
+  return catalog[recipe.id] ? catalog : { ...catalog, [recipe.id]: recipe };
+}
+
 function buildBaseSnapSignature(doc: FoldorioDocument): string {
   const s = doc.stage;
   const parts: string[] = [
     `${s.widthMm}:${s.heightMm}:${s.paperStockId}:${s.edgeMarginMm}`,
     String(doc.objects.length),
     String(doc.standees.length),
+    String(doc.customAssets?.length ?? 0),
   ];
   for (const o of doc.objects) {
     parts.push(
-      `${o.id}:${o.recipeId}:${o.zone}:${o.xMm}:${String(o.depthSlot)}:${o.scale}:${o.flipX ? 1 : 0}:${o.parentObjectId ?? ''}`,
+      `${o.id}:${o.source ?? 'catalog'}:${o.recipeId}:${o.zone}:${o.xMm}:${String(o.depthSlot)}:${o.scale}:${o.flipX ? 1 : 0}:${o.parentObjectId ?? ''}`,
     );
   }
   for (const st of doc.standees) {
-    parts.push(`${st.id}:${st.stagePosMm.x}:${st.stagePosMm.z}:${st.yawDeg}:${st.scale}`);
+    parts.push(`${st.id}:${st.source ?? 'catalog'}:${st.recipeId}:${st.stagePosMm.x}:${st.stagePosMm.z}:${st.yawDeg}:${st.scale}`);
+  }
+  if (doc.customAssets) {
+    for (const ca of doc.customAssets) {
+      parts.push(`ca:${ca.id}:${ca.widthMm}:${ca.heightMm}:${ca.depthMm ?? 14}:${ca.outlineMm.length}`);
+    }
   }
   return parts.join('|');
 }
@@ -159,6 +208,7 @@ function getCachedProtoTiers(
   const protoTiers: CachedProtoTier[] = [];
   const seenTierSig = new Set<string>();
   const protoId = '__proto_snap__';
+  const effectiveCatalog = buildEffectiveCatalog(catalog, recipe);
 
   for (const depthSlot of rawDepthTiers) {
     const protoObj: PlacedObject = {
@@ -170,7 +220,7 @@ function getCachedProtoTiers(
       depthSlot,
       scale,
     };
-    const protoCompiled = compileScene({ ...baseDoc, objects: [protoObj], standees: [] }, catalog);
+    const protoCompiled = compileScene({ ...baseDoc, objects: [protoObj], standees: [] }, effectiveCatalog);
     const protoMech = protoCompiled.mechanisms[0];
     if (!protoMech) continue;
     const sig =
@@ -373,6 +423,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
 
   const mechanisms: PopUpMechanism[] = [];
   const mechById = new Map<string, PopUpMechanism>();
+  const customAssets = buildCustomAssetsMap(doc);
 
   // Compile in 2 passes: base objects first, then mounted-child & cross-bridge
   const orderedObjects = [
@@ -382,8 +433,9 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
   ];
 
   for (const obj of orderedObjects) {
-    const recipe = catalog[obj.recipeId];
-    if (!recipe) continue;
+    const resolved = resolveRecipeForItem(obj.recipeId, obj.source, catalog, customAssets);
+    if (!resolved) continue;
+    const { recipe, customAsset } = resolved;
     const palette = resolvePalette(recipe, obj.customColors);
     const ov = obj.mechanismOverrides;
 
@@ -524,6 +576,8 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ...(deckRight ? { deckRightProfile: deckRight } : {}),
         ...(ridgeCrest ? { ridgeCrestProfile: ridgeCrest } : {}),
         ...(decals.length > 0 ? { decals } : {}),
+        ...(customAsset ? { customAssetId: customAsset.id } : {}),
+        ...(obj.flipX ? { flipX: true } : {}),
       };
       mechanisms.push(mech);
       mechById.set(mech.id, mech);
@@ -663,8 +717,9 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
   // Compile A-frame standees
   const standees: ResolvedStandee[] = [];
   for (const st of doc.standees) {
-    const recipe = catalog[st.recipeId];
-    if (!recipe) continue;
+    const resolved = resolveRecipeForItem(st.recipeId, st.source, catalog, customAssets);
+    if (!resolved) continue;
+    const { recipe, customAsset } = resolved;
     const palette = resolvePalette(recipe, st.customColors);
     const sizeMm: CatalogSizeMm = {
       widthMm: roundMm(recipe.nominalSizeMm.widthMm * st.scale),
@@ -706,6 +761,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       secondaryColor: palette.secondary,
       frontDecals,
       backDecals,
+      ...(customAsset ? { customAssetId: customAsset.id } : {}),
     });
   }
 
@@ -763,6 +819,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
     standees,
     decals,
     stageDecals,
+    ...(customAssets !== undefined ? { customAssets } : {}),
     ...(caption !== undefined ? { caption } : {}),
   };
 }
@@ -867,7 +924,14 @@ function evaluateStandeePlacement(
   const halfW = stage.widthMm * 0.5;
   const halfH = stage.heightMm * 0.5;
   const margin = stage.edgeMarginMm;
-  const recipe = catalog[candidateStandee.recipeId];
+  const customAssets = buildCustomAssetsMap(baseDoc);
+  const resolved = resolveRecipeForItem(
+    candidateStandee.recipeId,
+    candidateStandee.source,
+    catalog,
+    customAssets,
+  );
+  const recipe = resolved?.recipe ?? catalog[candidateStandee.recipeId];
   if (!recipe) return { valid: false, reason: 'UNKNOWN_RECIPE' };
 
   const w = recipe.nominalSizeMm.widthMm * candidateStandee.scale;
@@ -943,6 +1007,9 @@ export function listSnapZones(
   recipe: CatalogRecipe,
   catalog: CatalogMap,
 ): readonly SnapZoneCandidate[] {
+  const effectiveCatalog = buildEffectiveCatalog(catalog, recipe);
+  const isCustomRecipe = !catalog[recipe.id];
+  const itemSource: 'catalog' | 'custom' = isCustomRecipe ? 'custom' : 'catalog';
   const candidates: SnapZoneCandidate[] = [];
   const halfW = doc.stage.widthMm * 0.5;
   const halfH = doc.stage.heightMm * 0.5;
@@ -960,14 +1027,14 @@ export function listSnapZones(
       for (const x of uniqueXs) {
         const st: StandeeCharacter = {
           id: makeTempId('st'),
-          source: 'catalog',
+          source: itemSource,
           recipeId: recipe.id,
           baseKind: 'a-frame',
           stagePosMm: { x, z },
           yawDeg: 0,
           scale: 1,
         };
-        const res = evaluateStandeePlacement(doc, st, catalog);
+        const res = evaluateStandeePlacement(doc, st, effectiveCatalog);
         candidates.push(
           buildPreviewCandidate('floor-standee', x, z, sizeMm, res.valid, {
             ...(res.reason ? { reason: res.reason } : {}),
@@ -986,7 +1053,7 @@ export function listSnapZones(
     return candidates;
   }
 
-  const compiled = compileScene(doc, catalog);
+  const compiled = compileScene(doc, effectiveCatalog);
 
   if (recipe.allowedZones.includes('mounted-child')) {
     for (const mech of compiled.mechanisms) {
@@ -994,7 +1061,7 @@ export function listSnapZones(
       if (mech.kind === 'parallel-stage' && mech.widthMm >= 44 && mech.deckLengthMm >= 24) {
         const candObj: PlacedObject = {
           id: makeTempId('mc'),
-          source: 'catalog',
+          source: itemSource,
           recipeId: recipe.id,
           zone: 'mounted-child',
           xMm: mech.xCenterMm,
@@ -1003,7 +1070,7 @@ export function listSnapZones(
           parentObjectId: mech.id,
           parentSurface: 'stage-back-hinge',
         };
-        const res = evaluateObjectPlacement(doc, candObj, catalog);
+        const res = evaluateObjectPlacement(doc, candObj, effectiveCatalog);
         candidates.push(
           buildPreviewCandidate('mounted-child', mech.xCenterMm, mech.frontOffsetMm, sizeMm, res.valid, {
             depthSlot: 'mid',
@@ -1029,7 +1096,7 @@ export function listSnapZones(
         const midX = roundMm((leftSt.xCenterMm + rightSt.xCenterMm) * 0.5);
         const candObj: PlacedObject = {
           id: makeTempId('cb'),
-          source: 'catalog',
+          source: itemSource,
           recipeId: recipe.id,
           zone: 'mid-stage',
           xMm: midX,
@@ -1037,7 +1104,7 @@ export function listSnapZones(
           scale: 1,
           bridgeAnchorIds: [leftSt.id, rightSt.id],
         };
-        const res = evaluateObjectPlacement(doc, candObj, catalog);
+        const res = evaluateObjectPlacement(doc, candObj, effectiveCatalog);
         candidates.push(
           buildPreviewCandidate('mid-stage', midX, leftSt.frontOffsetMm, sizeMm, res.valid, {
             depthSlot: leftSt.frontOffsetMm,
@@ -1059,14 +1126,14 @@ export function listSnapZones(
     for (const x of uniqueXs) {
       const candObj: PlacedObject = {
         id: makeTempId('obj'),
-        source: 'catalog',
+        source: itemSource,
         recipeId: recipe.id,
         zone,
         xMm: x,
         depthSlot,
         scale: 1,
       };
-      const res = evaluateObjectPlacement(doc, candObj, catalog);
+      const res = evaluateObjectPlacement(doc, candObj, effectiveCatalog);
       candidates.push(
         buildPreviewCandidate(zone, x, previewZ, sizeMm, res.valid, {
           depthSlot,
@@ -1095,6 +1162,8 @@ export function solveSnapPlacement(
     readonly preferredZone?: SnapZoneId;
   },
 ): SnapPlacementResult {
+  const effectiveCatalog = buildEffectiveCatalog(catalog, recipe);
+  const itemSource: 'catalog' | 'custom' = catalog[recipe.id] ? 'catalog' : 'custom';
   const scale = options?.scale ?? 1;
   const excludeId = options?.excludeObjectId;
   const baseDoc: FoldorioDocument = excludeId
@@ -1155,21 +1224,21 @@ export function solveSnapPlacement(
     const zMax = Math.max(zMin, halfH - edgeMargin - flap * 0.5);
     const clampedX = roundMm(clamp(targetMm.x, -xLim, xLim));
     const clampedZ = roundMm(clamp(targetMm.z, zMin, zMax));
-    const baseSnap = getCachedBaseSnapData(doc, excludeId, baseDoc, catalog);
+    const baseSnap = getCachedBaseSnapData(doc, excludeId, baseDoc, effectiveCatalog);
     const baseCompiled = baseSnap.compiled;
     const baseFrontTabs = baseSnap.frontTabs;
 
     const tryStandee = (x: number, z: number): StandeeCharacter | null => {
       const st: StandeeCharacter = {
         id: newId,
-        source: 'catalog',
+        source: itemSource,
         recipeId: recipe.id,
         baseKind: 'a-frame',
         stagePosMm: { x: roundMm(x), z: roundMm(z) },
         yawDeg,
         scale,
       };
-      return evaluateStandeePlacement(baseDoc, st, catalog, baseCompiled, baseFrontTabs).valid
+      return evaluateStandeePlacement(baseDoc, st, effectiveCatalog, baseCompiled, baseFrontTabs).valid
         ? st
         : null;
     };
@@ -1243,7 +1312,7 @@ export function solveSnapPlacement(
 
   // Mounted-child placement
   if (primaryZone === 'mounted-child') {
-    const compiled = compileScene(baseDoc, catalog);
+    const compiled = compileScene(baseDoc, effectiveCatalog);
     const hosts = compiled.mechanisms
       .filter(
         (m): m is ParallelStageMechanism =>
@@ -1254,7 +1323,7 @@ export function solveSnapPlacement(
     for (const host of hosts) {
       const obj: PlacedObject = {
         id: newId,
-        source: 'catalog',
+        source: itemSource,
         recipeId: recipe.id,
         zone: 'mounted-child',
         xMm: host.xCenterMm,
@@ -1263,7 +1332,7 @@ export function solveSnapPlacement(
         parentObjectId: host.id,
         parentSurface: 'stage-back-hinge',
       };
-      const res = evaluateObjectPlacement(baseDoc, obj, catalog);
+      const res = evaluateObjectPlacement(baseDoc, obj, effectiveCatalog);
       if (res.valid) {
         return {
           valid: true,
@@ -1301,7 +1370,7 @@ export function solveSnapPlacement(
         : ['mid', 'far', 'near'];
 
   // Reuse cached base scene poses/tabs + cached prototype poses/triangulations for sub-ms queries
-  const baseSnap = getCachedBaseSnapData(doc, excludeId, baseDoc, catalog);
+  const baseSnap = getCachedBaseSnapData(doc, excludeId, baseDoc, effectiveCatalog);
   const baseTabs = baseSnap.tabs;
   const basePosesByAngle = baseSnap.posesByAngle;
   const protoTiers = getCachedProtoTiers(
@@ -1310,7 +1379,7 @@ export function solveSnapPlacement(
     primaryZone,
     scale,
     rawDepthTiers,
-    catalog,
+    effectiveCatalog,
   );
 
   const testShiftedCandidate = (cx: number, tier: CachedProtoTier): PlacedObject | null => {
@@ -1395,7 +1464,7 @@ export function solveSnapPlacement(
 
     return {
       id: newId,
-      source: 'catalog',
+      source: itemSource,
       recipeId: recipe.id,
       zone: primaryZone,
       xMm: cx,
@@ -1470,12 +1539,14 @@ export function autoTidyScene(doc: FoldorioDocument, catalog: CatalogMap): Foldo
   const invalidSet = new Set(report.invalidObjectIds);
 
   // First tidy invalid pop-up objects (re-checking each so fixing one resolves its pair!)
+  const customAssets = buildCustomAssetsMap(current);
   for (const obj of doc.objects) {
     if (!invalidSet.has(obj.id)) continue;
     const liveReport = verifyScene(compileScene(current, catalog), { anglesDeg: FAST_SNAP_ANGLES_DEG });
     if (!liveReport.invalidObjectIds.includes(obj.id)) continue;
-    const recipe = catalog[obj.recipeId];
-    if (!recipe) continue;
+    const resolved = resolveRecipeForItem(obj.recipeId, obj.source, catalog, customAssets);
+    if (!resolved) continue;
+    const { recipe } = resolved;
 
     // First snap-safe Craft Pro overrides if present
     if (obj.mechanismOverrides) {
@@ -1520,8 +1591,9 @@ export function autoTidyScene(doc: FoldorioDocument, catalog: CatalogMap): Foldo
     if (!postInvalid.has(st.id)) continue;
     const liveReport = verifyScene(compileScene(current, catalog), { anglesDeg: FAST_SNAP_ANGLES_DEG });
     if (!liveReport.invalidObjectIds.includes(st.id)) continue;
-    const recipe = catalog[st.recipeId];
-    if (!recipe) continue;
+    const resolved = resolveRecipeForItem(st.recipeId, st.source, catalog, customAssets);
+    if (!resolved) continue;
+    const { recipe } = resolved;
     const res = solveSnapPlacement(current, recipe, st.stagePosMm, catalog, {
       excludeObjectId: st.id,
       scale: st.scale,
@@ -1553,8 +1625,10 @@ export function snapSafeCraftProOverrides(
 ): FoldorioDocument {
   const targetObj = doc.objects.find((o) => o.id === objectId);
   if (!targetObj) return doc;
-  const recipe = catalog[targetObj.recipeId];
-  if (!recipe) return doc;
+  const customAssets = buildCustomAssetsMap(doc);
+  const resolved = resolveRecipeForItem(targetObj.recipeId, targetObj.source, catalog, customAssets);
+  if (!resolved) return doc;
+  const { recipe } = resolved;
 
   const paperStock = getPaperStock(doc.stage.paperStockId);
   const t = paperStock.thicknessMm;

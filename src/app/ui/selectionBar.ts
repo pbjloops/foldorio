@@ -284,7 +284,19 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
     }
 
     const recipe = recipeId ? getRecipeById(recipeId) : undefined;
-    const name = recipe ? (loc === 'de' ? recipe.name.de : recipe.name.en) : sel.id;
+    const customAsset =
+      !recipe && recipeId
+        ? state.document.customAssets?.find((a) => a.id === recipeId)
+        : undefined;
+    const name = recipe
+      ? loc === 'de'
+        ? recipe.name.de
+        : recipe.name.en
+      : customAsset
+        ? loc === 'de' && customAsset.nameDe
+          ? customAsset.nameDe
+          : customAsset.name
+        : sel.id;
     titleEl.textContent = name;
 
     const minS = recipe ? recipe.safeScaleRange[0] : 0.85;

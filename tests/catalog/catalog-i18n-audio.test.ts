@@ -7,7 +7,9 @@ import {
   getRecipeById,
   getRecipesByWorld,
   getStarterScene,
+  getSurfaceStamps,
   STARTER_SCENES,
+  SURFACE_STAMPS,
 } from '../../src/catalog/index.ts';
 import {
   DE_MESSAGES,
@@ -17,8 +19,8 @@ import {
   getMessages,
   t,
 } from '../../src/i18n/index.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../../src/core/types.ts';
-import type { ArtPrimitive, ColorRole } from '../../src/core/types.ts';
+import { compileScene, SCISSORS_SAFE_CONSTANTS, unfoldScene } from '../../src/core/index.ts';
+import type { ArtPrimitive, ColorRole, FoldorioDocument } from '../../src/core/types.ts';
 
 const COLOR_ROLES: readonly ColorRole[] = [
   'primary',
@@ -113,7 +115,7 @@ function collectArtBounds(art: readonly ArtPrimitive[]): {
 describe('Foldorio CC0-1.0 Modular Catalog (27 Recipes)', () => {
   it('contains all 27 expected recipes with 9 per world and unique IDs', () => {
     expect(ALL_RECIPES).toHaveLength(27);
-    expect(Object.keys(CATALOG_BY_ID)).toHaveLength(27);
+    expect(Object.keys(CATALOG_BY_ID)).toHaveLength(ALL_RECIPES.length + SURFACE_STAMPS.length);
     expect(getRecipesByWorld('storybook-castle')).toHaveLength(9);
     expect(getRecipesByWorld('woodland-camp')).toHaveLength(9);
     expect(getRecipesByWorld('ocean-island')).toHaveLength(9);
@@ -293,16 +295,157 @@ describe('Foldorio 3 Verified 1-Sheet Starter Scenes', () => {
   });
 });
 
+describe('Foldorio Wave 2 Surface Texture Stamps (0 Cuts)', () => {
+  const EXPECTED_FLOOR_STAMP_IDS: readonly string[] = [
+    'stamp-cobblestones',
+    'stamp-flowers',
+    'stamp-waves',
+    'stamp-footprints',
+    'stamp-campfire',
+    'stamp-stepping-stones',
+    'stamp-treasure-x',
+    'stamp-clover-meadow',
+  ];
+
+  const EXPECTED_BACKDROP_STAMP_IDS: readonly string[] = [
+    'stamp-stars',
+    'stamp-clouds',
+    'stamp-moon',
+    'stamp-birds',
+    'stamp-rainbow',
+    'stamp-hills',
+  ];
+
+  it('exports 14 unique 0-cut stamps (8 floor + 6 backdrop) resolvable via CATALOG_BY_ID', () => {
+    expect(SURFACE_STAMPS.length).toBeGreaterThanOrEqual(12);
+    expect(SURFACE_STAMPS).toHaveLength(14);
+    expect(getSurfaceStamps()).toHaveLength(14);
+    expect(getSurfaceStamps('stage-floor')).toHaveLength(8);
+    expect(getSurfaceStamps('stage-backdrop')).toHaveLength(6);
+
+    const worldIds = new Set(ALL_RECIPES.map((r) => r.id));
+    const stampIds = new Set(SURFACE_STAMPS.map((s) => s.id));
+    expect(stampIds.size).toBe(SURFACE_STAMPS.length);
+
+    for (const id of [...EXPECTED_FLOOR_STAMP_IDS, ...EXPECTED_BACKDROP_STAMP_IDS]) {
+      expect(worldIds.has(id)).toBe(false);
+      const stamp = getRecipeById(id);
+      expect(stamp, `Missing stamp ${id}`).toBeDefined();
+      expect(stamp?.category).toBe('stamp');
+      expect(stamp?.primitive).toBe('decal');
+      expect(stamp?.allowedZones).toEqual(['surface-decal']);
+      expect(stamp?.safeScaleRange).toEqual([0.75, 1.35]);
+      expect(stamp?.name.en.trim().length).toBeGreaterThan(0);
+      expect(stamp?.name.de.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('uses L* >= 55 matte gouache fills, white B&W fills, and stays bounded inside nominal size', () => {
+    for (const stamp of SURFACE_STAMPS) {
+      for (const role of COLOR_ROLES) {
+        const hex = stamp.defaultPalette[role];
+        expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(hexToCieLightness(hex), `${stamp.id}.${role} (${hex})`).toBeGreaterThanOrEqual(55);
+      }
+
+      expect(stamp.nominalSizeMm.widthMm).toBeGreaterThanOrEqual(24);
+      expect(stamp.nominalSizeMm.widthMm).toBeLessThanOrEqual(42);
+      expect(stamp.nominalSizeMm.heightMm).toBeGreaterThanOrEqual(16);
+      expect(stamp.nominalSizeMm.heightMm).toBeLessThanOrEqual(28);
+      expect(stamp.nominalSizeMm.depthMm).toBe(stamp.nominalSizeMm.heightMm);
+
+      const [minScale, maxScale] = stamp.safeScaleRange;
+      for (const scale of [minScale, 1.0, maxScale]) {
+        const sizeMm = {
+          widthMm: stamp.nominalSizeMm.widthMm * scale,
+          heightMm: stamp.nominalSizeMm.heightMm * scale,
+          depthMm: stamp.nominalSizeMm.depthMm * scale,
+        };
+        const spec = stamp.buildProfile(sizeMm, stamp.defaultPalette);
+        expect(spec.primitive).toBe('decal');
+        if (spec.primitive !== 'decal') continue;
+
+        const expectedTarget = EXPECTED_FLOOR_STAMP_IDS.includes(stamp.id)
+          ? 'stage-floor'
+          : 'stage-backdrop';
+        expect(spec.target).toBe(expectedTarget);
+        expect(spec.stageParametric).toBe(false);
+        expect(spec.art.length).toBeGreaterThan(0);
+
+        for (const prim of spec.art) {
+          if (prim.kind !== 'polyline') {
+            expect(prim.bwFill, `${stamp.id} B&W fill`).toBe('white');
+          }
+        }
+
+        const bounds = collectArtBounds(spec.art);
+        expect(bounds.minX, `${stamp.id} scale=${scale} minX`).toBeGreaterThanOrEqual(0);
+        expect(bounds.minY, `${stamp.id} scale=${scale} minY`).toBeGreaterThanOrEqual(0);
+        expect(bounds.maxX, `${stamp.id} scale=${scale} maxX`).toBeLessThanOrEqual(
+          sizeMm.widthMm + 0.05,
+        );
+        expect(bounds.maxY, `${stamp.id} scale=${scale} maxY`).toBeLessThanOrEqual(
+          sizeMm.heightMm + 0.05,
+        );
+      }
+    }
+  });
+
+  it('adds 0 sheets and 0 cut pieces when placed on a 1-sheet starter scene', () => {
+    const starter = getStarterScene('storybook-castle');
+    const baseCompiled = compileScene(starter, CATALOG_BY_ID);
+    const baseLayout = unfoldScene(baseCompiled);
+    expect(baseLayout.sheets).toHaveLength(1);
+
+    const stampedDoc: FoldorioDocument = {
+      ...starter,
+      decals: [
+        ...starter.decals,
+        {
+          id: 'test-floor-stamp',
+          recipeId: 'stamp-flowers',
+          target: 'stage-floor',
+          posMm: { x: -45, y: 24 },
+          rotationDeg: 0,
+          scale: 1.0,
+        },
+        {
+          id: 'test-backdrop-stamp',
+          recipeId: 'stamp-stars',
+          target: 'stage-backdrop',
+          posMm: { x: 42, y: 40 },
+          rotationDeg: 0,
+          scale: 1.0,
+        },
+      ],
+    };
+
+    const stampedCompiled = compileScene(stampedDoc, CATALOG_BY_ID);
+    const stampedLayout = unfoldScene(stampedCompiled);
+
+    expect(stampedCompiled.decals.length).toBe(baseCompiled.decals.length + 2);
+    expect(stampedLayout.sheets.length).toBe(baseLayout.sheets.length);
+    expect(stampedLayout.pieces.length).toBe(baseLayout.pieces.length);
+  });
+});
+
 describe('Foldorio Bilingual i18n (EN + DE)', () => {
-  it('has 100% key parity and non-empty strings in EN and DE', () => {
+  it('has 100% key parity, non-empty strings, and matching interpolation placeholders in EN and DE', () => {
     const enKeys = Object.keys(EN_MESSAGES).sort();
     const deKeys = Object.keys(DE_MESSAGES).sort();
     expect(deKeys).toEqual(enKeys);
     expect(enKeys.length).toBeGreaterThan(80);
 
+    const extractPlaceholders = (value: string): string[] =>
+      Array.from(value.matchAll(/\{[a-zA-Z0-9_]+\}/g), (m) => m[0]).sort();
+
     for (const key of enKeys as Array<keyof typeof EN_MESSAGES>) {
       expect(EN_MESSAGES[key].trim().length, `Empty EN key ${key}`).toBeGreaterThan(0);
       expect(DE_MESSAGES[key].trim().length, `Empty DE key ${key}`).toBeGreaterThan(0);
+      expect(
+        extractPlaceholders(DE_MESSAGES[key]),
+        `Placeholder mismatch for key ${key}`,
+      ).toEqual(extractPlaceholders(EN_MESSAGES[key]));
     }
   });
 
@@ -313,6 +456,8 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     expect(t('de', 'paletteTabCharacters')).toBe('Aufstellfiguren');
     expect(t('de', 'printModeColoringTitle')).toContain('Ausmal-Druck');
     expect(t('de', 'tabPrintSheet')).toBe('Druckbogen');
+    expect(t('de', 'stampsSectionTitle')).toContain('Flächen-Stempel');
+    expect(t('de', 'batchSectionTitle')).toContain('Klassenpaket');
     expect(t('de', 'worldStorybookCastle')).toBe('Märchenburg');
     expect(t('de', 'worldWoodlandCamp')).toBe('Waldlager');
     expect(t('de', 'worldOceanIsland')).toBe('Schatzinsel');

@@ -52,6 +52,7 @@ import {
   unionAABB3D,
   vec3Dot,
 } from '../geometry/index.ts';
+import { validateCustomAsset } from '../custom/index.ts';
 import { isMountCompatible } from '../model/index.ts';
 import {
   computeMechanismHingeFrame,
@@ -1996,6 +1997,75 @@ export function verifyScene(
     byId.set(mech.id, mech);
   }
 
+  // 0. Custom asset presence & R3 scissors-safe validation
+  const customAssetsById = new Map<string, NonNullable<CompiledScene['customAssets']>[string]>();
+  if (scene.customAssets) {
+    for (const [id, asset] of Object.entries(scene.customAssets)) {
+      customAssetsById.set(id, asset);
+    }
+  }
+  if (scene.document.customAssets) {
+    for (const asset of scene.document.customAssets) {
+      if (!customAssetsById.has(asset.id)) {
+        customAssetsById.set(asset.id, asset);
+      }
+    }
+  }
+
+  const verifyCustomRef = (objectId: string, recipeId: string, kindLabel: string): void => {
+    const asset = customAssetsById.get(recipeId);
+    if (!asset) {
+      diagnostics.push({
+        code: 'CUSTOM_ASSET_MISSING',
+        severity: 'error',
+        objectId,
+        messageKey: 'diag.CUSTOM_ASSET_MISSING',
+        message: `Custom ${kindLabel} "${objectId}" references missing custom asset "${recipeId}".`,
+        details: { assetId: recipeId },
+      });
+      return;
+    }
+    const validation = validateCustomAsset(asset);
+    if (!validation.valid) {
+      diagnostics.push({
+        code: 'CUSTOM_ASSET_INVALID',
+        severity: 'error',
+        objectId,
+        messageKey: 'diag.CUSTOM_ASSET_INVALID',
+        message: `Custom ${kindLabel} "${asset.name}" is invalid: ${validation.errors.join(' ')}`,
+        details: {
+          assetId: asset.id,
+          minFeatureWidthMm: validation.minFeatureWidthMm,
+          concaveNotchCount: validation.concaveNotchCount,
+        },
+      });
+    } else if (!validation.scissorsSafe) {
+      diagnostics.push({
+        code: 'CUSTOM_ASSET_INVALID',
+        severity: 'warning',
+        objectId,
+        messageKey: 'diag.CUSTOM_ASSET_INVALID',
+        message: `Custom ${kindLabel} "${asset.name}" has tricky cuts: ${validation.warnings.join(' ')}`,
+        details: {
+          assetId: asset.id,
+          minFeatureWidthMm: validation.minFeatureWidthMm,
+          concaveNotchCount: validation.concaveNotchCount,
+        },
+      });
+    }
+  };
+
+  for (const obj of scene.document.objects) {
+    if (obj.source === 'custom') {
+      verifyCustomRef(obj.id, obj.recipeId, 'pop-up');
+    }
+  }
+  for (const st of scene.document.standees) {
+    if (st.source === 'custom') {
+      verifyCustomRef(st.id, st.recipeId, 'standee');
+    }
+  }
+
   // 1. Parent mounts
   const validMountIds = verifyParentMounts(scene, byId, diagnostics);
 
@@ -2284,6 +2354,8 @@ const SCISSORS_ERROR_CODES = new Set<VerificationDiagnostic['code']>([
   'INWARD_TAB_SPINE_COLLISION',
   'TAB_OVERLAP_OR_OOB',
   'INVALID_PARENT_MOUNT',
+  'CUSTOM_ASSET_MISSING',
+  'CUSTOM_ASSET_INVALID',
 ]);
 
 /**

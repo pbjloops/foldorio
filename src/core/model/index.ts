@@ -25,6 +25,7 @@ import {
   STAGE_PRESETS,
 } from '../types.ts';
 import { isWinAnsiString, roundDeg, roundMm } from '../geometry/index.ts';
+import { isValidCustomImageDataUrl } from '../custom/index.ts';
 
 const VALID_PAPER_STOCK_IDS = new Set<PaperStockId>(['school-160', 'cardstock-250']);
 const VALID_STAGE_PRESETS = new Set<StagePresetId>(['classroom-1sheet', 'standard', 'custom']);
@@ -442,6 +443,114 @@ export function validateDocumentSchema(
     }
   }
 
+  // Optional CustomAssetSpec[] (Wave 2 — 100% backward-compatible with Wave 1 schemaVersion: 1)
+  if (doc.customAssets !== undefined) {
+    if (!Array.isArray(doc.customAssets)) {
+      errors.push('customAssets must be an array');
+    } else {
+      const seenAssetIds = new Set<string>();
+      for (let i = 0; i < doc.customAssets.length; i++) {
+        const asset = doc.customAssets[i];
+        const p = `customAssets[${i}]`;
+        if (!isPlainRecord(asset)) {
+          errors.push(`${p} must be an object`);
+          continue;
+        }
+        if (!isNonEmptyString(asset.id)) {
+          errors.push(`${p}.id must be a non-empty string`);
+        } else if (seenAssetIds.has(asset.id)) {
+          errors.push(`${p}.id "${asset.id}" is duplicated`);
+        } else {
+          seenAssetIds.add(asset.id);
+        }
+        validateWinAnsiField(asset.name, `${p}.name`, 60, true, errors);
+        validateWinAnsiField(asset.nameDe, `${p}.nameDe`, 60, false, errors);
+        if (asset.kind !== 'drawing' && asset.kind !== 'image') {
+          errors.push(`${p}.kind must be "drawing" or "image"`);
+        }
+        if (asset.targetPrimitive !== 'standee' && asset.targetPrimitive !== 'parallel-stage') {
+          errors.push(`${p}.targetPrimitive must be "standee" or "parallel-stage"`);
+        }
+        if (!isFiniteNumber(asset.widthMm) || asset.widthMm < SCISSORS_SAFE_CONSTANTS.MIN_FEATURE_WIDTH_MM || asset.widthMm > 240) {
+          errors.push(`${p}.widthMm must be a finite number in [${SCISSORS_SAFE_CONSTANTS.MIN_FEATURE_WIDTH_MM}, 240]`);
+        }
+        if (!isFiniteNumber(asset.heightMm) || asset.heightMm < SCISSORS_SAFE_CONSTANTS.MIN_FEATURE_WIDTH_MM || asset.heightMm > 240) {
+          errors.push(`${p}.heightMm must be a finite number in [${SCISSORS_SAFE_CONSTANTS.MIN_FEATURE_WIDTH_MM}, 240]`);
+        }
+        if (asset.depthMm !== undefined && (!isFiniteNumber(asset.depthMm) || asset.depthMm < 6 || asset.depthMm > 60)) {
+          errors.push(`${p}.depthMm must be a finite number in [6, 60]`);
+        }
+        if (asset.topBridgeWidthMm !== undefined && (!isFiniteNumber(asset.topBridgeWidthMm) || asset.topBridgeWidthMm <= 0)) {
+          errors.push(`${p}.topBridgeWidthMm must be a positive finite number`);
+        }
+        if (!Array.isArray(asset.outlineMm) || asset.outlineMm.length < 3) {
+          errors.push(`${p}.outlineMm must be an array of at least 3 points`);
+        } else {
+          for (let j = 0; j < asset.outlineMm.length; j++) {
+            const pt = asset.outlineMm[j];
+            if (!isPlainRecord(pt) || !isFiniteNumber(pt.x) || !isFiniteNumber(pt.y)) {
+              errors.push(`${p}.outlineMm[${j}] must have finite x and y numbers`);
+              break;
+            }
+          }
+        }
+        if (asset.colorImageDataUrl !== undefined) {
+          if (typeof asset.colorImageDataUrl !== 'string') {
+            errors.push(`${p}.colorImageDataUrl must be a string`);
+          } else {
+            const check = isValidCustomImageDataUrl(asset.colorImageDataUrl);
+            if (!check.valid) errors.push(`${p}.colorImageDataUrl: ${check.reason}`);
+          }
+        }
+        if (asset.bwOutlineDataUrl !== undefined) {
+          if (typeof asset.bwOutlineDataUrl !== 'string') {
+            errors.push(`${p}.bwOutlineDataUrl must be a string`);
+          } else {
+            const check = isValidCustomImageDataUrl(asset.bwOutlineDataUrl);
+            if (!check.valid) errors.push(`${p}.bwOutlineDataUrl: ${check.reason}`);
+          }
+        }
+        if (asset.vectorStrokes !== undefined) {
+          if (!Array.isArray(asset.vectorStrokes)) {
+            errors.push(`${p}.vectorStrokes must be an array`);
+          } else {
+            for (let sIdx = 0; sIdx < asset.vectorStrokes.length; sIdx++) {
+              const st = asset.vectorStrokes[sIdx];
+              const sp = `${p}.vectorStrokes[${sIdx}]`;
+              if (!isPlainRecord(st)) {
+                errors.push(`${sp} must be an object`);
+                continue;
+              }
+              if (!Array.isArray(st.points) || st.points.length < 2) {
+                errors.push(`${sp}.points must be an array of at least 2 points`);
+              } else {
+                for (let k = 0; k < st.points.length; k++) {
+                  const pt = st.points[k];
+                  if (!isPlainRecord(pt) || !isFiniteNumber(pt.x) || !isFiniteNumber(pt.y)) {
+                    errors.push(`${sp}.points[${k}] must have finite x and y numbers`);
+                    break;
+                  }
+                }
+              }
+              if (!isNonEmptyString(st.color)) {
+                errors.push(`${sp}.color must be a non-empty string`);
+              }
+              if (!isFiniteNumber(st.widthMm) || st.widthMm <= 0) {
+                errors.push(`${sp}.widthMm must be a positive finite number`);
+              }
+              if (st.closed !== undefined && typeof st.closed !== 'boolean') {
+                errors.push(`${sp}.closed must be a boolean`);
+              }
+              if (st.fill !== undefined && !isNonEmptyString(st.fill)) {
+                errors.push(`${sp}.fill must be a non-empty string`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   // Optional SceneCaption
   if (doc.caption !== undefined) {
     if (!isPlainRecord(doc.caption)) {
@@ -537,7 +646,9 @@ function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: string)
     if (
       (keyHint && (keyHint.endsWith('Mm') || keyHint === 'depthSlot')) ||
       parentKey === 'stagePosMm' ||
-      parentKey === 'posMm'
+      parentKey === 'posMm' ||
+      parentKey === 'outlineMm' ||
+      parentKey === 'points'
     ) {
       return roundMm(value);
     }
@@ -549,16 +660,18 @@ function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: string)
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => canonicalizeValue(item, undefined, keyHint));
+    const arrKey = keyHint ?? parentKey;
+    return value.map((item) => canonicalizeValue(item, undefined, arrKey));
   }
 
   if (isPlainRecord(value)) {
     const sortedKeys = Object.keys(value).sort();
     const out: Record<string, unknown> = {};
+    const nextParent = keyHint ?? parentKey;
     for (const k of sortedKeys) {
       const v = value[k];
       if (v === undefined) continue;
-      out[k] = canonicalizeValue(v, k, keyHint);
+      out[k] = canonicalizeValue(v, k, nextParent);
     }
     return out;
   }

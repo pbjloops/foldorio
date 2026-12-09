@@ -1,6 +1,7 @@
 import type {
   CompiledScene,
   ExportOptions,
+  FlatCustomArtwork2D,
   FlatNetResult,
   FlatPiece2D,
   FoldGuideStyle,
@@ -36,6 +37,7 @@ import {
   formatPieceCodeCaption,
   getExportCopy,
   getLineStyle,
+  parseHexRgb,
   resolveArtStroke,
   resolveCaptionColors,
   resolveEffectiveFoldStyle,
@@ -64,6 +66,17 @@ function sanitizeSlug(raw: string): string {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return slug.length > 0 ? slug : 'foldorio';
+}
+
+function mapAssetPointToPieceSvg(pt: Vec2, art: FlatCustomArtwork2D): Vec2 {
+  const r = art.rectMm;
+  const rectW = r.maxX - r.minX;
+  const rectH = r.maxY - r.minY;
+  const u = art.widthMm > 0 ? pt.x / art.widthMm : 0;
+  const v = art.heightMm > 0 ? pt.y / art.heightMm : 0;
+  const x = art.flipX ? r.maxX - u * rectW : r.minX + u * rectW;
+  const y = art.flipY ? r.minY + v * rectH : r.maxY - v * rectH;
+  return { x, y };
 }
 
 function pointsToSvgPath(points: readonly Vec2[], closed: boolean, scale: number): string {
@@ -221,12 +234,14 @@ function renderSheetSvg(
     : resolveEffectiveFoldStyle(colorMode, foldGuideStyle);
   const drawOnPieceFolds = isCricut || !isColor || effectiveFoldStyle === 'on-piece';
 
+  const defEls: string[] = [];
   const artworkEls: string[] = [];
   const cutEls: string[] = [];
   const scoreHaloEls: string[] = [];
   const mountainEls: string[] = [];
   const valleyEls: string[] = [];
   const annotationEls: string[] = [];
+  let clipCounter = 0;
 
   const cutStyle = getLineStyle('cut', colorMode);
   const mountainStyle = getLineStyle('mountain', colorMode);
@@ -270,6 +285,69 @@ function renderSheetSvg(
           ? ` stroke="${escapeXml(artStroke.hex)}" stroke-width="${s(artStroke.widthMm)}" stroke-linejoin="round"`
           : ' stroke="none"';
         artworkEls.push(`    <path d="${d}" fill="${escapeXml(fillHex)}"${strokeAttr} />`);
+      }
+    }
+
+    // 1b. Wave 2 Custom Artworks (clipped <image> + crisp vector strokes -> #artwork)
+    if (piece.customArtworks && piece.customArtworks.length > 0) {
+      for (const art of piece.customArtworks) {
+        const clipId = `custom-clip-${sheet.pageIndex}-${++clipCounter}`;
+        const clipD =
+          art.clipPolygonMm.length >= 3
+            ? pointsToSvgPath(art.clipPolygonMm.map(mapPt), true, scale)
+            : '';
+        if (clipD) {
+          defEls.push(`    <clipPath id="${clipId}"><path d="${clipD}" /></clipPath>`);
+        }
+
+        const innerEls: string[] = [];
+        const rasterUrl = isColor
+          ? art.colorImageDataUrl ?? art.bwOutlineDataUrl
+          : art.bwOutlineDataUrl;
+        if (rasterUrl) {
+          // SVG <image x="0" y="0" width="1" height="1"> maps (0,0)->TL, (1,0)->TR, (0,1)->BL
+          const tl = mapPt(mapAssetPointToPieceSvg({ x: 0, y: art.heightMm }, art));
+          const tr = mapPt(mapAssetPointToPieceSvg({ x: art.widthMm, y: art.heightMm }, art));
+          const bl = mapPt(mapAssetPointToPieceSvg({ x: 0, y: 0 }, art));
+          const a = (tr.x - tl.x) * scale;
+          const b = (tr.y - tl.y) * scale;
+          const c = (bl.x - tl.x) * scale;
+          const d = (bl.y - tl.y) * scale;
+          const e = tl.x * scale;
+          const f = tl.y * scale;
+          innerEls.push(
+            `      <image x="0" y="0" width="1" height="1" preserveAspectRatio="none" href="${escapeXml(rasterUrl)}" transform="matrix(${fmt(a)} ${fmt(b)} ${fmt(c)} ${fmt(d)} ${fmt(e)} ${fmt(f)})" />`,
+          );
+        }
+
+        if (art.vectorStrokes && art.vectorStrokes.length > 0) {
+          const rectW = Math.max(1, art.rectMm.maxX - art.rectMm.minX);
+          const strokeScale = art.widthMm > 0 ? rectW / art.widthMm : 1;
+          for (const st of art.vectorStrokes) {
+            if (st.points.length < 2) continue;
+            const sheetPts = st.points.map((pt) => mapPt(mapAssetPointToPieceSvg(pt, art)));
+            const strokeD = pointsToSvgPath(sheetPts, Boolean(st.closed), scale);
+            if (!strokeD) continue;
+            const [sr, sg, sb] = parseHexRgb(st.color);
+            const isWhiteEraser = sr > 0.94 && sg > 0.94 && sb > 0.94;
+            const strokeHex = isColor ? st.color : isWhiteEraser ? '#FFFFFF' : '#222222';
+            const fillHex =
+              st.closed && st.fill ? (isColor ? st.fill : '#FFFFFF') : 'none';
+            const strokeWidthMm = Math.max(0.25, st.widthMm * strokeScale);
+            innerEls.push(
+              `      <path d="${strokeD}" fill="${escapeXml(fillHex)}" stroke="${escapeXml(strokeHex)}" stroke-width="${s(strokeWidthMm)}" stroke-linecap="round" stroke-linejoin="round" />`,
+            );
+          }
+        }
+
+        if (innerEls.length > 0) {
+          const clipAttr = clipD ? ` clip-path="url(#${clipId})"` : '';
+          artworkEls.push(
+            `    <g data-custom-asset="${escapeXml(art.assetId)}"${clipAttr}>`,
+            ...innerEls,
+            `    </g>`,
+          );
+        }
       }
     }
 
@@ -582,11 +660,18 @@ function renderSheetSvg(
   const lines: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<svg xmlns="http://www.w3.org/2000/svg" width="${widthAttr}" height="${heightAttr}" viewBox="${viewBox}"${dpiAttrs}>`,
+  ];
+
+  if (defEls.length > 0) {
+    lines.push(`  <defs>`, ...defEls, `  </defs>`);
+  }
+
+  lines.push(
     `  <rect x="0" y="0" width="${s(pageW)}" height="${s(pageH)}" fill="#FFFFFF" />`,
     `  <g id="artwork">`,
     ...artworkEls,
     `  </g>`,
-  ];
+  );
 
   if (scoreHaloEls.length > 0) {
     lines.push(

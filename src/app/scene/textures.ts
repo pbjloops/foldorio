@@ -4,15 +4,19 @@
  * Generates all surface textures offline via offscreen <canvas>:
  * - Warm birch plywood craft desk grain (#eadcc6 / #dfc9ab)
  * - Cotton-cream paper fiber bump maps (160 gsm vs 250 gsm)
- * - Crisp ~5 px/mm panel textures with live Color & B&W Coloring-Page parity
+ * - Crisp panel textures (~6-7.5 px/mm on stage base panels up to 1536 px for razor-sharp
+ *   surface texture stamps, ~6.5 px/mm on custom drawings/photo cutouts) with live Color &
+ *   B&W Coloring-Page parity and async data-URL image decoding
  * - Bilingual EN/DE 3D SceneCaption plaque textures
  * - Craft Pro 45°-hatched glue tab textures & circled WinAnsi tab badges
  */
 
 import * as THREE from 'three';
 import type {
+  CustomVectorStroke,
   PrintColorMode,
   SolvedCaption3D,
+  SolvedCustomArtwork3D,
   SolvedPanel3D,
   Vec2,
   Vec3,
@@ -33,10 +37,15 @@ export interface PanelProjectionBasis {
 }
 
 const DEFAULT_PX_PER_MM = 5;
+const BASE_PANEL_PX_PER_MM = 6.5;
+const BASE_PANEL_HIDPI_PX_PER_MM = 7.5;
+const CUSTOM_PANEL_PX_PER_MM = 6.5;
 const MIN_PANEL_TEX_PX = 32;
 const MAX_PANEL_TEX_PX = 1024;
+const MAX_BASE_PANEL_TEX_PX = 1536;
 const PANEL_PAD_MM = 0.75;
 const MAX_CACHED_TEXTURES = 180;
+const MAX_CACHED_CUSTOM_IMAGES = 64;
 
 function dot3(a: Vec3, b: Vec3): number {
   return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -430,6 +439,58 @@ function roundKey(n: number): number {
   return Math.round(n * 10);
 }
 
+/** Fast deterministic FNV-1a 32-bit hash for compact cache keys of data URLs. */
+function hashDataUrl(url: string): string {
+  let hash = 0x811c9dc5;
+  const len = url.length;
+  // Sample stride for very large data URLs while still hashing head, tail, and interior
+  const stride = len > 4096 ? Math.max(1, Math.floor(len / 2048)) : 1;
+  for (let i = 0; i < len; i += stride) {
+    hash ^= url.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  if (stride > 1) {
+    const tailStart = Math.max(0, len - 64);
+    for (let i = tailStart; i < len; i += 1) {
+      hash ^= url.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+  }
+  return `${(hash >>> 0).toString(36)}:${len}`;
+}
+
+function isWhiteOrPaperStroke(color: string): boolean {
+  const c = color.trim().toLowerCase();
+  return (
+    c === '#fff' ||
+    c === '#ffffff' ||
+    c === '#fffdf7' ||
+    c === '#faf5eb' ||
+    c === 'white' ||
+    c === 'transparent'
+  );
+}
+
+function resolveCustomArtworkImageTarget(
+  artwork: SolvedCustomArtwork3D,
+  colorMode: PrintColorMode,
+): {
+  readonly imageUrl: string | undefined;
+  readonly useBwFallbackFilter: boolean;
+} {
+  if (colorMode === 'coloring-page') {
+    if (artwork.bwOutlineDataUrl) {
+      return { imageUrl: artwork.bwOutlineDataUrl, useBwFallbackFilter: false };
+    }
+    const hasStrokes = Boolean(artwork.vectorStrokes && artwork.vectorStrokes.length > 0);
+    if (!hasStrokes && artwork.colorImageDataUrl) {
+      return { imageUrl: artwork.colorImageDataUrl, useBwFallbackFilter: true };
+    }
+    return { imageUrl: undefined, useBwFallbackFilter: false };
+  }
+  return { imageUrl: artwork.colorImageDataUrl, useBwFallbackFilter: false };
+}
+
 function buildPanelTextureKey(
   panel: SolvedPanel3D,
   basis: PanelProjectionBasis,
@@ -450,6 +511,45 @@ function buildPanelTextureKey(
     parts.push(`${roundKey(v.x)},${roundKey(v.y)}`);
   }
 
+  const art = panel.customArtwork;
+  if (art) {
+    const { imageUrl, useBwFallbackFilter } = resolveCustomArtworkImageTarget(art, colorMode);
+    parts.push(
+      `ca:${art.assetId}`,
+      art.kind,
+      String(roundKey(art.widthMm)),
+      String(roundKey(art.heightMm)),
+      art.mirrorX ? 'mx1' : 'mx0',
+      useBwFallbackFilter ? 'bwf1' : 'bwf0',
+      imageUrl ? hashDataUrl(imageUrl) : 'noimg',
+    );
+    for (let i = 0; i < art.quad.length; i += 1) {
+      const q = art.quad[i];
+      if (!q) continue;
+      const pq = projectPointToBasis(q, basis);
+      parts.push(`${roundKey(pq.x)},${roundKey(pq.y)}`);
+    }
+    const strokes = art.vectorStrokes;
+    if (strokes && strokes.length > 0) {
+      parts.push(`vs:${strokes.length}`);
+      for (let i = 0; i < strokes.length; i += 1) {
+        const s = strokes[i];
+        if (!s) continue;
+        const p0 = s.points[0];
+        const pLast = s.points[s.points.length - 1];
+        parts.push(
+          colorMode === 'coloring-page' ? (isWhiteOrPaperStroke(s.color) ? 'w' : 'k') : s.color,
+          String(roundKey(s.widthMm)),
+          s.closed ? 'c' : 'o',
+          s.fill ?? '',
+          String(s.points.length),
+          p0 ? `${roundKey(p0.x)},${roundKey(p0.y)}` : '',
+          pLast ? `${roundKey(pLast.x)},${roundKey(pLast.y)}` : '',
+        );
+      }
+    }
+  }
+
   const decals = panel.decals;
   if (decals && decals.length > 0) {
     parts.push(`d:${decals.length}`);
@@ -461,11 +561,13 @@ function buildPanelTextureKey(
         colorMode === 'coloring-page' ? (d.bwFill ?? 'w') : d.fill,
         d.stroke ?? '',
         d.strokeTier ?? '',
+        d.strokeWidthMm !== undefined ? String(roundKey(d.strokeWidthMm)) : '',
         d.isPolyline ? 'L' : 'P',
         String(d.vertices.length),
       );
       const first = d.vertices[0];
       const mid = d.vertices[Math.floor(d.vertices.length / 2)];
+      const last = d.vertices[d.vertices.length - 1];
       if (first) {
         const p0 = projectPointToBasis(first, basis);
         parts.push(`${roundKey(p0.x)},${roundKey(p0.y)}`);
@@ -474,146 +576,364 @@ function buildPanelTextureKey(
         const pm = projectPointToBasis(mid, basis);
         parts.push(`${roundKey(pm.x)},${roundKey(pm.y)}`);
       }
+      if (last && last !== first && last !== mid) {
+        const pl = projectPointToBasis(last, basis);
+        parts.push(`${roundKey(pl.x)},${roundKey(pl.y)}`);
+      }
     }
   }
 
   return parts.join('|');
 }
 
-function renderPanelCanvasTexture(
+function drawCustomVectorStrokes(
+  ctx: CanvasRenderingContext2D,
+  strokes: readonly CustomVectorStroke[],
+  artWidthMm: number,
+  artHeightMm: number,
+  effBL: Vec2,
+  uVec: Vec2,
+  vVec: Vec2,
+  artPxPerMm: number,
+  isColoring: boolean,
+): void {
+  const invW = 1 / Math.max(artWidthMm, 1e-3);
+  const invH = 1 / Math.max(artHeightMm, 1e-3);
+
+  const mapPt = (pt: Vec2): Vec2 => {
+    const nx = pt.x * invW;
+    const ny = pt.y * invH;
+    return {
+      x: effBL.x + nx * uVec.x + ny * vVec.x,
+      y: effBL.y + nx * uVec.y + ny * vVec.y,
+    };
+  };
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let i = 0; i < strokes.length; i += 1) {
+    const stroke = strokes[i];
+    if (!stroke || stroke.points.length === 0) continue;
+
+    const lineWidth = Math.max(1.1, stroke.widthMm * artPxPerMm);
+    const strokeColor = isColoring
+      ? isWhiteOrPaperStroke(stroke.color)
+        ? '#ffffff'
+        : '#222222'
+      : stroke.color || '#25292e';
+
+    if (stroke.points.length === 1) {
+      const only = stroke.points[0];
+      if (!only) continue;
+      const c = mapPt(only);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, lineWidth * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = strokeColor;
+      ctx.fill();
+      continue;
+    }
+
+    ctx.beginPath();
+    for (let j = 0; j < stroke.points.length; j += 1) {
+      const pt = stroke.points[j];
+      if (!pt) continue;
+      const c = mapPt(pt);
+      if (j === 0) ctx.moveTo(c.x, c.y);
+      else ctx.lineTo(c.x, c.y);
+    }
+
+    if (stroke.closed) {
+      ctx.closePath();
+      if (stroke.fill) {
+        ctx.fillStyle = isColoring ? '#ffffff' : stroke.fill;
+        ctx.fill();
+      }
+    }
+
+    if (stroke.widthMm > 0) {
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+  }
+}
+
+function drawCustomArtworkToContext(
+  ctx: CanvasRenderingContext2D,
+  artwork: SolvedCustomArtwork3D,
+  basis: PanelProjectionBasis,
+  toX: (u: number) => number,
+  toY: (v: number) => number,
+  colorMode: PrintColorMode,
+  decodedImg: HTMLImageElement | null,
+  useBwFallbackFilter: boolean,
+): void {
+  const [qBL, qBR, qTR, qTL] = artwork.quad;
+  const bBL = projectPointToBasis(qBL, basis);
+  const bBR = projectPointToBasis(qBR, basis);
+  const bTR = projectPointToBasis(qTR, basis);
+  const bTL = projectPointToBasis(qTL, basis);
+
+  const cBL: Vec2 = { x: toX(bBL.x), y: toY(bBL.y) };
+  const cBR: Vec2 = { x: toX(bBR.x), y: toY(bBR.y) };
+  const cTR: Vec2 = { x: toX(bTR.x), y: toY(bTR.y) };
+  const cTL: Vec2 = { x: toX(bTL.x), y: toY(bTL.y) };
+
+  const mirrorX = Boolean(artwork.mirrorX);
+  const effBL = mirrorX ? cBR : cBL;
+  const effBR = mirrorX ? cBL : cBR;
+  const effTR = mirrorX ? cTL : cTR;
+  const effTL = mirrorX ? cTR : cTL;
+
+  const uVec: Vec2 = { x: effBR.x - effBL.x, y: effBR.y - effBL.y };
+  const vVec: Vec2 = { x: effTL.x - effBL.x, y: effTL.y - effBL.y };
+  const quadPxW = Math.hypot(uVec.x, uVec.y);
+  const quadPxH = Math.hypot(vVec.x, vVec.y);
+  if (quadPxW < 1e-3 || quadPxH < 1e-3) return;
+
+  const hasDecodedImg = Boolean(
+    decodedImg && decodedImg.naturalWidth > 0 && decodedImg.naturalHeight > 0,
+  );
+
+  if (hasDecodedImg && decodedImg) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (useBwFallbackFilter) {
+      ctx.filter = 'grayscale(1) contrast(2.2) brightness(1.15)';
+    }
+    const a = effTR.x - effTL.x;
+    const b = effTR.y - effTL.y;
+    const c = effBL.x - effTL.x;
+    const d = effBL.y - effTL.y;
+    const e = effTL.x;
+    const f = effTL.y;
+    ctx.transform(a, b, c, d, e, f);
+    ctx.drawImage(decodedImg, 0, 0, 1, 1);
+    ctx.restore();
+  }
+
+  const strokes = artwork.vectorStrokes;
+  const shouldDrawStrokes =
+    Boolean(strokes && strokes.length > 0) &&
+    (!hasDecodedImg || artwork.kind === 'image');
+
+  if (shouldDrawStrokes && strokes) {
+    const artW = Math.max(artwork.widthMm, 1e-3);
+    const artH = Math.max(artwork.heightMm, 1e-3);
+    const artPxPerMm = 0.5 * (quadPxW / artW + quadPxH / artH);
+    drawCustomVectorStrokes(
+      ctx,
+      strokes,
+      artW,
+      artH,
+      effBL,
+      uVec,
+      vVec,
+      artPxPerMm,
+      colorMode === 'coloring-page',
+    );
+  }
+}
+
+function computePanelTextureDimensions(
+  panel: SolvedPanel3D,
+  basis: PanelProjectionBasis,
+): { readonly widthPx: number; readonly heightPx: number } {
+  const isBase = panel.role === 'base-front' || panel.role === 'base-back';
+  const isHiDpi = typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.25;
+  const pxPerMm = isBase
+    ? isHiDpi
+      ? BASE_PANEL_HIDPI_PX_PER_MM
+      : BASE_PANEL_PX_PER_MM
+    : panel.customArtwork
+      ? CUSTOM_PANEL_PX_PER_MM
+      : DEFAULT_PX_PER_MM;
+  const maxPx = isBase ? MAX_BASE_PANEL_TEX_PX : MAX_PANEL_TEX_PX;
+
+  const widthPx = Math.max(
+    MIN_PANEL_TEX_PX,
+    Math.min(maxPx, Math.ceil(basis.uSpan * pxPerMm)),
+  );
+  const heightPx = Math.max(
+    MIN_PANEL_TEX_PX,
+    Math.min(maxPx, Math.ceil(basis.vSpan * pxPerMm)),
+  );
+  return { widthPx, heightPx };
+}
+
+function paintPanelCanvas(
+  canvas: HTMLCanvasElement,
+  panel: SolvedPanel3D,
+  basis: PanelProjectionBasis,
+  colorMode: PrintColorMode,
+  decodedCustomImg: HTMLImageElement | null,
+  useBwFallbackFilter: boolean,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const widthPx = canvas.width;
+  const heightPx = canvas.height;
+  const pxPerMmU = widthPx / basis.uSpan;
+  const pxPerMmV = heightPx / basis.vSpan;
+  const pxPerMm = Math.min(pxPerMmU, pxPerMmV);
+
+  const toX = (u: number): number => ((u - basis.uMin) / basis.uSpan) * widthPx;
+  const toY = (v: number): number => (1 - (v - basis.vMin) / basis.vSpan) * heightPx;
+
+  const isColoring = colorMode === 'coloring-page';
+  const baseFill = isColoring
+    ? '#ffffff'
+    : panel.customArtwork
+      ? '#fffdf7'
+      : panel.color || '#fffdf7';
+
+  // Base paper fill across full texture (provides seamless bleed at edges)
+  ctx.fillStyle = baseFill;
+  ctx.fillRect(0, 0, widthPx, heightPx);
+
+  // Draw interior artwork & decals clipped cleanly to the panel silhouette
+  if (basis.localVertices.length >= 3) {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < basis.localVertices.length; i += 1) {
+      const pt = basis.localVertices[i];
+      if (!pt) continue;
+      const cx = toX(pt.x);
+      const cy = toY(pt.y);
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.closePath();
+
+    // Clip custom artwork and decals cleanly to the panel silhouette (zero bleed)
+    ctx.clip();
+
+    if (panel.customArtwork) {
+      drawCustomArtworkToContext(
+        ctx,
+        panel.customArtwork,
+        basis,
+        toX,
+        toY,
+        colorMode,
+        decodedCustomImg,
+        useBwFallbackFilter,
+      );
+    }
+
+    const lightHatch = isColoring ? createLightBwHatchPattern(ctx) : null;
+    const decals = panel.decals ?? [];
+
+    for (let i = 0; i < decals.length; i += 1) {
+      const decal = decals[i];
+      if (!decal || decal.vertices.length < 2) continue;
+
+      ctx.beginPath();
+      for (let j = 0; j < decal.vertices.length; j += 1) {
+        const dv = decal.vertices[j];
+        if (!dv) continue;
+        const local = projectPointToBasis(dv, basis);
+        const cx = toX(local.x);
+        const cy = toY(local.y);
+        if (j === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      }
+
+      const strokeMm =
+        decal.strokeWidthMm ??
+        (decal.strokeTier === 'major' ? 0.38 : 0.3);
+      const strokePx = Math.max(1.0, strokeMm * pxPerMm);
+
+      if (decal.isPolyline) {
+        ctx.strokeStyle = isColoring
+          ? '#222222'
+          : (decal.stroke ?? decal.fill ?? '#25292e');
+        ctx.lineWidth = strokePx;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      } else {
+        ctx.closePath();
+        if (isColoring) {
+          ctx.fillStyle =
+            decal.bwFill === 'light-hatch' && lightHatch ? lightHatch : '#ffffff';
+          ctx.fill();
+          if (decal.strokeTier !== 'none') {
+            ctx.strokeStyle = '#222222';
+            ctx.lineWidth = strokePx;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = decal.fill;
+          ctx.fill();
+          if (decal.strokeTier !== 'none') {
+            ctx.strokeStyle = decal.stroke ?? '#25292e';
+            ctx.lineWidth = strokePx;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    ctx.restore();
+
+    // Crisp silhouette border stroke
+    ctx.beginPath();
+    for (let i = 0; i < basis.localVertices.length; i += 1) {
+      const pt = basis.localVertices[i];
+      if (!pt) continue;
+      const cx = toX(pt.x);
+      const cy = toY(pt.y);
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = isColoring
+      ? '#1a1e22'
+      : panel.customArtwork
+        ? 'rgba(26, 30, 34, 0.52)'
+        : 'rgba(37, 41, 46, 0.42)';
+    ctx.lineWidth = Math.max(
+      1.1,
+      (isColoring ? 0.48 : panel.customArtwork ? 0.34 : 0.28) * pxPerMm,
+    );
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+}
+
+function createPanelCanvasTexture(
   panel: SolvedPanel3D,
   basis: PanelProjectionBasis,
   colorMode: PrintColorMode,
   maxAnisotropy: number,
-): THREE.CanvasTexture {
-  const widthPx = Math.max(
-    MIN_PANEL_TEX_PX,
-    Math.min(MAX_PANEL_TEX_PX, Math.ceil(basis.uSpan * DEFAULT_PX_PER_MM)),
-  );
-  const heightPx = Math.max(
-    MIN_PANEL_TEX_PX,
-    Math.min(MAX_PANEL_TEX_PX, Math.ceil(basis.vSpan * DEFAULT_PX_PER_MM)),
-  );
-
+  decodedCustomImg: HTMLImageElement | null,
+  useBwFallbackFilter: boolean,
+): { readonly canvas: HTMLCanvasElement; readonly texture: THREE.CanvasTexture } {
+  const { widthPx, heightPx } = computePanelTextureDimensions(panel, basis);
   const canvas = createOffscreenCanvas(widthPx, heightPx);
-  const ctx = canvas.getContext('2d');
+  paintPanelCanvas(
+    canvas,
+    panel,
+    basis,
+    colorMode,
+    decodedCustomImg,
+    useBwFallbackFilter,
+  );
 
-  if (ctx) {
-    const pxPerMmU = widthPx / basis.uSpan;
-    const pxPerMmV = heightPx / basis.vSpan;
-    const pxPerMm = Math.min(pxPerMmU, pxPerMmV);
-
-    const toX = (u: number): number => ((u - basis.uMin) / basis.uSpan) * widthPx;
-    const toY = (v: number): number => (1 - (v - basis.vMin) / basis.vSpan) * heightPx;
-
-    const isColoring = colorMode === 'coloring-page';
-    const baseFill = isColoring ? '#ffffff' : panel.color || '#fffdf7';
-
-    // Base paper fill across full texture (provides seamless bleed at edges)
-    ctx.fillStyle = baseFill;
-    ctx.fillRect(0, 0, widthPx, heightPx);
-
-    // Draw subtle matte paper edge outline along panel contour
-    if (basis.localVertices.length >= 3) {
-      ctx.save();
-      ctx.beginPath();
-      for (let i = 0; i < basis.localVertices.length; i += 1) {
-        const pt = basis.localVertices[i];
-        if (!pt) continue;
-        const cx = toX(pt.x);
-        const cy = toY(pt.y);
-        if (i === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      }
-      ctx.closePath();
-
-      // Clip interior decals cleanly to the panel silhouette
-      ctx.clip();
-
-      const lightHatch = isColoring ? createLightBwHatchPattern(ctx) : null;
-      const decals = panel.decals ?? [];
-
-      for (let i = 0; i < decals.length; i += 1) {
-        const decal = decals[i];
-        if (!decal || decal.vertices.length < 2) continue;
-
-        ctx.beginPath();
-        for (let j = 0; j < decal.vertices.length; j += 1) {
-          const dv = decal.vertices[j];
-          if (!dv) continue;
-          const local = projectPointToBasis(dv, basis);
-          const cx = toX(local.x);
-          const cy = toY(local.y);
-          if (j === 0) ctx.moveTo(cx, cy);
-          else ctx.lineTo(cx, cy);
-        }
-
-        const strokeMm =
-          decal.strokeWidthMm ??
-          (decal.strokeTier === 'major' ? 0.38 : 0.3);
-        const strokePx = Math.max(1.0, strokeMm * pxPerMm);
-
-        if (decal.isPolyline) {
-          ctx.strokeStyle = isColoring
-            ? '#222222'
-            : (decal.stroke ?? decal.fill ?? '#25292e');
-          ctx.lineWidth = strokePx;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.stroke();
-        } else {
-          ctx.closePath();
-          if (isColoring) {
-            ctx.fillStyle =
-              decal.bwFill === 'light-hatch' && lightHatch ? lightHatch : '#ffffff';
-            ctx.fill();
-            if (decal.strokeTier !== 'none') {
-              ctx.strokeStyle = '#222222';
-              ctx.lineWidth = strokePx;
-              ctx.lineJoin = 'round';
-              ctx.stroke();
-            }
-          } else {
-            ctx.fillStyle = decal.fill;
-            ctx.fill();
-            if (decal.strokeTier !== 'none') {
-              ctx.strokeStyle = decal.stroke ?? '#25292e';
-              ctx.lineWidth = strokePx;
-              ctx.lineJoin = 'round';
-              ctx.stroke();
-            }
-          }
-        }
-      }
-
-      ctx.restore();
-
-      // Crisp silhouette border stroke
-      ctx.beginPath();
-      for (let i = 0; i < basis.localVertices.length; i += 1) {
-        const pt = basis.localVertices[i];
-        if (!pt) continue;
-        const cx = toX(pt.x);
-        const cy = toY(pt.y);
-        if (i === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = isColoring ? '#1a1a1a' : 'rgba(37, 41, 46, 0.42)';
-      ctx.lineWidth = Math.max(1.1, (isColoring ? 0.48 : 0.28) * pxPerMm);
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(4, Math.max(1, maxAnisotropy));
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return { canvas, texture };
 }
 
 function renderCaptionCanvasTexture(
@@ -708,18 +1028,93 @@ function renderCaptionCanvasTexture(
   return tex;
 }
 
-/** Manages cached procedural paper bump maps, panel canvas textures, captions, and tab badges. */
+interface CachedCustomImage {
+  readonly url: string;
+  readonly img: HTMLImageElement;
+  status: 'loading' | 'loaded' | 'error';
+  readonly listeners: Set<() => void>;
+}
+
+/** Manages cached procedural paper bump maps, panel canvas textures, custom images, captions, and tab badges. */
 export class StageTextureCache {
   private readonly maxAnisotropy: number;
+  private readonly onAsyncTextureReady?: () => void;
   private readonly panelTextures = new Map<string, THREE.CanvasTexture>();
   private readonly captionTextures = new Map<string, THREE.CanvasTexture | null>();
   private readonly tabBadgeTextures = new Map<number, THREE.CanvasTexture>();
+  private readonly customImages = new Map<string, CachedCustomImage>();
   private paperBump160: THREE.CanvasTexture | null = null;
   private paperBump250: THREE.CanvasTexture | null = null;
   private glueTabHatch: THREE.CanvasTexture | null = null;
+  private disposed = false;
 
-  constructor(maxAnisotropy: number) {
+  constructor(maxAnisotropy: number, onAsyncTextureReady?: () => void) {
     this.maxAnisotropy = maxAnisotropy;
+    this.onAsyncTextureReady = onAsyncTextureReady;
+  }
+
+  private getOrLoadCustomImage(url: string): CachedCustomImage | null {
+    if (!url || !url.startsWith('data:image/')) return null;
+
+    const cacheKey = hashDataUrl(url);
+    const existing = this.customImages.get(cacheKey);
+    if (existing && existing.url === url) {
+      // Refresh LRU insertion order
+      this.customImages.delete(cacheKey);
+      this.customImages.set(cacheKey, existing);
+      return existing;
+    }
+
+    const img = new Image();
+    const entry: CachedCustomImage = {
+      url,
+      img,
+      status: 'loading',
+      listeners: new Set(),
+    };
+
+    const flushListeners = (): void => {
+      if (this.disposed) {
+        entry.listeners.clear();
+        return;
+      }
+      const callbacks = Array.from(entry.listeners);
+      entry.listeners.clear();
+      for (let i = 0; i < callbacks.length; i += 1) {
+        callbacks[i]?.();
+      }
+    };
+
+    img.onload = () => {
+      entry.status = img.naturalWidth > 0 && img.naturalHeight > 0 ? 'loaded' : 'error';
+      flushListeners();
+    };
+    img.onerror = () => {
+      entry.status = 'error';
+      flushListeners();
+    };
+    img.src = url;
+
+    if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      entry.status = 'loaded';
+    }
+
+    this.customImages.set(cacheKey, entry);
+
+    if (this.customImages.size > MAX_CACHED_CUSTOM_IMAGES) {
+      const oldestKey = this.customImages.keys().next().value;
+      if (oldestKey !== undefined) {
+        const oldest = this.customImages.get(oldestKey);
+        if (oldest) {
+          oldest.listeners.clear();
+          oldest.img.onload = null;
+          oldest.img.onerror = null;
+        }
+        this.customImages.delete(oldestKey);
+      }
+    }
+
+    return entry;
   }
 
   getPaperBump(gsm: 160 | 250): THREE.CanvasTexture {
@@ -764,8 +1159,47 @@ export class StageTextureCache {
       return existing;
     }
 
-    const created = renderPanelCanvasTexture(panel, basis, colorMode, this.maxAnisotropy);
-    this.panelTextures.set(key, created);
+    let customImgEntry: CachedCustomImage | null = null;
+    let useBwFallbackFilter = false;
+    if (panel.customArtwork) {
+      const resolved = resolveCustomArtworkImageTarget(panel.customArtwork, colorMode);
+      useBwFallbackFilter = resolved.useBwFallbackFilter;
+      if (resolved.imageUrl) {
+        customImgEntry = this.getOrLoadCustomImage(resolved.imageUrl);
+      }
+    }
+
+    const decodedImg =
+      customImgEntry && customImgEntry.status === 'loaded' ? customImgEntry.img : null;
+
+    const { canvas, texture } = createPanelCanvasTexture(
+      panel,
+      basis,
+      colorMode,
+      this.maxAnisotropy,
+      decodedImg,
+      useBwFallbackFilter,
+    );
+    this.panelTextures.set(key, texture);
+
+    if (customImgEntry && customImgEntry.status === 'loading') {
+      const entryRef = customImgEntry;
+      entryRef.listeners.add(() => {
+        if (this.disposed) return;
+        if (this.panelTextures.get(key) !== texture) return;
+        if (entryRef.status !== 'loaded') return;
+        paintPanelCanvas(
+          canvas,
+          panel,
+          basis,
+          colorMode,
+          entryRef.img,
+          useBwFallbackFilter,
+        );
+        texture.needsUpdate = true;
+        this.onAsyncTextureReady?.();
+      });
+    }
 
     if (this.panelTextures.size > MAX_CACHED_TEXTURES) {
       const oldestKey = this.panelTextures.keys().next().value;
@@ -776,7 +1210,7 @@ export class StageTextureCache {
       }
     }
 
-    return created;
+    return texture;
   }
 
   getCaptionTexture(
@@ -826,6 +1260,8 @@ export class StageTextureCache {
   }
 
   dispose(): void {
+    this.disposed = true;
+
     for (const tex of this.panelTextures.values()) tex.dispose();
     this.panelTextures.clear();
 
@@ -834,6 +1270,13 @@ export class StageTextureCache {
 
     for (const tex of this.tabBadgeTextures.values()) tex.dispose();
     this.tabBadgeTextures.clear();
+
+    for (const entry of this.customImages.values()) {
+      entry.listeners.clear();
+      entry.img.onload = null;
+      entry.img.onerror = null;
+    }
+    this.customImages.clear();
 
     this.paperBump160?.dispose();
     this.paperBump160 = null;

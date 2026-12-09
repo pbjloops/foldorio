@@ -73,7 +73,7 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
 
   let maxAnisotropy = 1;
   try {
-    maxAnisotropy = Math.min(4, Math.max(1, renderer.capabilities.getMaxAnisotropy()));
+    maxAnisotropy = Math.min(8, Math.max(1, renderer.capabilities.getMaxAnisotropy()));
   } catch {
     maxAnisotropy = 1;
   }

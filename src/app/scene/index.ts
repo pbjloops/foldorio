@@ -41,7 +41,10 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   const { container, callbacks } = options;
 
   const studio = createStudioRenderer(container);
-  const textureCache = new StageTextureCache(studio.maxAnisotropy);
+  let scheduleRenderRef = (): void => {};
+  const textureCache = new StageTextureCache(studio.maxAnisotropy, () => {
+    scheduleRenderRef();
+  });
   const stageMesh = createStageMeshBuilder(textureCache);
   const overlays = createStageOverlays(textureCache);
 
@@ -67,6 +70,9 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const backPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const tmpBackNormal = new THREE.Vector3();
+  const tmpBackOrigin = new THREE.Vector3();
   const tmpIntersect = new THREE.Vector3();
   const tmpProject = new THREE.Vector3();
 
@@ -95,6 +101,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       rafId = window.requestAnimationFrame(tick);
     }
   };
+  scheduleRenderRef = scheduleRender;
 
   const setRayFromClient = (clientX: number, clientY: number): boolean => {
     const rect = studio.renderer.domElement.getBoundingClientRect();
@@ -113,6 +120,44 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     const hit = raycaster.ray.intersectPlane(floorPlane, tmpIntersect);
     if (!hit) return null;
     return { x: tmpIntersect.x, z: tmpIntersect.z };
+  };
+
+  const projectPointerForSelection = (
+    hit: StageSelectionHit,
+    clientX: number,
+    clientY: number,
+  ): { readonly x: number; readonly z: number } | null => {
+    if (hit.kind === 'decal' && currentScene && currentPose) {
+      const dec = currentScene.document.decals.find((d) => d.id === hit.id);
+      if (dec && dec.target === 'stage-backdrop') {
+        if (!setRayFromClient(clientX, clientY)) return null;
+        const verts = currentPose.baseBack.vertices;
+        const v0 = verts[0];
+        const v3 = verts[3];
+        if (v0 && v3) {
+          const n = currentPose.baseBack.normal;
+          tmpBackNormal.set(n.x, n.y, n.z).normalize();
+          tmpBackOrigin.set(v0.x, v0.y, v0.z);
+          backPlane.setFromNormalAndCoplanarPoint(tmpBackNormal, tmpBackOrigin);
+          const backHit = raycaster.ray.intersectPlane(backPlane, tmpIntersect);
+          if (backHit) {
+            const uBx = v3.x - v0.x;
+            const uBy = v3.y - v0.y;
+            const uBz = v3.z - v0.z;
+            const uBLen = Math.hypot(uBx, uBy, uBz);
+            if (uBLen > 1e-5) {
+              const distFromSpine =
+                ((backHit.x - v0.x) * uBx +
+                  (backHit.y - v0.y) * uBy +
+                  (backHit.z - v0.z) * uBz) /
+                uBLen;
+              return { x: backHit.x, z: distFromSpine };
+            }
+          }
+        }
+      }
+    }
+    return projectPointerToStageMm(clientX, clientY);
   };
 
   const projectWorldMmToClient = (
@@ -205,7 +250,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
 
     onItemDragMove: (clientX, clientY) => {
       if (!draggingHit) return;
-      const pt = projectPointerToStageMm(clientX, clientY);
+      const pt = projectPointerForSelection(draggingHit, clientX, clientY);
       if (pt) {
         callbacks?.onMoveSelection?.(draggingHit, pt, false);
       }
@@ -214,7 +259,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     onItemDragEnd: (clientX, clientY, moved) => {
       studio.renderer.domElement.style.cursor = 'default';
       if (draggingHit && moved) {
-        const pt = projectPointerToStageMm(clientX, clientY);
+        const pt = projectPointerForSelection(draggingHit, clientX, clientY);
         if (pt) {
           callbacks?.onMoveSelection?.(draggingHit, pt, true);
         }

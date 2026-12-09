@@ -137,6 +137,80 @@ export interface I18nDictionary {
   readonly fileImportError: string;
   readonly fileSavedNotice: string;
   readonly confirmBlankStage: string;
+
+  // Wave 2 — Draw-Your-Own Cutout Pad
+  readonly btnDrawCutout: string;
+  readonly drawModalTitle: string;
+  readonly drawModalSubtitle: string;
+  readonly drawNameLabel: string;
+  readonly drawNamePlaceholder: string;
+  readonly drawTargetLabel: string;
+  readonly drawTargetStandee: string;
+  readonly drawTargetPopup: string;
+  readonly drawToolPen: string;
+  readonly drawToolEraser: string;
+  readonly drawBrushSmall: string;
+  readonly drawBrushMedium: string;
+  readonly drawBrushLarge: string;
+  readonly drawUndoStroke: string;
+  readonly drawClearCanvas: string;
+  readonly drawPreviewColor: string;
+  readonly drawPreviewBw: string;
+  readonly drawSmoothBadgeSafe: string;
+  readonly drawEmptyHint: string;
+  readonly drawCreateAndPlace: string;
+  readonly drawCancel: string;
+
+  // Wave 2 — Photo / Image Cutout Importer (100% Local)
+  readonly btnUploadCutout: string;
+  readonly photoModalTitle: string;
+  readonly photoModalSubtitle: string;
+  readonly photoChooseFile: string;
+  readonly photoDropHint: string;
+  readonly photoFrameModeLabel: string;
+  readonly photoFrameAutoTrim: string;
+  readonly photoFrameOval: string;
+  readonly photoFrameArch: string;
+  readonly photoThresholdLabel: string;
+  readonly photoBwContrastLabel: string;
+  readonly photoPrivacyBadge: string;
+  readonly photoErrorInvalid: string;
+
+  // Wave 2 — Custom Cutouts Shelf
+  readonly customSectionTitle: string;
+  readonly customEmptyHint: string;
+  readonly customDeleteAsset: string;
+
+  // Wave 2 — Surface Texture Stamps (0 Cuts)
+  readonly stampsSectionTitle: string;
+  readonly stampsSectionHint: string;
+  readonly stampsFilterAll: string;
+  readonly stampsFilterFloor: string;
+  readonly stampsFilterBackdrop: string;
+
+  // Wave 2 — Classroom Pack Batch PDF (Teachers)
+  readonly batchSectionTitle: string;
+  readonly batchSectionDesc: string;
+  readonly batchOpenModal: string;
+  readonly batchModalTitle: string;
+  readonly batchModeCopies: string;
+  readonly batchModeBundle: string;
+  readonly batchCopiesLabel: string;
+  readonly batchClassNameLabel: string;
+  readonly batchClassNamePlaceholder: string;
+  readonly batchTeacherNameLabel: string;
+  readonly batchTeacherNamePlaceholder: string;
+  readonly batchAddFilesBtn: string;
+  readonly batchIncludeSummaryLabel: string;
+  readonly batchSummaryStats: string;
+  readonly batchRemoveEntry: string;
+  readonly batchDownloadPdf: string;
+  readonly batchEmptyError: string;
+  readonly batchImportError: string;
+
+  // Wave 2 — Offline PWA
+  readonly pwaOfflineReady: string;
+  readonly pwaInstallApp: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

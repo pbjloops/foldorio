@@ -596,11 +596,16 @@ export function unfoldScene(scene: CompiledScene, options?: ExportOptions): Flat
   const standeePieces: FlatPiece2D[] = [];
   for (let i = 0; i < scene.standees.length; i++) {
     const standee = scene.standees[i]!;
-    const built = unfoldAFrameStandeeInternal(standee, nextTabNumber, {
-      locale,
-      bleedMm,
-      pieceCode: `C${i + 1}`,
-    });
+    const built = unfoldAFrameStandeeInternal(
+      standee,
+      nextTabNumber,
+      {
+        locale,
+        bleedMm,
+        pieceCode: `C${i + 1}`,
+      },
+      scene.customAssets,
+    );
     standeePieces.push(built.piece);
     nextTabNumber += built.piece.glueTabs.length;
   }

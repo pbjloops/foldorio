@@ -13,6 +13,7 @@ import type {
 } from '../core/types.ts';
 import { CASTLE_RECIPES } from './castle.ts';
 import { OCEAN_RECIPES } from './ocean.ts';
+import { getSurfaceStamps, SURFACE_STAMPS } from './stamps.ts';
 import { getStarterScene, STARTER_SCENES } from './starters.ts';
 import { WOODLAND_RECIPES } from './woodland.ts';
 
@@ -30,7 +31,7 @@ export const ALL_RECIPES: readonly CatalogRecipe[] = [
 ];
 
 export const CATALOG_BY_ID: CatalogMap = Object.freeze(
-  Object.fromEntries(ALL_RECIPES.map((recipe) => [recipe.id, recipe])),
+  Object.fromEntries([...ALL_RECIPES, ...SURFACE_STAMPS].map((recipe) => [recipe.id, recipe])),
 );
 
 export const CURATED_SWATCH_PALETTES: readonly CuratedSwatchPalette[] = [
@@ -124,5 +125,13 @@ export function getRecipesByWorld(
   return ALL_RECIPES.filter((r) => r.world === world);
 }
 
-export { CASTLE_RECIPES, getStarterScene, OCEAN_RECIPES, STARTER_SCENES, WOODLAND_RECIPES };
+export {
+  CASTLE_RECIPES,
+  getStarterScene,
+  getSurfaceStamps,
+  OCEAN_RECIPES,
+  STARTER_SCENES,
+  SURFACE_STAMPS,
+  WOODLAND_RECIPES,
+};
 export type { FoldorioDocument };
