@@ -143,6 +143,8 @@ const WORLD_THEMES: readonly WorldThemeId[] = [
   'custom',
   'winter-village',
   'arctic-cove',
+  'spring-garden',
+  'autumn-meadow',
 ];
 
 const STAGE_PRESET_IDS: readonly StagePresetId[] = ['classroom-1sheet', 'standard', 'custom'];

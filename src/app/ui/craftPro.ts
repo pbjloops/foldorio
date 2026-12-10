@@ -290,13 +290,19 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
       tabLbl.textContent = t(loc, 'craftProTabPlacementLabel');
       const tabRow = el('div', 'f-choice-row');
       const currentPlacement: StageTabPlacement = ov.tabPlacement ?? ps.tabPlacement ?? 'inward';
-      const btnIn = el('button', 'f-choice-btn', { type: 'button' });
+      const btnIn = el('button', 'f-choice-btn', {
+        type: 'button',
+        'aria-pressed': String(currentPlacement === 'inward'),
+      });
       btnIn.textContent = t(loc, 'craftProTabInward');
       btnIn.classList.toggle('is-active', currentPlacement === 'inward');
       btnIn.addEventListener('click', () =>
         callbacks.onPatchOverrides(placedObj.id, { tabPlacement: 'inward' }),
       );
-      const btnOut = el('button', 'f-choice-btn', { type: 'button' });
+      const btnOut = el('button', 'f-choice-btn', {
+        type: 'button',
+        'aria-pressed': String(currentPlacement === 'outward'),
+      });
       btnOut.textContent = t(loc, 'craftProTabOutward');
       btnOut.classList.toggle('is-active', currentPlacement === 'outward');
       btnOut.addEventListener('click', () =>
@@ -356,6 +362,14 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
     btnGuidesMargin.classList.toggle(
       'is-active',
       state.document.print.foldGuideStyle === 'margin-ticks',
+    );
+    btnGuidesOnPiece.setAttribute(
+      'aria-pressed',
+      String(state.document.print.foldGuideStyle === 'on-piece'),
+    );
+    btnGuidesMargin.setAttribute(
+      'aria-pressed',
+      String(state.document.print.foldGuideStyle === 'margin-ticks'),
     );
 
     copierSpan.textContent = t(loc, 'craftProCopierMarginLabel');

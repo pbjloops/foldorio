@@ -495,8 +495,8 @@ describe('Wave 5 Storybook Gouache Art Export (PDF ExtGState, SVG Opacity, Harmo
     expect(batchPdfText).toContain('/ExtGState');
   });
 
-  it('packs ALL 8 updated Wave 5 starters (with backdrop stamps & wider standees) strictly onto 1 sheet on BOTH A4 and US Letter, valid & scissors-safe', () => {
-    expect(STARTER_SCENES).toHaveLength(8);
+  it('packs ALL 10 catalog starters (with backdrop stamps & wider standees) strictly onto 1 sheet on BOTH A4 and US Letter, valid & scissors-safe', () => {
+    expect(STARTER_SCENES).toHaveLength(10);
 
     for (const starter of STARTER_SCENES) {
       // Every Wave 5 starter includes at least one zero-cut backdrop stamp framing the hero

@@ -1,7 +1,7 @@
 /**
  * Foldorio CC0-1.0 Verified 1-Sheet Starter Scenes
  *
- * All 8 Starter Worlds load on `classroom-1sheet` (180 × 126 mm, school-160, 90°):
+ * All 10 Starter Worlds load on `classroom-1sheet` (180 × 126 mm, school-160, 90°):
  * - 1 stage base + 1 backdrop V-fold + 2 compact parallel-stage props + 2 A-frame standees
  * - 1 stage-parametric 0-cut floor decal + bilingual front-apron SceneCaption
  * - Designed to pack cleanly onto 1 single sheet on BOTH A4 and US Letter (~18–21 min).
@@ -881,6 +881,218 @@ export const ARCTIC_COVE_STARTER: FoldorioDocument = {
   print: DEFAULT_STARTER_PRINT,
 };
 
+export const SPRING_GARDEN_STARTER: FoldorioDocument = {
+  schemaVersion: FOLDORIO_SCHEMA_VERSION,
+  id: 'starter-spring-garden',
+  title: 'Cherry Blossom Garden',
+  titleDe: 'Kirschblütengarten',
+  worldThemeId: 'spring-garden',
+  defaultAngleDeg: 90,
+  stage: {
+    preset: 'classroom-1sheet',
+    widthMm: DEFAULT_STAGE_WIDTH_MM,
+    heightMm: DEFAULT_STAGE_HEIGHT_MM,
+    paperStockId: 'school-160',
+    edgeMarginMm: 3.0,
+    floorColor: '#cfe0c4',      // Sunlit spring moss garden lawn
+    backdropColor: '#d9eaf4',   // Morning sakura garden sky
+    outerCoverColor: '#efe2e4', // Pastel cherry blossom cover
+  },
+  objects: [
+    {
+      id: 'spring-pagoda-1',
+      source: 'catalog',
+      recipeId: 'spring-pagoda-vfold',
+      zone: 'backdrop-spine',
+      xMm: 0,
+      depthSlot: 'far',
+      scale: 1,
+    },
+    {
+      id: 'spring-teahouse-1',
+      source: 'catalog',
+      recipeId: 'spring-teahouse-stage',
+      zone: 'mid-stage',
+      xMm: -56,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+    {
+      id: 'spring-blossom-1',
+      source: 'catalog',
+      recipeId: 'spring-blossom-grove',
+      zone: 'mid-stage',
+      xMm: 58,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+  ],
+  standees: [
+    {
+      id: 'spring-gardener-1',
+      source: 'catalog',
+      recipeId: 'spring-gardener-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: -34, z: 36 },
+      yawDeg: 14,
+      scale: 1,
+    },
+    {
+      id: 'spring-shiba-1',
+      source: 'catalog',
+      recipeId: 'spring-shiba-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: 34, z: 36 },
+      yawDeg: -14,
+      scale: 1,
+    },
+  ],
+  decals: [
+    {
+      id: 'spring-koi-1',
+      recipeId: 'spring-koi-decal',
+      target: 'stage-floor',
+      posMm: { x: 0, y: 0 },
+      rotationDeg: 0,
+      scale: 1,
+    },
+    {
+      id: 'spring-sky-blossoms',
+      recipeId: 'stamp-cherry-blossoms',
+      target: 'stage-backdrop',
+      posMm: { x: -56, y: 47 },
+      rotationDeg: 0,
+      scale: 0.95,
+    },
+    {
+      id: 'spring-sky-clouds',
+      recipeId: 'stamp-clouds',
+      target: 'stage-backdrop',
+      posMm: { x: 58, y: 49 },
+      rotationDeg: 0,
+      scale: 0.9,
+      customColors: {
+        secondary: '#f2d6de',
+        trim: '#fbf6f7',
+      },
+    },
+  ],
+  caption: {
+    title: 'Cherry Blossom Garden',
+    titleDe: 'Kirschblütengarten',
+    author: 'Pop-Up Playset',
+    authorDe: 'Pop-up-Spielwelt',
+    placement: 'front-apron',
+    style: 'ribbon',
+    color: '#faf4f5',
+  },
+  print: DEFAULT_STARTER_PRINT,
+};
+
+export const AUTUMN_MEADOW_STARTER: FoldorioDocument = {
+  schemaVersion: FOLDORIO_SCHEMA_VERSION,
+  id: 'starter-autumn-meadow',
+  title: 'Autumn Harvest Meadow',
+  titleDe: 'Herbstwiese',
+  worldThemeId: 'autumn-meadow',
+  defaultAngleDeg: 90,
+  stage: {
+    preset: 'classroom-1sheet',
+    widthMm: DEFAULT_STAGE_WIDTH_MM,
+    heightMm: DEFAULT_STAGE_HEIGHT_MM,
+    paperStockId: 'school-160',
+    edgeMarginMm: 3.0,
+    floorColor: '#dfd4ad',      // Golden autumn meadow grass
+    backdropColor: '#ece0cc',   // Golden-hour harvest sky
+    outerCoverColor: '#e8d8c0', // Warm harvest parchment cover
+  },
+  objects: [
+    {
+      id: 'autumn-barn-1',
+      source: 'catalog',
+      recipeId: 'autumn-barn-vfold',
+      zone: 'backdrop-spine',
+      xMm: 0,
+      depthSlot: 'far',
+      scale: 1,
+    },
+    {
+      id: 'autumn-cider-1',
+      source: 'catalog',
+      recipeId: 'autumn-cider-stage',
+      zone: 'mid-stage',
+      xMm: -56,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+    {
+      id: 'autumn-maple-1',
+      source: 'catalog',
+      recipeId: 'autumn-maple-grove',
+      zone: 'mid-stage',
+      xMm: 58,
+      depthSlot: 'mid',
+      scale: 1,
+    },
+  ],
+  standees: [
+    {
+      id: 'autumn-scarecrow-1',
+      source: 'catalog',
+      recipeId: 'autumn-scarecrow-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: -34, z: 36 },
+      yawDeg: 14,
+      scale: 1,
+    },
+    {
+      id: 'autumn-hedgehog-1',
+      source: 'catalog',
+      recipeId: 'autumn-hedgehog-standee',
+      baseKind: 'a-frame',
+      stagePosMm: { x: 34, z: 36 },
+      yawDeg: -14,
+      scale: 1,
+    },
+  ],
+  decals: [
+    {
+      id: 'autumn-haybale-1',
+      recipeId: 'autumn-haybale-decal',
+      target: 'stage-floor',
+      posMm: { x: 0, y: 0 },
+      rotationDeg: 0,
+      scale: 1,
+    },
+    {
+      id: 'autumn-sky-leaves',
+      recipeId: 'stamp-maple-leaves',
+      target: 'stage-backdrop',
+      posMm: { x: -56, y: 47 },
+      rotationDeg: 0,
+      scale: 0.95,
+    },
+    {
+      id: 'autumn-sky-bunting',
+      recipeId: 'stamp-harvest-bunting',
+      target: 'stage-backdrop',
+      posMm: { x: 58, y: 48 },
+      rotationDeg: 0,
+      scale: 0.92,
+    },
+  ],
+  caption: {
+    title: 'Autumn Harvest Meadow',
+    titleDe: 'Herbstwiese',
+    author: 'Pop-Up Playset',
+    authorDe: 'Pop-up-Spielwelt',
+    placement: 'front-apron',
+    style: 'ribbon',
+    color: '#f8f2e6',
+  },
+  print: DEFAULT_STARTER_PRINT,
+};
+
 export const STARTER_SCENES: readonly FoldorioDocument[] = [
   STORYBOOK_CASTLE_STARTER,
   WOODLAND_CAMP_STARTER,
@@ -890,6 +1102,8 @@ export const STARTER_SCENES: readonly FoldorioDocument[] = [
   CORAL_REEF_STARTER,
   WINTER_VILLAGE_STARTER,
   ARCTIC_COVE_STARTER,
+  SPRING_GARDEN_STARTER,
+  AUTUMN_MEADOW_STARTER,
 ];
 
 export function getStarterScene(worldId: Exclude<WorldThemeId, 'custom'>): FoldorioDocument {

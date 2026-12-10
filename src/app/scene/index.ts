@@ -30,6 +30,7 @@ import type {
   StageBookContext,
   StageCaptureOptions,
   StageDebugOverlays,
+  StageMoodId,
   StageSelectionHit,
 } from './types.ts';
 
@@ -70,6 +71,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   let debugOverlays: StageDebugOverlays = { ...DEFAULT_DEBUG_OVERLAYS };
   let ambience: StageAmbienceState = {
     snowfall: false,
+    mood: 'morning',
     winterLight: false,
     reducedMotion: false,
   };
@@ -374,8 +376,16 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     rebuildStage();
   };
 
+  const resolveActiveMood = (): StageMoodId => {
+    // B&W Coloring-Page Parity: force neutral bright daylight so outlines never pick up color casts
+    if (colorMode === 'coloring-page') {
+      return 'morning';
+    }
+    return ambience.mood ?? (ambience.winterLight ? 'winter' : 'morning');
+  };
+
   const syncAmbienceTargets = (): void => {
-    studio.setWinterLightTarget(Boolean(ambience.winterLight) && colorMode === 'color');
+    studio.setLightingMood(resolveActiveMood(), Boolean(ambience.reducedMotion));
     snowfall.setAmbience(ambience);
   };
 
@@ -435,9 +445,12 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   };
 
   const setAmbience = (nextAmbience: StageAmbienceState): void => {
+    const resolvedMood: StageMoodId =
+      nextAmbience.mood ?? (nextAmbience.winterLight ? 'winter' : 'morning');
     ambience = {
       snowfall: Boolean(nextAmbience.snowfall),
-      winterLight: Boolean(nextAmbience.winterLight),
+      mood: resolvedMood,
+      winterLight: nextAmbience.winterLight ?? resolvedMood === 'winter',
       reducedMotion: Boolean(nextAmbience.reducedMotion),
     };
     syncAmbienceTargets();
@@ -481,6 +494,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     }
     if (captureOptions?.settleAnimations) {
       bookStack.settleFlip(stageMesh.root);
+      studio.settleLighting();
     }
     try {
       renderNow(performance.now());

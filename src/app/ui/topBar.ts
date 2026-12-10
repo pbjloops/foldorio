@@ -48,7 +48,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   left.append(brand, worldsBtn);
 
   // Center: 2-Tab Segmented Control
-  const center = el('nav', 'f-seg-control', { role: 'tablist' });
+  const center = el('nav', 'f-seg-control', { role: 'tablist', 'aria-label': 'Workspace' });
   const tabBuild = el('button', 'f-seg-btn', {
     type: 'button',
     role: 'tab',
@@ -71,6 +71,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     type: 'button',
     'data-testid': 'budget-pill',
     'aria-expanded': 'false',
+    'aria-haspopup': 'dialog',
   });
   const budgetPopover = el('div', 'f-budget-popover hidden', { role: 'dialog' });
   let popoverOpen = false;
@@ -181,8 +182,11 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
           ? 'amber'
           : 'green';
 
+    const budgetSummaryText = `${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')} · ${safetyText}`;
     budgetPill.dataset.band = worstBand;
-    budgetPill.innerHTML = `<span class="f-budget-dot"></span><span class="f-budget-text">${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')} · ${safetyText}</span>`;
+    budgetPill.setAttribute('aria-label', `${t(loc, 'budgetPopoverTitle')}: ${budgetSummaryText}`);
+    budgetPopover.setAttribute('aria-label', t(loc, 'budgetPopoverTitle'));
+    budgetPill.innerHTML = `<span class="f-budget-dot"></span><span class="f-budget-text">${budgetSummaryText}</span>`;
 
     // Popover breakdown
     const coloringLine =
@@ -248,6 +252,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     const muteLabel = state.muted ? t(loc, 'btnSoundOff') : t(loc, 'btnSoundOn');
     btnMute.title = muteLabel;
     btnMute.setAttribute('aria-label', muteLabel);
+    btnMute.setAttribute('aria-pressed', String(state.muted));
     btnMute.classList.toggle('is-muted', state.muted);
 
     // Locale

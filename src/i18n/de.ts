@@ -2,7 +2,8 @@
  * Foldorio German (DE) UI Dictionary
  * Natural, idiomatic German craft terminology:
  * Bergfalte, Talfalte, Klebelasche, Aufstellfigur, Ausmal-Druck, Druckbogen,
- * Märchenburg, Waldlager, Schatzinsel, Weltraumstation, Dinotal, Korallenriff, Winterdorf, Polarwelt.
+ * Märchenburg, Waldlager, Schatzinsel, Weltraumstation, Dinotal, Korallenriff, Winterdorf, Polarwelt,
+ * Kirschblütengarten, Herbstwiese.
  */
 
 import type { I18nDictionary } from './types.ts';
@@ -50,6 +51,8 @@ export const DE_MESSAGES: I18nDictionary = {
   worldCoralReef: 'Korallenriff',
   worldWinterVillage: 'Winterdorf',
   worldArcticCove: 'Polarwelt',
+  worldSpringGarden: 'Kirschblütengarten',
+  worldAutumnMeadow: 'Herbstwiese',
   worldBlankStage: 'Leere Bühne',
   worldFilterAll: 'Alle Welten',
   stageSizeLabel: 'Bühnengröße',
@@ -311,4 +314,10 @@ export const DE_MESSAGES: I18nDictionary = {
   printPreview3dTitle: 'Fertige Ansicht',
   printPreview3dCaption: 'So sieht deine Pop-up-Welt bei 90° aus (wird auf Bogen 1 im PDF gedruckt).',
   printPreview3dBookCaption: 'Fertige 90°-Ansicht (wird auch auf den Buchdeckel gedruckt).',
+
+  // Wave 8 — Bühnenlicht-Stimmungen
+  moodMorning: 'Morgensonne',
+  moodGolden: 'Abendsonne',
+  moodTwilight: 'Dämmerung',
+  moodWinter: 'Winterlicht',
 };

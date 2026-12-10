@@ -1,7 +1,7 @@
 /**
  * Foldorio CC0-1.0 Modular Catalog & Starter Scenes
- * 72 cohesive modular recipes across 8 worlds + 8 verified 1-sheet starter scenes
- * + 20 scissors-free surface texture stamps + 8 curated matte-gouache palettes (all L* >= 55).
+ * 90 cohesive modular recipes across 10 worlds + 10 verified 1-sheet starter scenes
+ * + 24 scissors-free surface texture stamps + 10 curated matte-gouache palettes (all L* >= 55).
  */
 
 import type {
@@ -12,11 +12,13 @@ import type {
   WorldThemeId,
 } from '../core/types.ts';
 import { ARCTIC_RECIPES } from './arctic.ts';
+import { AUTUMN_RECIPES } from './autumn.ts';
 import { CASTLE_RECIPES } from './castle.ts';
 import { DINO_RECIPES } from './dino.ts';
 import { OCEAN_RECIPES } from './ocean.ts';
 import { REEF_RECIPES } from './reef.ts';
 import { SPACE_RECIPES } from './space.ts';
+import { SPRING_RECIPES } from './spring.ts';
 import { getSurfaceStamps, SURFACE_STAMPS } from './stamps.ts';
 import { getStarterScene, STARTER_SCENES } from './starters.ts';
 import { WINTER_RECIPES } from './winter.ts';
@@ -38,6 +40,8 @@ export const ALL_RECIPES: readonly CatalogRecipe[] = [
   ...REEF_RECIPES,
   ...WINTER_RECIPES,
   ...ARCTIC_RECIPES,
+  ...SPRING_RECIPES,
+  ...AUTUMN_RECIPES,
 ];
 
 export const CATALOG_BY_ID: CatalogMap = Object.freeze(
@@ -149,6 +153,32 @@ export const CURATED_SWATCH_PALETTES: readonly CuratedSwatchPalette[] = [
       trim: '#f8fafc',
     },
   },
+  {
+    id: 'sakura-pastel',
+    labelEn: 'Sakura Pastel',
+    labelDe: 'Kirschblüte',
+    colors: {
+      primary: '#f2c4cf',
+      secondary: '#e6d6c2',
+      roof: '#e49d90',
+      foliage: '#9ec8a4',
+      accent: '#f4dc8c',
+      trim: '#faf5f6',
+    },
+  },
+  {
+    id: 'golden-maple',
+    labelEn: 'Golden Maple',
+    labelDe: 'Herbstahorn',
+    colors: {
+      primary: '#e8c486',
+      secondary: '#d8b48c',
+      roof: '#df9480',
+      foliage: '#b2c692',
+      accent: '#f4d882',
+      trim: '#f8f2e6',
+    },
+  },
 ];
 
 export function getRecipeById(id: string): CatalogRecipe | undefined {
@@ -163,6 +193,7 @@ export function getRecipesByWorld(
 
 export {
   ARCTIC_RECIPES,
+  AUTUMN_RECIPES,
   CASTLE_RECIPES,
   DINO_RECIPES,
   getStarterScene,
@@ -170,6 +201,7 @@ export {
   OCEAN_RECIPES,
   REEF_RECIPES,
   SPACE_RECIPES,
+  SPRING_RECIPES,
   STARTER_SCENES,
   SURFACE_STAMPS,
   WINTER_RECIPES,

@@ -117,6 +117,8 @@ const FALLBACK_SWATCHES: readonly SwatchOption[] = [
 export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionBarComponent {
   // 1. Floating Selection Pill
   const pillRoot = el('div', 'f-selection-pill hidden', {
+    role: 'toolbar',
+    'aria-label': 'Selection',
     'data-testid': 'selection-pill',
   });
   const titleEl = el('div', 'f-sel-title');
@@ -310,13 +312,21 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
     const distS = Math.abs(currentScale - minS);
     const distM = Math.abs(currentScale - midS);
     const distL = Math.abs(currentScale - maxS);
-    btnS.classList.toggle('is-active', distS <= distM && distS <= distL);
-    btnM.classList.toggle('is-active', distM < distS && distM <= distL);
-    btnL.classList.toggle('is-active', distL < distS && distL < distM);
+    const isS = distS <= distM && distS <= distL;
+    const isM = distM < distS && distM <= distL;
+    const isL = distL < distS && distL < distM;
+    btnS.classList.toggle('is-active', isS);
+    btnM.classList.toggle('is-active', isM);
+    btnL.classList.toggle('is-active', isL);
+    btnS.setAttribute('aria-pressed', String(isS));
+    btnM.setAttribute('aria-pressed', String(isM));
+    btnL.setAttribute('aria-pressed', String(isL));
 
     swBtns.forEach((btn, idx) => {
       const sw = swatches[idx];
-      btn.classList.toggle('is-active', Boolean(sw && currentPrimary === sw.colors.primary));
+      const activeSw = Boolean(sw && currentPrimary === sw.colors.primary);
+      btn.classList.toggle('is-active', activeSw);
+      btn.setAttribute('aria-pressed', String(activeSw));
     });
 
     btnFlip.disabled = !canFlip;

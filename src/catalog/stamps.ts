@@ -1,7 +1,7 @@
 /**
  * Foldorio CC0-1.0 Scissors-Free Surface Texture Stamps (0 Cuts)
  *
- * 20 charming, kid-friendly surface decals (12 floor + 8 backdrop) that print directly
+ * 24 charming, kid-friendly surface decals (13 floor + 11 backdrop) that print directly
  * onto the stage floor or backdrop with zero scissors cuts and zero impact on sheet count.
  *
  * All fills satisfy CIE L* >= 55 (anti-curl matte gouache on 160 gsm school paper),
@@ -89,6 +89,24 @@ const STAMP_AURORA_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#f8fafc',
 };
 
+const STAMP_SPRING_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#a8d4dc',
+  secondary: '#f2c2ce',
+  roof: '#eb9e8e',
+  foliage: '#9cc6a0',
+  accent: '#f5de8c',
+  trim: '#faf5f6',
+};
+
+const STAMP_AUTUMN_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#ecc47e',
+  secondary: '#e6a87c',
+  roof: '#df9482',
+  foliage: '#acc494',
+  accent: '#f4dc86',
+  trim: '#f8f3ea',
+};
+
 /**
  * Helper to build a friendly crescent moon polygon strictly inside [cx - r, cx + r] x [cy - r, cy + r].
  */
@@ -134,7 +152,7 @@ function hillMoundPolygon(x0: number, x1: number, y0: number, h: number, steps =
 
 export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
   // ─────────────────────────────────────────────────────────────────────────
-  // Floor Stamps (target: 'stage-floor') — 12 Stamps
+  // Floor Stamps (target: 'stage-floor') — 13 Stamps
   // ─────────────────────────────────────────────────────────────────────────
 
   // 1. Cobblestone Path
@@ -1107,8 +1125,111 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
     },
   },
 
+  // 13. Garden Koi Ripples
+  {
+    id: 'stamp-koi-ripples',
+    world: 'spring-garden',
+    category: 'stamp',
+    name: { en: 'Garden Koi Ripples', de: 'Koi-Wellen' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 38, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_SPRING_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const unit = Math.min(W, H);
+      const art: ArtPrimitive[] = [
+        // Outer tranquil pond ripple ring
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.45, H * 0.42, 16),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Inner soft sunlit water sheen
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.32, H * 0.28, 14),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.36,
+          smooth: true,
+        },
+        // Graceful concentric water ripple arc
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.22, H * 0.48),
+            pt(W * 0.38, H * 0.34),
+            pt(W * 0.62, H * 0.34),
+            pt(W * 0.78, H * 0.48),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Playful curving coral koi fish silhouette
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.24, H * 0.62),
+            pt(W * 0.36, H * 0.68),
+            pt(W * 0.5, H * 0.6),
+            pt(W * 0.36, H * 0.52),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Floating green lily pad & sakura petal
+        {
+          kind: 'circle',
+          cx: round2(W * 0.7),
+          cy: round2(H * 0.56),
+          r: round2(unit * 0.17),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.7),
+          cy: round2(H * 0.56),
+          r: round2(unit * 0.075),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Drifting pink cherry blossom on water
+        {
+          kind: 'circle',
+          cx: round2(W * 0.54),
+          cy: round2(H * 0.34),
+          r: round2(unit * 0.08),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-floor',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
-  // Backdrop Stamps (target: 'stage-backdrop') — 8 Stamps
+  // Backdrop Stamps (target: 'stage-backdrop') — 11 Stamps
   // ─────────────────────────────────────────────────────────────────────────
 
   // 9. Twinkling Stars
@@ -1790,6 +1911,316 @@ export const SURFACE_STAMPS: readonly CatalogRecipe[] = [
           r: round2(unit * 0.08),
           role: 'accent',
           stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-backdrop',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 22. Falling Cherry Blossoms
+  {
+    id: 'stamp-cherry-blossoms',
+    world: 'spring-garden',
+    category: 'stamp',
+    name: { en: 'Falling Cherry Blossoms', de: 'Kirschblütenregen' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 38, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_SPRING_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const unit = Math.min(W, H);
+      const rPetal = round2(unit * 0.095);
+
+      const addBlossom = (cx: number, cy: number, petalRole: ColorRole): ArtPrimitive[] => {
+        const dist = rPetal * 1.05;
+        const out: ArtPrimitive[] = [];
+        for (let i = 0; i < 5; i += 1) {
+          const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+          out.push({
+            kind: 'circle',
+            cx: round2(cx + Math.cos(a) * dist),
+            cy: round2(cy + Math.sin(a) * dist),
+            r: rPetal,
+            role: petalRole,
+            stroke: 'detail',
+            bwFill: 'white',
+          });
+        }
+        out.push({
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(cy),
+          r: round2(rPetal * 0.65),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        });
+        return out;
+      };
+
+      const art: ArtPrimitive[] = [
+        // Soft sunlit sakura breeze halo behind drifting blossoms
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.52, W * 0.42, H * 0.34, 14),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.28,
+          smooth: true,
+        },
+        // Gentle spring breeze swirl line
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.1, H * 0.32),
+            pt(W * 0.38, H * 0.48),
+            pt(W * 0.68, H * 0.38),
+            pt(W * 0.9, H * 0.56),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Three blooming 5-petal cherry blossoms
+        ...addBlossom(W * 0.24, H * 0.66, 'secondary'),
+        ...addBlossom(W * 0.54, H * 0.46, 'trim'),
+        ...addBlossom(W * 0.78, H * 0.68, 'secondary'),
+        // Floating loose sakura petals
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.36, H * 0.24, unit * 0.1, unit * 0.06, 8),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.72, H * 0.26, unit * 0.1, unit * 0.06, 8),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-backdrop',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 23. Autumn Maple Leaves
+  {
+    id: 'stamp-maple-leaves',
+    world: 'autumn-meadow',
+    category: 'stamp',
+    name: { en: 'Autumn Maple Leaves', de: 'Herbstlaub' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 38, heightMm: 22, depthMm: 22 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_AUTUMN_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const unit = Math.min(W, H);
+
+      const addLeaf = (cx: number, cy: number, r: number, role: ColorRole): ArtPrimitive[] => [
+        {
+          kind: 'poly',
+          points: [
+            pt(cx, cy + r),
+            pt(cx + r * 0.42, cy + r * 0.4),
+            pt(cx + r * 0.95, cy + r * 0.28),
+            pt(cx + r * 0.52, cy - r * 0.24),
+            pt(cx + r * 0.68, cy - r * 0.72),
+            pt(cx, cy - r * 0.48),
+            pt(cx - r * 0.68, cy - r * 0.72),
+            pt(cx - r * 0.52, cy - r * 0.24),
+            pt(cx - r * 0.95, cy + r * 0.28),
+            pt(cx - r * 0.42, cy + r * 0.4),
+          ],
+          role,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, cy - r * 0.48), pt(cx, cy - r * 0.95)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+      ];
+
+      const art: ArtPrimitive[] = [
+        // Warm golden-hour gust glow behind leaves
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.5, W * 0.42, H * 0.34, 14),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.26,
+          smooth: true,
+        },
+        // Swirling autumn wind line
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.1, H * 0.58),
+            pt(W * 0.38, H * 0.34),
+            pt(W * 0.66, H * 0.58),
+            pt(W * 0.9, H * 0.4),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Three tumbling golden & crimson maple leaves
+        ...addLeaf(W * 0.24, H * 0.62, unit * 0.22, 'roof'),
+        ...addLeaf(W * 0.52, H * 0.48, unit * 0.25, 'primary'),
+        ...addLeaf(W * 0.8, H * 0.64, unit * 0.2, 'secondary'),
+        // Tiny golden leaf specks
+        {
+          kind: 'circle',
+          cx: round2(W * 0.36),
+          cy: round2(H * 0.26),
+          r: round2(unit * 0.075),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.68),
+          cy: round2(H * 0.26),
+          r: round2(unit * 0.075),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'decal',
+        target: 'stage-backdrop',
+        stageParametric: false,
+        art,
+      };
+    },
+  },
+
+  // 24. Harvest Bunting
+  {
+    id: 'stamp-harvest-bunting',
+    world: 'autumn-meadow',
+    category: 'stamp',
+    name: { en: 'Harvest Bunting', de: 'Erntegirlande' },
+    primitive: 'decal',
+    allowedZones: ['surface-decal'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 40, heightMm: 20, depthMm: 20 },
+    safeScaleRange: [0.75, 1.35],
+    defaultPalette: STAMP_AUTUMN_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const art: ArtPrimitive[] = [
+        // Soft sunlit glow behind festive bunting arch
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.54, W * 0.4, H * 0.28, 12),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.24,
+          smooth: true,
+        },
+        // Festive pennant flags hanging along curving twine
+        {
+          kind: 'poly',
+          points: [pt(W * 0.1, H * 0.78), pt(W * 0.26, H * 0.66), pt(W * 0.14, H * 0.34)],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [pt(W * 0.28, H * 0.64), pt(W * 0.44, H * 0.58), pt(W * 0.34, H * 0.24)],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [pt(W * 0.44, H * 0.58), pt(W * 0.58, H * 0.58), pt(W * 0.51, H * 0.22)],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [pt(W * 0.58, H * 0.58), pt(W * 0.74, H * 0.64), pt(W * 0.68, H * 0.24)],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [pt(W * 0.74, H * 0.66), pt(W * 0.9, H * 0.78), pt(W * 0.86, H * 0.34)],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sweeping festive harvest twine cord
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.06, H * 0.84),
+            pt(W * 0.28, H * 0.64),
+            pt(W * 0.5, H * 0.58),
+            pt(W * 0.72, H * 0.64),
+            pt(W * 0.94, H * 0.84),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Golden accent dots at twine ends
+        {
+          kind: 'circle',
+          cx: round2(W * 0.08),
+          cy: round2(H * 0.82),
+          r: round2(H * 0.08),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.92),
+          cy: round2(H * 0.82),
+          r: round2(H * 0.08),
+          role: 'accent',
+          stroke: 'major',
           bwFill: 'white',
         },
       ];

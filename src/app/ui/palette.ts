@@ -70,6 +70,8 @@ type WorldTitleKey =
   | 'worldCoralReef'
   | 'worldWinterVillage'
   | 'worldArcticCove'
+  | 'worldSpringGarden'
+  | 'worldAutumnMeadow'
   | 'worldBlankStage';
 
 const WORLD_CARDS: readonly {
@@ -79,6 +81,7 @@ const WORLD_CARDS: readonly {
   readonly accent: string;
   readonly secondary: string;
   readonly isWinter?: boolean;
+  readonly seasonStyle?: 'spring' | 'autumn';
   readonly svg: string;
 }[] = [
   {
@@ -148,6 +151,24 @@ const WORLD_CARDS: readonly {
     svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#8bb4d6" stroke="#25292e" stroke-width="1.6"/><path d="M9 15 Q26 7 42 14 T71 11" fill="none" stroke="#8be3cc" stroke-width="4" stroke-linecap="round" opacity="0.85"/><path d="M12 19 Q30 12 46 18 T70 16" fill="none" stroke="#c8e7fb" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#5e9ec2" stroke="#25292e" stroke-width="1.8"/><polygon points="9,36 22,14 35,36" fill="#d9eefb" stroke="#25292e" stroke-width="1.6" stroke-linejoin="round"/><polygon points="22,14 29,36 35,36" fill="#b4d6ee" stroke="#25292e" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="52" cy="40" rx="20" ry="6" fill="#eef7fc" stroke="#25292e" stroke-width="1.5"/><path d="M38 39 A14 14 0 0 1 66 39 Z" fill="#ffffff" stroke="#25292e" stroke-width="1.7"/><path d="M41 33 H63 M45 28 H59" stroke="#9ec4df" stroke-width="1.2"/><path d="M47 39 V33 A5 5 0 0 1 57 33 V39 Z" fill="#4f7fa1" stroke="#25292e" stroke-width="1.4"/></svg>`,
   },
   {
+    id: 'spring-garden',
+    testId: 'world-card-spring-garden',
+    titleKey: 'worldSpringGarden',
+    accent: '#e49db3',
+    secondary: '#9dc78c',
+    seasonStyle: 'spring',
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#fcecf2" stroke="#25292e" stroke-width="1.6"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#b3d498" stroke="#25292e" stroke-width="1.8"/><ellipse cx="44" cy="43" rx="22" ry="5.5" fill="#8bc9d6" stroke="#25292e" stroke-width="1.4"/><path d="M27 42 Q44 31 61 42" fill="none" stroke="#c96b59" stroke-width="3.2" stroke-linecap="round"/><path d="M27 42 Q44 31 61 42" fill="none" stroke="#25292e" stroke-width="1" stroke-linecap="round"/><rect x="46" y="21" width="18" height="14" rx="1.5" fill="#fdf5e6" stroke="#25292e" stroke-width="1.5"/><path d="M41 22 Q55 15 69 22 L66 24 H44 Z" fill="#d97266" stroke="#25292e" stroke-width="1.5" stroke-linejoin="round"/><path d="M44 16 Q55 10 66 16 L63 18 H47 Z" fill="#d97266" stroke="#25292e" stroke-width="1.4" stroke-linejoin="round"/><path d="M18 37 V23 M18 27 L12 22 M18 25 L24 21" stroke="#8c6248" stroke-width="2.4" stroke-linecap="round"/><circle cx="13" cy="20" r="5.2" fill="#f4b6c8" stroke="#25292e" stroke-width="1.3"/><circle cx="20" cy="17" r="6" fill="#f8cedb" stroke="#25292e" stroke-width="1.3"/><circle cx="26" cy="21" r="4.5" fill="#f4b6c8" stroke="#25292e" stroke-width="1.3"/><circle cx="34" cy="13" r="1.4" fill="#f29cb5"/><circle cx="39" cy="17" r="1.2" fill="#f6bfd0"/><circle cx="32" cy="23" r="1.2" fill="#f29cb5"/></svg>`,
+  },
+  {
+    id: 'autumn-meadow',
+    testId: 'world-card-autumn-meadow',
+    titleKey: 'worldAutumnMeadow',
+    accent: '#d97c48',
+    secondary: '#e6b152',
+    seasonStyle: 'autumn',
+    svg: `<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="4" y="4" width="72" height="32" rx="4" fill="#fbf0da" stroke="#25292e" stroke-width="1.6"/><rect x="4" y="34" width="72" height="16" rx="4" fill="#d7c384" stroke="#25292e" stroke-width="1.8"/><rect x="13" y="21" width="28" height="17" rx="1.5" fill="#cf614b" stroke="#25292e" stroke-width="1.6"/><polygon points="10,22 27,10 44,22" fill="#9c4d3b" stroke="#25292e" stroke-width="1.6" stroke-linejoin="round"/><rect x="22" y="27" width="10" height="11" rx="1" fill="#fdf5e6" stroke="#25292e" stroke-width="1.3"/><path d="M22 27 L32 38 M32 27 L22 38" stroke="#c9614b" stroke-width="1.2"/><rect x="24.5" y="16" width="5" height="5" rx="0.8" fill="#fdf5e6" stroke="#25292e" stroke-width="1.2"/><path d="M58 37 V23" stroke="#855b3c" stroke-width="2.6" stroke-linecap="round"/><circle cx="52" cy="21" r="5.6" fill="#e6a64c" stroke="#25292e" stroke-width="1.3"/><circle cx="60" cy="17" r="6.2" fill="#e8be5a" stroke="#25292e" stroke-width="1.3"/><circle cx="65" cy="22" r="5" fill="#d97c48" stroke="#25292e" stroke-width="1.3"/><ellipse cx="47" cy="41" rx="5.5" ry="4.2" fill="#e88a3c" stroke="#25292e" stroke-width="1.4"/><path d="M47 36.8 V35" stroke="#5b7a44" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="57" cy="43" rx="4.2" ry="3.2" fill="#eba046" stroke="#25292e" stroke-width="1.3"/><path d="M57 39.8 V38.2" stroke="#5b7a44" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  },
+  {
     id: 'blank',
     testId: 'world-card-blank',
     titleKey: 'worldBlankStage',
@@ -202,6 +223,16 @@ const WORLD_FILTERS: readonly {
     id: 'arctic-cove',
     testId: 'world-filter-arctic-cove',
     titleKey: 'worldArcticCove',
+  },
+  {
+    id: 'spring-garden',
+    testId: 'world-filter-spring-garden',
+    titleKey: 'worldSpringGarden',
+  },
+  {
+    id: 'autumn-meadow',
+    testId: 'world-filter-autumn-meadow',
+    titleKey: 'worldAutumnMeadow',
   },
 ];
 
@@ -332,10 +363,15 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         ? 'f-world-card f-world-card-wide'
         : w.isWinter
           ? 'f-world-card f-world-card-winter'
-          : 'f-world-card';
+          : w.seasonStyle === 'spring'
+            ? 'f-world-card f-world-card-spring'
+            : w.seasonStyle === 'autumn'
+              ? 'f-world-card f-world-card-autumn'
+              : 'f-world-card';
     const card = el('button', cardClass, {
       type: 'button',
       'data-testid': w.testId,
+      'aria-pressed': 'false',
     });
     const badgeHtml = w.isWinter ? '<span class="f-world-badge"></span>' : '';
     card.innerHTML = `${badgeHtml}<div class="f-world-art">${w.svg}</div><span class="f-world-label"></span>`;
@@ -834,6 +870,9 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     btnFilterAll.classList.toggle('is-active', stampFilter === 'all');
     btnFilterFloor.classList.toggle('is-active', stampFilter === 'stage-floor');
     btnFilterBackdrop.classList.toggle('is-active', stampFilter === 'stage-backdrop');
+    btnFilterAll.setAttribute('aria-pressed', String(stampFilter === 'all'));
+    btnFilterFloor.setAttribute('aria-pressed', String(stampFilter === 'stage-floor'));
+    btnFilterBackdrop.setAttribute('aria-pressed', String(stampFilter === 'stage-backdrop'));
     for (const entry of stampCards.values()) {
       const visible = stampFilter === 'all' || entry.target === stampFilter;
       entry.btn.classList.toggle('hidden', !visible);
@@ -1075,6 +1114,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     const loc = state.locale;
 
     // Tab labels & active state
+    root.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
+    tabsRow.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
     const tabLabels: Record<PaletteTab, string> = {
       worlds: t(loc, 'paletteTabWorlds'),
       buildings: t(loc, 'paletteTabBuildings'),
@@ -1136,6 +1177,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
             state.document.standees.length === 0
           : state.document.worldThemeId === w.id;
       card.classList.toggle('is-active', isCurrent);
+      card.setAttribute('aria-pressed', String(isCurrent));
     }
 
     btnWinterBook.innerHTML = `${ICONS.snowflake}<span>${t(loc, 'btnWinterBook')}</span>`;
@@ -1185,6 +1227,11 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     btnTwoSheet.textContent = t(loc, 'stageSizeTwoSheet');
     btnOneSheet.classList.toggle('is-active', state.document.stage.preset === 'classroom-1sheet');
     btnTwoSheet.classList.toggle('is-active', state.document.stage.preset === 'standard');
+    btnOneSheet.setAttribute(
+      'aria-pressed',
+      String(state.document.stage.preset === 'classroom-1sheet'),
+    );
+    btnTwoSheet.setAttribute('aria-pressed', String(state.document.stage.preset === 'standard'));
 
     // World file buttons (hide single-world save/open when Book Cover card shows Book save/open? Keep visible for opening/saving current spread!)
     worldSaveBtn.innerHTML = `${ICONS.save}<span>${t(loc, 'btnSaveFile')}</span>`;
@@ -1204,6 +1251,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         lbl.textContent = loc === 'de' ? recipe.name.de : recipe.name.en;
       }
       entry.btn.classList.toggle('is-picked', state.pendingRecipeId === recipe.id);
+      entry.btn.setAttribute('aria-pressed', String(state.pendingRecipeId === recipe.id));
     }
 
     // Surface Stamps section labels & card states
@@ -1222,6 +1270,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         lbl.textContent = loc === 'de' ? recipe.name.de : recipe.name.en;
       }
       entry.btn.classList.toggle('is-picked', state.pendingRecipeId === id);
+      entry.btn.setAttribute('aria-pressed', String(state.pendingRecipeId === id));
     }
 
     // Caption editor
@@ -1254,6 +1303,10 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     btnPlaceBackdrop.classList.toggle('is-active', placement === 'backdrop-header');
     btnStyleRibbon.classList.toggle('is-active', style === 'ribbon');
     btnStyleMinimal.classList.toggle('is-active', style === 'minimal');
+    btnPlaceFront.setAttribute('aria-pressed', String(placement === 'front-apron'));
+    btnPlaceBackdrop.setAttribute('aria-pressed', String(placement === 'backdrop-header'));
+    btnStyleRibbon.setAttribute('aria-pressed', String(style === 'ribbon'));
+    btnStyleMinimal.setAttribute('aria-pressed', String(style === 'minimal'));
   }
 
   return { root, update };

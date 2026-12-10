@@ -16,6 +16,7 @@ import {
   createCreaseShadowTexture,
   createSoftEllipseShadowTexture,
 } from './textures.ts';
+import type { StageMoodId } from './types.ts';
 
 export interface StudioRendererBundle {
   readonly renderer: THREE.WebGLRenderer;
@@ -29,17 +30,154 @@ export interface StudioRendererBundle {
     maxTrayProgress: number,
     bookDeskDropMm?: number,
   ) => void;
+  readonly setLightingMood: (mood: StageMoodId, instant?: boolean) => void;
+  readonly settleLighting: () => void;
   readonly setWinterLightTarget: (active: boolean) => void;
   readonly stepLighting: (nowMs: number) => boolean;
   readonly resize: (width: number, height: number) => void;
   readonly dispose: () => void;
 }
 
-const STUDIO_BG_HEX = '#faf5eb';
-const WINTER_BG_HEX = '#f3f7fc';
+interface LightingPreset {
+  readonly bg: THREE.Color;
+  readonly hemiSky: THREE.Color;
+  readonly hemiGround: THREE.Color;
+  readonly hemiIntensity: number;
+  readonly keyColor: THREE.Color;
+  readonly keyIntensity: number;
+  readonly keyPos: THREE.Vector3;
+  readonly fillColor: THREE.Color;
+  readonly fillIntensity: number;
+  readonly rimColor: THREE.Color;
+  readonly rimIntensity: number;
+}
+
+interface MutableLightingState {
+  readonly bg: THREE.Color;
+  readonly hemiSky: THREE.Color;
+  readonly hemiGround: THREE.Color;
+  hemiIntensity: number;
+  readonly keyColor: THREE.Color;
+  keyIntensity: number;
+  readonly keyPos: THREE.Vector3;
+  readonly fillColor: THREE.Color;
+  fillIntensity: number;
+  readonly rimColor: THREE.Color;
+  rimIntensity: number;
+}
+
 const DESK_TOP_Y = -0.24;
-const LIGHT_BLEND_SPEED = 3.2;
+const LIGHT_TRANSITION_SEC = 0.45;
 const LIGHT_MAX_DT_SEC = 0.05;
+
+// Pre-allocated 4-mood craft-table lighting presets (zero runtime allocations).
+// Every preset keeps matte paper, fold creases, decals, and captions crisp and legible.
+const LIGHTING_PRESETS: Readonly<Record<StageMoodId, LightingPreset>> = {
+  morning: {
+    bg: new THREE.Color('#faf5eb'),
+    hemiSky: new THREE.Color('#ffffff'),
+    hemiGround: new THREE.Color('#f5ede0'),
+    hemiIntensity: 1.1,
+    keyColor: new THREE.Color('#fff6e5'),
+    keyIntensity: 1.65,
+    keyPos: new THREE.Vector3(105, 220, 155),
+    fillColor: new THREE.Color('#fffaf0'),
+    fillIntensity: 0.52,
+    rimColor: new THREE.Color('#eef6ff'),
+    rimIntensity: 0.3,
+  },
+  golden: {
+    bg: new THREE.Color('#fbf0de'),
+    hemiSky: new THREE.Color('#fff5e2'),
+    hemiGround: new THREE.Color('#f4e1c8'),
+    hemiIntensity: 1.06,
+    keyColor: new THREE.Color('#ffe4b5'),
+    keyIntensity: 1.72,
+    keyPos: new THREE.Vector3(135, 172, 165),
+    fillColor: new THREE.Color('#fff1d6'),
+    fillIntensity: 0.5,
+    rimColor: new THREE.Color('#ffd8a8'),
+    rimIntensity: 0.38,
+  },
+  twilight: {
+    bg: new THREE.Color('#e5e8f6'),
+    hemiSky: new THREE.Color('#dde6ff'),
+    hemiGround: new THREE.Color('#ece6f2'),
+    hemiIntensity: 1.02,
+    keyColor: new THREE.Color('#f0f2ff'),
+    keyIntensity: 1.38,
+    keyPos: new THREE.Vector3(85, 205, 140),
+    fillColor: new THREE.Color('#ffe8cc'),
+    fillIntensity: 0.62,
+    rimColor: new THREE.Color('#ffdca8'),
+    rimIntensity: 0.52,
+  },
+  winter: {
+    bg: new THREE.Color('#f3f7fc'),
+    hemiSky: new THREE.Color('#eef6ff'),
+    hemiGround: new THREE.Color('#eef1f5'),
+    hemiIntensity: 1.16,
+    keyColor: new THREE.Color('#f6f9ff'),
+    keyIntensity: 1.62,
+    keyPos: new THREE.Vector3(105, 225, 155),
+    fillColor: new THREE.Color('#f0f7ff'),
+    fillIntensity: 0.56,
+    rimColor: new THREE.Color('#d8ecff'),
+    rimIntensity: 0.42,
+  },
+};
+
+function createLightingState(source: LightingPreset): MutableLightingState {
+  return {
+    bg: source.bg.clone(),
+    hemiSky: source.hemiSky.clone(),
+    hemiGround: source.hemiGround.clone(),
+    hemiIntensity: source.hemiIntensity,
+    keyColor: source.keyColor.clone(),
+    keyIntensity: source.keyIntensity,
+    keyPos: source.keyPos.clone(),
+    fillColor: source.fillColor.clone(),
+    fillIntensity: source.fillIntensity,
+    rimColor: source.rimColor.clone(),
+    rimIntensity: source.rimIntensity,
+  };
+}
+
+function copyLightingState(
+  dst: MutableLightingState,
+  src: LightingPreset | MutableLightingState,
+): void {
+  dst.bg.copy(src.bg);
+  dst.hemiSky.copy(src.hemiSky);
+  dst.hemiGround.copy(src.hemiGround);
+  dst.hemiIntensity = src.hemiIntensity;
+  dst.keyColor.copy(src.keyColor);
+  dst.keyIntensity = src.keyIntensity;
+  dst.keyPos.copy(src.keyPos);
+  dst.fillColor.copy(src.fillColor);
+  dst.fillIntensity = src.fillIntensity;
+  dst.rimColor.copy(src.rimColor);
+  dst.rimIntensity = src.rimIntensity;
+}
+
+function lerpLightingState(
+  dst: MutableLightingState,
+  from: MutableLightingState,
+  to: LightingPreset,
+  t: number,
+): void {
+  dst.bg.copy(from.bg).lerp(to.bg, t);
+  dst.hemiSky.copy(from.hemiSky).lerp(to.hemiSky, t);
+  dst.hemiGround.copy(from.hemiGround).lerp(to.hemiGround, t);
+  dst.hemiIntensity = from.hemiIntensity + (to.hemiIntensity - from.hemiIntensity) * t;
+  dst.keyColor.copy(from.keyColor).lerp(to.keyColor, t);
+  dst.keyIntensity = from.keyIntensity + (to.keyIntensity - from.keyIntensity) * t;
+  dst.keyPos.copy(from.keyPos).lerp(to.keyPos, t);
+  dst.fillColor.copy(from.fillColor).lerp(to.fillColor, t);
+  dst.fillIntensity = from.fillIntensity + (to.fillIntensity - from.fillIntensity) * t;
+  dst.rimColor.copy(from.rimColor).lerp(to.rimColor, t);
+  dst.rimIntensity = from.rimIntensity + (to.rimIntensity - from.rimIntensity) * t;
+}
 
 export function createStudioRenderer(container: HTMLElement): StudioRendererBundle {
   const width = Math.max(container.clientWidth || 800, 1);
@@ -84,10 +222,11 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     maxAnisotropy = 1;
   }
 
+  const morningPreset = LIGHTING_PRESETS.morning;
   const scene = new THREE.Scene();
-  const bgColor = new THREE.Color(STUDIO_BG_HEX);
+  const bgColor = morningPreset.bg.clone();
   scene.background = bgColor;
-  const sceneFog = new THREE.Fog(STUDIO_BG_HEX, 420, 900);
+  const sceneFog = new THREE.Fog(bgColor.getHex(), 420, 900);
   scene.fog = sceneFog;
 
   const camera = new THREE.PerspectiveCamera(34, width / height, 1, 2000);
@@ -96,12 +235,19 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
 
   // ── Lighting ───────────────────────────────────────────────────────────────
   // Sunlit cream-parchment ground bounce keeps downward-tilted paper & B&W sheets bright (never muddy brown)
-  const hemiLight = new THREE.HemisphereLight('#ffffff', '#f5ede0', 1.1);
+  const hemiLight = new THREE.HemisphereLight(
+    morningPreset.hemiSky.getHex(),
+    morningPreset.hemiGround.getHex(),
+    morningPreset.hemiIntensity,
+  );
   hemiLight.position.set(0, 260, 0);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight('#fff6e5', 1.65);
-  keyLight.position.set(105, 220, 155);
+  const keyLight = new THREE.DirectionalLight(
+    morningPreset.keyColor.getHex(),
+    morningPreset.keyIntensity,
+  );
+  keyLight.position.copy(morningPreset.keyPos);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 40;
@@ -115,63 +261,83 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   scene.add(keyLight);
 
   // Soft sunlit desk bounce fill from front-left so angled V-fold wings stay crisp and luminous
-  const fillLight = new THREE.DirectionalLight('#fffaf0', 0.52);
+  const fillLight = new THREE.DirectionalLight(
+    morningPreset.fillColor.getHex(),
+    morningPreset.fillIntensity,
+  );
   fillLight.position.set(-115, 70, 165);
   fillLight.castShadow = false;
   scene.add(fillLight);
 
-  const rimLight = new THREE.DirectionalLight('#eef6ff', 0.3);
+  const rimLight = new THREE.DirectionalLight(
+    morningPreset.rimColor.getHex(),
+    morningPreset.rimIntensity,
+  );
   rimLight.position.set(-95, 130, -165);
   rimLight.castShadow = false;
   scene.add(rimLight);
 
-  // Pre-allocated color endpoints for zero-allocation winter-daylight blending
-  const defaultBgColor = new THREE.Color(STUDIO_BG_HEX);
-  const winterBgColor = new THREE.Color(WINTER_BG_HEX);
-  const defaultHemiSky = new THREE.Color('#ffffff');
-  const winterHemiSky = new THREE.Color('#eef6ff');
-  const defaultHemiGround = new THREE.Color('#f5ede0');
-  const winterHemiGround = new THREE.Color('#eef1f5');
-  const defaultKeyColor = new THREE.Color('#fff6e5');
-  const winterKeyColor = new THREE.Color('#f6f9ff');
-  const defaultFillColor = new THREE.Color('#fffaf0');
-  const winterFillColor = new THREE.Color('#f0f7ff');
-  const defaultRimColor = new THREE.Color('#eef6ff');
-  const winterRimColor = new THREE.Color('#d8ecff');
+  // Pre-allocated mutable lighting states for zero-allocation 4-mood transitions
+  const fromLightState = createLightingState(morningPreset);
+  const currentLightState = createLightingState(morningPreset);
 
-  let targetWinterBlend = 0;
-  let currentWinterBlend = 0;
+  let targetMood: StageMoodId = 'morning';
+  let blendProgress = 1;
   let lastLightNowMs: number | null = null;
 
-  const applyLightingBlend = (t: number): void => {
-    bgColor.copy(defaultBgColor).lerp(winterBgColor, t);
-    sceneFog.color.copy(bgColor);
+  const applyLighting = (): void => {
+    bgColor.copy(currentLightState.bg);
+    sceneFog.color.copy(currentLightState.bg);
 
-    hemiLight.color.copy(defaultHemiSky).lerp(winterHemiSky, t);
-    hemiLight.groundColor.copy(defaultHemiGround).lerp(winterHemiGround, t);
-    hemiLight.intensity = 1.1 + 0.06 * t;
+    hemiLight.color.copy(currentLightState.hemiSky);
+    hemiLight.groundColor.copy(currentLightState.hemiGround);
+    hemiLight.intensity = currentLightState.hemiIntensity;
 
-    keyLight.color.copy(defaultKeyColor).lerp(winterKeyColor, t);
-    keyLight.intensity = 1.65 - 0.03 * t;
+    keyLight.color.copy(currentLightState.keyColor);
+    keyLight.intensity = currentLightState.keyIntensity;
+    keyLight.position.copy(currentLightState.keyPos);
 
-    fillLight.color.copy(defaultFillColor).lerp(winterFillColor, t);
-    fillLight.intensity = 0.52 + 0.04 * t;
+    fillLight.color.copy(currentLightState.fillColor);
+    fillLight.intensity = currentLightState.fillIntensity;
 
-    rimLight.color.copy(defaultRimColor).lerp(winterRimColor, t);
-    rimLight.intensity = 0.3 + 0.12 * t;
+    rimLight.color.copy(currentLightState.rimColor);
+    rimLight.intensity = currentLightState.rimIntensity;
+  };
+
+  const settleLighting = (): void => {
+    const preset = LIGHTING_PRESETS[targetMood];
+    copyLightingState(fromLightState, preset);
+    copyLightingState(currentLightState, preset);
+    blendProgress = 1;
+    lastLightNowMs = null;
+    applyLighting();
+  };
+
+  const setLightingMood = (mood: StageMoodId, instant = false): void => {
+    if (mood === targetMood) {
+      if (instant && blendProgress < 1) {
+        settleLighting();
+      }
+      return;
+    }
+
+    targetMood = mood;
+    if (instant) {
+      settleLighting();
+      return;
+    }
+
+    copyLightingState(fromLightState, currentLightState);
+    blendProgress = 0;
+    lastLightNowMs = null;
   };
 
   const setWinterLightTarget = (active: boolean): void => {
-    targetWinterBlend = active ? 1 : 0;
+    setLightingMood(active ? 'winter' : 'morning', false);
   };
 
   const stepLighting = (nowMs: number): boolean => {
-    const diff = targetWinterBlend - currentWinterBlend;
-    if (Math.abs(diff) <= 0.002) {
-      if (currentWinterBlend !== targetWinterBlend) {
-        currentWinterBlend = targetWinterBlend;
-        applyLightingBlend(currentWinterBlend);
-      }
+    if (blendProgress >= 1) {
       lastLightNowMs = null;
       return false;
     }
@@ -182,16 +348,23 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
         : Math.min(LIGHT_MAX_DT_SEC, Math.max(0, (nowMs - lastLightNowMs) * 0.001));
     lastLightNowMs = nowMs;
 
-    const alpha = Math.min(1, dt * LIGHT_BLEND_SPEED);
-    currentWinterBlend += diff * alpha;
-    if (Math.abs(targetWinterBlend - currentWinterBlend) <= 0.002) {
-      currentWinterBlend = targetWinterBlend;
-      applyLightingBlend(currentWinterBlend);
+    blendProgress = Math.min(1, blendProgress + dt / LIGHT_TRANSITION_SEC);
+    const targetPreset = LIGHTING_PRESETS[targetMood];
+
+    if (blendProgress >= 0.999) {
+      blendProgress = 1;
+      copyLightingState(fromLightState, targetPreset);
+      copyLightingState(currentLightState, targetPreset);
+      applyLighting();
       lastLightNowMs = null;
       return false;
     }
 
-    applyLightingBlend(currentWinterBlend);
+    // Smooth ease-out cubic curve for tactile lighting shifts
+    const inv = 1 - blendProgress;
+    const easedT = 1 - inv * inv * inv;
+    lerpLightingState(currentLightState, fromLightState, targetPreset, easedT);
+    applyLighting();
     return true;
   };
 
@@ -399,6 +572,8 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     camera,
     maxAnisotropy,
     updateStageEnvironment,
+    setLightingMood,
+    settleLighting,
     setWinterLightTarget,
     stepLighting,
     resize,

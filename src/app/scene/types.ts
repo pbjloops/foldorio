@@ -56,8 +56,11 @@ export interface StageBookContext {
   readonly flipDirection?: -1 | 1;
 }
 
+export type StageMoodId = 'morning' | 'golden' | 'twilight' | 'winter';
+
 export interface StageAmbienceState {
   readonly snowfall: boolean;
+  readonly mood?: StageMoodId;
   readonly winterLight?: boolean;
   readonly reducedMotion?: boolean;
 }

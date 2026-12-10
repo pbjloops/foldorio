@@ -81,6 +81,8 @@ export type WorldThemeId =
   | 'coral-reef'
   | 'winter-village'
   | 'arctic-cove'
+  | 'spring-garden'
+  | 'autumn-meadow'
   | 'custom';
 export type ColorRole = 'primary' | 'secondary' | 'roof' | 'foliage' | 'accent' | 'trim';
 export type StageTabPlacement = 'inward' | 'outward';

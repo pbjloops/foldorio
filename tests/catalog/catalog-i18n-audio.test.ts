@@ -3,6 +3,7 @@ import { createPaperSfxEngine } from '../../src/audio/index.ts';
 import {
   ALL_RECIPES,
   ARCTIC_RECIPES,
+  AUTUMN_RECIPES,
   CASTLE_RECIPES,
   CATALOG_BY_ID,
   CURATED_SWATCH_PALETTES,
@@ -14,6 +15,7 @@ import {
   OCEAN_RECIPES,
   REEF_RECIPES,
   SPACE_RECIPES,
+  SPRING_RECIPES,
   STARTER_SCENES,
   SURFACE_STAMPS,
   WINTER_RECIPES,
@@ -55,7 +57,7 @@ const COLOR_ROLES: readonly ColorRole[] = [
   'trim',
 ];
 
-const ALL_EIGHT_WORLDS: readonly Exclude<WorldThemeId, 'custom'>[] = [
+const ALL_TEN_WORLDS: readonly Exclude<WorldThemeId, 'custom'>[] = [
   'storybook-castle',
   'woodland-camp',
   'ocean-island',
@@ -64,9 +66,11 @@ const ALL_EIGHT_WORLDS: readonly Exclude<WorldThemeId, 'custom'>[] = [
   'coral-reef',
   'winter-village',
   'arctic-cove',
+  'spring-garden',
+  'autumn-meadow',
 ];
 
-const EXPECTED_72_IDS: readonly string[] = [
+const EXPECTED_90_IDS: readonly string[] = [
   // Castle (9)
   'castle-keep-vfold',
   'castle-watchtower',
@@ -147,6 +151,26 @@ const EXPECTED_72_IDS: readonly string[] = [
   'arctic-sea-decal',
   'arctic-bear-standee',
   'arctic-penguin-standee',
+  // Cherry Blossom Garden (9)
+  'spring-pagoda-vfold',
+  'spring-teahouse-stage',
+  'spring-blossom-grove',
+  'spring-garden-gate',
+  'spring-koi-bridge',
+  'spring-lantern-butterflies',
+  'spring-koi-decal',
+  'spring-gardener-standee',
+  'spring-shiba-standee',
+  // Autumn Harvest Meadow (9)
+  'autumn-barn-vfold',
+  'autumn-cider-stage',
+  'autumn-maple-grove',
+  'autumn-pumpkin-cart',
+  'autumn-covered-bridge',
+  'autumn-leaves-owl',
+  'autumn-haybale-decal',
+  'autumn-scarecrow-standee',
+  'autumn-hedgehog-standee',
 ];
 
 function hexToCieLightness(hex: string): number {
@@ -225,6 +249,10 @@ function hostVFoldIdForWorld(world: CatalogRecipe['world']): string {
       return 'winter-chalet-vfold';
     case 'arctic-cove':
       return 'arctic-glacier-vfold';
+    case 'spring-garden':
+      return 'spring-pagoda-vfold';
+    case 'autumn-meadow':
+      return 'autumn-barn-vfold';
   }
 }
 
@@ -279,9 +307,9 @@ function buildTestDocForRecipe(
   return doc;
 }
 
-describe('Foldorio CC0-1.0 Modular Catalog (72 Recipes across 8 Worlds)', () => {
-  it('contains all 72 expected recipes with 9 per world, unique IDs, and WinAnsi EN+DE names', () => {
-    expect(ALL_RECIPES).toHaveLength(72);
+describe('Foldorio CC0-1.0 Modular Catalog (90 Recipes across 10 Worlds)', () => {
+  it('contains all 90 expected recipes with 9 per world, unique IDs, and WinAnsi EN+DE names', () => {
+    expect(ALL_RECIPES).toHaveLength(90);
     expect(CASTLE_RECIPES).toHaveLength(9);
     expect(WOODLAND_RECIPES).toHaveLength(9);
     expect(OCEAN_RECIPES).toHaveLength(9);
@@ -290,13 +318,15 @@ describe('Foldorio CC0-1.0 Modular Catalog (72 Recipes across 8 Worlds)', () => 
     expect(REEF_RECIPES).toHaveLength(9);
     expect(WINTER_RECIPES).toHaveLength(9);
     expect(ARCTIC_RECIPES).toHaveLength(9);
+    expect(SPRING_RECIPES).toHaveLength(9);
+    expect(AUTUMN_RECIPES).toHaveLength(9);
     expect(Object.keys(CATALOG_BY_ID)).toHaveLength(ALL_RECIPES.length + SURFACE_STAMPS.length);
 
-    for (const world of ALL_EIGHT_WORLDS) {
+    for (const world of ALL_TEN_WORLDS) {
       expect(getRecipesByWorld(world)).toHaveLength(9);
     }
 
-    for (const id of EXPECTED_72_IDS) {
+    for (const id of EXPECTED_90_IDS) {
       const recipe = getRecipeById(id);
       expect(recipe, `Missing recipe ${id}`).toBeDefined();
       expect(recipe?.name.en.trim().length).toBeGreaterThan(0);
@@ -306,10 +336,12 @@ describe('Foldorio CC0-1.0 Modular Catalog (72 Recipes across 8 Worlds)', () => 
     }
   });
 
-  it('uses matte gouache L* >= 55 colors across all 72 recipes and 8 curated palettes', () => {
-    expect(CURATED_SWATCH_PALETTES).toHaveLength(8);
+  it('uses matte gouache L* >= 55 colors across all 90 recipes and 10 curated palettes', () => {
+    expect(CURATED_SWATCH_PALETTES).toHaveLength(10);
     expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('cozy-cocoa-snow');
     expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('polar-aurora');
+    expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('sakura-pastel');
+    expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('golden-maple');
     for (const pal of CURATED_SWATCH_PALETTES) {
       expect(pal.labelEn.trim().length).toBeGreaterThan(0);
       expect(pal.labelDe.trim().length).toBeGreaterThan(0);
@@ -427,7 +459,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (72 Recipes across 8 Worlds)', () => 
     }
   });
 
-  it('passes verifyScene and scissors-safe across S/M/L scales on 160 gsm and 250 gsm for all 72 recipes', () => {
+  it('passes verifyScene and scissors-safe across S/M/L scales on 160 gsm and 250 gsm for all 90 recipes', () => {
     for (const recipe of ALL_RECIPES) {
       const [minScale, maxScale] = recipe.safeScaleRange;
       for (const stock of ['school-160', 'cardstock-250'] as const) {
@@ -455,10 +487,10 @@ describe('Foldorio CC0-1.0 Modular Catalog (72 Recipes across 8 Worlds)', () => 
   });
 });
 
-describe('Foldorio 8 Verified 1-Sheet Starter Scenes', () => {
-  it('defines all 8 starter worlds with classroom-1sheet defaults, valid recipes, and L* >= 55 stage colors', () => {
-    expect(STARTER_SCENES).toHaveLength(8);
-    for (const worldId of ALL_EIGHT_WORLDS) {
+describe('Foldorio 10 Verified 1-Sheet Starter Scenes', () => {
+  it('defines all 10 starter worlds with classroom-1sheet defaults, valid recipes, and L* >= 55 stage colors', () => {
+    expect(STARTER_SCENES).toHaveLength(10);
+    for (const worldId of ALL_TEN_WORLDS) {
       const scene = getStarterScene(worldId);
       expect(scene.worldThemeId).toBe(worldId);
       expect(scene.stage.preset).toBe('classroom-1sheet');
@@ -515,7 +547,7 @@ describe('Foldorio 8 Verified 1-Sheet Starter Scenes', () => {
     }
   });
 
-  it('packs all 8 starters onto 1 single sheet on BOTH A4 and US Letter, valid on 160 & 250 gsm, and scissors-safe', () => {
+  it('packs all 10 starters onto 1 single sheet on BOTH A4 and US Letter, valid on 160 & 250 gsm, and scissors-safe', () => {
     for (const starter of STARTER_SCENES) {
       for (const stock of ['school-160', 'cardstock-250'] as const) {
         const doc: FoldorioDocument = {
@@ -594,7 +626,7 @@ describe('Foldorio 8 Verified 1-Sheet Starter Scenes', () => {
       if (used) polishedWorldRecipes += 1;
     }
 
-    expect(polishedWorldRecipes).toBeGreaterThanOrEqual(40);
+    expect(polishedWorldRecipes).toBeGreaterThanOrEqual(55);
 
     for (const stamp of SURFACE_STAMPS) {
       const spec = stamp.buildProfile(stamp.nominalSizeMm, stamp.defaultPalette);
@@ -605,7 +637,7 @@ describe('Foldorio 8 Verified 1-Sheet Starter Scenes', () => {
   });
 });
 
-describe('Foldorio Surface Texture Stamps (20 Stamps, 0 Cuts)', () => {
+describe('Foldorio Surface Texture Stamps (24 Stamps, 0 Cuts)', () => {
   const EXPECTED_FLOOR_STAMP_IDS: readonly string[] = [
     'stamp-cobblestones',
     'stamp-flowers',
@@ -619,6 +651,7 @@ describe('Foldorio Surface Texture Stamps (20 Stamps, 0 Cuts)', () => {
     'stamp-sled-tracks',
     'stamp-skating-rink',
     'stamp-frost-pines',
+    'stamp-koi-ripples',
   ];
 
   const EXPECTED_BACKDROP_STAMP_IDS: readonly string[] = [
@@ -630,14 +663,17 @@ describe('Foldorio Surface Texture Stamps (20 Stamps, 0 Cuts)', () => {
     'stamp-hills',
     'stamp-aurora',
     'stamp-falling-snow',
+    'stamp-cherry-blossoms',
+    'stamp-maple-leaves',
+    'stamp-harvest-bunting',
   ];
 
-  it('exports 20 unique 0-cut stamps (12 floor + 8 backdrop) resolvable via CATALOG_BY_ID', () => {
-    expect(SURFACE_STAMPS.length).toBeGreaterThanOrEqual(20);
-    expect(SURFACE_STAMPS).toHaveLength(20);
-    expect(getSurfaceStamps()).toHaveLength(20);
-    expect(getSurfaceStamps('stage-floor')).toHaveLength(12);
-    expect(getSurfaceStamps('stage-backdrop')).toHaveLength(8);
+  it('exports 24 unique 0-cut stamps (13 floor + 11 backdrop) resolvable via CATALOG_BY_ID', () => {
+    expect(SURFACE_STAMPS.length).toBeGreaterThanOrEqual(24);
+    expect(SURFACE_STAMPS).toHaveLength(24);
+    expect(getSurfaceStamps()).toHaveLength(24);
+    expect(getSurfaceStamps('stage-floor')).toHaveLength(13);
+    expect(getSurfaceStamps('stage-backdrop')).toHaveLength(11);
 
     const worldIds = new Set(ALL_RECIPES.map((r) => r.id));
     const stampIds = new Set(SURFACE_STAMPS.map((s) => s.id));
@@ -765,7 +801,7 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     }
   });
 
-  it('uses authentic German craft vocabulary across Wave 1–4 worlds & features', () => {
+  it('uses authentic German craft vocabulary across Wave 1–8 worlds & features', () => {
     expect(t('de', 'craftProMountainFold')).toBe('Bergfalte');
     expect(t('de', 'craftProValleyFold')).toBe('Talfalte');
     expect(t('de', 'craftProGlueTab')).toBe('Klebelasche');
@@ -782,6 +818,18 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     expect(t('de', 'worldCoralReef')).toBe('Korallenriff');
     expect(t('de', 'worldWinterVillage')).toBe('Winterdorf');
     expect(t('de', 'worldArcticCove')).toBe('Polarwelt');
+    expect(t('de', 'worldSpringGarden')).toBe('Kirschblütengarten');
+    expect(t('de', 'worldAutumnMeadow')).toBe('Herbstwiese');
+    expect(t('en', 'worldSpringGarden')).toBe('Cherry Blossom Garden');
+    expect(t('en', 'worldAutumnMeadow')).toBe('Autumn Harvest Meadow');
+    expect(t('en', 'moodMorning')).toBe('Morning Sun');
+    expect(t('en', 'moodGolden')).toBe('Golden Hour');
+    expect(t('en', 'moodTwilight')).toBe('Twilight');
+    expect(t('en', 'moodWinter')).toBe('Winter Light');
+    expect(t('de', 'moodMorning')).toBe('Morgensonne');
+    expect(t('de', 'moodGolden')).toBe('Abendsonne');
+    expect(t('de', 'moodTwilight')).toBe('Dämmerung');
+    expect(t('de', 'moodWinter')).toBe('Winterlicht');
     expect(t('de', 'btnToggleSnowOn')).toBe('Schneefall an');
     expect(t('de', 'btnToggleSnowOff')).toBe('Schneefall aus');
     expect(t('de', 'btnWinterBook')).toBe('Winter-Geschichtenbuch');

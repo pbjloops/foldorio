@@ -48,6 +48,8 @@ export const EN_MESSAGES: I18nDictionary = {
   worldCoralReef: 'Coral Reef',
   worldWinterVillage: 'Snowy Alpine Village',
   worldArcticCove: 'Arctic Ice Cove',
+  worldSpringGarden: 'Cherry Blossom Garden',
+  worldAutumnMeadow: 'Autumn Harvest Meadow',
   worldBlankStage: 'Blank Stage',
   worldFilterAll: 'All Worlds',
   stageSizeLabel: 'Playset Size',
@@ -309,4 +311,10 @@ export const EN_MESSAGES: I18nDictionary = {
   printPreview3dTitle: 'Finished World Preview',
   printPreview3dCaption: 'How your pop-up looks assembled at 90° (included on Sheet 1 PDF).',
   printPreview3dBookCaption: 'Finished 90° preview (also printed on your Book Cover).',
+
+  // Wave 8 — Stage Lighting Moods
+  moodMorning: 'Morning Sun',
+  moodGolden: 'Golden Hour',
+  moodTwilight: 'Twilight',
+  moodWinter: 'Winter Light',
 };

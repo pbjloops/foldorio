@@ -317,7 +317,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
       pages.forEach((page, idx) => {
         if (pages.length > 1) {
-          const tabBtn = el('button', 'f-chip-btn', { type: 'button' });
+          const tabBtn = el('button', 'f-chip-btn', {
+            type: 'button',
+            'aria-pressed': String(idx === activeSheetIndex),
+          });
           tabBtn.textContent = `${t(locale, 'budgetSheetSingular')} ${idx + 1}`;
           tabBtn.classList.toggle('is-active', idx === activeSheetIndex);
           tabBtn.addEventListener('click', () => {
@@ -328,6 +331,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
             }
             sheetTabs.querySelectorAll('.f-chip-btn').forEach((b, i) => {
               b.classList.toggle('is-active', i === idx);
+              b.setAttribute('aria-pressed', String(i === idx));
             });
           });
           sheetTabs.append(tabBtn);
@@ -389,7 +393,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
       spreadTabs.innerHTML = '';
       book.spreads.forEach((sp, idx) => {
-        const spBtn = el('button', 'f-chip-btn', { type: 'button' });
+        const spBtn = el('button', 'f-chip-btn', {
+          type: 'button',
+          'aria-pressed': String(idx === state.activeSpreadIndex),
+        });
         const spTitle = loc === 'de' && sp.titleDe ? sp.titleDe : sp.title;
         spBtn.textContent = `${idx + 1}. ${spTitle || t(loc, 'bookSpreadLabel').replace('{current}', String(idx + 1))}`;
         spBtn.classList.toggle('is-active', idx === state.activeSpreadIndex);
@@ -411,22 +418,28 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     if (colorTitle) colorTitle.textContent = t(loc, 'printModeColorTitle');
     if (colorDesc) colorDesc.textContent = t(loc, 'printModeColorDesc');
     btnModeColor.classList.toggle('is-active', doc.print.colorMode === 'color');
+    btnModeColor.setAttribute('aria-pressed', String(doc.print.colorMode === 'color'));
 
     const bwTitle = btnModeColoring.querySelector('.f-mode-title');
     const bwDesc = btnModeColoring.querySelector('.f-mode-desc');
     if (bwTitle) bwTitle.textContent = t(loc, 'printModeColoringTitle');
     if (bwDesc) bwDesc.textContent = t(loc, 'printModeColoringDesc');
     btnModeColoring.classList.toggle('is-active', doc.print.colorMode === 'coloring-page');
+    btnModeColoring.setAttribute('aria-pressed', String(doc.print.colorMode === 'coloring-page'));
 
     sizeHeading.textContent = t(loc, 'printPaperSizeLabel');
     btnA4.classList.toggle('is-active', doc.print.pageSize === 'A4');
     btnLetter.classList.toggle('is-active', doc.print.pageSize === 'LETTER');
+    btnA4.setAttribute('aria-pressed', String(doc.print.pageSize === 'A4'));
+    btnLetter.setAttribute('aria-pressed', String(doc.print.pageSize === 'LETTER'));
 
     weightHeading.textContent = t(loc, 'printPaperWeightLabel');
     btn160.textContent = t(loc, 'printPaper160Label');
     btn250.textContent = t(loc, 'printPaper250Label');
     btn160.classList.toggle('is-active', doc.stage.paperStockId === 'school-160');
     btn250.classList.toggle('is-active', doc.stage.paperStockId === 'cardstock-250');
+    btn160.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'school-160'));
+    btn250.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'cardstock-250'));
 
     // Budget summary & tools
     const b = state.budget;

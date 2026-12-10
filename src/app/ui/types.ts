@@ -17,7 +17,7 @@ import type {
   VerificationReport,
 } from '../../core/types.ts';
 import type { SavedLibraryEntry } from '../persistence.ts';
-import type { CameraPresetId, StageDebugOverlays } from '../scene/index.ts';
+import type { CameraPresetId, StageDebugOverlays, StageMoodId } from '../scene/index.ts';
 
 export type StudioTab = 'build' | 'print';
 export type PaletteTab = 'worlds' | 'buildings' | 'characters' | 'decor';
@@ -52,6 +52,7 @@ export interface StudioAppState {
   readonly activeSpreadIndex: number;
   readonly bookBudget: BookBudgetSummary | null;
   readonly snowfallEnabled: boolean;
+  readonly stageMood: StageMoodId;
   readonly buildGuideActive: boolean;
   readonly buildGuideStepIndex: number;
   readonly buildGuidePlan: AssemblyGuidePlan;
@@ -211,5 +212,8 @@ export const ICONS = {
   arrowRight: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`,
   check: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
   snowflake: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"/><line x1="4.93" y1="6.5" x2="19.07" y2="17.5"/><line x1="19.07" y1="6.5" x2="4.93" y2="17.5"/><polyline points="9.5 4.5 12 7 14.5 4.5"/><polyline points="9.5 19.5 12 17 14.5 19.5"/><polyline points="5.2 9.8 8.3 9.2 7.5 6.2"/><polyline points="18.8 14.2 15.7 14.8 16.5 17.8"/><polyline points="16.5 6.2 15.7 9.2 18.8 9.8"/><polyline points="7.5 17.8 8.3 14.8 5.2 14.2"/></svg>`,
+  sun: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7.1" y2="7.1"/><line x1="16.9" y1="16.9" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="16.9" y2="7.1"/><line x1="7.1" y1="16.9" x2="5.3" y2="18.7"/></svg>`,
+  sunset: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="m5.6 6.6 2.1 2.1"/><path d="m18.4 6.6-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="6" y1="19" x2="18" y2="19"/></svg>`,
+  moon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.2 8.2 0 1 1 9.8 3.5a6.6 6.6 0 0 0 10.7 10.7Z"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`,
   guide: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 7h6"/><path d="M9 11h4"/></svg>`,
 } as const;

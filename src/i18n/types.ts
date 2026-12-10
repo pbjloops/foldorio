@@ -50,6 +50,8 @@ export interface I18nDictionary {
   readonly worldCoralReef: string;
   readonly worldWinterVillage: string;
   readonly worldArcticCove: string;
+  readonly worldSpringGarden: string;
+  readonly worldAutumnMeadow: string;
   readonly worldBlankStage: string;
   readonly worldFilterAll: string;
   readonly stageSizeLabel: string;
@@ -311,6 +313,12 @@ export interface I18nDictionary {
   readonly printPreview3dTitle: string;
   readonly printPreview3dCaption: string;
   readonly printPreview3dBookCaption: string;
+
+  // Wave 8 — Stage Lighting Moods (1.0 Seasonal Complete)
+  readonly moodMorning: string;
+  readonly moodGolden: string;
+  readonly moodTwilight: string;
+  readonly moodWinter: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

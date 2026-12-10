@@ -5,7 +5,8 @@
  */
 
 import { t } from '../../i18n/index.ts';
-import type { CameraPresetId } from '../scene/index.ts';
+import type { I18nKey } from '../../i18n/types.ts';
+import type { CameraPresetId, StageMoodId } from '../scene/index.ts';
 import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';
 
@@ -15,8 +16,18 @@ export interface FoldBarCallbacks {
   readonly onOpenBuildGuide: () => void;
   readonly onDismissNudge: () => void;
   readonly onSelectCamera: (preset: CameraPresetId) => void;
+  readonly onCycleStageMood: () => void;
   readonly onToggleSnow: () => void;
 }
+
+const MOOD_UI_META: Readonly<
+  Record<StageMoodId, { readonly icon: string; readonly labelKey: I18nKey }>
+> = {
+  morning: { icon: ICONS.sun, labelKey: 'moodMorning' },
+  golden: { icon: ICONS.sunset, labelKey: 'moodGolden' },
+  twilight: { icon: ICONS.moon, labelKey: 'moodTwilight' },
+  winter: { icon: ICONS.snowflake, labelKey: 'moodWinter' },
+};
 
 export interface FoldBarComponent {
   readonly root: HTMLElement;
@@ -48,13 +59,25 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
   nudge.append(nudgeText, nudgeClose);
 
   // Main floating bar
-  const bar = el('div', 'f-foldbar');
+  const bar = el('div', 'f-foldbar', { role: 'region' });
 
   // Detent chips
-  const chipsRow = el('div', 'f-fold-chips');
-  const chip0 = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'fold-chip-0' });
-  const chip90 = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'fold-chip-90' });
-  const chip180 = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'fold-chip-180' });
+  const chipsRow = el('div', 'f-fold-chips', { role: 'group' });
+  const chip0 = el('button', 'f-chip-btn', {
+    type: 'button',
+    'data-testid': 'fold-chip-0',
+    'aria-pressed': 'false',
+  });
+  const chip90 = el('button', 'f-chip-btn', {
+    type: 'button',
+    'data-testid': 'fold-chip-90',
+    'aria-pressed': 'true',
+  });
+  const chip180 = el('button', 'f-chip-btn', {
+    type: 'button',
+    'data-testid': 'fold-chip-180',
+    'aria-pressed': 'false',
+  });
   chip0.addEventListener('click', () => {
     callbacks.onDismissNudge();
     callbacks.onAngleChange(0, false);
@@ -113,11 +136,28 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
   sliderRow.append(slider, readout, btnFoldTest, btnBuildGuide);
 
   // Camera & ambience chips
-  const camRow = el('div', 'f-cam-chips');
-  const camPlay = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'cam-play' });
-  const camTop = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'cam-top' });
-  const camSide = el('button', 'f-chip-btn', { type: 'button', 'data-testid': 'cam-side' });
+  const camRow = el('div', 'f-cam-chips', { role: 'group' });
+  const camPlay = el('button', 'f-chip-btn', {
+    type: 'button',
+    'data-testid': 'cam-play',
+    'aria-pressed': 'true',
+  });
+  const camTop = el('button', 'f-chip-btn', {
+    type: 'button',
+    'data-testid': 'cam-top',
+    'aria-pressed': 'false',
+  });
+  const camSide = el('button', 'f-chip-btn', {
+    type: 'button',
+    'data-testid': 'cam-side',
+    'aria-pressed': 'false',
+  });
   const camDivider = el('span', 'f-cam-divider', { 'aria-hidden': 'true' });
+  const btnMood = el('button', 'f-chip-btn f-mood-chip', {
+    type: 'button',
+    'data-testid': 'btn-stage-mood',
+    'data-stage-mood': 'morning',
+  });
   const btnSnow = el('button', 'f-chip-btn f-snow-chip', {
     type: 'button',
     'data-testid': 'btn-toggle-snow',
@@ -127,8 +167,9 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
   camPlay.addEventListener('click', () => callbacks.onSelectCamera('play'));
   camTop.addEventListener('click', () => callbacks.onSelectCamera('top'));
   camSide.addEventListener('click', () => callbacks.onSelectCamera('side'));
+  btnMood.addEventListener('click', () => callbacks.onCycleStageMood());
   btnSnow.addEventListener('click', () => callbacks.onToggleSnow());
-  camRow.append(camPlay, camTop, camSide, camDivider, btnSnow);
+  camRow.append(camPlay, camTop, camSide, camDivider, btnMood, btnSnow);
 
   bar.append(chipsRow, sliderRow, camRow);
   root.append(nudge, bar);
@@ -140,6 +181,9 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     nudgeText.textContent = t(loc, 'foldNudgeHint');
 
     const rounded = Math.round(state.angleDeg);
+    bar.setAttribute('aria-label', t(loc, 'foldSliderLabel'));
+    chipsRow.setAttribute('aria-label', t(loc, 'foldSliderLabel'));
+    camRow.setAttribute('aria-label', t(loc, 'cameraPlayView'));
     slider.value = String(rounded);
     slider.setAttribute('aria-label', t(loc, 'foldSliderLabel'));
     readout.textContent = `${rounded}°`;
@@ -150,9 +194,13 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     chip0.classList.toggle('is-active', rounded === 0);
     chip90.classList.toggle('is-active', rounded === 90);
     chip180.classList.toggle('is-active', rounded === 180);
+    chip0.setAttribute('aria-pressed', String(rounded === 0));
+    chip90.setAttribute('aria-pressed', String(rounded === 90));
+    chip180.setAttribute('aria-pressed', String(rounded === 180));
 
     btnFoldTest.innerHTML = `${ICONS.play}<span>${t(loc, 'foldTestAction')}</span>`;
     btnFoldTest.classList.toggle('is-running', state.foldTestRunning);
+    btnFoldTest.setAttribute('aria-pressed', String(state.foldTestRunning));
 
     const guideLabel = t(loc, 'btnBuildGuide');
     btnBuildGuide.innerHTML = `${ICONS.guide}<span>${guideLabel}</span>`;
@@ -165,6 +213,16 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     camPlay.classList.toggle('is-active', state.cameraPreset === 'play');
     camTop.classList.toggle('is-active', state.cameraPreset === 'top');
     camSide.classList.toggle('is-active', state.cameraPreset === 'side');
+    camPlay.setAttribute('aria-pressed', String(state.cameraPreset === 'play'));
+    camTop.setAttribute('aria-pressed', String(state.cameraPreset === 'top'));
+    camSide.setAttribute('aria-pressed', String(state.cameraPreset === 'side'));
+
+    const moodMeta = MOOD_UI_META[state.stageMood] ?? MOOD_UI_META.morning;
+    const moodLabel = t(loc, moodMeta.labelKey);
+    btnMood.innerHTML = `${moodMeta.icon}<span>${moodLabel}</span>`;
+    btnMood.setAttribute('data-stage-mood', state.stageMood);
+    btnMood.title = moodLabel;
+    btnMood.setAttribute('aria-label', moodLabel);
 
     const snowActive = state.snowfallEnabled;
     const snowLabel = t(loc, snowActive ? 'btnToggleSnowOn' : 'btnToggleSnowOff');

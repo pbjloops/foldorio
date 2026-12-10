@@ -65,9 +65,34 @@ button {
 }
 
 button:focus-visible,
-input:focus-visible {
-  outline: 2.5px solid var(--f-sage);
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible {
+  outline: 3px solid var(--f-sage);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255, 253, 247, 0.92);
+}
+
+.f-btn-primary:focus-visible,
+.f-seg-btn.is-active:focus-visible,
+.f-choice-btn.is-active:focus-visible,
+.f-book-spread-tab.is-active:focus-visible,
+.f-btn-winter-book:focus-visible,
+.f-btn-warning:focus-visible,
+.f-toast button:focus-visible,
+.f-nudge-close:focus-visible {
+  outline: 3px solid var(--f-marigold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(37, 41, 46, 0.22);
+}
+
+.f-fold-slider:focus-visible,
+.f-pro-range:focus-visible {
+  outline: 3px solid var(--f-sage);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 button:disabled {
@@ -255,8 +280,9 @@ button:disabled {
 }
 
 .f-btn-sm {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   font-size: 12.5px;
 }
 
@@ -280,6 +306,7 @@ button:disabled {
 
 .f-budget-pill {
   min-height: 44px;
+  min-width: 44px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -894,7 +921,7 @@ button:disabled {
 .f-fold-slider {
   flex: 1 1 auto;
   min-width: 96px;
-  height: 36px;
+  height: 44px;
   accent-color: var(--f-sage);
   touch-action: none;
   cursor: pointer;
@@ -1758,7 +1785,7 @@ button:disabled {
 }
 
 .f-batch-roster-name {
-  min-height: 40px;
+  min-height: 44px;
   padding: 4px 8px;
   font-size: 13px;
 }
@@ -1773,7 +1800,7 @@ button:disabled {
 }
 
 .f-batch-roster-copies {
-  min-height: 40px;
+  min-height: 44px;
   padding: 4px 6px;
   font-size: 13px;
   text-align: center;
@@ -1873,6 +1900,7 @@ button:disabled {
   align-items: center;
   gap: 5px;
   min-width: 0;
+  padding: 4px 3px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -2296,10 +2324,86 @@ button:disabled {
   color: #204e6e;
 }
 
+/* ── Wave 8: Spring & Autumn World Cards + Stage Mood Cycle Chip ─────────── */
+
+.f-world-card-spring {
+  border-color: rgba(212, 116, 146, 0.38);
+  background: linear-gradient(180deg, #fff5f8 0%, var(--f-surface) 100%);
+}
+
+.f-world-card-spring:hover {
+  border-color: #c96888;
+}
+
+.f-world-card-spring.is-active {
+  border-color: #c96888;
+  background: rgba(212, 116, 146, 0.12);
+  box-shadow: 0 0 0 2px rgba(212, 116, 146, 0.24);
+}
+
+.f-world-card-autumn {
+  border-color: rgba(209, 120, 56, 0.4);
+  background: linear-gradient(180deg, #fdf6ea 0%, var(--f-surface) 100%);
+}
+
+.f-world-card-autumn:hover {
+  border-color: #c26b32;
+}
+
+.f-world-card-autumn.is-active {
+  border-color: #c26b32;
+  background: rgba(209, 120, 56, 0.13);
+  box-shadow: 0 0 0 2px rgba(209, 120, 56, 0.24);
+}
+
+.f-mood-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.f-mood-chip[data-stage-mood='morning'] {
+  background: rgba(230, 162, 60, 0.13);
+  border-color: rgba(204, 138, 36, 0.5);
+  color: #784b06;
+}
+
+.f-mood-chip[data-stage-mood='golden'] {
+  background: rgba(217, 118, 56, 0.16);
+  border-color: rgba(196, 98, 42, 0.55);
+  color: #843810;
+}
+
+.f-mood-chip[data-stage-mood='twilight'] {
+  background: rgba(98, 108, 178, 0.15);
+  border-color: rgba(84, 94, 166, 0.55);
+  color: #343c7a;
+}
+
+.f-mood-chip[data-stage-mood='winter'] {
+  background: rgba(59, 124, 165, 0.15);
+  border-color: #3b7ca5;
+  color: #204e6e;
+}
+
+.f-mood-chip:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
 @media (max-width: 1180px) {
+  .f-foldbar-wrap {
+    max-width: calc(100% - 12px);
+  }
+
   .f-foldbar {
-    padding: 6px 8px;
+    padding: 5px 8px;
     column-gap: 6px;
+    row-gap: 4px;
   }
 
   .f-fold-chips,
@@ -2308,22 +2412,30 @@ button:disabled {
   }
 
   .f-foldbar .f-chip-btn {
-    padding: 0 7px;
-    font-size: 11px;
+    padding: 0 6px;
+    font-size: 10.5px;
   }
 
   .f-cam-divider {
     margin: 0 1px;
   }
 
+  .f-mood-chip,
   .f-snow-chip {
     gap: 3px;
+  }
+
+  .f-mood-chip svg,
+  .f-snow-chip svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
   }
 
   .f-fold-test-btn,
   .f-fold-guide-btn {
     padding: 0 10px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
 }
 
@@ -2567,7 +2679,7 @@ button:disabled {
   gap: 10px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  padding: 2px 1px 6px;
+  padding: 4px 4px 8px;
   scrollbar-width: thin;
 }
 

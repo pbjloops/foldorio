@@ -35,9 +35,9 @@ function assertWinAnsiSafe(text: string): void {
 }
 
 describe('core/guide — buildAssemblyGuide', () => {
-  it('plans all 8 catalog starter scenes aligned 1:1 with glueOrderStrip, piece codes, and tabs', () => {
+  it('plans all 10 catalog starter scenes aligned 1:1 with glueOrderStrip, piece codes, and tabs', () => {
     const starterDocs = Object.values(STARTER_SCENES);
-    expect(starterDocs.length).toBe(8);
+    expect(starterDocs.length).toBe(10);
 
     for (const doc of starterDocs) {
       const compiled = compileScene(doc, CATALOG_BY_ID);

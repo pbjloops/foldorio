@@ -100,6 +100,7 @@ import type {
   Stage3DController,
   StageAssemblyGuideState,
   StageDebugOverlays,
+  StageMoodId,
   StageSelectionHit,
 } from './scene/index.ts';
 import type { BatchPrintModalComponent } from './ui/batchPrintModal.ts';
@@ -126,6 +127,7 @@ interface FoldorioDebugHook {
   readonly getSheetCount: () => number;
   readonly getAngleDeg: () => number;
   readonly getSnowfallEnabled: () => boolean;
+  readonly getStageMood: () => StageMoodId;
   readonly getBuildGuideState: () => {
     readonly active: boolean;
     readonly stepIndex: number;
@@ -163,10 +165,30 @@ const THEMED_WORLD_CYCLE: readonly Exclude<WorldThemeId, 'custom'>[] = [
   'coral-reef',
   'winter-village',
   'arctic-cove',
+  'spring-garden',
+  'autumn-meadow',
 ];
+
+const STAGE_MOOD_CYCLE: readonly StageMoodId[] = ['morning', 'golden', 'twilight', 'winter'];
 
 function isWinterWorldTheme(worldThemeId: WorldThemeId): boolean {
   return worldThemeId === 'winter-village' || worldThemeId === 'arctic-cove';
+}
+
+function defaultMoodForWorld(worldThemeId: WorldThemeId): StageMoodId {
+  switch (worldThemeId) {
+    case 'spring-garden':
+      return 'morning';
+    case 'autumn-meadow':
+      return 'golden';
+    case 'space-station':
+      return 'twilight';
+    case 'winter-village':
+    case 'arctic-cove':
+      return 'winter';
+    default:
+      return 'morning';
+  }
 }
 
 function createDefaultStarterDocument(locale: LocaleId): FoldorioDocument {
@@ -336,6 +358,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let snowUserOverride: boolean | null = null;
   let lastWorldThemeId: WorldThemeId = initialDoc.worldThemeId;
   let snowfallEnabled = isWinterWorldTheme(initialDoc.worldThemeId) && !reducedMotion;
+  let stageMood: StageMoodId = defaultMoodForWorld(initialDoc.worldThemeId);
 
   let angleDeg = initialDoc.defaultAngleDeg ?? 90;
   let history: DocumentHistory = createDocumentHistory(initialDoc);
@@ -394,6 +417,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       activeSpreadIndex,
       bookBudget,
       snowfallEnabled,
+      stageMood,
       buildGuideActive,
       buildGuideStepIndex,
       buildGuidePlan,
@@ -453,7 +477,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       if (needPauseSnow) {
         stage3D.setAmbience?.({
           snowfall: false,
-          winterLight: isWinterWorldTheme(doc.worldThemeId),
+          mood: stageMood,
+          winterLight: stageMood === 'winter',
           reducedMotion,
         });
       }
@@ -491,7 +516,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         stage3D.setSelectedId(prevSelected);
       }
       if (needPauseSnow) {
-        syncStageAmbience(doc);
+        syncStageAmbience();
       }
     }
 
@@ -551,12 +576,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     lastWorldThemeId = worldThemeId;
   }
 
-  function syncStageAmbience(doc: FoldorioDocument = history.current()): void {
-    const isWinterWorld = isWinterWorldTheme(doc.worldThemeId);
+  function resetAmbienceForWorld(worldThemeId: WorldThemeId): void {
+    resetSnowForWorld(worldThemeId);
+    stageMood = defaultMoodForWorld(worldThemeId);
+  }
+
+  function syncStageAmbience(): void {
     const effectiveSnowfall = activeTab === 'build' && snowfallEnabled;
     stage3D.setAmbience?.({
       snowfall: effectiveSnowfall,
-      winterLight: isWinterWorld || effectiveSnowfall,
+      mood: stageMood,
+      winterLight: stageMood === 'winter',
       reducedMotion,
     });
   }
@@ -789,12 +819,16 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       bookBudget = computeBookBudget(book, CATALOG_BY_ID);
     }
 
-    const prevIsWinter = isWinterWorldTheme(lastWorldThemeId);
+    const prevWorldThemeId = lastWorldThemeId;
+    const prevIsWinter = isWinterWorldTheme(prevWorldThemeId);
     const nextIsWinter = isWinterWorldTheme(doc.worldThemeId);
     if (prevIsWinter !== nextIsWinter) {
       resetSnowForWorld(doc.worldThemeId);
     } else {
       lastWorldThemeId = doc.worldThemeId;
+    }
+    if (prevWorldThemeId !== doc.worldThemeId) {
+      stageMood = defaultMoodForWorld(doc.worldThemeId);
     }
 
     stage3D.setPose(compiled, pose);
@@ -804,7 +838,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     stage3D.setInvalidObjectIds(report.invalidObjectIds);
     stage3D.setDebugOverlays(debugOverlays);
     syncStageAssemblyGuide();
-    syncStageAmbience(doc);
+    syncStageAmbience();
 
     if (options?.persist !== false) {
       if (book) {
@@ -1466,7 +1500,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selection = null;
     clearPendingPlacement();
     angleDeg = activeSpread.defaultAngleDeg ?? 90;
-    resetSnowForWorld(activeSpread.worldThemeId);
+    resetAmbienceForWorld(activeSpread.worldThemeId);
     stage3D.setBookContext?.({
       spreadIndex: clampedIdx,
       spreadCount: nextBook.spreads.length,
@@ -1541,6 +1575,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selection = null;
     clearPendingPlacement();
     angleDeg = targetSpread.defaultAngleDeg ?? 90;
+    stageMood = defaultMoodForWorld(targetSpread.worldThemeId);
     stage3D.setBookContext?.({
       spreadIndex: activeSpreadIndex,
       spreadCount: book.spreads.length,
@@ -1570,6 +1605,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selection = null;
     clearPendingPlacement();
     angleDeg = added.defaultAngleDeg ?? 90;
+    stageMood = defaultMoodForWorld(added.worldThemeId);
     stage3D.setBookContext?.({
       spreadIndex: activeSpreadIndex,
       spreadCount: book.spreads.length,
@@ -1630,6 +1666,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     history = getSpreadHistory(nextSpread);
     selection = null;
     clearPendingPlacement();
+    stageMood = defaultMoodForWorld(nextSpread.worldThemeId);
     stage3D.setBookContext?.({
       spreadIndex: activeSpreadIndex,
       spreadCount: book.spreads.length,
@@ -1797,7 +1834,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selection = null;
     clearPendingPlacement();
     angleDeg = parsed.document.defaultAngleDeg ?? 90;
-    resetSnowForWorld(parsed.document.worldThemeId);
+    resetAmbienceForWorld(parsed.document.worldThemeId);
     commitDocument(parsed.document, { checkBudgetToasts: false });
     window.requestAnimationFrame(() => stage3D.resize());
     audio.playSnapPlace();
@@ -1878,7 +1915,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       selection = null;
       clearPendingPlacement();
       angleDeg = result.document.defaultAngleDeg ?? 90;
-      resetSnowForWorld(result.document.worldThemeId);
+      resetAmbienceForWorld(result.document.worldThemeId);
       commitDocument(result.document, { checkBudgetToasts: false });
       window.requestAnimationFrame(() => stage3D.resize());
       audio.playSnapPlace();
@@ -2167,7 +2204,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           }
         : baseDoc;
       angleDeg = nextDoc.defaultAngleDeg ?? 90;
-      resetSnowForWorld(nextDoc.worldThemeId);
+      resetAmbienceForWorld(nextDoc.worldThemeId);
       commitDocument(nextDoc, { checkBudgetToasts: false });
     },
     onSelectStageSize(preset: Exclude<StagePresetId, 'custom'>) {
@@ -2258,6 +2295,13 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       audio.playButtonClick();
       cameraPreset = preset;
       stage3D.setCameraPreset(preset);
+      foldBar.update(getState());
+    },
+    onCycleStageMood() {
+      const idx = STAGE_MOOD_CYCLE.indexOf(stageMood);
+      stageMood = STAGE_MOOD_CYCLE[(idx + 1) % STAGE_MOOD_CYCLE.length] ?? 'morning';
+      audio.playButtonClick();
+      syncStageAmbience();
       foldBar.update(getState());
     },
     onToggleSnow() {
@@ -2564,7 +2608,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   stage3D.setInvalidObjectIds(report.invalidObjectIds);
   stage3D.setDebugOverlays(debugOverlays);
   stage3D.setCameraPreset(cameraPreset);
-  syncStageAmbience(initialDoc);
+  syncStageAmbience();
   if (book) {
     stage3D.setBookContext?.({
       spreadIndex: activeSpreadIndex,
@@ -2634,7 +2678,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         selection = null;
         clearPendingPlacement();
         angleDeg = decoded.document.defaultAngleDeg ?? 90;
-        resetSnowForWorld(decoded.document.worldThemeId);
+        resetAmbienceForWorld(decoded.document.worldThemeId);
         history = createDocumentHistory(decoded.document);
         recomputeFromDocument(decoded.document, {
           checkBudgetToasts: false,
@@ -2773,6 +2817,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     getSheetCount: () => flatNet.sheets.length,
     getAngleDeg: () => angleDeg,
     getSnowfallEnabled: () => snowfallEnabled,
+    getStageMood: () => stageMood,
     getBuildGuideState: () => ({
       active: buildGuideActive,
       stepIndex: buildGuideStepIndex,
