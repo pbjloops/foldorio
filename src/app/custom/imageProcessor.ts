@@ -10,13 +10,13 @@
  *   2) bwOutlineDataUrl (Sobel edge-detected crisp black outlines on pure #FFFFFF white)
  */
 
-import { smoothContourToScissorsSafe } from '../../core/index.ts';
+import { smoothContourToScissorsSafe } from '../../core/custom/index.ts';
 import type {
   CustomTargetPrimitive,
   Polygon2D,
   SmoothedContourResult,
   Vec2,
-} from '../../core/index.ts';
+} from '../../core/types.ts';
 
 export type PhotoFrameMode = 'auto-trim' | 'oval' | 'arch';
 

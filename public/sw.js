@@ -1,6 +1,6 @@
 /* global self, caches, fetch, URL */
-/* Foldorio Offline-First Service Worker (Zero external calls, cache-first shell + assets) */
-const CACHE_NAME = 'foldorio-offline-v2';
+/* Foldorio Offline-First Service Worker (Zero external calls, cache-first shell + lazy chunks) */
+const CACHE_NAME = 'foldorio-offline-v3';
 const SHELL_URLS = [
   './',
   './index.html',
@@ -9,12 +9,14 @@ const SHELL_URLS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
+/* Populated automatically at Vite build time with all initial + dynamic import() chunks */
+const BUILD_ASSETS = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_URLS))
+      .then((cache) => cache.addAll([...SHELL_URLS, ...BUILD_ASSETS]))
       .then(() => self.skipWaiting()),
   );
 });
@@ -59,7 +61,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('./index.html'));
+        .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
     }),
   );
 });

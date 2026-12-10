@@ -31,6 +31,7 @@ import {
   PdfStreamBuilder,
   assemblePdfDocument,
   drawCalibrationRuler,
+  drawReferencePreviewCard,
   drawVectorHatchedPolygon,
   renderSheetContentStream,
   sheetToPdfPoint,
@@ -165,8 +166,10 @@ function buildBookCoverSheetStream(
     readonly locale: LocaleId;
     readonly totalPages: number;
     readonly includeCalibrationRuler: boolean;
+    readonly previewImageDataUrl?: string;
   },
-): Uint8Array {
+  imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
+): { readonly streamBytes: Uint8Array; readonly xObjectNames: readonly string[] } {
   const dims = PAGE_SIZES_MM[options.pageSize];
   const pageW = dims.widthMm;
   const pageH = dims.heightMm;
@@ -408,12 +411,48 @@ function buildBookCoverSheetStream(
     'center',
   );
 
-  // Front Cover Content (bottom panel — hero title plaque)
-  const frontPlaqueW = Math.min(coverW - 20, 134);
+  // Front Cover Content (bottom panel — hero title plaque + optional 3D reference preview)
+  const usedXObjectNames: string[] = [];
+  const registeredPreview = options.previewImageDataUrl
+    ? imageRegistry.register(options.previewImageDataUrl)
+    : null;
+  if (registeredPreview) {
+    usedXObjectNames.push(registeredPreview.name);
+  }
+
+  const innerFrameW = coverW - frameInset * 2;
   const frontPlaqueH = Math.min(frontFrameH - 10, 26.0);
-  const frontPlaqueY = frontFrameY + (frontFrameH - frontPlaqueH) * 0.45;
+  const frontPlaqueY = frontFrameY + (frontFrameH - frontPlaqueH) * 0.44;
+  let frontPlaqueX: number;
+  let frontPlaqueW: number;
+
+  if (registeredPreview) {
+    const previewH = frontPlaqueH;
+    const previewW = Math.min(previewH * 1.45, innerFrameW * 0.34);
+    const sidePad = 5.5;
+    const gap = 4.5;
+    const previewX = coverX + coverW - frameInset - sidePad - previewW;
+    frontPlaqueX = coverX + frameInset + sidePad;
+    frontPlaqueW = Math.max(48, previewX - gap - frontPlaqueX);
+    drawReferencePreviewCard(
+      s,
+      registeredPreview,
+      previewX,
+      frontPlaqueY,
+      previewW,
+      previewH,
+      pageH,
+      options.colorMode,
+      exportCopy.preview3dLabel,
+    );
+  } else {
+    frontPlaqueW = Math.min(coverW - 20, 134);
+    frontPlaqueX = coverCenterX - frontPlaqueW * 0.5;
+  }
+
+  const plaqueCenterX = frontPlaqueX + frontPlaqueW * 0.5;
   drawRectMm(
-    coverCenterX - frontPlaqueW * 0.5,
+    frontPlaqueX,
     frontPlaqueY,
     frontPlaqueW,
     frontPlaqueH,
@@ -423,7 +462,7 @@ function buildBookCoverSheetStream(
   );
 
   if (bookAuthor) {
-    const tPt = sheetToPdfPoint({ x: coverCenterX, y: frontPlaqueY + frontPlaqueH * 0.44 }, pageH);
+    const tPt = sheetToPdfPoint({ x: plaqueCenterX, y: frontPlaqueY + frontPlaqueH * 0.44 }, pageH);
     s.setFillRgb(0.1, 0.12, 0.14);
     s.text(
       tPt.x,
@@ -433,7 +472,7 @@ function buildBookCoverSheetStream(
       true,
       'center',
     );
-    const aPt = sheetToPdfPoint({ x: coverCenterX, y: frontPlaqueY + frontPlaqueH * 0.78 }, pageH);
+    const aPt = sheetToPdfPoint({ x: plaqueCenterX, y: frontPlaqueY + frontPlaqueH * 0.78 }, pageH);
     s.setFillRgb(0.28, 0.3, 0.32);
     s.text(
       aPt.x,
@@ -444,7 +483,7 @@ function buildBookCoverSheetStream(
       'center',
     );
   } else {
-    const tPt = sheetToPdfPoint({ x: coverCenterX, y: frontPlaqueY + frontPlaqueH * 0.58 }, pageH);
+    const tPt = sheetToPdfPoint({ x: plaqueCenterX, y: frontPlaqueY + frontPlaqueH * 0.58 }, pageH);
     s.setFillRgb(0.1, 0.12, 0.14);
     s.text(
       tPt.x,
@@ -665,7 +704,10 @@ function buildBookCoverSheetStream(
   s.setFillRgb(0.34, 0.34, 0.34);
   s.text(brandPt.x, brandPt.y, copy.footerBrand, 5.6, false, 'right');
 
-  return s.toBytes();
+  return {
+    streamBytes: s.toBytes(),
+    xObjectNames: usedXObjectNames,
+  };
 }
 
 /**
@@ -786,18 +828,24 @@ export function exportBookPdf(
 
   if (includeCoverSheet) {
     const dims = PAGE_SIZES_MM[pageSize];
-    const coverBytes = buildBookCoverSheetStream(book, spreadSummaries, {
-      pageSize,
-      colorMode,
-      locale,
-      totalPages,
-      includeCalibrationRuler,
-    });
+    const coverRendered = buildBookCoverSheetStream(
+      book,
+      spreadSummaries,
+      {
+        pageSize,
+        colorMode,
+        locale,
+        totalPages,
+        includeCalibrationRuler,
+        previewImageDataUrl: options.previewImageDataUrl,
+      },
+      imageRegistry,
+    );
     allPages.push({
       widthMm: dims.widthMm,
       heightMm: dims.heightMm,
-      streamBytes: coverBytes,
-      xObjectNames: [],
+      streamBytes: coverRendered.streamBytes,
+      xObjectNames: coverRendered.xObjectNames,
     });
   }
 

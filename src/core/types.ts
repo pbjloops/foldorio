@@ -1073,6 +1073,8 @@ export interface ExportOptions {
   readonly foldGuideStyle?: FoldGuideStyle;
   readonly locale?: LocaleId;
   readonly bleedMm?: number;
+  /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) embedded on Sheet 1. */
+  readonly previewImageDataUrl?: string;
 }
 
 export interface SvgSheetPage {
@@ -1160,6 +1162,8 @@ export interface BookExportOptions {
   readonly locale?: LocaleId;
   /** Default true: prepends the printable Front/Back Cover & Spine-Binding Sheet. */
   readonly includeCoverSheet?: boolean;
+  /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) embedded on the Cover sheet. */
+  readonly previewImageDataUrl?: string;
 }
 
 export interface BookSpreadSummary {

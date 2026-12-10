@@ -9,35 +9,27 @@ import { createPaperSfxEngine } from '../audio/index.ts';
 import { CATALOG_BY_ID, getRecipeById, getStarterScene } from '../catalog/index.ts';
 import {
   addSpreadToBook,
-  autoTidyScene,
   BOOK_MAX_SPREADS,
   BOOK_MIN_SPREADS,
-  buildAssemblyGuide,
-  compileScene,
   computeBookBudget,
-  computePrintBudget,
-  createBlankStageDocument,
   createBookFromDocument,
-  customAssetToRecipe,
-  decodeSceneFromShareHash,
-  exportBookPdf,
-  exportCricutSvgPages,
-  exportCricutZipBundle,
-  exportPrintablePdf,
-  extractShareHashFromUrl,
-  listSnapZones,
   removeSpreadFromBook,
   reorderBookSpreads,
-  SCISSORS_SAFE_CONSTANTS,
+  syncBookSpreadsStage,
+  updateBookSpread,
+} from '../core/book/index.ts';
+import { customAssetToRecipe } from '../core/custom/index.ts';
+import { buildAssemblyGuide } from '../core/guide/index.ts';
+import { solveStagePose } from '../core/kinematics/index.ts';
+import { createBlankStageDocument } from '../core/model/index.ts';
+import {
+  autoTidyScene,
+  compileScene,
+  listSnapZones,
   snapSafeCraftProOverrides,
   solveSnapPlacement,
-  solveStagePose,
-  STAGE_PRESETS,
-  syncBookSpreadsStage,
-  unfoldScene,
-  updateBookSpread,
-  verifyScene,
-} from '../core/index.ts';
+} from '../core/snap/index.ts';
+import { SCISSORS_SAFE_CONSTANTS, STAGE_PRESETS } from '../core/types.ts';
 import type {
   AssemblyGuidePlan,
   AssemblyGuideStepKind,
@@ -67,29 +59,41 @@ import type {
   SurfaceDecal,
   VerificationReport,
   WorldThemeId,
-} from '../core/index.ts';
+} from '../core/types.ts';
+import { unfoldScene } from '../core/unfold/index.ts';
+import { computePrintBudget, verifyScene } from '../core/verify/index.ts';
 import { detectDefaultLocale, detectDefaultPageSize, t } from '../i18n/index.ts';
 import { createDocumentHistory } from './history.ts';
 import type { DocumentHistory } from './history.ts';
 import {
   clearBookFromStorage,
+  createLibraryEntryFromBook,
+  createLibraryEntryFromDocument,
+  deleteLibraryEntry,
   downloadBinaryFile,
   downloadBookJson,
   downloadDocumentJson,
   downloadTextFile,
+  downscaleDataUrlToJpeg,
+  duplicateLibraryEntry,
+  listLibraryEntries,
   loadNudgeDismissed,
   loadSavedBook,
   loadSavedDocument,
   loadSavedLocale,
   loadSavedMuted,
+  parseLibraryEntryPayload,
   readAndParseAnyFile,
+  renameLibraryEntry,
   sanitizeFilename,
   saveBookToStorage,
   saveDocumentToStorage,
+  saveLibraryEntry,
   saveLocaleToStorage,
   saveMutedToStorage,
   saveNudgeDismissed,
 } from './persistence.ts';
+import type { SavedLibraryEntry } from './persistence.ts';
 import { createStage3D } from './scene/index.ts';
 import type {
   CameraPresetId,
@@ -98,17 +102,17 @@ import type {
   StageDebugOverlays,
   StageSelectionHit,
 } from './scene/index.ts';
-import { createBatchPrintModal } from './ui/batchPrintModal.ts';
+import type { BatchPrintModalComponent } from './ui/batchPrintModal.ts';
 import { createBookSpreadBar } from './ui/bookSpreadBar.ts';
 import { createBuildGuideBar } from './ui/buildGuideBar.ts';
 import { createCraftProDrawer } from './ui/craftPro.ts';
-import { createDrawCutoutModal } from './ui/drawCutoutModal.ts';
+import type { DrawCutoutModalComponent } from './ui/drawCutoutModal.ts';
 import { createFoldBar } from './ui/foldBar.ts';
 import { createPalette } from './ui/palette.ts';
-import { createPhotoCutoutModal } from './ui/photoCutoutModal.ts';
+import type { PhotoCutoutModalComponent } from './ui/photoCutoutModal.ts';
 import { createPrintView } from './ui/printView.ts';
 import { createSelectionBar } from './ui/selectionBar.ts';
-import { createShareModal } from './ui/shareModal.ts';
+import type { ShareModalComponent } from './ui/shareModal.ts';
 import { createTopBar } from './ui/topBar.ts';
 import { el } from './ui/types.ts';
 import type { PaletteTab, SelectionState, StudioAppState, StudioTab } from './ui/types.ts';
@@ -214,37 +218,13 @@ interface InitialBootState {
   readonly startupToast: { readonly message: string; readonly tone: 'info' | 'error' } | null;
 }
 
-function resolveInitialBootState(locale: LocaleId): InitialBootState {
-  // 1. Always check URL hash `#s=...` FIRST (zero-server offline QR / link share)
-  const rawHash = typeof window !== 'undefined' ? window.location.hash : '';
-  const shareHash = rawHash ? extractShareHashFromUrl(rawHash) : null;
-  if (shareHash) {
-    try {
-      const decoded = decodeSceneFromShareHash(shareHash);
-      return {
-        document: decoded.document,
-        book: null,
-        activeSpreadIndex: 0,
-        startupToast: {
-          message: t(locale, 'shareLoadedNotice'),
-          tone: 'info',
-        },
-      };
-    } catch {
-      const fallback = loadSavedDocument() ?? createDefaultStarterDocument(locale);
-      return {
-        document: fallback,
-        book: null,
-        activeSpreadIndex: 0,
-        startupToast: {
-          message: t(locale, 'shareLoadError'),
-          tone: 'error',
-        },
-      };
-    }
-  }
+function hasShareHashInUrl(rawHash: string): boolean {
+  const trimmed = rawHash.trim();
+  return trimmed.includes('#s=') || trimmed.startsWith('s=');
+}
 
-  // 2. Restore saved Pop-Up Book if user was editing a book
+function resolveLocalBootState(locale: LocaleId): InitialBootState {
+  // 1. Restore saved Pop-Up Book if user was editing a book
   const savedBook = loadSavedBook();
   if (savedBook && savedBook.book.spreads.length >= BOOK_MIN_SPREADS) {
     const activeSpread =
@@ -257,7 +237,7 @@ function resolveInitialBootState(locale: LocaleId): InitialBootState {
     };
   }
 
-  // 3. Restore saved single-spread document or fall back to calm 1-sheet starter
+  // 2. Restore saved single-spread document or fall back to calm 1-sheet starter
   const savedDoc = loadSavedDocument();
   return {
     document: savedDoc ?? createDefaultStarterDocument(locale),
@@ -267,12 +247,43 @@ function resolveInitialBootState(locale: LocaleId): InitialBootState {
   };
 }
 
+async function resolveShareBootState(locale: LocaleId, rawHash: string): Promise<InitialBootState> {
+  try {
+    const shareMod = await import('../core/share/index.ts');
+    const shareHash = shareMod.extractShareHashFromUrl(rawHash);
+    if (shareHash) {
+      const decoded = shareMod.decodeSceneFromShareHash(shareHash);
+      return {
+        document: decoded.document,
+        book: null,
+        activeSpreadIndex: 0,
+        startupToast: {
+          message: t(locale, 'shareLoadedNotice'),
+          tone: 'info',
+        },
+      };
+    }
+  } catch {
+    const fallback = loadSavedDocument() ?? createDefaultStarterDocument(locale);
+    return {
+      document: fallback,
+      book: null,
+      activeSpreadIndex: 0,
+      startupToast: {
+        message: t(locale, 'shareLoadError'),
+        tone: 'error',
+      },
+    };
+  }
+  return resolveLocalBootState(locale);
+}
+
 function uniqueId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 7);
   return `${prefix}-${Date.now().toString(36).slice(-4)}-${rand}`;
 }
 
-function bootstrap(): void {
+function bootstrap(overrideBootState?: InitialBootState): void {
   const mount = document.getElementById('app');
   if (!mount) {
     return;
@@ -296,6 +307,10 @@ function bootstrap(): void {
   let guideFoldRaf: number | null = null;
   let lastScrubTime = 0;
   let lastScrubAngle = 90;
+  let savedLibrary: readonly SavedLibraryEntry[] = [];
+  let printPreviewDataUrl: string | null = null;
+  let printPreviewSeq = 0;
+  let pendingPrintPreviewPromise: Promise<string> | null = null;
 
   let debugOverlays: StageDebugOverlays = {
     showGlueTabs: false,
@@ -305,7 +320,7 @@ function bootstrap(): void {
     unlockBackOrbit: false,
   };
 
-  const bootState = resolveInitialBootState(locale);
+  const bootState = overrideBootState ?? resolveLocalBootState(locale);
   const initialDoc = bootState.document;
   let book: FoldorioBookDocument | null = bootState.book;
   let activeSpreadIndex = bootState.activeSpreadIndex;
@@ -383,7 +398,90 @@ function bootstrap(): void {
       buildGuideStepIndex,
       buildGuidePlan,
       guideFoldAnimating,
+      savedLibrary,
+      printPreviewDataUrl,
     };
+  }
+
+  async function captureStageSnapshotJpeg(options: {
+    readonly width: number;
+    readonly height: number;
+    readonly quality: number;
+    readonly forceAngle90?: boolean;
+    readonly grayscale?: boolean;
+  }): Promise<string> {
+    const doc = history.current();
+    const prevAngle = angleDeg;
+    const prevSelected = selection?.id ?? null;
+    const needPoseChange = Boolean(options.forceAngle90 && Math.abs(prevAngle - 90) > 0.25);
+    const needClearSel = Boolean(options.forceAngle90 && prevSelected !== null);
+    try {
+      if (needClearSel) {
+        stage3D.setSelectedId(null);
+      }
+      stage3D.setColorMode(doc.print.colorMode);
+      if (needPoseChange) {
+        stage3D.setPose(compiled, solveStagePose(compiled, 90));
+      }
+      const rawPng = stage3D.captureDataUrl();
+      if (needPoseChange) {
+        stage3D.setPose(compiled, solveStagePose(compiled, prevAngle));
+      }
+      if (needClearSel) {
+        stage3D.setSelectedId(prevSelected);
+      }
+      return await downscaleDataUrlToJpeg(rawPng, options.width, options.height, options.quality, {
+        grayscale: options.grayscale,
+      });
+    } catch {
+      if (needPoseChange) {
+        stage3D.setPose(compiled, solveStagePose(compiled, prevAngle));
+      }
+      if (needClearSel) {
+        stage3D.setSelectedId(prevSelected);
+      }
+      return '';
+    }
+  }
+
+  function refreshPrintPreviewSnapshot(): Promise<string> {
+    const seq = ++printPreviewSeq;
+    const doc = history.current();
+    const isBw = doc.print.colorMode === 'coloring-page';
+    const promise = captureStageSnapshotJpeg({
+      width: 480,
+      height: 320,
+      quality: 0.82,
+      forceAngle90: true,
+      grayscale: isBw,
+    }).then((url) => {
+      if (seq === printPreviewSeq && url) {
+        printPreviewDataUrl = url;
+        if (activeTab === 'print') {
+          printView.update(getState());
+        }
+      }
+      if (pendingPrintPreviewPromise === promise) {
+        pendingPrintPreviewPromise = null;
+      }
+      return url;
+    });
+    pendingPrintPreviewPromise = promise;
+    return promise;
+  }
+
+  async function ensurePrintPreviewSnapshot(): Promise<string | undefined> {
+    if (pendingPrintPreviewPromise) {
+      const pending = await pendingPrintPreviewPromise;
+      if (pending) {
+        return pending;
+      }
+    }
+    if (printPreviewDataUrl) {
+      return printPreviewDataUrl;
+    }
+    const fresh = await refreshPrintPreviewSnapshot();
+    return fresh || undefined;
   }
 
   function resetSnowForWorld(worldThemeId: WorldThemeId): void {
@@ -673,6 +771,9 @@ function bootstrap(): void {
     }
 
     refreshAllUI();
+    if (activeTab === 'print') {
+      void refreshPrintPreviewSnapshot();
+    }
   }
 
   function commitDocument(
@@ -1555,18 +1656,109 @@ function bootstrap(): void {
     selectionBar.showToast(t(locale, 'bookSavedNotice'), { tone: 'info' });
   }
 
-  function handleDownloadBookPdf(includeCoverSheet: boolean): void {
+  async function handleDownloadBookPdf(includeCoverSheet: boolean): Promise<void> {
     if (!book) {
       return;
     }
     audio.playButtonClick();
+    const currentBook = book;
     const doc = history.current();
-    const res = exportBookPdf(book, CATALOG_BY_ID, {
+    const [previewImageDataUrl, bookPdfMod] = await Promise.all([
+      ensurePrintPreviewSnapshot(),
+      import('../core/export/bookPdf.ts'),
+    ]);
+    const res = bookPdfMod.exportBookPdf(currentBook, CATALOG_BY_ID, {
       ...getExportOptions(doc, locale),
       includeCoverSheet,
+      previewImageDataUrl,
     });
-    const filename = `${sanitizeFilename(book.title || book.id, 'foldorio-book')}-popup-book.pdf`;
+    const filename = `${sanitizeFilename(currentBook.title || currentBook.id, 'foldorio-book')}-popup-book.pdf`;
     downloadBinaryFile(res.pdfBytes, filename, 'application/pdf');
+  }
+
+  async function handleSaveToLibrary(): Promise<void> {
+    audio.playButtonClick();
+    const thumb = await captureStageSnapshotJpeg({
+      width: 240,
+      height: 160,
+      quality: 0.72,
+      forceAngle90: false,
+      grayscale: false,
+    });
+    const entry = book
+      ? createLibraryEntryFromBook(book, thumb, locale)
+      : createLibraryEntryFromDocument(history.current(), thumb, locale);
+    const res = await saveLibraryEntry(entry);
+    savedLibrary = res.entries;
+    refreshAllUI();
+    selectionBar.showToast(
+      res.trimmed ? t(locale, 'libraryStorageTightNotice') : t(locale, 'librarySavedNotice'),
+      { tone: res.trimmed ? 'warn' : 'info' },
+    );
+  }
+
+  function handleOpenLibraryEntry(entryId: string): void {
+    const entry = savedLibrary.find((e) => e.id === entryId);
+    if (!entry) {
+      return;
+    }
+    const parsed = parseLibraryEntryPayload(entry);
+    if (!parsed) {
+      audio.playBumpWarning();
+      selectionBar.showToast(t(locale, 'libraryOpenError'), { tone: 'error' });
+      return;
+    }
+    const displayTitle = locale === 'de' && entry.titleDe ? entry.titleDe : entry.title;
+    if (parsed.kind === 'book') {
+      loadBookIntoStudio(parsed.book, 0);
+      audio.playSnapPlace();
+      selectionBar.showToast(t(locale, 'libraryOpenedNotice').replace('{title}', displayTitle), {
+        tone: 'info',
+      });
+      return;
+    }
+    exitBuildGuide({ refresh: false });
+    if (book) {
+      book = null;
+      activeSpreadIndex = 0;
+      bookBudget = null;
+      spreadHistories.clear();
+      clearBookFromStorage();
+      stage3D.setBookContext?.(null);
+    }
+    selection = null;
+    clearPendingPlacement();
+    angleDeg = parsed.document.defaultAngleDeg ?? 90;
+    resetSnowForWorld(parsed.document.worldThemeId);
+    commitDocument(parsed.document, { checkBudgetToasts: false });
+    window.requestAnimationFrame(() => stage3D.resize());
+    audio.playSnapPlace();
+    selectionBar.showToast(t(locale, 'libraryOpenedNotice').replace('{title}', displayTitle), {
+      tone: 'info',
+    });
+  }
+
+  async function handleRenameLibraryEntry(entryId: string, nextTitle: string): Promise<void> {
+    audio.playButtonClick();
+    savedLibrary = await renameLibraryEntry(entryId, nextTitle, locale);
+    refreshAllUI();
+  }
+
+  async function handleDuplicateLibraryEntry(entryId: string): Promise<void> {
+    audio.playButtonClick();
+    const res = await duplicateLibraryEntry(entryId, t(locale, 'libraryCopySuffix'));
+    savedLibrary = res.entries;
+    refreshAllUI();
+    if (res.created) {
+      selectionBar.showToast(t(locale, 'libraryDuplicatedNotice'), { tone: 'info' });
+    }
+  }
+
+  async function handleDeleteLibraryEntry(entryId: string): Promise<void> {
+    audio.playButtonClick();
+    savedLibrary = await deleteLibraryEntry(entryId);
+    refreshAllUI();
+    selectionBar.showToast(t(locale, 'libraryDeletedNotice'), { tone: 'info' });
   }
 
   function handleSaveJson(): void {
@@ -1697,25 +1889,70 @@ function bootstrap(): void {
     });
   }
 
-  const drawModal = createDrawCutoutModal({
-    onSubmit: handleCreateCustomAsset,
-  });
+  // On-demand dynamically imported modals (Wave 7 bundle code-splitting)
+  let drawModalInstance: DrawCutoutModalComponent | null = null;
+  let drawModalPromise: Promise<DrawCutoutModalComponent> | null = null;
+  function getDrawModal(): Promise<DrawCutoutModalComponent> {
+    if (!drawModalPromise) {
+      drawModalPromise = import('./ui/drawCutoutModal.ts').then(({ createDrawCutoutModal }) => {
+        const modal = createDrawCutoutModal({ onSubmit: handleCreateCustomAsset });
+        drawModalInstance = modal;
+        shell.append(modal.root);
+        return modal;
+      });
+    }
+    return drawModalPromise;
+  }
 
-  const photoModal = createPhotoCutoutModal({
-    onSubmit: handleCreateCustomAsset,
-  });
+  let photoModalInstance: PhotoCutoutModalComponent | null = null;
+  let photoModalPromise: Promise<PhotoCutoutModalComponent> | null = null;
+  function getPhotoModal(): Promise<PhotoCutoutModalComponent> {
+    if (!photoModalPromise) {
+      photoModalPromise = import('./ui/photoCutoutModal.ts').then(({ createPhotoCutoutModal }) => {
+        const modal = createPhotoCutoutModal({ onSubmit: handleCreateCustomAsset });
+        photoModalInstance = modal;
+        shell.append(modal.root);
+        return modal;
+      });
+    }
+    return photoModalPromise;
+  }
 
-  const batchModal = createBatchPrintModal({
-    onDownloaded() {
-      audio.playSnapPlace();
-    },
-  });
+  let batchModalInstance: BatchPrintModalComponent | null = null;
+  let batchModalPromise: Promise<BatchPrintModalComponent> | null = null;
+  function getBatchModal(): Promise<BatchPrintModalComponent> {
+    if (!batchModalPromise) {
+      batchModalPromise = import('./ui/batchPrintModal.ts').then(({ createBatchPrintModal }) => {
+        const modal = createBatchPrintModal({
+          onDownloaded() {
+            audio.playSnapPlace();
+          },
+        });
+        batchModalInstance = modal;
+        shell.append(modal.root);
+        return modal;
+      });
+    }
+    return batchModalPromise;
+  }
 
-  const shareModal = createShareModal({
-    onCopied() {
-      audio.playButtonClick();
-    },
-  });
+  let shareModalInstance: ShareModalComponent | null = null;
+  let shareModalPromise: Promise<ShareModalComponent> | null = null;
+  function getShareModal(): Promise<ShareModalComponent> {
+    if (!shareModalPromise) {
+      shareModalPromise = import('./ui/shareModal.ts').then(({ createShareModal }) => {
+        const modal = createShareModal({
+          onCopied() {
+            audio.playButtonClick();
+          },
+        });
+        shareModalInstance = modal;
+        shell.append(modal.root);
+        return modal;
+      });
+    }
+    return shareModalPromise;
+  }
 
   const bookSpreadBar = createBookSpreadBar({
     onSelectSpread: handleSelectBookSpread,
@@ -1731,11 +1968,13 @@ function bootstrap(): void {
   const topBar = createTopBar({
     onSelectTab(tab) {
       audio.playButtonClick();
-      activeTab = tab;
       if (tab === 'print') {
         exitBuildGuide({ refresh: false });
         clearPendingPlacement();
+        // Capture live 3D 90° reference snapshot BEFORE hiding the WebGL2 build view
+        void refreshPrintPreviewSnapshot();
       }
+      activeTab = tab;
       syncStageAmbience();
       refreshAllUI();
       if (tab === 'build') {
@@ -1751,7 +1990,9 @@ function bootstrap(): void {
     },
     onOpenShare() {
       audio.playButtonClick();
-      shareModal.open(history.current(), locale);
+      const doc = history.current();
+      const loc = locale;
+      void getShareModal().then((modal) => modal.open(doc, loc));
     },
     onUndo: handleUndo,
     onRedo: handleRedo,
@@ -1885,13 +2126,28 @@ function bootstrap(): void {
     onOpenBookJson: handleOpenJson,
     onOpenDrawCutout(defaultTarget: CustomTargetPrimitive) {
       audio.playButtonClick();
-      drawModal.open(locale, defaultTarget);
+      const loc = locale;
+      void getDrawModal().then((modal) => modal.open(loc, defaultTarget));
     },
     onOpenPhotoCutout(defaultTarget: CustomTargetPrimitive) {
       audio.playButtonClick();
-      photoModal.open(locale, defaultTarget);
+      const loc = locale;
+      void getPhotoModal().then((modal) => modal.open(loc, defaultTarget));
     },
     onDeleteCustomAsset: handleDeleteCustomAsset,
+    onSaveToLibrary() {
+      void handleSaveToLibrary();
+    },
+    onOpenLibraryEntry: handleOpenLibraryEntry,
+    onRenameLibraryEntry(entryId: string, nextTitle: string) {
+      void handleRenameLibraryEntry(entryId, nextTitle);
+    },
+    onDuplicateLibraryEntry(entryId: string) {
+      void handleDuplicateLibraryEntry(entryId);
+    },
+    onDeleteLibraryEntry(entryId: string) {
+      void handleDeleteLibraryEntry(entryId);
+    },
   });
 
   const foldBar = createFoldBar({
@@ -2008,19 +2264,35 @@ function bootstrap(): void {
     onDownloadPdf() {
       audio.playButtonClick();
       const doc = history.current();
-      const bytes = exportPrintablePdf(compiled, flatNet, getExportOptions(doc, locale));
-      const suffix = doc.print.colorMode === 'coloring-page' ? '-coloring' : '';
-      const filename = `${sanitizeFilename(doc.title || doc.id)}${suffix}.pdf`;
-      downloadBinaryFile(bytes, filename, 'application/pdf');
+      const currentCompiled = compiled;
+      const currentFlatNet = flatNet;
+      const opts = getExportOptions(doc, locale);
+      void Promise.all([
+        ensurePrintPreviewSnapshot(),
+        import('../core/export/pdf.ts'),
+      ]).then(([previewImageDataUrl, pdfMod]) => {
+        const bytes = pdfMod.exportPrintablePdf(currentCompiled, currentFlatNet, {
+          ...opts,
+          previewImageDataUrl,
+        });
+        const suffix = doc.print.colorMode === 'coloring-page' ? '-coloring' : '';
+        const filename = `${sanitizeFilename(doc.title || doc.id)}${suffix}.pdf`;
+        downloadBinaryFile(bytes, filename, 'application/pdf');
+      });
     },
-    onDownloadBookPdf: handleDownloadBookPdf,
+    onDownloadBookPdf(includeCoverSheet: boolean) {
+      void handleDownloadBookPdf(includeCoverSheet);
+    },
     onPrintNow() {
       audio.playButtonClick();
       window.print();
     },
     onOpenBatchModal() {
       audio.playButtonClick();
-      batchModal.open(history.current(), budget, locale);
+      const doc = history.current();
+      const currentBudget = budget;
+      const loc = locale;
+      void getBatchModal().then((modal) => modal.open(doc, currentBudget, loc));
     },
     onOpenBuildGuide() {
       enterBuildGuide({ switchToBuildTab: true });
@@ -2097,19 +2369,29 @@ function bootstrap(): void {
     onDownloadCricutSvg() {
       audio.playButtonClick();
       const doc = history.current();
-      const pages = exportCricutSvgPages(compiled, flatNet, getExportOptions(doc, locale));
-      const first = pages[0];
-      if (!first) {
-        return;
-      }
-      downloadTextFile(first.svg, first.filename, 'image/svg+xml;charset=utf-8');
+      const currentCompiled = compiled;
+      const currentFlatNet = flatNet;
+      const opts = getExportOptions(doc, locale);
+      void import('../core/export/svg.ts').then(({ exportCricutSvgPages }) => {
+        const pages = exportCricutSvgPages(currentCompiled, currentFlatNet, opts);
+        const first = pages[0];
+        if (!first) {
+          return;
+        }
+        downloadTextFile(first.svg, first.filename, 'image/svg+xml;charset=utf-8');
+      });
     },
     onDownloadCricutZip() {
       audio.playButtonClick();
       const doc = history.current();
-      const zipBytes = exportCricutZipBundle(compiled, flatNet, getExportOptions(doc, locale));
-      const filename = `${sanitizeFilename(doc.title || doc.id)}-cricut-96dpi.zip`;
-      downloadBinaryFile(zipBytes, filename, 'application/zip');
+      const currentCompiled = compiled;
+      const currentFlatNet = flatNet;
+      const opts = getExportOptions(doc, locale);
+      void import('../core/export/zip.ts').then(({ exportCricutZipBundle }) => {
+        const zipBytes = exportCricutZipBundle(currentCompiled, currentFlatNet, opts);
+        const filename = `${sanitizeFilename(doc.title || doc.id)}-cricut-96dpi.zip`;
+        downloadBinaryFile(zipBytes, filename, 'application/zip');
+      });
     },
   });
 
@@ -2124,16 +2406,7 @@ function bootstrap(): void {
   stageArea.append(bookSpreadBar.root, stageHost);
   buildView.append(palette.root, stageArea);
   workspace.append(buildView, printView.root, craftPro.root);
-  shell.append(
-    topBar.root,
-    workspace,
-    selectionBar.toastRoot,
-    fileInput,
-    drawModal.root,
-    photoModal.root,
-    batchModal.root,
-    shareModal.root,
-  );
+  shell.append(topBar.root, workspace, selectionBar.toastRoot, fileInput);
   mount.append(shell);
 
   // Initialize Three.js WebGL2 Stage Controller
@@ -2210,6 +2483,12 @@ function bootstrap(): void {
   }
   refreshAllUI();
 
+  // Hydrate Offline "My Saved Worlds" gallery asynchronously (IndexedDB primary, localStorage fallback)
+  void listLibraryEntries().then((entries) => {
+    savedLibrary = entries;
+    palette.update(getState());
+  });
+
   if (reducedMotionMql) {
     const handleReducedMotionChange = (event: MediaQueryListEvent): void => {
       reducedMotion = event.matches;
@@ -2237,43 +2516,49 @@ function bootstrap(): void {
     });
   }
 
-  // Live URL-hash `#s=...` share loading
+  // Live URL-hash `#s=...` share loading (dynamically imports share decoder only when needed)
   window.addEventListener('hashchange', () => {
-    const shareHash = extractShareHashFromUrl(window.location.hash);
-    if (!shareHash) {
+    const rawHash = window.location.hash;
+    if (!hasShareHashInUrl(rawHash)) {
       return;
     }
-    try {
-      const decoded = decodeSceneFromShareHash(shareHash);
-      exitBuildGuide({ refresh: false });
-      if (book) {
-        book = null;
-        activeSpreadIndex = 0;
-        bookBudget = null;
-        spreadHistories.clear();
-        clearBookFromStorage();
-        stage3D.setBookContext?.(null);
+    void import('../core/share/index.ts').then((shareMod) => {
+      const shareHash = shareMod.extractShareHashFromUrl(rawHash);
+      if (!shareHash) {
+        return;
       }
-      if (shareModal.isOpen()) {
-        shareModal.close();
+      try {
+        const decoded = shareMod.decodeSceneFromShareHash(shareHash);
+        exitBuildGuide({ refresh: false });
+        if (book) {
+          book = null;
+          activeSpreadIndex = 0;
+          bookBudget = null;
+          spreadHistories.clear();
+          clearBookFromStorage();
+          stage3D.setBookContext?.(null);
+        }
+        if (shareModalInstance?.isOpen()) {
+          shareModalInstance.close();
+        }
+        selection = null;
+        clearPendingPlacement();
+        angleDeg = decoded.document.defaultAngleDeg ?? 90;
+        resetSnowForWorld(decoded.document.worldThemeId);
+        history = createDocumentHistory(decoded.document);
+        recomputeFromDocument(decoded.document, {
+          checkBudgetToasts: false,
+          persist: true,
+          syncBook: false,
+        });
+        audio.playSnapPlace();
+        selectionBar.showToast(t(locale, 'shareLoadedNotice'), { tone: 'info' });
+        window.requestAnimationFrame(() => stage3D.resize());
+      } catch {
+        audio.playBumpWarning();
+        selectionBar.showToast(t(locale, 'shareLoadError'), { tone: 'error' });
       }
-      selection = null;
-      clearPendingPlacement();
-      angleDeg = decoded.document.defaultAngleDeg ?? 90;
-      resetSnowForWorld(decoded.document.worldThemeId);
-      history = createDocumentHistory(decoded.document);
-      recomputeFromDocument(decoded.document, {
-        checkBudgetToasts: false,
-        persist: true,
-        syncBook: false,
-      });
-      audio.playSnapPlace();
-      selectionBar.showToast(t(locale, 'shareLoadedNotice'), { tone: 'info' });
-      window.requestAnimationFrame(() => stage3D.resize());
-    } catch {
-      audio.playBumpWarning();
-      selectionBar.showToast(t(locale, 'shareLoadError'), { tone: 'error' });
-    }
+    });
   });
 
   // Resize observer
@@ -2285,7 +2570,10 @@ function bootstrap(): void {
     const tag = (e.target as HTMLElement | null)?.tagName ?? '';
     const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     const anyModalOpen =
-      drawModal.isOpen() || photoModal.isOpen() || batchModal.isOpen() || shareModal.isOpen();
+      Boolean(drawModalInstance?.isOpen()) ||
+      Boolean(photoModalInstance?.isOpen()) ||
+      Boolean(batchModalInstance?.isOpen()) ||
+      Boolean(shareModalInstance?.isOpen());
 
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       if (inInput) {
@@ -2324,20 +2612,20 @@ function bootstrap(): void {
       }
     }
     if (e.key === 'Escape') {
-      if (drawModal.isOpen()) {
-        drawModal.close();
+      if (drawModalInstance?.isOpen()) {
+        drawModalInstance.close();
         return;
       }
-      if (photoModal.isOpen()) {
-        photoModal.close();
+      if (photoModalInstance?.isOpen()) {
+        photoModalInstance.close();
         return;
       }
-      if (batchModal.isOpen()) {
-        batchModal.close();
+      if (batchModalInstance?.isOpen()) {
+        batchModalInstance.close();
         return;
       }
-      if (shareModal.isOpen()) {
-        shareModal.close();
+      if (shareModalInstance?.isOpen()) {
+        shareModalInstance.close();
         return;
       }
       if (buildGuideActive) {
@@ -2405,4 +2693,12 @@ function bootstrap(): void {
   };
 }
 
-bootstrap();
+const initialHash = typeof window !== 'undefined' ? window.location.hash : '';
+if (hasShareHashInUrl(initialHash)) {
+  const initialLocale: LocaleId = loadSavedLocale() ?? detectDefaultLocale();
+  void resolveShareBootState(initialLocale, initialHash).then((state) => {
+    bootstrap(state);
+  });
+} else {
+  bootstrap();
+}

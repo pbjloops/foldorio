@@ -7,16 +7,20 @@
  */
 
 import { ALL_RECIPES, CATALOG_BY_ID } from '../../catalog/index.ts';
-import { customAssetToRecipe, SCISSORS_SAFE_CONSTANTS } from '../../core/index.ts';
+import { customAssetToRecipe } from '../../core/custom/index.ts';
+import { SCISSORS_SAFE_CONSTANTS } from '../../core/types.ts';
 import type {
   CatalogRecipe,
   CustomAssetSpec,
   CustomTargetPrimitive,
+  LocaleId,
   SceneCaption,
   StagePresetId,
   WorldThemeId,
-} from '../../core/index.ts';
+} from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
+import { LIBRARY_MAX_ENTRIES } from '../persistence.ts';
+import type { SavedLibraryEntry } from '../persistence.ts';
 import { el, ICONS, renderRecipeThumbnailSvg } from './types.ts';
 import type { PaletteTab, StudioAppState } from './types.ts';
 
@@ -41,6 +45,11 @@ export interface PaletteCallbacks {
   readonly onOpenDrawCutout: (defaultTarget: CustomTargetPrimitive) => void;
   readonly onOpenPhotoCutout: (defaultTarget: CustomTargetPrimitive) => void;
   readonly onDeleteCustomAsset: (assetId: string) => void;
+  readonly onSaveToLibrary: () => void;
+  readonly onOpenLibraryEntry: (entryId: string) => void;
+  readonly onRenameLibraryEntry: (entryId: string, nextTitle: string) => void;
+  readonly onDuplicateLibraryEntry: (entryId: string) => void;
+  readonly onDeleteLibraryEntry: (entryId: string) => void;
 }
 
 export interface PaletteComponent {
@@ -288,6 +297,33 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
 
   // Panel 1: Worlds
   const worldsPanel = el('div', 'f-palette-panel');
+
+  // Wave 7: Offline "My Saved Worlds" Gallery Section
+  const savedWorldsSection = el('section', 'f-saved-worlds-section', {
+    'data-testid': 'saved-worlds-section',
+  });
+  const savedWorldsHeader = el('div', 'f-saved-worlds-header');
+  const savedWorldsHeading = el('h3', 'f-section-label');
+  const savedWorldsCount = el('span', 'f-saved-worlds-count');
+  savedWorldsHeader.append(savedWorldsHeading, savedWorldsCount);
+
+  const btnSaveLibrary = el('button', 'f-btn f-btn-primary f-saved-save-btn', {
+    type: 'button',
+    'data-testid': 'btn-save-library',
+  });
+  btnSaveLibrary.addEventListener('click', () => callbacks.onSaveToLibrary());
+
+  const savedWorldsEmpty = el('p', 'f-saved-worlds-empty');
+  const savedWorldsStrip = el('div', 'f-saved-worlds-strip hidden', {
+    role: 'list',
+  });
+  savedWorldsSection.append(
+    savedWorldsHeader,
+    btnSaveLibrary,
+    savedWorldsEmpty,
+    savedWorldsStrip,
+  );
+
   const worldGrid = el('div', 'f-world-grid');
   const worldButtons = new Map<string, HTMLButtonElement>();
   for (const w of WORLD_CARDS) {
@@ -421,6 +457,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   worldFileRow.append(worldSaveBtn, worldOpenBtn);
 
   worldsPanel.append(
+    savedWorldsSection,
     worldGrid,
     winterBookCta,
     bookCtaCard,
@@ -543,9 +580,221 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   let builtRecipeCount = -1;
   let builtStampCount = -1;
   let lastCustomAssetsSig = '';
+  let lastLibrarySig = '';
+  let renamingEntryId: string | null = null;
   let stampFilter: StampFilter = 'all';
   let worldFilter: WorldFilterId = 'all';
   let lastState: StudioAppState | null = null;
+
+  function formatSavedTimestamp(ts: number, locale: LocaleId): string {
+    try {
+      const d = new Date(ts);
+      return d.toLocaleDateString(locale === 'de' ? 'de-DE' : 'en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return '';
+    }
+  }
+
+  function renderSavedWorldCard(entry: SavedLibraryEntry, locale: LocaleId): HTMLElement {
+    const card = el('article', 'f-saved-card', {
+      role: 'listitem',
+      'data-testid': 'saved-world-card',
+      'data-entry-id': entry.id,
+      'data-entry-kind': entry.kind,
+    });
+    const displayTitle = locale === 'de' && entry.titleDe ? entry.titleDe : entry.title;
+    const kindLabel =
+      entry.kind === 'book'
+        ? t(locale, 'libraryKindBook').replace('{count}', String(entry.spreadCount ?? 2))
+        : t(locale, 'libraryKindWorld');
+
+    if (renamingEntryId === entry.id) {
+      const form = el('form', 'f-saved-rename-form');
+      const input = el('input', 'f-input f-saved-rename-input', {
+        type: 'text',
+        maxlength: '48',
+        value: displayTitle,
+        placeholder: t(locale, 'libraryRenamePlaceholder'),
+        'aria-label': t(locale, 'libraryRenamePlaceholder'),
+        'data-testid': 'saved-world-rename-input',
+      });
+      input.value = displayTitle;
+
+      const btnRow = el('div', 'f-saved-rename-btns');
+      const confirmBtn = el('button', 'f-btn f-btn-primary f-saved-rename-btn', {
+        type: 'submit',
+        title: t(locale, 'libraryRenameConfirm'),
+        'aria-label': t(locale, 'libraryRenameConfirm'),
+        'data-testid': 'saved-world-rename-confirm',
+      });
+      confirmBtn.innerHTML = `${ICONS.check}<span>${t(locale, 'libraryRenameConfirm')}</span>`;
+
+      const cancelBtn = el('button', 'f-icon-btn f-saved-rename-cancel', {
+        type: 'button',
+        title: t(locale, 'libraryRenameCancel'),
+        'aria-label': t(locale, 'libraryRenameCancel'),
+        'data-testid': 'saved-world-rename-cancel',
+      });
+      cancelBtn.innerHTML = ICONS.close;
+      cancelBtn.addEventListener('click', () => {
+        renamingEntryId = null;
+        if (lastState) {
+          syncSavedLibrary(lastState);
+        }
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nextVal = input.value.trim();
+        renamingEntryId = null;
+        if (nextVal.length > 0) {
+          callbacks.onRenameLibraryEntry(entry.id, nextVal);
+        } else if (lastState) {
+          syncSavedLibrary(lastState);
+        }
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          renamingEntryId = null;
+          if (lastState) {
+            syncSavedLibrary(lastState);
+          }
+        }
+      });
+
+      btnRow.append(confirmBtn, cancelBtn);
+      form.append(input, btnRow);
+      card.append(form);
+
+      window.requestAnimationFrame(() => {
+        input.focus();
+        input.select();
+      });
+      return card;
+    }
+
+    const openBtn = el('button', 'f-saved-card-open', {
+      type: 'button',
+      'aria-label': `${t(locale, 'libraryOpenAction')}: ${displayTitle}`,
+      'data-testid': 'saved-world-open',
+    });
+
+    const thumbWrap = el('div', 'f-saved-card-thumb-wrap');
+    if (entry.thumbnailDataUrl) {
+      const img = el('img', 'f-saved-card-thumb', {
+        src: entry.thumbnailDataUrl,
+        alt: displayTitle,
+        'data-testid': 'saved-world-thumb',
+      });
+      thumbWrap.append(img);
+    } else {
+      const placeholder = el('div', 'f-saved-card-thumb-fallback');
+      placeholder.innerHTML = entry.kind === 'book' ? ICONS.book : ICONS.sparkle;
+      thumbWrap.append(placeholder);
+    }
+
+    const kindBadge = el('span', 'f-saved-kind-badge', {
+      'data-kind': entry.kind,
+    });
+    kindBadge.textContent = kindLabel;
+    thumbWrap.append(kindBadge);
+
+    const meta = el('div', 'f-saved-card-meta');
+    const titleEl = el('span', 'f-saved-card-title', {
+      'data-testid': 'saved-world-title',
+    });
+    titleEl.textContent = displayTitle;
+    const dateEl = el('span', 'f-saved-card-date');
+    dateEl.textContent = formatSavedTimestamp(entry.updatedAt, locale);
+    meta.append(titleEl, dateEl);
+
+    openBtn.append(thumbWrap, meta);
+    openBtn.addEventListener('click', () => callbacks.onOpenLibraryEntry(entry.id));
+
+    const actions = el('div', 'f-saved-card-actions');
+    const renameBtn = el('button', 'f-icon-btn f-saved-act-btn', {
+      type: 'button',
+      title: t(locale, 'libraryRenameAction'),
+      'aria-label': `${t(locale, 'libraryRenameAction')} ${displayTitle}`,
+      'data-testid': 'saved-world-rename',
+    });
+    renameBtn.innerHTML = ICONS.pencil;
+    renameBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      renamingEntryId = entry.id;
+      if (lastState) {
+        syncSavedLibrary(lastState);
+      }
+    });
+
+    const dupBtn = el('button', 'f-icon-btn f-saved-act-btn', {
+      type: 'button',
+      title: t(locale, 'libraryDuplicateAction'),
+      'aria-label': `${t(locale, 'libraryDuplicateAction')} ${displayTitle}`,
+      'data-testid': 'saved-world-duplicate',
+    });
+    dupBtn.innerHTML = ICONS.copy;
+    dupBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onDuplicateLibraryEntry(entry.id);
+    });
+
+    const delBtn = el('button', 'f-icon-btn f-saved-act-btn f-saved-act-del', {
+      type: 'button',
+      title: t(locale, 'libraryDeleteAction'),
+      'aria-label': `${t(locale, 'libraryDeleteAction')} ${displayTitle}`,
+      'data-testid': 'saved-world-delete',
+    });
+    delBtn.innerHTML = ICONS.trash;
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (renamingEntryId === entry.id) {
+        renamingEntryId = null;
+      }
+      callbacks.onDeleteLibraryEntry(entry.id);
+    });
+
+    actions.append(renameBtn, dupBtn, delBtn);
+    card.append(openBtn, actions);
+    return card;
+  }
+
+  function syncSavedLibrary(state: StudioAppState): void {
+    const loc = state.locale;
+    const entries = state.savedLibrary;
+    if (renamingEntryId && !entries.some((e) => e.id === renamingEntryId)) {
+      renamingEntryId = null;
+    }
+
+    savedWorldsHeading.textContent = t(loc, 'librarySectionTitle');
+    savedWorldsCount.textContent = t(loc, 'libraryCountBadge')
+      .replace('{count}', String(entries.length))
+      .replace('{max}', String(LIBRARY_MAX_ENTRIES));
+    btnSaveLibrary.innerHTML = `${ICONS.save}<span>${t(loc, 'librarySaveBtn')}</span>`;
+    savedWorldsEmpty.textContent = t(loc, 'libraryEmptyHint');
+
+    const sig = `${loc}|${renamingEntryId ?? ''}|${entries
+      .map((e) => `${e.id}:${e.title}:${e.titleDe ?? ''}:${e.updatedAt}:${e.thumbnailDataUrl.length}`)
+      .join(',')}`;
+    if (sig === lastLibrarySig) {
+      return;
+    }
+    lastLibrarySig = sig;
+
+    savedWorldsEmpty.classList.toggle('hidden', entries.length > 0);
+    savedWorldsStrip.classList.toggle('hidden', entries.length === 0);
+    savedWorldsStrip.innerHTML = '';
+    for (const entry of entries) {
+      savedWorldsStrip.append(renderSavedWorldCard(entry, loc));
+    }
+  }
 
   function applyWorldFilter(): void {
     for (const [id, pill] of worldFilterButtons.entries()) {
@@ -822,6 +1071,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     lastState = state;
     ensureRecipeCards();
     syncCustomShelves(state);
+    syncSavedLibrary(state);
     const loc = state.locale;
 
     // Tab labels & active state

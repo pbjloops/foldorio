@@ -3,7 +3,7 @@
  * Zero Three.js, zero DOM, zero browser APIs, zero network, zero TTS.
  */
 
-export { exportPrintablePdf } from './pdf.ts';
+export { exportPrintablePdf, exportPrintSheetsPdf } from './pdf.ts';
 export { exportClassroomBatchPdf } from './batchPdf.ts';
 export { exportBookPdf } from './bookPdf.ts';
 export { exportPreviewSvgPages, exportCricutSvgPages } from './svg.ts';

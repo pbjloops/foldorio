@@ -10,8 +10,8 @@ import {
   encodeSceneToShareHash,
   generateQrMatrix,
   renderQrSvg,
-} from '../../core/index.ts';
-import type { FoldorioDocument, LocaleId, SceneShareEncodeResult } from '../../core/index.ts';
+} from '../../core/share/index.ts';
+import type { FoldorioDocument, LocaleId, SceneShareEncodeResult } from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
 import { el, ICONS } from './types.ts';
 

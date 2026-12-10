@@ -1,15 +1,12 @@
 /**
- * LocalStorage Autosave & .foldorio.json File Import/Export.
+ * LocalStorage Autosave, Offline "My Saved Worlds" Library (IndexedDB + localStorage fallback),
+ * & .foldorio.json / .foldorio-book.json File Import/Export.
  * Offline-first, zero network, classroom-safe against Safari/iPad storage limits.
  */
 
-import {
-  parseBookDocument,
-  parseDocument,
-  serializeBookDocument,
-  serializeDocument,
-} from '../core/index.ts';
-import type { FoldorioBookDocument, FoldorioDocument, LocaleId } from '../core/index.ts';
+import { parseBookDocument, serializeBookDocument } from '../core/book/index.ts';
+import { parseDocument, serializeDocument } from '../core/model/index.ts';
+import type { FoldorioBookDocument, FoldorioDocument, LocaleId } from '../core/types.ts';
 
 const STORAGE_KEYS = {
   document: 'foldorio:v1:document',
@@ -18,7 +15,12 @@ const STORAGE_KEYS = {
   locale: 'foldorio:v1:locale',
   muted: 'foldorio:v1:muted',
   nudgeDismissed: 'foldorio:v1:nudgeDismissed',
+  libraryFallback: 'foldorio:v1:library',
 } as const;
+
+export const LIBRARY_DB_NAME = 'foldorio-library-v1';
+export const LIBRARY_STORE_NAME = 'entries';
+export const LIBRARY_MAX_ENTRIES = 24;
 
 function safeGetItem(key: string): string | null {
   try {
@@ -250,4 +252,571 @@ export async function readAndParseAnyFile(file: File): Promise<FileImportResult>
     const message = err instanceof Error ? err.message : 'Invalid JSON file';
     return { ok: false, isBookFile, error: message };
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wave 7: Offline "My Saved Worlds" Library (IndexedDB primary + localStorage fallback)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type SavedLibraryKind = 'world' | 'book';
+
+export interface SavedLibraryEntry {
+  readonly id: string;
+  readonly kind: SavedLibraryKind;
+  readonly title: string;
+  readonly titleDe?: string;
+  readonly thumbnailDataUrl: string;
+  readonly savedAt: number;
+  readonly updatedAt: number;
+  readonly worldThemeId?: string;
+  readonly spreadCount?: number;
+  readonly payloadJson: string;
+}
+
+export type LibraryPayloadResult =
+  | { readonly kind: 'world'; readonly document: FoldorioDocument }
+  | { readonly kind: 'book'; readonly book: FoldorioBookDocument }
+  | null;
+
+export interface LibrarySaveResult {
+  readonly ok: boolean;
+  readonly entries: readonly SavedLibraryEntry[];
+  readonly trimmed: boolean;
+  readonly storage: 'indexeddb' | 'localstorage' | 'memory';
+}
+
+let cachedLibraryDb: IDBDatabase | null = null;
+let idbDisabled = false;
+let memoryFallbackEntries: SavedLibraryEntry[] = [];
+
+function normalizeEntry(raw: unknown): SavedLibraryEntry | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === 'string' && obj.id.trim().length > 0 ? obj.id : null;
+  const kind: SavedLibraryKind | null =
+    obj.kind === 'world' || obj.kind === 'book' ? obj.kind : null;
+  const title = typeof obj.title === 'string' ? obj.title : '';
+  const payloadJson = typeof obj.payloadJson === 'string' ? obj.payloadJson : '';
+  if (!id || !kind || payloadJson.length === 0) {
+    return null;
+  }
+  const savedAt = typeof obj.savedAt === 'number' && Number.isFinite(obj.savedAt) ? obj.savedAt : Date.now();
+  const updatedAt =
+    typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : savedAt;
+  const thumbnailDataUrl = typeof obj.thumbnailDataUrl === 'string' ? obj.thumbnailDataUrl : '';
+  const titleDe = typeof obj.titleDe === 'string' && obj.titleDe.length > 0 ? obj.titleDe : undefined;
+  const worldThemeId =
+    typeof obj.worldThemeId === 'string' && obj.worldThemeId.length > 0 ? obj.worldThemeId : undefined;
+  const spreadCount =
+    typeof obj.spreadCount === 'number' && Number.isFinite(obj.spreadCount)
+      ? Math.max(2, Math.floor(obj.spreadCount))
+      : undefined;
+
+  return {
+    id,
+    kind,
+    title: title || 'Foldorio World',
+    ...(titleDe ? { titleDe } : {}),
+    thumbnailDataUrl,
+    savedAt,
+    updatedAt,
+    ...(worldThemeId ? { worldThemeId } : {}),
+    ...(spreadCount !== undefined ? { spreadCount } : {}),
+    payloadJson,
+  };
+}
+
+function sortAndCapEntries(entries: readonly SavedLibraryEntry[]): SavedLibraryEntry[] {
+  return [...entries]
+    .sort((a, b) => b.updatedAt - a.updatedAt || b.savedAt - a.savedAt)
+    .slice(0, LIBRARY_MAX_ENTRIES);
+}
+
+function readLibraryFromLocalStorage(): SavedLibraryEntry[] {
+  const raw = safeGetItem(STORAGE_KEYS.libraryFallback);
+  if (!raw) {
+    return [...memoryFallbackEntries];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [...memoryFallbackEntries];
+    }
+    const valid: SavedLibraryEntry[] = [];
+    for (const item of parsed) {
+      const norm = normalizeEntry(item);
+      if (norm) {
+        valid.push(norm);
+      }
+    }
+    const sorted = sortAndCapEntries(valid);
+    memoryFallbackEntries = sorted;
+    return sorted;
+  } catch {
+    return [...memoryFallbackEntries];
+  }
+}
+
+function writeLibraryToLocalStorage(
+  entries: readonly SavedLibraryEntry[],
+): { readonly ok: boolean; readonly entries: SavedLibraryEntry[]; readonly trimmed: boolean } {
+  const capped = sortAndCapEntries(entries);
+  if (safeSetItem(STORAGE_KEYS.libraryFallback, JSON.stringify(capped))) {
+    memoryFallbackEntries = capped;
+    return { ok: true, entries: capped, trimmed: false };
+  }
+
+  // Quota-safe fallback: strip thumbnails from oldest entries first
+  const working = capped.map((e) => ({ ...e }));
+  for (let i = working.length - 1; i >= 0; i--) {
+    if (working[i]!.thumbnailDataUrl.length > 0) {
+      working[i] = { ...working[i]!, thumbnailDataUrl: '' };
+      if (safeSetItem(STORAGE_KEYS.libraryFallback, JSON.stringify(working))) {
+        memoryFallbackEntries = working;
+        return { ok: true, entries: working, trimmed: true };
+      }
+    }
+  }
+
+  // Still tight: drop oldest entries until localStorage accepts it
+  while (working.length > 1) {
+    working.pop();
+    if (safeSetItem(STORAGE_KEYS.libraryFallback, JSON.stringify(working))) {
+      memoryFallbackEntries = working;
+      return { ok: true, entries: working, trimmed: true };
+    }
+  }
+
+  memoryFallbackEntries = capped;
+  return { ok: false, entries: capped, trimmed: true };
+}
+
+async function openLibraryDb(): Promise<IDBDatabase | null> {
+  if (idbDisabled) {
+    return null;
+  }
+  if (cachedLibraryDb) {
+    return cachedLibraryDb;
+  }
+  let idbFactory: IDBFactory | undefined;
+  try {
+    idbFactory = typeof window !== 'undefined' ? window.indexedDB : undefined;
+  } catch {
+    idbDisabled = true;
+    return null;
+  }
+  if (!idbFactory) {
+    idbDisabled = true;
+    return null;
+  }
+
+  return new Promise<IDBDatabase | null>((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timer);
+      if (db) {
+        cachedLibraryDb = db;
+        db.onversionchange = () => {
+          db.close();
+          if (cachedLibraryDb === db) {
+            cachedLibraryDb = null;
+          }
+        };
+        db.onclose = () => {
+          if (cachedLibraryDb === db) {
+            cachedLibraryDb = null;
+          }
+        };
+      }
+      resolve(db);
+    };
+
+    const timer = window.setTimeout(() => finish(null), 1500);
+
+    try {
+      const req = idbFactory.open(LIBRARY_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(LIBRARY_STORE_NAME)) {
+          db.createObjectStore(LIBRARY_STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => finish(req.result);
+      req.onerror = () => {
+        idbDisabled = true;
+        finish(null);
+      };
+      req.onblocked = () => finish(null);
+    } catch {
+      idbDisabled = true;
+      finish(null);
+    }
+  });
+}
+
+async function readAllFromIdb(db: IDBDatabase): Promise<SavedLibraryEntry[] | null> {
+  return new Promise<SavedLibraryEntry[] | null>((resolve) => {
+    try {
+      const tx = db.transaction(LIBRARY_STORE_NAME, 'readonly');
+      const store = tx.objectStore(LIBRARY_STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const rows = Array.isArray(req.result) ? req.result : [];
+        const valid: SavedLibraryEntry[] = [];
+        for (const row of rows) {
+          const norm = normalizeEntry(row);
+          if (norm) {
+            valid.push(norm);
+          }
+        }
+        resolve(sortAndCapEntries(valid));
+      };
+      req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function syncAllToIdb(
+  db: IDBDatabase,
+  nextEntries: readonly SavedLibraryEntry[],
+  deleteIds: readonly string[] = [],
+  putEntries: readonly SavedLibraryEntry[] = nextEntries,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(LIBRARY_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(LIBRARY_STORE_NAME);
+      for (const id of deleteIds) {
+        store.delete(id);
+      }
+      for (const entry of putEntries) {
+        store.put(entry);
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export async function listLibraryEntries(): Promise<SavedLibraryEntry[]> {
+  const db = await openLibraryDb();
+  if (db) {
+    const idbRows = await readAllFromIdb(db);
+    if (idbRows !== null) {
+      memoryFallbackEntries = idbRows;
+      return idbRows;
+    }
+  }
+  return readLibraryFromLocalStorage();
+}
+
+export async function saveLibraryEntry(entry: SavedLibraryEntry): Promise<LibrarySaveResult> {
+  const existing = await listLibraryEntries();
+  const merged = sortAndCapEntries([entry, ...existing.filter((e) => e.id !== entry.id)]);
+  const keepIds = new Set(merged.map((e) => e.id));
+  const prunedIds = existing.filter((e) => !keepIds.has(e.id)).map((e) => e.id);
+
+  const db = await openLibraryDb();
+  if (db) {
+    const ok = await syncAllToIdb(db, merged, prunedIds, [entry]);
+    if (ok) {
+      memoryFallbackEntries = merged;
+      return { ok: true, entries: merged, trimmed: prunedIds.length > 0, storage: 'indexeddb' };
+    }
+  }
+
+  const lsRes = writeLibraryToLocalStorage(merged);
+  return {
+    ok: lsRes.ok,
+    entries: lsRes.entries,
+    trimmed: lsRes.trimmed || prunedIds.length > 0,
+    storage: lsRes.ok ? 'localstorage' : 'memory',
+  };
+}
+
+export async function renameLibraryEntry(
+  id: string,
+  rawNextTitle: string,
+  locale: LocaleId,
+): Promise<SavedLibraryEntry[]> {
+  const cleaned = rawNextTitle.replace(/\s+/g, ' ').trim().slice(0, 48);
+  const existing = await listLibraryEntries();
+  const target = existing.find((e) => e.id === id);
+  if (!target || cleaned.length === 0) {
+    return existing;
+  }
+
+  // Also keep inner document/book title in sync so reopening & PDF export match the renamed title
+  let nextPayloadJson = target.payloadJson;
+  try {
+    if (target.kind === 'book') {
+      const parsedBook = parseBookDocument(target.payloadJson);
+      const updatedBook: FoldorioBookDocument = {
+        ...parsedBook,
+        title: cleaned,
+        titleDe: cleaned,
+      };
+      nextPayloadJson = serializeBookDocument(updatedBook);
+    } else {
+      const parsedDoc = parseDocument(target.payloadJson);
+      const updatedDoc: FoldorioDocument = {
+        ...parsedDoc,
+        title: cleaned,
+        titleDe: cleaned,
+      };
+      nextPayloadJson = serializeDocument(updatedDoc);
+    }
+  } catch {
+    // Keep original payloadJson if parsing fails
+  }
+
+  const updated: SavedLibraryEntry = {
+    ...target,
+    title: cleaned,
+    titleDe: locale === 'de' ? cleaned : cleaned,
+    updatedAt: Date.now(),
+    payloadJson: nextPayloadJson,
+  };
+
+  const merged = sortAndCapEntries(existing.map((e) => (e.id === id ? updated : e)));
+  const db = await openLibraryDb();
+  if (db) {
+    const ok = await syncAllToIdb(db, merged, [], [updated]);
+    if (ok) {
+      memoryFallbackEntries = merged;
+      return merged;
+    }
+  }
+  const lsRes = writeLibraryToLocalStorage(merged);
+  return lsRes.entries;
+}
+
+export async function duplicateLibraryEntry(
+  id: string,
+  copySuffix: string,
+): Promise<{ readonly created: SavedLibraryEntry | null; readonly entries: SavedLibraryEntry[] }> {
+  const existing = await listLibraryEntries();
+  const source = existing.find((e) => e.id === id);
+  if (!source) {
+    return { created: null, entries: existing };
+  }
+
+  const now = Date.now();
+  const rand = Math.random().toString(36).slice(2, 7);
+  const newId = `lib-${now.toString(36)}-${rand}`;
+  const suffix = copySuffix.trim() || 'Copy';
+  const nextTitle = `${source.title} (${suffix})`.slice(0, 48);
+  const nextTitleDe = source.titleDe ? `${source.titleDe} (${suffix})`.slice(0, 48) : nextTitle;
+
+  let nextPayloadJson = source.payloadJson;
+  try {
+    if (source.kind === 'book') {
+      const parsed = parseBookDocument(source.payloadJson);
+      nextPayloadJson = serializeBookDocument({
+        ...parsed,
+        id: newId,
+        title: nextTitle,
+        titleDe: nextTitleDe,
+      });
+    } else {
+      const parsed = parseDocument(source.payloadJson);
+      nextPayloadJson = serializeDocument({
+        ...parsed,
+        id: newId,
+        title: nextTitle,
+        titleDe: nextTitleDe,
+      });
+    }
+  } catch {
+    // Preserve raw payload if parse fails
+  }
+
+  const created: SavedLibraryEntry = {
+    ...source,
+    id: newId,
+    title: nextTitle,
+    titleDe: nextTitleDe,
+    savedAt: now,
+    updatedAt: now,
+    payloadJson: nextPayloadJson,
+  };
+
+  const res = await saveLibraryEntry(created);
+  return { created, entries: [...res.entries] };
+}
+
+export async function deleteLibraryEntry(id: string): Promise<SavedLibraryEntry[]> {
+  const existing = await listLibraryEntries();
+  const next = existing.filter((e) => e.id !== id);
+
+  const db = await openLibraryDb();
+  if (db) {
+    const ok = await syncAllToIdb(db, next, [id], []);
+    if (ok) {
+      memoryFallbackEntries = next;
+      return next;
+    }
+  }
+
+  const lsRes = writeLibraryToLocalStorage(next);
+  return lsRes.entries;
+}
+
+export function parseLibraryEntryPayload(entry: SavedLibraryEntry): LibraryPayloadResult {
+  try {
+    if (entry.kind === 'book') {
+      const book = parseBookDocument(entry.payloadJson);
+      return { kind: 'book', book };
+    }
+    const document = parseDocument(entry.payloadJson);
+    return { kind: 'world', document };
+  } catch {
+    return null;
+  }
+}
+
+export function createLibraryEntryFromDocument(
+  doc: FoldorioDocument,
+  thumbnailDataUrl: string,
+  locale: LocaleId,
+): SavedLibraryEntry {
+  const now = Date.now();
+  const rand = Math.random().toString(36).slice(2, 7);
+  const resolvedEn = doc.caption?.title?.trim() || doc.title?.trim() || 'Foldorio World';
+  const resolvedDe =
+    doc.caption?.titleDe?.trim() || doc.titleDe?.trim() || doc.caption?.title?.trim() || resolvedEn;
+  const primaryTitle = locale === 'de' ? resolvedDe : resolvedEn;
+
+  return {
+    id: `lib-world-${now.toString(36)}-${rand}`,
+    kind: 'world',
+    title: primaryTitle.slice(0, 48),
+    titleDe: resolvedDe.slice(0, 48),
+    thumbnailDataUrl,
+    savedAt: now,
+    updatedAt: now,
+    worldThemeId: doc.worldThemeId,
+    payloadJson: serializeDocument(doc),
+  };
+}
+
+export function createLibraryEntryFromBook(
+  book: FoldorioBookDocument,
+  thumbnailDataUrl: string,
+  locale: LocaleId,
+): SavedLibraryEntry {
+  const now = Date.now();
+  const rand = Math.random().toString(36).slice(2, 7);
+  const resolvedEn = book.title?.trim() || 'Pop-Up Book';
+  const resolvedDe = book.titleDe?.trim() || resolvedEn;
+  const primaryTitle = locale === 'de' ? resolvedDe : resolvedEn;
+
+  return {
+    id: `lib-book-${now.toString(36)}-${rand}`,
+    kind: 'book',
+    title: primaryTitle.slice(0, 48),
+    titleDe: resolvedDe.slice(0, 48),
+    thumbnailDataUrl,
+    savedAt: now,
+    updatedAt: now,
+    spreadCount: book.spreads.length,
+    payloadJson: serializeBookDocument(book),
+  };
+}
+
+/**
+ * Downscales a WebGL2 canvas PNG data URL into a compact, center-cropped JPEG data URL
+ * (e.g. 240x160 @ 0.72 for My Saved Worlds thumbnails or 480x320 @ 0.82 for Print 3D Preview).
+ * Supports pure-Canvas2D luminance grayscale conversion for B&W Coloring-Page mode.
+ */
+export async function downscaleDataUrlToJpeg(
+  sourceDataUrl: string,
+  targetWidth: number,
+  targetHeight: number,
+  quality = 0.72,
+  options?: { readonly grayscale?: boolean },
+): Promise<string> {
+  if (!sourceDataUrl || !sourceDataUrl.startsWith('data:image/')) {
+    return '';
+  }
+  return new Promise<string>((resolve) => {
+    let done = false;
+    const finish = (out: string): void => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      resolve(out);
+    };
+    const timer = window.setTimeout(() => finish(''), 2000);
+
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const sw = img.naturalWidth || img.width;
+        const sh = img.naturalHeight || img.height;
+        if (sw <= 0 || sh <= 0) {
+          finish('');
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          finish('');
+          return;
+        }
+        ctx.fillStyle = options?.grayscale ? '#ffffff' : '#f6efe2';
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+
+        // Center-crop cover fit so stage framing stays crisp with zero stretching
+        const targetAspect = targetWidth / targetHeight;
+        const srcAspect = sw / sh;
+        let sx = 0;
+        let sy = 0;
+        let cropW = sw;
+        let cropH = sh;
+        if (srcAspect > targetAspect) {
+          cropW = sh * targetAspect;
+          sx = (sw - cropW) * 0.5;
+        } else if (srcAspect < targetAspect) {
+          cropH = sw / targetAspect;
+          sy = (sh - cropH) * 0.5;
+        }
+        ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, targetWidth, targetHeight);
+
+        if (options?.grayscale) {
+          const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+          const px = imgData.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const lum = Math.round(0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!);
+            // Gentle contrast stretch so school printers render crisp paper lines
+            const boosted = Math.max(0, Math.min(255, Math.round((lum - 128) * 1.12 + 134)));
+            px[i] = boosted;
+            px[i + 1] = boosted;
+            px[i + 2] = boosted;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+
+        finish(canvas.toDataURL('image/jpeg', quality));
+      } catch {
+        finish('');
+      }
+    };
+    img.onerror = () => finish('');
+    img.src = sourceDataUrl;
+  });
 }

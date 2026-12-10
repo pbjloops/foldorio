@@ -391,6 +391,7 @@ export interface ExportCopy {
   readonly toolMarkers: string;
   readonly paperLabel: (pageSize: string, gsm: number) => string;
   readonly gluePrefix: string;
+  readonly preview3dLabel: string;
 }
 
 export function getExportCopy(locale: LocaleId = 'en'): ExportCopy {
@@ -410,6 +411,7 @@ export function getExportCopy(locale: LocaleId = 'en'): ExportCopy {
       toolMarkers: 'Bunt- / Filzstifte',
       paperLabel: (pageSize, gsm) => `${pageSize} · ${gsm} g/m²`,
       gluePrefix: 'Kleben',
+      preview3dLabel: 'Fertige Ansicht',
     };
   }
   return {
@@ -427,6 +429,7 @@ export function getExportCopy(locale: LocaleId = 'en'): ExportCopy {
     toolMarkers: 'Markers & Crayons',
     paperLabel: (pageSize, gsm) => `${pageSize} · ${gsm} gsm`,
     gluePrefix: 'Glue',
+    preview3dLabel: 'Finished 3D',
   };
 }
 

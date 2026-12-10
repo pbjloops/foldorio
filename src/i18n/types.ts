@@ -286,6 +286,31 @@ export interface I18nDictionary {
   readonly guideDoneTitle: string;
   readonly guideTabPill: string;
   readonly guidePrintShortcut: string;
+
+  // Wave 7 — Offline "My Saved Worlds" Gallery & Print Sheet 3D Preview
+  readonly librarySectionTitle: string;
+  readonly librarySaveBtn: string;
+  readonly libraryEmptyHint: string;
+  readonly librarySavedNotice: string;
+  readonly libraryStorageTightNotice: string;
+  readonly libraryCountBadge: string;
+  readonly libraryKindWorld: string;
+  readonly libraryKindBook: string;
+  readonly libraryOpenAction: string;
+  readonly libraryRenameAction: string;
+  readonly libraryDuplicateAction: string;
+  readonly libraryDeleteAction: string;
+  readonly libraryRenamePlaceholder: string;
+  readonly libraryRenameConfirm: string;
+  readonly libraryRenameCancel: string;
+  readonly libraryCopySuffix: string;
+  readonly libraryOpenedNotice: string;
+  readonly libraryDuplicatedNotice: string;
+  readonly libraryDeletedNotice: string;
+  readonly libraryOpenError: string;
+  readonly printPreview3dTitle: string;
+  readonly printPreview3dCaption: string;
+  readonly printPreview3dBookCaption: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

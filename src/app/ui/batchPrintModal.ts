@@ -7,17 +7,15 @@
  */
 
 import { CATALOG_BY_ID } from '../../catalog/index.ts';
-import {
-  exportClassroomBatchPdf,
-  parseDocument,
-  SCISSORS_SAFE_CONSTANTS,
-} from '../../core/index.ts';
+import { exportClassroomBatchPdf } from '../../core/export/batchPdf.ts';
+import { parseDocument } from '../../core/model/index.ts';
+import { SCISSORS_SAFE_CONSTANTS } from '../../core/types.ts';
 import type {
   ClassroomBatchEntry,
   FoldorioDocument,
   LocaleId,
   PrintBudget,
-} from '../../core/index.ts';
+} from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
 import { downloadBinaryFile, sanitizeFilename } from '../persistence.ts';
 import { el, ICONS } from './types.ts';

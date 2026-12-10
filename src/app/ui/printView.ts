@@ -6,11 +6,19 @@
  * Download Printable PDF & Print Now.
  */
 
-import { exportPreviewSvgPages } from '../../core/index.ts';
-import type { PageSizeId, PaperStockId, PrintColorMode } from '../../core/index.ts';
+import type * as SvgExportModule from '../../core/export/svg.ts';
+import type { PageSizeId, PaperStockId, PrintColorMode } from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
 import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';
+
+let svgExportModulePromise: Promise<typeof SvgExportModule> | null = null;
+function loadSvgExportModule(): Promise<typeof SvgExportModule> {
+  if (!svgExportModulePromise) {
+    svgExportModulePromise = import('../../core/export/svg.ts');
+  }
+  return svgExportModulePromise;
+}
 
 export interface PrintViewCallbacks {
   readonly onSetColorMode: (mode: PrintColorMode) => void;
@@ -49,6 +57,24 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
   // Right (30%): Controls Sidebar
   const controlsPane = el('aside', 'f-print-controls');
+
+  // Wave 7: Finished World 3D Reference Preview Card (90° snapshot)
+  const preview3dSection = el('div', 'f-print-section f-print-3d-card hidden', {
+    'data-testid': 'print-3d-preview-card',
+  });
+  const preview3dHeader = el('div', 'f-print-3d-header');
+  const preview3dHeading = el('h3', 'f-section-label');
+  const preview3dBadge = el('span', 'f-print-3d-badge');
+  preview3dBadge.textContent = '90°';
+  preview3dHeader.append(preview3dHeading, preview3dBadge);
+  const preview3dFrame = el('div', 'f-print-3d-frame');
+  const preview3dImg = el('img', 'f-print-3d-img', {
+    alt: 'Finished 3D Pop-Up World Preview',
+    'data-testid': 'print-3d-preview-img',
+  });
+  preview3dFrame.append(preview3dImg);
+  const preview3dCaption = el('p', 'f-print-3d-caption');
+  preview3dSection.append(preview3dHeader, preview3dFrame, preview3dCaption);
 
   // Print Style (equal side-by-side Color vs Coloring Page)
   const styleSection = el('div', 'f-print-section');
@@ -193,6 +219,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   batchSection.append(batchHeading, batchDesc, btnOpenBatch);
 
   controlsPane.append(
+    preview3dSection,
     bookSection,
     styleSection,
     sizeSection,
@@ -230,6 +257,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
   let lastPreviewSignature = '';
   let activeSheetIndex = 0;
+  let previewRenderSeq = 0;
 
   function renderPreview(state: StudioAppState): void {
     const doc = state.document;
@@ -257,52 +285,62 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       return;
     }
     lastPreviewSignature = sig;
-
-    const pages = exportPreviewSvgPages(state.compiled, state.flatNet, {
+    const seq = ++previewRenderSeq;
+    const compiled = state.compiled;
+    const flatNet = state.flatNet;
+    const locale = state.locale;
+    const exportOpts = {
       pageSize: doc.print.pageSize,
       colorMode: doc.print.colorMode,
       marginMm: doc.print.marginMm,
       includeCalibrationRuler: doc.print.includeCalibrationRuler,
       includeGlueOrderStrip: doc.print.includeGlueOrderStrip,
       foldGuideStyle: doc.print.foldGuideStyle,
-      locale: state.locale,
-    });
+      locale,
+    };
 
-    if (activeSheetIndex >= pages.length) {
-      activeSheetIndex = 0;
-    }
+    void loadSvgExportModule().then(({ exportPreviewSvgPages }) => {
+      if (seq !== previewRenderSeq) {
+        return;
+      }
+      const pages = exportPreviewSvgPages(compiled, flatNet, exportOpts);
 
-    sheetTabs.innerHTML = '';
-    previewContainer.innerHTML = '';
-
-    pages.forEach((page, idx) => {
-      if (pages.length > 1) {
-        const tabBtn = el('button', 'f-chip-btn', { type: 'button' });
-        tabBtn.textContent = `${t(state.locale, 'budgetSheetSingular')} ${idx + 1}`;
-        tabBtn.classList.toggle('is-active', idx === activeSheetIndex);
-        tabBtn.addEventListener('click', () => {
-          activeSheetIndex = idx;
-          const target = previewContainer.children[idx];
-          if (target instanceof HTMLElement) {
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-          sheetTabs.querySelectorAll('.f-chip-btn').forEach((b, i) => {
-            b.classList.toggle('is-active', i === idx);
-          });
-        });
-        sheetTabs.append(tabBtn);
+      if (activeSheetIndex >= pages.length) {
+        activeSheetIndex = 0;
       }
 
-      const sheetCard = el('article', 'f-svg-sheet-card');
-      const header = el('div', 'f-svg-sheet-label');
-      const sheetLabel = t(state.locale, 'printSheetOf')
-        .replace('{current}', String(idx + 1))
-        .replace('{total}', String(pages.length));
-      header.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
-      const frame = el('div', 'f-svg-sheet-frame');
-      frame.innerHTML = page.svg;
-      sheetCard.append(header, frame);
-      previewContainer.append(sheetCard);
+      sheetTabs.innerHTML = '';
+      previewContainer.innerHTML = '';
+
+      pages.forEach((page, idx) => {
+        if (pages.length > 1) {
+          const tabBtn = el('button', 'f-chip-btn', { type: 'button' });
+          tabBtn.textContent = `${t(locale, 'budgetSheetSingular')} ${idx + 1}`;
+          tabBtn.classList.toggle('is-active', idx === activeSheetIndex);
+          tabBtn.addEventListener('click', () => {
+            activeSheetIndex = idx;
+            const target = previewContainer.children[idx];
+            if (target instanceof HTMLElement) {
+              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            sheetTabs.querySelectorAll('.f-chip-btn').forEach((b, i) => {
+              b.classList.toggle('is-active', i === idx);
+            });
+          });
+          sheetTabs.append(tabBtn);
+        }
+
+        const sheetCard = el('article', 'f-svg-sheet-card');
+        const header = el('div', 'f-svg-sheet-label');
+        const sheetLabel = t(locale, 'printSheetOf')
+          .replace('{current}', String(idx + 1))
+          .replace('{total}', String(pages.length));
+        header.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
+        const frame = el('div', 'f-svg-sheet-frame');
+        frame.innerHTML = page.svg;
+        sheetCard.append(header, frame);
+        previewContainer.append(sheetCard);
+      });
     });
   }
 
@@ -316,6 +354,20 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     lastBookState = state;
     const loc = state.locale;
     const doc = state.document;
+
+    // Wave 7: Finished World 3D Preview Card
+    const has3dPreview = Boolean(state.printPreviewDataUrl);
+    preview3dSection.classList.toggle('hidden', !has3dPreview);
+    if (has3dPreview && state.printPreviewDataUrl) {
+      preview3dHeading.textContent = t(loc, 'printPreview3dTitle');
+      preview3dImg.alt = t(loc, 'printPreview3dTitle');
+      if (preview3dImg.src !== state.printPreviewDataUrl) {
+        preview3dImg.src = state.printPreviewDataUrl;
+      }
+      preview3dCaption.textContent = state.book
+        ? t(loc, 'printPreview3dBookCaption')
+        : t(loc, 'printPreview3dCaption');
+    }
 
     // Book Mode print section & spread preview switcher
     const book = state.book;

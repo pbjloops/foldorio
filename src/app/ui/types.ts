@@ -15,7 +15,8 @@ import type {
   LocaleId,
   PrintBudget,
   VerificationReport,
-} from '../../core/index.ts';
+} from '../../core/types.ts';
+import type { SavedLibraryEntry } from '../persistence.ts';
 import type { CameraPresetId, StageDebugOverlays } from '../scene/index.ts';
 
 export type StudioTab = 'build' | 'print';
@@ -55,6 +56,8 @@ export interface StudioAppState {
   readonly buildGuideStepIndex: number;
   readonly buildGuidePlan: AssemblyGuidePlan;
   readonly guideFoldAnimating: boolean;
+  readonly savedLibrary: readonly SavedLibraryEntry[];
+  readonly printPreviewDataUrl: string | null;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(

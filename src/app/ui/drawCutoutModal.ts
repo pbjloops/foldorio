@@ -6,7 +6,7 @@
  * toggles Color vs. Coloring B&W preview, and emits a complete CustomAssetSpec.
  */
 
-import { smoothContourToScissorsSafe } from '../../core/index.ts';
+import { smoothContourToScissorsSafe } from '../../core/custom/index.ts';
 import type {
   CustomAssetSpec,
   CustomTargetPrimitive,
@@ -15,7 +15,7 @@ import type {
   Polygon2D,
   SmoothedContourResult,
   Vec2,
-} from '../../core/index.ts';
+} from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
 import { tracePolyOnCanvas } from '../custom/imageProcessor.ts';
 import { el, ICONS } from './types.ts';

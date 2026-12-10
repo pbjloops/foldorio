@@ -6,7 +6,7 @@
  * and 96-DPI Cricut SVG / ZIP exports.
  */
 
-import { SCISSORS_SAFE_CONSTANTS } from '../../core/index.ts';
+import { SCISSORS_SAFE_CONSTANTS } from '../../core/types.ts';
 import type {
   CraftProMechanismOverrides,
   FoldGuideStyle,
@@ -14,7 +14,7 @@ import type {
   PopUpMechanism,
   StageTabPlacement,
   VFoldMechanism,
-} from '../../core/index.ts';
+} from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
 import type { StageDebugOverlays } from '../scene/index.ts';
 import { el, ICONS } from './types.ts';

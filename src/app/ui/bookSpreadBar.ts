@@ -4,7 +4,7 @@
  * Touch-friendly (>= 44x44 px targets), fits cleanly on 1024x768 iPad without clipping.
  */
 
-import { BOOK_MAX_SPREADS, BOOK_MIN_SPREADS } from '../../core/index.ts';
+import { BOOK_MAX_SPREADS, BOOK_MIN_SPREADS } from '../../core/book/index.ts';
 import { t } from '../../i18n/index.ts';
 import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';

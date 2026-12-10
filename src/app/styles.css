@@ -2515,3 +2515,272 @@ button:disabled {
     margin-left: 0;
   }
 }
+
+/* ── Wave 7: Offline "My Saved Worlds" Gallery & Print 3D Reference Preview ─ */
+
+.f-saved-worlds-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+}
+
+.f-saved-worlds-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.f-saved-worlds-count {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch-deep);
+  color: var(--f-ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.f-saved-save-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 13px;
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-saved-worlds-empty {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--f-ink-muted);
+}
+
+.f-saved-worlds-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 2px 1px 6px;
+  scrollbar-width: thin;
+}
+
+.f-saved-card {
+  flex: 0 0 206px;
+  max-width: 224px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface);
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-saved-card:only-child {
+  flex: 1 0 206px;
+  max-width: 100%;
+}
+
+.f-saved-card-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  border-radius: var(--f-radius-sm);
+}
+
+.f-saved-card-open:hover .f-saved-card-thumb-wrap {
+  border-color: var(--f-sage);
+}
+
+.f-saved-card-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 8px;
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-bg);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 140ms ease;
+}
+
+.f-saved-card-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.f-saved-card-thumb-fallback {
+  color: var(--f-sage);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.7;
+}
+
+.f-saved-kind-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.92);
+  border: 1px solid var(--f-birch-deep);
+  color: var(--f-ink);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.f-saved-kind-badge[data-kind='book'] {
+  background: rgba(46, 139, 111, 0.92);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+}
+
+.f-saved-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.f-saved-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--f-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f-saved-card-date {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--f-ink-muted);
+}
+
+.f-saved-card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.f-saved-act-btn {
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--f-ink-muted);
+}
+
+.f-saved-act-btn:hover:not(:disabled) {
+  border-color: var(--f-sage);
+  color: var(--f-sage);
+}
+
+.f-saved-act-del:hover:not(:disabled) {
+  border-color: var(--f-coral);
+  background: var(--f-coral-soft);
+  color: var(--f-coral);
+}
+
+.f-saved-rename-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.f-saved-rename-input {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.f-saved-rename-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.f-saved-rename-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  font-size: 12.5px;
+  padding: 0 8px;
+}
+
+.f-saved-rename-cancel {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Print Sheet Finished-3D Reference Preview Card */
+
+.f-print-3d-card {
+  padding: 12px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+  gap: 8px;
+}
+
+.f-print-3d-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.f-print-3d-badge {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+  border: 1px solid rgba(46, 139, 111, 0.35);
+}
+
+.f-print-3d-frame {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch-deep);
+  background: #fffdf7;
+  overflow: hidden;
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-print-3d-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.f-print-3d-caption {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--f-ink-muted);
+}

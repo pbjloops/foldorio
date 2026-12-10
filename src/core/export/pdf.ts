@@ -505,6 +505,60 @@ function drawLegendTriangle(
   );
 }
 
+export function drawReferencePreviewCard(
+  s: PdfStreamBuilder,
+  registered: RegisteredPdfImage,
+  boxXMm: number,
+  boxYMm: number,
+  boxWMm: number,
+  boxHMm: number,
+  pageH: number,
+  colorMode: PrintColorMode,
+  caption?: string,
+): void {
+  const isBw = colorMode === 'coloring-page';
+  const blCard = sheetToPdfPoint({ x: boxXMm, y: boxYMm + boxHMm }, pageH);
+  s.setFillRgb(isBw ? 1 : 0.99, isBw ? 1 : 0.98, isBw ? 1 : 0.95);
+  s.setStrokeRgb(
+    isBw ? 0.13 : 0.72,
+    isBw ? 0.13 : 0.67,
+    isBw ? 0.13 : 0.59,
+    (isBw ? 0.28 : 0.22) * MM_TO_PT,
+    [],
+  );
+  s.rect(blCard.x, blCard.y, boxWMm * MM_TO_PT, boxHMm * MM_TO_PT, true);
+
+  const hasCaption = Boolean(caption && caption.trim().length > 0 && boxHMm >= 15);
+  if (hasCaption && caption) {
+    const clean = sanitizeWinAnsi(caption, 24);
+    const lblPt = sheetToPdfPoint({ x: boxXMm + boxWMm * 0.5, y: boxYMm + 2.45 }, pageH);
+    s.setFillRgb(isBw ? 0.12 : 0.26, isBw ? 0.12 : 0.28, isBw ? 0.12 : 0.3);
+    s.text(lblPt.x, lblPt.y, clean, fitTextFontSizePt(clean, 4.6, boxWMm - 1.6, 3.8), true, 'center');
+  }
+
+  const pad = 0.7;
+  const innerX = boxXMm + pad;
+  const innerY = boxYMm + (hasCaption ? 3.3 : pad);
+  const innerW = Math.max(2, boxWMm - pad * 2);
+  const innerH = Math.max(2, boxHMm - (hasCaption ? 3.3 + pad : pad * 2));
+
+  const aspect = registered.image.width / Math.max(1, registered.image.height);
+  let drawW = innerW;
+  let drawH = innerW / aspect;
+  if (drawH > innerH) {
+    drawH = innerH;
+    drawW = innerH * aspect;
+  }
+  const imgX = innerX + (innerW - drawW) * 0.5;
+  const imgY = innerY + (innerH - drawH) * 0.5;
+
+  const blPt = sheetToPdfPoint({ x: imgX, y: imgY + drawH }, pageH);
+  const brPt = sheetToPdfPoint({ x: imgX + drawW, y: imgY + drawH }, pageH);
+  const tlPt = sheetToPdfPoint({ x: imgX, y: imgY }, pageH);
+  s.line('% Embedded 3D finished-world reference preview');
+  s.drawImageXObject(registered.name, blPt, brPt, tlPt);
+}
+
 export function renderSheetContentStream(
   scene: CompiledScene,
   flatNet: FlatNetResult,
@@ -518,6 +572,7 @@ export function renderSheetContentStream(
   imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
   studentStampLabel?: string,
   extGStateRegistry: PdfExtGStateRegistry = new PdfExtGStateRegistry(),
+  previewImageDataUrl?: string,
 ): {
   readonly streamBytes: Uint8Array;
   readonly xObjectNames: readonly string[];
@@ -915,14 +970,24 @@ export function renderSheetContentStream(
 
   const paperText = copy.paperLabel(sheet.pageSize, scene.paperStock.gsm);
   const modeTag = isColoring ? copy.coloringModeTag : copy.colorModeTag;
+  const registeredPreview =
+    isSheetOne && previewImageDataUrl ? imageRegistry.register(previewImageDataUrl) : null;
+  if (registeredPreview) {
+    usedXObjectNames.add(registeredPreview.name);
+  }
 
   if (isSheetOne && includeGlueOrderStrip) {
-    // ── Block 1 (~32%): Meta, Tool Notes & 50 mm Calibration Ruler ──
-    const col1W = Math.max(54, usableW * 0.32);
-    const col2X = textLeftMm + col1W + 3.0;
-    const col2W = usableW * 0.25;
-    const col3X = col2X + col2W + 3.0;
-    const col3W = Math.max(40, textRightMm - col3X);
+    // ── Block 1 (~30-32%): Meta, Tool Notes & 50 mm Calibration Ruler ──
+    const hasPreview = registeredPreview !== null;
+    const previewW = hasPreview ? 28.0 : 0;
+    const previewGap = hasPreview ? 3.0 : 0;
+    const col1W = hasPreview ? Math.max(54, usableW * 0.29) : Math.max(54, usableW * 0.32);
+    const col2Gap = hasPreview ? 2.5 : 3.0;
+    const col2X = textLeftMm + col1W + col2Gap;
+    const col2W = hasPreview ? Math.max(36.5, usableW * 0.2) : usableW * 0.25;
+    const col3X = col2X + col2W + col2Gap;
+    const col3RightLimit = hasPreview ? textRightMm - previewW - previewGap : textRightMm;
+    const col3W = Math.max(36, col3RightLimit - col3X);
 
     // Title + Paper spec
     const headerTitle = sanitizedStudent ? `${sanitizedStudent} · ${title}` : title;
@@ -1011,17 +1076,44 @@ export function renderSheetContentStream(
       const linePt = sheetToPdfPoint({ x: col3X, y: stripTopMm + 7.6 + i * 3.5 }, pageH);
       s.text(linePt.x, linePt.y, wrapped.lines[i]!, wrapped.fontSizePt, false, 'left');
     }
+
+    // ── Block 4 (Optional): Crisp 3D Finished-World Reference Preview Card (far right of strip) ──
+    if (registeredPreview) {
+      const cardX = textRightMm - previewW;
+      const cardY = stripTopMm + 1.4;
+      const cardH = Math.min(21.4, Math.max(15, reserveMm - 2.0));
+      drawReferencePreviewCard(
+        s,
+        registeredPreview,
+        cardX,
+        cardY,
+        previewW,
+        cardH,
+        pageH,
+        colorMode,
+        copy.preview3dLabel,
+      );
+    }
   } else {
-    // Sheet 2+ Compact 14 mm Footer
+    // Sheet 2+ (or Sheet 1 without glue-order strip) Compact 14 mm Footer
+    const compactPreviewW = registeredPreview ? 17.5 : 0;
+    const compactRightLimit = registeredPreview ? textRightMm - compactPreviewW - 2.5 : textRightMm;
     const row1Y = stripTopMm + 3.8;
     const footerTitle = sanitizedStudent
       ? `${sanitizedStudent} · ${title} · ${paperText} · ${modeTag}`
       : `${title} · ${paperText} · ${modeTag}`;
     const titlePt = sheetToPdfPoint({ x: textLeftMm, y: row1Y }, pageH);
     s.setFillRgb(0.1, 0.12, 0.14);
-    s.text(titlePt.x, titlePt.y, footerTitle, fitTextFontSizePt(footerTitle, 6.4, usableW - 28, 4.8), true, 'left');
+    s.text(
+      titlePt.x,
+      titlePt.y,
+      footerTitle,
+      fitTextFontSizePt(footerTitle, 6.4, compactRightLimit - textLeftMm - 24, 4.8),
+      true,
+      'left',
+    );
 
-    const pagePt = sheetToPdfPoint({ x: textRightMm, y: row1Y }, pageH);
+    const pagePt = sheetToPdfPoint({ x: compactRightLimit, y: row1Y }, pageH);
     s.setFillRgb(0.32, 0.32, 0.32);
     s.text(pagePt.x, pagePt.y, copy.pageLabel(sheet.pageIndex + 1, totalPages), 6.0, false, 'right');
 
@@ -1055,6 +1147,22 @@ export function renderSheetContentStream(
       const lp = sheetToPdfPoint({ x: lx, y: legY }, pageH);
       s.setFillRgb(0.18, 0.18, 0.18);
       s.text(lp.x, lp.y - 1.6, item.label, 5.2, false, 'left');
+    }
+
+    if (registeredPreview) {
+      const cardX = textRightMm - compactPreviewW;
+      const cardY = stripTopMm + 1.4;
+      const cardH = Math.min(11.8, Math.max(9.0, reserveMm - 2.0));
+      drawReferencePreviewCard(
+        s,
+        registeredPreview,
+        cardX,
+        cardY,
+        compactPreviewW,
+        cardH,
+        pageH,
+        colorMode,
+      );
     }
   }
 
@@ -1262,6 +1370,7 @@ export function exportPrintablePdf(
       imageRegistry,
       undefined,
       extGStateRegistry,
+      sheet.pageIndex === 0 ? options?.previewImageDataUrl : undefined,
     );
     return {
       widthMm: sheet.pageWidthMm,
@@ -1274,3 +1383,6 @@ export function exportPrintablePdf(
 
   return assemblePdfDocument(pages, imageRegistry, extGStateRegistry);
 }
+
+/** Alias matching Wave 7 API naming (`exportPrintSheetsPdf` === `exportPrintablePdf`). */
+export const exportPrintSheetsPdf = exportPrintablePdf;
