@@ -15,7 +15,10 @@ import type { StudioAppState } from './types.ts';
 let svgExportModulePromise: Promise<typeof SvgExportModule> | null = null;
 function loadSvgExportModule(): Promise<typeof SvgExportModule> {
   if (!svgExportModulePromise) {
-    svgExportModulePromise = import('../../core/export/svg.ts');
+    svgExportModulePromise = import('../../core/export/svg.ts').catch((err) => {
+      svgExportModulePromise = null;
+      throw err;
+    });
   }
   return svgExportModulePromise;
 }

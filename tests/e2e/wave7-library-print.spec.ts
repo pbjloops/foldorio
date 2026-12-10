@@ -324,4 +324,64 @@ test.describe('Foldorio Wave 7 — Offline "My Saved Worlds" Gallery & Print She
 
     assertCleanRuntime(tracker);
   });
+
+  test('IDB write-quota fallback persists across reload, 48-char duplicate keeps (Copy), and Book PDF embeds 3D preview', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = function () {
+        throw new DOMException('Simulated IDB quota exceeded', 'QuotaExceededError');
+      };
+    });
+
+    const tracker = attachRuntimeTracker(page);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await waitForWebGlCanvasReady(page);
+
+    // 1. Save with failing IDB put() -> falls back to localStorage and survives reload
+    await page.getByTestId('btn-save-library').click();
+    const savedSection = page.getByTestId('saved-worlds-section');
+    const cards = savedSection.getByTestId('saved-world-card');
+    await expect(cards).toHaveCount(1);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForWebGlCanvasReady(page);
+    await expect(cards).toHaveCount(1);
+
+    // 2. Rename to 48-char title and duplicate -> "(Copy)" suffix must remain intact
+    const maxTitle = 'A'.repeat(48);
+    await cards.first().getByTestId('saved-world-rename').click();
+    await savedSection.getByTestId('saved-world-rename-input').fill(maxTitle);
+    await savedSection.getByTestId('saved-world-rename-confirm').click();
+    await expect(cards.first().getByTestId('saved-world-title')).toHaveText(maxTitle);
+
+    await cards.first().getByTestId('saved-world-duplicate').click();
+    await expect(cards).toHaveCount(2);
+    const dupTitle = await cards.first().getByTestId('saved-world-title').textContent();
+    expect(dupTitle?.endsWith('(Copy)')).toBe(true);
+    expect(dupTitle).not.toBe(maxTitle);
+
+    // 3. Launch Pop-Up Book, switch to Print Sheet, switch spread, and download Book PDF with 3D preview
+    await page.getByTestId('btn-winter-book').click();
+    await page.waitForTimeout(200);
+    await page.getByTestId('tab-print').click();
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="print-3d-preview-img"]') as HTMLImageElement | null;
+      return Boolean(img && img.src.startsWith('data:image/jpeg;base64,') && img.naturalWidth > 0);
+    });
+
+    const [bookDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('btn-download-book-pdf').click(),
+    ]);
+    const bookPdfText = bytesToLatin1(await readFile((await bookDl.path())!));
+    expect(bookPdfText.startsWith('%PDF-1.4\n')).toBe(true);
+    expect(bookPdfText.trimEnd().endsWith('%%EOF')).toBe(true);
+    expect(bookPdfText).toContain('/Subtype /Image');
+    expect(bookPdfText).toContain('/Filter /DCTDecode');
+    expect(bookPdfText).toContain('/Im1 Do');
+
+    assertCleanRuntime(tracker);
+  });
 });

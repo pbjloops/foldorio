@@ -72,6 +72,11 @@ export interface StageAssemblyGuideState {
   readonly reducedMotion?: boolean;
 }
 
+export interface StageCaptureOptions {
+  readonly preset?: CameraPresetId;
+  readonly settleAnimations?: boolean;
+}
+
 export interface Stage3DController {
   /** Updates the rendered 3D scene from a compiled scene and solved pose. */
   setPose(scene: CompiledScene, pose: StagePose3D): void;
@@ -102,7 +107,7 @@ export interface Stage3DController {
   /** Projects a world mm point into container-local CSS pixel coordinates for floating pills. */
   projectWorldMmToClient(worldMm: Vec3): { readonly x: number; readonly y: number } | null;
   /** Captures a PNG data URL of the current WebGL2 canvas (for QA/export thumbnails). */
-  captureDataUrl(): string;
+  captureDataUrl(options?: StageCaptureOptions): string;
   /** Resizes the renderer to fit its container cleanly. */
   resize(): void;
   /** Disposes all GPU buffers, textures, geometries, materials, and event listeners. */

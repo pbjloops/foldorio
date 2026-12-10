@@ -26,6 +26,7 @@ export interface BookStackController {
   ) => void;
   readonly getDeskDropMm: () => number;
   readonly stepAnimations: (nowMs: number, stageMeshRoot: THREE.Group) => boolean;
+  readonly settleFlip: (stageMeshRoot: THREE.Group) => void;
   readonly dispose: () => void;
 }
 
@@ -530,7 +531,7 @@ export function createBookStackController(
       flipStartMs = performance.now();
       flipDirection = next.flipDirection;
       flipTriggered = true;
-    } else if (!next) {
+    } else {
       flipStartMs = null;
       turningPivot.visible = false;
     }
@@ -624,6 +625,14 @@ export function createBookStackController(
     return true;
   };
 
+  const settleFlip = (stageMeshRoot: THREE.Group): void => {
+    flipStartMs = null;
+    turningPivot.visible = false;
+    stageMeshRoot.scale.set(1, 1, 1);
+    stageMeshRoot.position.set(0, 0, 0);
+    stageMeshRoot.rotation.set(0, 0, 0);
+  };
+
   const dispose = (): void => {
     clearStaticStack();
     turningLeafGeo.dispose();
@@ -638,6 +647,7 @@ export function createBookStackController(
     update,
     getDeskDropMm,
     stepAnimations,
+    settleFlip,
     dispose,
   };
 }

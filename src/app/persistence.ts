@@ -288,6 +288,33 @@ export interface LibrarySaveResult {
 let cachedLibraryDb: IDBDatabase | null = null;
 let idbDisabled = false;
 let memoryFallbackEntries: SavedLibraryEntry[] = [];
+let lastLibraryTimestamp = 0;
+
+function nextLibraryTimestamp(): number {
+  const now = Date.now();
+  lastLibraryTimestamp = now > lastLibraryTimestamp ? now : lastLibraryTimestamp + 1;
+  return lastLibraryTimestamp;
+}
+
+function disableLibraryIdb(): void {
+  idbDisabled = true;
+  if (cachedLibraryDb) {
+    try {
+      cachedLibraryDb.close();
+    } catch {
+      // Ignore close errors
+    }
+    cachedLibraryDb = null;
+  }
+}
+
+function formatDuplicateTitle(baseTitle: string, copySuffix: string): string {
+  const suffix = copySuffix.trim() || 'Copy';
+  const suffixTag = ` (${suffix})`;
+  const maxBaseLen = Math.max(1, 48 - suffixTag.length);
+  const trimmedBase = baseTitle.trim().slice(0, maxBaseLen).trimEnd();
+  return `${trimmedBase}${suffixTag}`.slice(0, 48);
+}
 
 function normalizeEntry(raw: unknown): SavedLibraryEntry | null {
   if (!raw || typeof raw !== 'object') {
@@ -510,7 +537,45 @@ async function syncAllToIdb(
   });
 }
 
+async function replaceAllInIdb(
+  db: IDBDatabase,
+  entries: readonly SavedLibraryEntry[],
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(LIBRARY_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(LIBRARY_STORE_NAME);
+      store.clear();
+      for (const entry of entries) {
+        store.put(entry);
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 export async function listLibraryEntries(): Promise<SavedLibraryEntry[]> {
+  // If a prior session or write fell back to localStorage, treat it as authoritative
+  // and attempt to migrate back to IndexedDB cleanly without losing fallback saves.
+  if (safeGetItem(STORAGE_KEYS.libraryFallback) !== null) {
+    const lsEntries = readLibraryFromLocalStorage();
+    const db = await openLibraryDb();
+    if (db) {
+      const migrated = await replaceAllInIdb(db, lsEntries);
+      if (migrated) {
+        safeRemoveItem(STORAGE_KEYS.libraryFallback);
+      } else {
+        disableLibraryIdb();
+      }
+    }
+    memoryFallbackEntries = lsEntries;
+    return lsEntries;
+  }
+
   const db = await openLibraryDb();
   if (db) {
     const idbRows = await readAllFromIdb(db);
@@ -518,6 +583,7 @@ export async function listLibraryEntries(): Promise<SavedLibraryEntry[]> {
       memoryFallbackEntries = idbRows;
       return idbRows;
     }
+    disableLibraryIdb();
   }
   return readLibraryFromLocalStorage();
 }
@@ -532,9 +598,11 @@ export async function saveLibraryEntry(entry: SavedLibraryEntry): Promise<Librar
   if (db) {
     const ok = await syncAllToIdb(db, merged, prunedIds, [entry]);
     if (ok) {
+      safeRemoveItem(STORAGE_KEYS.libraryFallback);
       memoryFallbackEntries = merged;
       return { ok: true, entries: merged, trimmed: prunedIds.length > 0, storage: 'indexeddb' };
     }
+    disableLibraryIdb();
   }
 
   const lsRes = writeLibraryToLocalStorage(merged);
@@ -549,8 +617,9 @@ export async function saveLibraryEntry(entry: SavedLibraryEntry): Promise<Librar
 export async function renameLibraryEntry(
   id: string,
   rawNextTitle: string,
-  locale: LocaleId,
+  _locale?: LocaleId,
 ): Promise<SavedLibraryEntry[]> {
+  void _locale;
   const cleaned = rawNextTitle.replace(/\s+/g, ' ').trim().slice(0, 48);
   const existing = await listLibraryEntries();
   const target = existing.find((e) => e.id === id);
@@ -585,8 +654,8 @@ export async function renameLibraryEntry(
   const updated: SavedLibraryEntry = {
     ...target,
     title: cleaned,
-    titleDe: locale === 'de' ? cleaned : cleaned,
-    updatedAt: Date.now(),
+    titleDe: cleaned,
+    updatedAt: nextLibraryTimestamp(),
     payloadJson: nextPayloadJson,
   };
 
@@ -595,9 +664,11 @@ export async function renameLibraryEntry(
   if (db) {
     const ok = await syncAllToIdb(db, merged, [], [updated]);
     if (ok) {
+      safeRemoveItem(STORAGE_KEYS.libraryFallback);
       memoryFallbackEntries = merged;
       return merged;
     }
+    disableLibraryIdb();
   }
   const lsRes = writeLibraryToLocalStorage(merged);
   return lsRes.entries;
@@ -613,12 +684,13 @@ export async function duplicateLibraryEntry(
     return { created: null, entries: existing };
   }
 
-  const now = Date.now();
+  const now = nextLibraryTimestamp();
   const rand = Math.random().toString(36).slice(2, 7);
   const newId = `lib-${now.toString(36)}-${rand}`;
-  const suffix = copySuffix.trim() || 'Copy';
-  const nextTitle = `${source.title} (${suffix})`.slice(0, 48);
-  const nextTitleDe = source.titleDe ? `${source.titleDe} (${suffix})`.slice(0, 48) : nextTitle;
+  const nextTitle = formatDuplicateTitle(source.title, copySuffix);
+  const nextTitleDe = source.titleDe
+    ? formatDuplicateTitle(source.titleDe, copySuffix)
+    : nextTitle;
 
   let nextPayloadJson = source.payloadJson;
   try {
@@ -665,9 +737,11 @@ export async function deleteLibraryEntry(id: string): Promise<SavedLibraryEntry[
   if (db) {
     const ok = await syncAllToIdb(db, next, [id], []);
     if (ok) {
+      safeRemoveItem(STORAGE_KEYS.libraryFallback);
       memoryFallbackEntries = next;
       return next;
     }
+    disableLibraryIdb();
   }
 
   const lsRes = writeLibraryToLocalStorage(next);
@@ -692,7 +766,7 @@ export function createLibraryEntryFromDocument(
   thumbnailDataUrl: string,
   locale: LocaleId,
 ): SavedLibraryEntry {
-  const now = Date.now();
+  const now = nextLibraryTimestamp();
   const rand = Math.random().toString(36).slice(2, 7);
   const resolvedEn = doc.caption?.title?.trim() || doc.title?.trim() || 'Foldorio World';
   const resolvedDe =
@@ -717,7 +791,7 @@ export function createLibraryEntryFromBook(
   thumbnailDataUrl: string,
   locale: LocaleId,
 ): SavedLibraryEntry {
-  const now = Date.now();
+  const now = nextLibraryTimestamp();
   const rand = Math.random().toString(36).slice(2, 7);
   const resolvedEn = book.title?.trim() || 'Pop-Up Book';
   const resolvedDe = book.titleDe?.trim() || resolvedEn;

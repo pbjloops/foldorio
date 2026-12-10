@@ -403,45 +403,104 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     };
   }
 
+  const CLEAN_SNAPSHOT_OVERLAYS: StageDebugOverlays = {
+    showGlueTabs: false,
+    showFoldLines: false,
+    showClearanceBoxes: false,
+    showCuttingMatGrid: false,
+    unlockBackOrbit: false,
+  };
+
   async function captureStageSnapshotJpeg(options: {
     readonly width: number;
     readonly height: number;
     readonly quality: number;
     readonly forceAngle90?: boolean;
     readonly grayscale?: boolean;
+    readonly cleanFinishedView?: boolean;
+    readonly usePlayCamera?: boolean;
   }): Promise<string> {
     const doc = history.current();
     const prevAngle = angleDeg;
     const prevSelected = selection?.id ?? null;
+    const cleanView = Boolean(options.cleanFinishedView);
     const needPoseChange = Boolean(options.forceAngle90 && Math.abs(prevAngle - 90) > 0.25);
-    const needClearSel = Boolean(options.forceAngle90 && prevSelected !== null);
+    const needClearSel = Boolean((options.forceAngle90 || cleanView) && prevSelected !== null);
+    const needClearOverlays =
+      cleanView &&
+      (debugOverlays.showGlueTabs ||
+        debugOverlays.showFoldLines ||
+        debugOverlays.showClearanceBoxes ||
+        debugOverlays.showCuttingMatGrid);
+    const needClearGuide = cleanView && buildGuideActive;
+    const needClearGhosts = cleanView && pendingRecipeId !== null;
+    const needPauseSnow = cleanView && snowfallEnabled;
+
+    let rawPng = '';
     try {
       if (needClearSel) {
         stage3D.setSelectedId(null);
+      }
+      if (needClearGhosts) {
+        stage3D.setSnapGhosts(null);
+      }
+      if (needClearOverlays) {
+        stage3D.setDebugOverlays(CLEAN_SNAPSHOT_OVERLAYS);
+      }
+      if (needClearGuide) {
+        stage3D.setAssemblyGuideState?.(null);
+      }
+      if (needPauseSnow) {
+        stage3D.setAmbience?.({
+          snowfall: false,
+          winterLight: isWinterWorldTheme(doc.worldThemeId),
+          reducedMotion,
+        });
       }
       stage3D.setColorMode(doc.print.colorMode);
       if (needPoseChange) {
         stage3D.setPose(compiled, solveStagePose(compiled, 90));
       }
-      const rawPng = stage3D.captureDataUrl();
-      if (needPoseChange) {
-        stage3D.setPose(compiled, solveStagePose(compiled, prevAngle));
-      }
-      if (needClearSel) {
-        stage3D.setSelectedId(prevSelected);
-      }
-      return await downscaleDataUrlToJpeg(rawPng, options.width, options.height, options.quality, {
-        grayscale: options.grayscale,
+      rawPng = stage3D.captureDataUrl({
+        ...(options.usePlayCamera ? { preset: 'play' } : {}),
+        settleAnimations: cleanView,
       });
     } catch {
+      rawPng = '';
+    } finally {
       if (needPoseChange) {
         stage3D.setPose(compiled, solveStagePose(compiled, prevAngle));
+      }
+      if (needClearGuide) {
+        syncStageAssemblyGuide();
+      }
+      if (needClearOverlays) {
+        stage3D.setDebugOverlays(debugOverlays);
+      }
+      if (needClearGhosts && pendingRecipeId) {
+        const recipe = resolveRecipeById(doc, pendingRecipeId);
+        if (recipe) {
+          stage3D.setSnapGhosts({
+            recipe,
+            candidates: pendingCandidates,
+            activeCandidateIndex: null,
+          });
+        }
       }
       if (needClearSel) {
         stage3D.setSelectedId(prevSelected);
       }
+      if (needPauseSnow) {
+        syncStageAmbience(doc);
+      }
+    }
+
+    if (!rawPng) {
       return '';
     }
+    return downscaleDataUrlToJpeg(rawPng, options.width, options.height, options.quality, {
+      grayscale: options.grayscale,
+    });
   }
 
   function refreshPrintPreviewSnapshot(): Promise<string> {
@@ -454,6 +513,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       quality: 0.82,
       forceAngle90: true,
       grayscale: isBw,
+      cleanFinishedView: true,
+      usePlayCamera: true,
     }).then((url) => {
       if (seq === printPreviewSeq && url) {
         printPreviewDataUrl = url;
@@ -773,6 +834,11 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     refreshAllUI();
     if (activeTab === 'print') {
       void refreshPrintPreviewSnapshot();
+    } else {
+      // Invalidate any cached Print 3D snapshot whenever the scene changes on Build tab
+      printPreviewDataUrl = null;
+      pendingPrintPreviewPromise = null;
+      printPreviewSeq += 1;
     }
   }
 
@@ -1478,7 +1544,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     stage3D.setBookContext?.({
       spreadIndex: activeSpreadIndex,
       spreadCount: book.spreads.length,
-      flipDirection,
+      ...(activeTab === 'build' ? { flipDirection } : {}),
     });
     recomputeFromDocument(targetSpread, {
       checkBudgetToasts: false,
@@ -1682,8 +1748,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       width: 240,
       height: 160,
       quality: 0.72,
-      forceAngle90: false,
+      forceAngle90: buildGuideActive || angleDeg < 25,
       grayscale: false,
+      cleanFinishedView: true,
+      usePlayCamera: buildGuideActive,
     });
     const entry = book
       ? createLibraryEntryFromBook(book, thumb, locale)
@@ -1894,12 +1962,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let drawModalPromise: Promise<DrawCutoutModalComponent> | null = null;
   function getDrawModal(): Promise<DrawCutoutModalComponent> {
     if (!drawModalPromise) {
-      drawModalPromise = import('./ui/drawCutoutModal.ts').then(({ createDrawCutoutModal }) => {
-        const modal = createDrawCutoutModal({ onSubmit: handleCreateCustomAsset });
-        drawModalInstance = modal;
-        shell.append(modal.root);
-        return modal;
-      });
+      drawModalPromise = import('./ui/drawCutoutModal.ts')
+        .then(({ createDrawCutoutModal }) => {
+          const modal = createDrawCutoutModal({ onSubmit: handleCreateCustomAsset });
+          drawModalInstance = modal;
+          shell.append(modal.root);
+          return modal;
+        })
+        .catch((err) => {
+          drawModalPromise = null;
+          throw err;
+        });
     }
     return drawModalPromise;
   }
@@ -1908,12 +1981,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let photoModalPromise: Promise<PhotoCutoutModalComponent> | null = null;
   function getPhotoModal(): Promise<PhotoCutoutModalComponent> {
     if (!photoModalPromise) {
-      photoModalPromise = import('./ui/photoCutoutModal.ts').then(({ createPhotoCutoutModal }) => {
-        const modal = createPhotoCutoutModal({ onSubmit: handleCreateCustomAsset });
-        photoModalInstance = modal;
-        shell.append(modal.root);
-        return modal;
-      });
+      photoModalPromise = import('./ui/photoCutoutModal.ts')
+        .then(({ createPhotoCutoutModal }) => {
+          const modal = createPhotoCutoutModal({ onSubmit: handleCreateCustomAsset });
+          photoModalInstance = modal;
+          shell.append(modal.root);
+          return modal;
+        })
+        .catch((err) => {
+          photoModalPromise = null;
+          throw err;
+        });
     }
     return photoModalPromise;
   }
@@ -1922,16 +2000,21 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let batchModalPromise: Promise<BatchPrintModalComponent> | null = null;
   function getBatchModal(): Promise<BatchPrintModalComponent> {
     if (!batchModalPromise) {
-      batchModalPromise = import('./ui/batchPrintModal.ts').then(({ createBatchPrintModal }) => {
-        const modal = createBatchPrintModal({
-          onDownloaded() {
-            audio.playSnapPlace();
-          },
+      batchModalPromise = import('./ui/batchPrintModal.ts')
+        .then(({ createBatchPrintModal }) => {
+          const modal = createBatchPrintModal({
+            onDownloaded() {
+              audio.playSnapPlace();
+            },
+          });
+          batchModalInstance = modal;
+          shell.append(modal.root);
+          return modal;
+        })
+        .catch((err) => {
+          batchModalPromise = null;
+          throw err;
         });
-        batchModalInstance = modal;
-        shell.append(modal.root);
-        return modal;
-      });
     }
     return batchModalPromise;
   }
@@ -1940,16 +2023,21 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let shareModalPromise: Promise<ShareModalComponent> | null = null;
   function getShareModal(): Promise<ShareModalComponent> {
     if (!shareModalPromise) {
-      shareModalPromise = import('./ui/shareModal.ts').then(({ createShareModal }) => {
-        const modal = createShareModal({
-          onCopied() {
-            audio.playButtonClick();
-          },
+      shareModalPromise = import('./ui/shareModal.ts')
+        .then(({ createShareModal }) => {
+          const modal = createShareModal({
+            onCopied() {
+              audio.playButtonClick();
+            },
+          });
+          shareModalInstance = modal;
+          shell.append(modal.root);
+          return modal;
+        })
+        .catch((err) => {
+          shareModalPromise = null;
+          throw err;
         });
-        shareModalInstance = modal;
-        shell.append(modal.root);
-        return modal;
-      });
     }
     return shareModalPromise;
   }
@@ -1971,7 +2059,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       if (tab === 'print') {
         exitBuildGuide({ refresh: false });
         clearPendingPlacement();
-        // Capture live 3D 90° reference snapshot BEFORE hiding the WebGL2 build view
+        // Clear any prior world snapshot before capturing fresh 3D 90° reference
+        printPreviewDataUrl = null;
+        pendingPrintPreviewPromise = null;
         void refreshPrintPreviewSnapshot();
       }
       activeTab = tab;
@@ -2656,11 +2746,16 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     'serviceWorker' in navigator &&
     (window.location.protocol === 'https:' || window.location.protocol === 'http:')
   ) {
-    window.addEventListener('load', () => {
+    const registerOfflineSw = (): void => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
         // Ignore SW registration failure in restricted webviews
       });
-    });
+    };
+    if (document.readyState === 'complete') {
+      registerOfflineSw();
+    } else {
+      window.addEventListener('load', registerOfflineSw, { once: true });
+    }
   }
 
   // Capture optional PWA install prompt cleanly without console warnings

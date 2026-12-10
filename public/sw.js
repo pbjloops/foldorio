@@ -1,6 +1,6 @@
-/* global self, caches, fetch, URL */
+/* global self, caches, fetch, URL, Response */
 /* Foldorio Offline-First Service Worker (Zero external calls, cache-first shell + lazy chunks) */
-const CACHE_NAME = 'foldorio-offline-v3';
+const CACHE_NAME = 'foldorio-offline-v4';
 const SHELL_URLS = [
   './',
   './index.html',
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreVary: true }).then((cached) => {
       if (cached) {
         return cached;
       }
@@ -61,7 +61,14 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
+        .catch(() => {
+          if (req.mode === 'navigate') {
+            return caches
+              .match('./index.html', { ignoreVary: true })
+              .then((fallback) => fallback || Response.error());
+          }
+          return Response.error();
+        });
     }),
   );
 });

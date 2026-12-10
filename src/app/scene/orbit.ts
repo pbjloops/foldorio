@@ -26,9 +26,20 @@ export interface OrbitInteractionHooks {
   readonly onCameraChange: () => void;
 }
 
+export interface CameraOrbitSnapshot {
+  readonly phiDeg: number;
+  readonly thetaDeg: number;
+  readonly radius: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetZ: number;
+}
+
 export interface OrbitController {
   readonly setPreset: (preset: CameraPresetId, immediate?: boolean) => void;
   readonly setUnlockBackOrbit: (unlocked: boolean) => void;
+  readonly getSnapshot: () => CameraOrbitSnapshot;
+  readonly restoreSnapshot: (snapshot: CameraOrbitSnapshot) => void;
   readonly step: (nowMs: number) => boolean;
   readonly dispose: () => void;
 }
@@ -452,9 +463,20 @@ export function createOrbitController(
     domElement.removeEventListener('contextmenu', onContextMenu);
   };
 
+  const getSnapshot = (): CameraOrbitSnapshot => ({ ...state });
+
+  const restoreSnapshot = (snapshot: CameraOrbitSnapshot): void => {
+    cancelTween();
+    Object.assign(state, snapshot);
+    applyCameraState();
+    hooks.onCameraChange();
+  };
+
   return {
     setPreset,
     setUnlockBackOrbit,
+    getSnapshot,
+    restoreSnapshot,
     step,
     dispose,
   };

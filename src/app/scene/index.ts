@@ -28,6 +28,7 @@ import type {
   StageAmbienceState,
   StageAssemblyGuideState,
   StageBookContext,
+  StageCaptureOptions,
   StageDebugOverlays,
   StageSelectionHit,
 } from './types.ts';
@@ -470,11 +471,25 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     scheduleRender();
   };
 
-  const captureDataUrl = (): string => {
-    if (!disposed) {
-      renderNow(performance.now());
+  const captureDataUrl = (captureOptions?: StageCaptureOptions): string => {
+    if (disposed) {
+      return studio.renderer.domElement.toDataURL('image/png');
     }
-    return studio.renderer.domElement.toDataURL('image/png');
+    const savedCam = captureOptions?.preset ? orbit.getSnapshot() : null;
+    if (captureOptions?.preset) {
+      orbit.setPreset(captureOptions.preset, true);
+    }
+    if (captureOptions?.settleAnimations) {
+      bookStack.settleFlip(stageMesh.root);
+    }
+    try {
+      renderNow(performance.now());
+      return studio.renderer.domElement.toDataURL('image/png');
+    } finally {
+      if (savedCam) {
+        orbit.restoreSnapshot(savedCam);
+      }
+    }
   };
 
   const resize = (): void => {
