@@ -378,4 +378,8 @@ export const DE_MESSAGES: I18nDictionary = {
   batchSummaryStatsDetailed: '{cutouts} Ausschneidebögen · {guides} Faltanleitungen · {total} Seiten · {status}',
   batchZeroCopiesError: 'Wähle mindestens 1 Ausschneidebogen- oder Faltanleitung-Kopie.',
   batchIncludeFoldGuidePerEntry: 'Je 1 Faltanleitung pro Schüler-Welt beilegen',
+
+  // PBJLoops Launch — Vollbild
+  btnFullscreenEnter: 'Vollbild',
+  btnFullscreenExit: 'Vollbild beenden',
 };

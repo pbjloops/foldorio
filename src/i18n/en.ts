@@ -375,4 +375,8 @@ export const EN_MESSAGES: I18nDictionary = {
   batchSummaryStatsDetailed: '{cutouts} cut-out sheets · {guides} fold-guides · {total} pages · {status}',
   batchZeroCopiesError: 'Choose at least 1 Cut-Out Copy or 1 Fold-Guide Copy.',
   batchIncludeFoldGuidePerEntry: 'Include 1 Fold-Guide per unique student world',
+
+  // PBJLoops Launch — Fullscreen Toggle
+  btnFullscreenEnter: 'Fullscreen',
+  btnFullscreenExit: 'Exit Fullscreen',
 };

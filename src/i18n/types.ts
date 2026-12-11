@@ -377,6 +377,10 @@ export interface I18nDictionary {
   readonly batchSummaryStatsDetailed: string;
   readonly batchZeroCopiesError: string;
   readonly batchIncludeFoldGuidePerEntry: string;
+
+  // PBJLoops Launch — Fullscreen Toggle
+  readonly btnFullscreenEnter: string;
+  readonly btnFullscreenExit: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

@@ -153,6 +153,20 @@ declare global {
   }
 }
 
+function detectFullscreenSupport(): boolean {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  // Explicitly hide on iPhone/iPod Safari where requestFullscreen on documentElement is unsupported
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPod/i.test(ua)) {
+    return false;
+  }
+  const docEl = document.documentElement;
+  const enabled = Boolean(document.fullscreenEnabled);
+  return enabled && typeof docEl.requestFullscreen === 'function';
+}
+
 function getExportOptions(doc: FoldorioDocument, locale: LocaleId): ExportOptions {
   return {
     pageSize: doc.print.pageSize,
@@ -369,6 +383,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let stageMood: StageMoodId = defaultMoodForWorld(initialDoc.worldThemeId);
 
   let angleDeg = initialDoc.defaultAngleDeg ?? 90;
+  const fullscreenSupported = detectFullscreenSupport();
+  let isFullscreen = Boolean(document.fullscreenElement);
   let history: DocumentHistory = createDocumentHistory(initialDoc);
   const spreadHistories = new Map<string, DocumentHistory>();
   if (book) {
@@ -433,6 +449,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       stageMood,
       savedLibrary,
       printPreviewDataUrl,
+      fullscreenSupported,
+      isFullscreen,
     };
   }
 
@@ -2276,6 +2294,21 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       }
       refreshAllUI();
     },
+    onToggleFullscreen() {
+      if (!fullscreenSupported) {
+        return;
+      }
+      audio.playButtonClick();
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {
+          // Ignore fullscreen exit rejections
+        });
+      } else {
+        void document.documentElement.requestFullscreen?.().catch(() => {
+          // Ignore fullscreen entry rejections in restricted embeds
+        });
+      }
+    },
     onToggleLocale() {
       audio.playButtonClick();
       locale = locale === 'en' ? 'de' : 'en';
@@ -2986,6 +3019,15 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       deleteSelection();
     }
   });
+
+  // Keep fullscreen toggle & 3D canvas synchronized with browser fullscreen transitions
+  if (fullscreenSupported) {
+    document.addEventListener('fullscreenchange', () => {
+      isFullscreen = Boolean(document.fullscreenElement);
+      refreshAllUI();
+      window.requestAnimationFrame(() => stage3D.resize());
+    });
+  }
 
   // Offline PWA Service Worker registration (production / preview only, never interferes with Vite HMR)
   const isDevServer =

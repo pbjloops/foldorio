@@ -20,6 +20,7 @@ export interface TopBarCallbacks {
   readonly onSaveJson: () => void;
   readonly onOpenJson: () => void;
   readonly onAutoTidy: () => void;
+  readonly onToggleFullscreen?: () => void;
 }
 
 export interface TopBarComponent {
@@ -139,6 +140,12 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   });
   btnMute.addEventListener('click', () => callbacks.onToggleMute());
 
+  const btnFullscreen = el('button', 'f-icon-btn hidden', {
+    type: 'button',
+    'data-testid': 'btn-fullscreen',
+  });
+  btnFullscreen.addEventListener('click', () => callbacks.onToggleFullscreen?.());
+
   const btnLocale = el('button', 'f-btn f-btn-locale', {
     type: 'button',
     'data-testid': 'btn-locale',
@@ -151,7 +158,16 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   });
   btnCraftPro.addEventListener('click', () => callbacks.onToggleCraftPro());
 
-  right.append(budgetWrap, btnShare, fileGroup, historyGroup, btnMute, btnLocale, btnCraftPro);
+  right.append(
+    budgetWrap,
+    btnShare,
+    fileGroup,
+    historyGroup,
+    btnMute,
+    btnFullscreen,
+    btnLocale,
+    btnCraftPro,
+  );
   root.append(left, center, right);
 
   function update(state: StudioAppState): void {
@@ -259,6 +275,19 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     btnMute.setAttribute('aria-label', muteLabel);
     btnMute.setAttribute('aria-pressed', String(state.muted));
     btnMute.classList.toggle('is-muted', state.muted);
+
+    // Optional Fullscreen (hidden on unsupported browsers such as iPhone Safari)
+    btnFullscreen.classList.toggle('hidden', !state.fullscreenSupported);
+    if (state.fullscreenSupported) {
+      btnFullscreen.innerHTML = state.isFullscreen ? ICONS.fullscreenExit : ICONS.fullscreenEnter;
+      const fsLabel = state.isFullscreen
+        ? t(loc, 'btnFullscreenExit')
+        : t(loc, 'btnFullscreenEnter');
+      btnFullscreen.title = fsLabel;
+      btnFullscreen.setAttribute('aria-label', fsLabel);
+      btnFullscreen.setAttribute('aria-pressed', String(state.isFullscreen));
+      btnFullscreen.classList.toggle('is-active', state.isFullscreen);
+    }
 
     // Locale
     btnLocale.innerHTML =
