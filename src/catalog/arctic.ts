@@ -17,11 +17,20 @@ import {
   round2,
   safeCrestHeight,
   safeRidgeWidth,
+  SKIN_CHESTNUT,
   standeeStickerBacking,
   starPolygon,
   vFoldWingBowProfile,
   vFoldWingPt,
 } from './primitives.ts';
+
+const ARCTIC_HAIR_DARK = '#8d8582';
+const ARCTIC_EYE_PUPIL = '#3c2e26';
+const ARCTIC_EYE_SCLERA = '#fffdf9';
+const ARCTIC_CHEEK_ROSY = '#f0a49e';
+const ARCTIC_SMILE_WARM = '#6b3f36';
+const ARCTIC_BEAR_SNOUT = '#e6eff5';
+const ARCTIC_WHISKER_INK = '#6b5c52';
 
 const ARCTIC_GLACIER_PALETTE: Readonly<Record<ColorRole, string>> = {
   primary: '#a4cce0',   // Polar glacier ice blue
@@ -1132,26 +1141,51 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.88,
+      });
       const frontArt: ArtPrimitive[] = [
-        // Sturdy polar bear paws at base
+        ...backing,
+        // Sturdy polar bear hind paws at base with rosy paw pads
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.2, H * 0.14, W * 0.14, H * 0.08, 10),
+          points: ovalPolygon(cx - W * 0.21, H * 0.14, W * 0.135, H * 0.072, 10),
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
-          points: ovalPolygon(cx + W * 0.2, H * 0.14, W * 0.14, H * 0.08, 10),
+          points: ovalPolygon(cx + W * 0.21, H * 0.14, W * 0.135, H * 0.072, 10),
           role: 'secondary',
           stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.21),
+          cy: round2(H * 0.135),
+          r: round2(W * 0.045),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.21),
+          cy: round2(H * 0.135),
+          r: round2(W * 0.045),
+          role: 'roof',
+          stroke: 'detail',
           bwFill: 'white',
         },
         // Fluffy round polar bear cub body
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.32, H * 0.24, 12),
+          points: ovalPolygon(cx, H * 0.36, W * 0.31, H * 0.23, 14),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -1160,7 +1194,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         // Soft polar belly shadow wash
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.26, W * 0.22, H * 0.08, 10),
+          points: ovalPolygon(cx, H * 0.26, W * 0.21, H * 0.075, 10),
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
@@ -1168,15 +1202,81 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           opacity: 0.34,
           smooth: true,
         },
-        // Cozy knitted aurora-mint scarf
+        // Cozy hugging bear arms & front paws curving across belly
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.23, H * 0.51),
+            pt(cx - W * 0.36, H * 0.41),
+            pt(cx - W * 0.28, H * 0.3),
+            pt(cx - W * 0.14, H * 0.34),
+            pt(cx - W * 0.19, H * 0.44),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.23, H * 0.51),
+            pt(cx + W * 0.36, H * 0.41),
+            pt(cx + W * 0.28, H * 0.3),
+            pt(cx + W * 0.14, H * 0.34),
+            pt(cx + W * 0.19, H * 0.44),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.33, W * 0.075, H * 0.048, 8),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.17, H * 0.33, W * 0.075, H * 0.048, 8),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cozy knitted aurora-mint scarf collar + dangling scarf end
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.06, H * 0.54),
+            pt(cx + W * 0.2, H * 0.54),
+            pt(cx + W * 0.22, H * 0.36),
+            pt(cx + W * 0.1, H * 0.38),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
         {
           kind: 'rect',
           x: round2(cx - W * 0.24),
           y: round2(H * 0.52),
           w: round2(W * 0.48),
-          h: round2(H * 0.09),
+          h: round2(H * 0.088),
           rx: 1.5,
           role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Golden star charm pinned to scarf
+        {
+          kind: 'poly',
+          points: starPolygon(cx + W * 0.13, H * 0.55, 2.0, 0.95),
+          role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
@@ -1185,7 +1285,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx - W * 0.18),
           cy: round2(H * 0.86),
-          r: 2.4,
+          r: round2(W * 0.092),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -1194,7 +1294,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx - W * 0.18),
           cy: round2(H * 0.86),
-          r: 1.2,
+          r: round2(W * 0.048),
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
@@ -1204,7 +1304,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx + W * 0.18),
           cy: round2(H * 0.86),
-          r: 2.4,
+          r: round2(W * 0.092),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -1213,7 +1313,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx + W * 0.18),
           cy: round2(H * 0.86),
-          r: 1.2,
+          r: round2(W * 0.048),
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
@@ -1224,87 +1324,73 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.72),
-          r: round2(W * 0.23),
+          r: round2(Math.min(W * 0.23, H * 0.18)),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Soft rosy cub cheeks
-        {
-          kind: 'circle',
-          cx: round2(cx - 3.4),
-          cy: round2(H * 0.69),
-          r: 1.2,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.45,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 3.4),
-          cy: round2(H * 0.69),
-          r: 1.2,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.45,
-        },
-        // Soft round snout & button nose
+        // Snout + pupiled sparkling eyes + rosy cheeks + warm smile
+        ...characterFacePrimitives(cx, H * 0.72, Math.min(W * 0.21, H * 0.165), {
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          snoutRole: 'secondary',
+          snoutHex: ARCTIC_BEAR_SNOUT,
+          mouthStyle: 'snout',
+          eyeStyle: 'round',
+        }),
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Seated hind paws peeking at bottom
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.68, W * 0.11, H * 0.065, 10),
+          points: ovalPolygon(cx - W * 0.2, H * 0.14, W * 0.12, H * 0.065, 10),
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.7),
-          r: 0.85,
-          role: 'primary',
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.2, H * 0.14, W * 0.12, H * 0.065, 10),
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
-          shade: -0.25,
+          smooth: true,
         },
-        // Cheerful eyes
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.2),
-          cy: round2(H * 0.75),
-          r: 0.9,
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.2),
-          cy: round2(H * 0.75),
-          r: 0.9,
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Golden star charm on scarf
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.12),
-          cy: round2(H * 0.56),
-          r: 1.5,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-      ];
-      const backArt: ArtPrimitive[] = [
+        // Hugging arms peeking neatly at sides
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.32, H * 0.24, 12),
+          points: ovalPolygon(cx - W * 0.3, H * 0.41, W * 0.07, H * 0.09, 8),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.3, H * 0.41, W * 0.07, H * 0.09, 8),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Round fluffy bear back body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.36, W * 0.31, H * 0.23, 14),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cute round polar bear tail
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.22),
+          r: round2(W * 0.1),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -1312,18 +1398,33 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.24),
-          r: 2.4,
+          cy: round2(H * 0.21),
+          r: round2(W * 0.055),
           role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.4,
+        },
+        // Back scarf knot + dangling scarf tail
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.16, H * 0.54),
+            pt(cx - W * 0.03, H * 0.54),
+            pt(cx - W * 0.09, H * 0.36),
+            pt(cx - W * 0.2, H * 0.38),
+          ],
+          role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'rect',
           x: round2(cx - W * 0.24),
           y: round2(H * 0.52),
           w: round2(W * 0.48),
-          h: round2(H * 0.09),
+          h: round2(H * 0.088),
           rx: 1.5,
           role: 'foliage',
           stroke: 'major',
@@ -1331,9 +1432,37 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'circle',
+          cx: round2(cx - W * 0.09),
+          cy: round2(H * 0.56),
+          r: round2(W * 0.068),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Round bear ears & back of head
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.18),
+          cy: round2(H * 0.86),
+          r: round2(W * 0.092),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.18),
+          cy: round2(H * 0.86),
+          r: round2(W * 0.092),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.72),
-          r: round2(W * 0.23),
+          r: round2(Math.min(W * 0.23, H * 0.18)),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -1366,43 +1495,109 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.88,
+      });
+      const penguinFlippers: ArtPrimitive[] = [
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.21, H * 0.58),
+            pt(cx - W * 0.4, H * 0.46),
+            pt(cx - W * 0.36, H * 0.31),
+            pt(cx - W * 0.22, H * 0.37),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.21, H * 0.58),
+            pt(cx + W * 0.4, H * 0.46),
+            pt(cx + W * 0.36, H * 0.31),
+            pt(cx + W * 0.22, H * 0.37),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+      const earmuffsAndBand: ArtPrimitive[] = [
+        // Curved earmuff headband arc over crown
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.21, H * 0.78),
+            pt(cx - W * 0.14, H * 0.915),
+            pt(cx, H * 0.94),
+            pt(cx + W * 0.14, H * 0.915),
+            pt(cx + W * 0.21, H * 0.78),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Fluffy berry earmuffs
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.22),
+          cy: round2(H * 0.76),
+          r: round2(W * 0.088),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.22),
+          cy: round2(H * 0.76),
+          r: round2(W * 0.088),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
       const frontArt: ArtPrimitive[] = [
+        ...backing,
         // Waddling golden webbed feet
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.18, H * 0.12, W * 0.14, H * 0.07, 10),
+          points: ovalPolygon(cx - W * 0.18, H * 0.12, W * 0.135, H * 0.065, 10),
           role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx + W * 0.18, H * 0.12, W * 0.14, H * 0.07, 10),
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Outstretched penguin flippers
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx - W * 0.32, H * 0.44, W * 0.11, H * 0.16, 10),
-          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
         {
           kind: 'poly',
-          points: ovalPolygon(cx + W * 0.32, H * 0.44, W * 0.11, H * 0.16, 10),
-          role: 'secondary',
+          points: ovalPolygon(cx + W * 0.18, H * 0.12, W * 0.135, H * 0.065, 10),
+          role: 'accent',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.18, H * 0.15), pt(cx - W * 0.22, H * 0.08)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.18, H * 0.15), pt(cx + W * 0.22, H * 0.08)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        ...penguinFlippers,
         // Soft slate-blue penguin body
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.44, W * 0.28, H * 0.3, 14),
+          points: ovalPolygon(cx, H * 0.44, W * 0.28, H * 0.29, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -1411,7 +1606,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         // Snow-white belly oval
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.4, W * 0.18, H * 0.22, 12),
+          points: ovalPolygon(cx, H * 0.4, W * 0.185, H * 0.22, 12),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -1421,115 +1616,92 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.76),
-          r: round2(W * 0.21),
+          cy: round2(H * 0.75),
+          r: round2(Math.min(W * 0.215, H * 0.175)),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Cozy berry earmuffs
-        {
-          kind: 'circle',
-          cx: round2(cx - W * 0.21),
-          cy: round2(H * 0.77),
-          r: 2.1,
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.21),
-          cy: round2(H * 0.77),
-          r: 2.1,
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Rosy penguin cheeks
-        {
-          kind: 'circle',
-          cx: round2(cx - 3.0),
-          cy: round2(H * 0.73),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.46,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 3.0),
-          cy: round2(H * 0.73),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.46,
-        },
-        // Friendly golden beak
+        // Classic heart-shaped white penguin facial mask
         {
           kind: 'poly',
           points: [
-            pt(cx - 2.4, H * 0.74),
-            pt(cx + 2.4, H * 0.74),
-            pt(cx, H * 0.67),
+            pt(cx, H * 0.79),
+            pt(cx + W * 0.1, H * 0.85),
+            pt(cx + W * 0.17, H * 0.77),
+            pt(cx + W * 0.14, H * 0.65),
+            pt(cx, H * 0.6),
+            pt(cx - W * 0.14, H * 0.65),
+            pt(cx - W * 0.17, H * 0.77),
+            pt(cx - W * 0.1, H * 0.85),
           ],
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Pupiled sparkling penguin eyes, rosy cheeks & sunny golden beak
+        ...characterFacePrimitives(cx, H * 0.735, Math.min(W * 0.19, H * 0.145), {
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          mouthRole: 'accent',
+          mouthStyle: 'beak',
+          eyeYOffsetRatio: 0.18,
+        }),
+        ...earmuffsAndBand,
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Golden webbed feet peeking at base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.12, W * 0.12, H * 0.06, 10),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Bright friendly eyes
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.2),
-          cy: round2(H * 0.79),
-          r: 1.0,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.2),
-          cy: round2(H * 0.79),
-          r: 1.0,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-      ];
-      const backArt: ArtPrimitive[] = [
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.44, W * 0.28, H * 0.3, 14),
+          points: ovalPolygon(cx + W * 0.17, H * 0.12, W * 0.12, H * 0.06, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...penguinFlippers,
+        // Slate-blue penguin back & cute pointed tail
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.44, W * 0.28, H * 0.29, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.09, H * 0.23),
+            pt(cx + W * 0.09, H * 0.23),
+            pt(cx, H * 0.11),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Back of penguin head & cozy earmuffs with headband arc
         {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.76),
-          r: round2(W * 0.21),
+          cy: round2(H * 0.75),
+          r: round2(Math.min(W * 0.215, H * 0.175)),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        {
-          kind: 'rect',
-          x: round2(cx - W * 0.2),
-          y: round2(H * 0.58),
-          w: round2(W * 0.4),
-          h: round2(H * 0.07),
-          rx: 1.2,
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
+        ...earmuffsAndBand,
       ];
       return {
         primitive: 'standee',
@@ -1667,41 +1839,50 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Happy harbor seal face with snout & sparkly eyes
+        // Happy harbor seal face with locked warm nose, eyes & snout contrast
         ...characterFacePrimitives(cx, H * 0.68, W * 0.185, {
           eyeRole: 'primary',
           scleraRole: 'trim',
           cheekRole: 'roof',
           mouthRole: 'roof',
           snoutRole: 'trim',
+          eyeHex: ARCTIC_EYE_PUPIL,
+          scleraHex: ARCTIC_EYE_SCLERA,
+          cheekHex: ARCTIC_CHEEK_ROSY,
+          mouthHex: ARCTIC_SMILE_WARM,
+          snoutHex: ARCTIC_EYE_SCLERA,
           mouthStyle: 'snout',
           eyeStyle: 'round',
           showCheeks: true,
           showSparkle: true,
         }),
-        // Crisp curved seal whiskers (left & right)
+        // Crisp locked curved seal whiskers (left & right)
         {
           kind: 'polyline',
           points: [pt(cx - W * 0.1, H * 0.64), pt(cx - W * 0.24, H * 0.65)],
           role: 'secondary',
+          fixedHex: ARCTIC_WHISKER_INK,
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [pt(cx - W * 0.1, H * 0.61), pt(cx - W * 0.23, H * 0.59)],
           role: 'secondary',
+          fixedHex: ARCTIC_WHISKER_INK,
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [pt(cx + W * 0.1, H * 0.64), pt(cx + W * 0.24, H * 0.65)],
           role: 'secondary',
+          fixedHex: ARCTIC_WHISKER_INK,
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [pt(cx + W * 0.1, H * 0.61), pt(cx + W * 0.23, H * 0.59)],
           role: 'secondary',
+          fixedHex: ARCTIC_WHISKER_INK,
           stroke: 'detail',
         },
         // Tiny twinkling polar frost star beside head
@@ -1886,53 +2067,41 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Parka sleeves & cozy mint mittens
+        // Bent attached parka sleeves curving toward hands holding notebook & compass
         {
-          kind: 'rect',
-          x: round2(cx - W * 0.35),
-          y: round2(H * 0.3),
-          w: round2(W * 0.13),
-          h: round2(H * 0.2),
-          rx: 1.4,
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.21, H * 0.52),
+            pt(cx - W * 0.36, H * 0.44),
+            pt(cx - W * 0.33, H * 0.32),
+            pt(cx - W * 0.2, H * 0.33),
+            pt(cx - W * 0.24, H * 0.42),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
-          kind: 'rect',
-          x: round2(cx + W * 0.22),
-          y: round2(H * 0.3),
-          w: round2(W * 0.13),
-          h: round2(H * 0.2),
-          rx: 1.4,
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.21, H * 0.52),
+            pt(cx + W * 0.37, H * 0.45),
+            pt(cx + W * 0.34, H * 0.33),
+            pt(cx + W * 0.21, H * 0.34),
+            pt(cx + W * 0.25, H * 0.42),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx - W * 0.29),
-          cy: round2(H * 0.29),
-          r: round2(W * 0.062),
-          role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.29),
-          cy: round2(H * 0.29),
-          r: round2(W * 0.062),
-          role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
+          smooth: true,
         },
         // Warm quilted coral expedition parka coat
         {
           kind: 'rect',
-          x: round2(cx - W * 0.25),
+          x: round2(cx - W * 0.24),
           y: round2(H * 0.24),
-          w: round2(W * 0.5),
+          w: round2(W * 0.48),
           h: round2(H * 0.32),
           rx: 2.0,
           role: 'primary',
@@ -1942,9 +2111,9 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         // Cream fur hem trim along bottom of parka
         {
           kind: 'rect',
-          x: round2(cx - W * 0.26),
+          x: round2(cx - W * 0.25),
           y: round2(H * 0.23),
-          w: round2(W * 0.52),
+          w: round2(W * 0.5),
           h: round2(H * 0.055),
           rx: 1.0,
           role: 'trim',
@@ -1960,14 +2129,14 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'polyline',
-          points: [pt(cx - W * 0.23, H * 0.39), pt(cx + W * 0.23, H * 0.39)],
+          points: [pt(cx - W * 0.22, H * 0.42), pt(cx + W * 0.22, H * 0.42)],
           role: 'roof',
           stroke: 'detail',
         },
-        // Field notebook tucked at left side & golden brass compass held at right
+        // Field notebook cradled cleanly by left mitten + brass compass held cleanly by right mitten
         {
           kind: 'rect',
-          x: round2(cx - W * 0.21),
+          x: round2(cx - W * 0.24),
           y: round2(H * 0.31),
           w: round2(W * 0.14),
           h: round2(H * 0.13),
@@ -1978,18 +2147,37 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'circle',
-          cx: round2(cx + W * 0.24),
+          cx: round2(cx - W * 0.26),
           cy: round2(H * 0.34),
-          r: round2(W * 0.072),
+          r: round2(W * 0.062),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.25),
+          cy: round2(H * 0.38),
+          r: round2(W * 0.074),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'polyline',
-          points: [pt(cx + W * 0.24, H * 0.31), pt(cx + W * 0.24, H * 0.37)],
+          points: [pt(cx + W * 0.25, H * 0.345), pt(cx + W * 0.25, H * 0.415)],
           role: 'primary',
+          fixedHex: ARCTIC_EYE_PUPIL,
           stroke: 'detail',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.27),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.062),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
         },
         // Outer coral expedition parka hood
         {
@@ -2001,15 +2189,41 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Fluffy cream fur-trimmed hood ruff framing face
+        // Fluffy cream fur-trimmed hood ruff framing warm chestnut skin & dark hair fringe
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.71),
-          r: round2(W * 0.225),
+          r: round2(W * 0.228),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.7),
+          r: round2(W * 0.18),
+          role: 'secondary',
+          fixedHex: SKIN_CHESTNUT,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Dark hair fringe contrasting cleanly against cream fur ruff & warm skin
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.165, H * 0.735),
+            pt(cx - W * 0.04, H * 0.765),
+            pt(cx + W * 0.165, H * 0.735),
+            pt(cx + W * 0.13, H * 0.8),
+            pt(cx - W * 0.13, H * 0.8),
+          ],
+          role: 'secondary',
+          fixedHex: ARCTIC_HAIR_DARK,
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
         },
         // Friendly researcher face inside fur hood
         ...characterFacePrimitives(cx, H * 0.695, W * 0.165, {
@@ -2086,6 +2300,51 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           h: round2(H * 0.14),
           rx: 1.0,
           role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Matching parka sleeves & mittens on back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.21, H * 0.52),
+            pt(cx - W * 0.36, H * 0.44),
+            pt(cx - W * 0.33, H * 0.33),
+            pt(cx - W * 0.22, H * 0.34),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.21, H * 0.52),
+            pt(cx + W * 0.36, H * 0.44),
+            pt(cx + W * 0.33, H * 0.33),
+            pt(cx + W * 0.22, H * 0.34),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.31),
+          cy: round2(H * 0.33),
+          r: round2(W * 0.058),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.31),
+          cy: round2(H * 0.33),
+          r: round2(W * 0.058),
+          role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
         },
@@ -2258,6 +2517,24 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
+        // Playful curving narwhal tail fluke peeking behind right flank on front
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.16, H * 0.26),
+            pt(cx + W * 0.35, H * 0.32),
+            pt(cx + W * 0.41, H * 0.25),
+            pt(cx + W * 0.33, H * 0.21),
+            pt(cx + W * 0.39, H * 0.15),
+            pt(cx + W * 0.28, H * 0.14),
+            pt(cx + W * 0.15, H * 0.2),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.06,
+          smooth: true,
+        },
         // Playful stubby side narwhal flippers
         {
           kind: 'poly',
@@ -2314,12 +2591,16 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        // Cheerful baby narwhal face
+        // Cheerful baby narwhal face with locked facial contrast
         ...characterFacePrimitives(cx, H * 0.5, W * 0.19, {
           eyeRole: 'primary',
           scleraRole: 'trim',
           cheekRole: 'roof',
           mouthRole: 'roof',
+          eyeHex: ARCTIC_EYE_PUPIL,
+          scleraHex: ARCTIC_EYE_SCLERA,
+          cheekHex: ARCTIC_CHEEK_ROSY,
+          mouthHex: ARCTIC_SMILE_WARM,
           mouthStyle: 'smile',
           eyeStyle: 'round',
           eyeSpacingRatio: 0.48,

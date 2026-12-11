@@ -18,10 +18,20 @@ import {
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
+  SKIN_PEACH,
   standeeStickerBacking,
   timberPlanks,
   vFoldWingPt,
 } from './primitives.ts';
+
+const SPRING_HAIR_DARK = '#858790';
+const SPRING_SHIBA_CREAM = '#faf4ea';
+const SPRING_EYE_PUPIL = '#3c2e26';
+const SPRING_EYE_SCLERA = '#fffdf9';
+const SPRING_CHEEK_ROSY = '#f0a49e';
+const SPRING_SMILE_WARM = '#6b3f36';
+const SPRING_WHISKER_INK = '#5c4d44';
+const SPRING_CRANE_CROWN = '#e07872';
 
 const SPRING_PAGODA_PALETTE: Readonly<Record<ColorRole, string>> = {
   primary: '#d6e6f2',   // Soft morning garden sky
@@ -1784,24 +1794,107 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
-      const frontArt: ArtPrimitive[] = [
-        // Flowing sakura silk kimono skirt
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.88,
+      });
+      const tabiSandals: ArtPrimitive[] = [
+        // Traditional white tabi socks & wooden geta sandal soles
         {
-          kind: 'arch',
-          cx: round2(cx),
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
           y: round2(H * 0.08),
-          w: round2(W * 0.64),
-          h: round2(H * 0.52),
+          w: round2(W * 0.14),
+          h: round2(H * 0.055),
+          rx: 0.9,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.06),
+          y: round2(H * 0.08),
+          w: round2(W * 0.14),
+          h: round2(H * 0.055),
+          rx: 0.9,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.115),
+          w: round2(W * 0.11),
+          h: round2(H * 0.045),
+          rx: 0.8,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.07),
+          y: round2(H * 0.115),
+          w: round2(W * 0.11),
+          h: round2(H * 0.045),
+          rx: 0.8,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        ...tabiSandals,
+        // Flowing sakura silk kimono skirt (recolorable!)
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.25, H * 0.13),
+            pt(cx + W * 0.25, H * 0.13),
+            pt(cx + W * 0.22, H * 0.56),
+            pt(cx - W * 0.22, H * 0.56),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
+        },
+        // Flowing kimono furisode sleeves attached seamlessly at shoulders
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.56),
+            pt(cx - W * 0.37, H * 0.5),
+            pt(cx - W * 0.35, H * 0.34),
+            pt(cx - W * 0.22, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.56),
+            pt(cx + W * 0.37, H * 0.5),
+            pt(cx + W * 0.35, H * 0.34),
+            pt(cx + W * 0.22, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
         },
         // Soft kimono fold shading
         {
           kind: 'rect',
-          x: round2(cx - W * 0.22),
-          y: round2(H * 0.12),
-          w: round2(W * 0.44),
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.15),
+          w: round2(W * 0.4),
           h: round2(H * 0.14),
           rx: 1.4,
           role: 'primary',
@@ -1810,149 +1903,323 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.14,
           opacity: 0.28,
         },
-        // Soft celadon obi sash & golden ribbon bow
+        // Crossed white kimono collar (eri)
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.12, H * 0.58),
+            pt(cx, H * 0.47),
+            pt(cx + W * 0.12, H * 0.58),
+            pt(cx + W * 0.06, H * 0.58),
+            pt(cx, H * 0.52),
+            pt(cx - W * 0.06, H * 0.58),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Soft celadon obi sash & golden obi cord bow
         {
           kind: 'rect',
-          x: round2(cx - W * 0.27),
+          x: round2(cx - W * 0.23),
           y: round2(H * 0.36),
-          w: round2(W * 0.54),
-          h: round2(H * 0.11),
+          w: round2(W * 0.46),
+          h: round2(H * 0.1),
           rx: 1.4,
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
         },
         {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.22, H * 0.41), pt(cx + W * 0.22, H * 0.41)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.415),
-          r: 1.7,
+          cy: round2(H * 0.41),
+          r: 1.5,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Woven bamboo blossom basket held at side
+        // Warm skin hands emerging from kimono sleeves
         {
           kind: 'circle',
-          cx: round2(cx + W * 0.26),
-          cy: round2(H * 0.32),
-          r: 2.5,
-          role: 'secondary',
+          cx: round2(cx - W * 0.29),
+          cy: round2(H * 0.37),
+          r: round2(W * 0.052),
+          role: 'trim',
+          fixedHex: SKIN_PEACH,
           stroke: 'major',
           bwFill: 'white',
         },
-        // Friendly gardener face
+        // Woven bamboo blossom basket held naturally by right hand
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx + W * 0.19, H * 0.32),
+            pt(cx + W * 0.28, H * 0.42),
+            pt(cx + W * 0.36, H * 0.32),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.17, H * 0.32),
+            pt(cx + W * 0.37, H * 0.32),
+            pt(cx + W * 0.34, H * 0.22),
+            pt(cx + W * 0.2, H * 0.22),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.19, H * 0.27), pt(cx + W * 0.35, H * 0.27)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Cherry blossoms tucked inside bamboo basket
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.23),
+          cy: round2(H * 0.335),
+          r: 1.35,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.31),
+          cy: round2(H * 0.335),
+          r: 1.35,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.29),
+          cy: round2(H * 0.38),
+          r: round2(W * 0.052),
+          role: 'trim',
+          fixedHex: SKIN_PEACH,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Dark hair top bun & back hair framing neck (locked natural dark hair)
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.115),
+          role: 'secondary',
+          fixedHex: SPRING_HAIR_DARK,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.72, W * 0.225, H * 0.16, 12),
+          role: 'secondary',
+          fixedHex: SPRING_HAIR_DARK,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Warm skin neck & friendly gardener face
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.06),
+          y: round2(H * 0.56),
+          w: round2(W * 0.12),
+          h: round2(H * 0.07),
+          rx: 0.7,
+          role: 'trim',
+          fixedHex: SKIN_PEACH,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.71),
+          r: round2(Math.min(W * 0.195, H * 0.15)),
+          role: 'trim',
+          fixedHex: SKIN_PEACH,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Neat curved dark bangs framing forehead
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.185, H * 0.75),
+            pt(cx - W * 0.03, H * 0.785),
+            pt(cx + W * 0.185, H * 0.75),
+            pt(cx + W * 0.14, H * 0.855),
+            pt(cx - W * 0.14, H * 0.855),
+          ],
+          role: 'secondary',
+          fixedHex: SPRING_HAIR_DARK,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Pupiled sparkling eyes, rosy cheeks & warm smile
+        ...characterFacePrimitives(cx, H * 0.7, Math.min(W * 0.175, H * 0.135), {
+          eyeRole: 'secondary',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+        }),
+        // Sakura blossom hairpin perched beside dark hair bun
+        ...blossomFlowerPrimitives(cx + W * 0.12, H * 0.86, W * 0.095, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'primary',
+          glow: false,
+        }),
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        ...tabiSandals,
+        // Flowing kimono & sleeves back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.25, H * 0.13),
+            pt(cx + W * 0.25, H * 0.13),
+            pt(cx + W * 0.22, H * 0.56),
+            pt(cx - W * 0.22, H * 0.56),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.56),
+            pt(cx - W * 0.36, H * 0.5),
+            pt(cx - W * 0.34, H * 0.34),
+            pt(cx - W * 0.22, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.56),
+            pt(cx + W * 0.36, H * 0.5),
+            pt(cx + W * 0.34, H * 0.34),
+            pt(cx + W * 0.22, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Detailed back butterfly obi bow with trailing tails & golden center knot
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.1, H * 0.38),
+            pt(cx - W * 0.2, H * 0.23),
+            pt(cx - W * 0.08, H * 0.25),
+            pt(cx - W * 0.02, H * 0.38),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.1, H * 0.38),
+            pt(cx + W * 0.2, H * 0.23),
+            pt(cx + W * 0.08, H * 0.25),
+            pt(cx + W * 0.02, H * 0.38),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx, H * 0.42),
+            pt(cx - W * 0.26, H * 0.5),
+            pt(cx - W * 0.27, H * 0.35),
+            pt(cx, H * 0.39),
+            pt(cx + W * 0.27, H * 0.35),
+            pt(cx + W * 0.26, H * 0.5),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.075),
+          y: round2(H * 0.365),
+          w: round2(W * 0.15),
+          h: round2(H * 0.11),
+          rx: 1.2,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Back of dark hair, neat top hair bun & sakura hairpin
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.115),
+          role: 'secondary',
+          fixedHex: SPRING_HAIR_DARK,
+          stroke: 'major',
+          bwFill: 'white',
+        },
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.72),
-          r: round2(W * 0.2),
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Rosy spring cheeks
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.6),
-          cy: round2(H * 0.68),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.46,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.6),
-          cy: round2(H * 0.68),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.46,
-        },
-        // Neat hair crown & coral cherry-blossom hair pin
-        {
-          kind: 'arch',
-          cx: round2(cx),
-          y: round2(H * 0.77),
-          w: round2(W * 0.42),
-          h: round2(H * 0.15),
+          r: round2(Math.min(W * 0.21, H * 0.16)),
           role: 'secondary',
+          fixedHex: SPRING_HAIR_DARK,
           stroke: 'major',
           bwFill: 'white',
         },
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.14),
-          cy: round2(H * 0.87),
-          r: 2.1,
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Cheerful eyes & smile
-        {
-          kind: 'circle',
-          cx: round2(cx - 1.9),
-          cy: round2(H * 0.73),
-          r: 0.85,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 1.9),
-          cy: round2(H * 0.73),
-          r: 0.85,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
+        // Decorative kanzashi pin bar & sakura flower on back bun
         {
           kind: 'polyline',
-          points: [pt(cx - 1.5, H * 0.67), pt(cx, H * 0.65), pt(cx + 1.5, H * 0.67)],
-          role: 'roof',
-          stroke: 'detail',
-          smooth: true,
-        },
-      ];
-      const backArt: ArtPrimitive[] = [
-        {
-          kind: 'arch',
-          cx: round2(cx),
-          y: round2(H * 0.08),
-          w: round2(W * 0.62),
-          h: round2(H * 0.52),
-          role: 'primary',
+          points: [pt(cx - W * 0.16, H * 0.85), pt(cx + W * 0.16, H * 0.89)],
+          role: 'accent',
           stroke: 'major',
-          bwFill: 'white',
         },
-        // Large back obi bow
-        {
-          kind: 'rect',
-          x: round2(cx - W * 0.28),
-          y: round2(H * 0.35),
-          w: round2(W * 0.56),
-          h: round2(H * 0.14),
-          rx: 1.8,
-          role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.74),
-          r: round2(W * 0.2),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
+        ...blossomFlowerPrimitives(cx - W * 0.11, H * 0.86, W * 0.095, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'primary',
+          glow: false,
+        }),
       ];
       return {
         primitive: 'standee',
@@ -1981,11 +2248,40 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.88,
+      });
+      const shibaEars: ArtPrimitive[] = [
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.24, H * 0.77),
+            pt(cx - W * 0.16, H * 0.94),
+            pt(cx - W * 0.05, H * 0.81),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.24, H * 0.77),
+            pt(cx + W * 0.16, H * 0.94),
+            pt(cx + W * 0.05, H * 0.81),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
       const frontArt: ArtPrimitive[] = [
+        ...backing,
         // Seated honey-apricot shiba body
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.34, W * 0.32, H * 0.24, 12),
+          points: ovalPolygon(cx, H * 0.34, W * 0.31, H * 0.23, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -1994,30 +2290,53 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         // Fluffy cream shiba belly oval
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.31, W * 0.2, H * 0.16, 10),
+          points: ovalPolygon(cx, H * 0.33, W * 0.19, H * 0.16, 12),
           role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
           stroke: 'detail',
           bwFill: 'white',
           smooth: true,
         },
-        // Little seated paws at base
+        // Attached sturdy shiba front legs & cream seated paws
         {
-          kind: 'circle',
-          cx: round2(cx - W * 0.18),
-          cy: round2(H * 0.14),
-          r: 2.4,
-          role: 'trim',
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.14),
+          w: round2(W * 0.13),
+          h: round2(H * 0.22),
+          rx: 1.4,
+          role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(cx + W * 0.18),
-          cy: round2(H * 0.14),
-          r: 2.4,
-          role: 'trim',
+          kind: 'rect',
+          x: round2(cx + W * 0.1),
+          y: round2(H * 0.14),
+          w: round2(W * 0.13),
+          h: round2(H * 0.22),
+          rx: 1.4,
+          role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.13, W * 0.095, H * 0.055, 10),
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.17, H * 0.13, W * 0.095, H * 0.055, 10),
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
         },
         // Sakura-pink garden bandana & golden collar bell
         {
@@ -2025,7 +2344,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           points: [
             pt(cx - W * 0.24, H * 0.54),
             pt(cx + W * 0.24, H * 0.54),
-            pt(cx, H * 0.42),
+            pt(cx, H * 0.41),
           ],
           role: 'roof',
           stroke: 'major',
@@ -2041,27 +2360,30 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Perky pointed shiba ears
+        // Perky pointed shiba ears with warm inner ear triangles
+        ...shibaEars,
         {
           kind: 'poly',
           points: [
-            pt(cx - W * 0.24, H * 0.78),
-            pt(cx - W * 0.16, H * 0.94),
-            pt(cx - W * 0.05, H * 0.82),
+            pt(cx - W * 0.2, H * 0.8),
+            pt(cx - W * 0.155, H * 0.89),
+            pt(cx - W * 0.09, H * 0.815),
           ],
-          role: 'primary',
-          stroke: 'major',
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'detail',
           bwFill: 'white',
         },
         {
           kind: 'poly',
           points: [
-            pt(cx + W * 0.24, H * 0.78),
-            pt(cx + W * 0.16, H * 0.94),
-            pt(cx + W * 0.05, H * 0.82),
+            pt(cx + W * 0.2, H * 0.8),
+            pt(cx + W * 0.155, H * 0.89),
+            pt(cx + W * 0.09, H * 0.815),
           ],
-          role: 'primary',
-          stroke: 'major',
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'detail',
           bwFill: 'white',
         },
         // Plump shiba head
@@ -2069,105 +2391,147 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.71),
-          r: round2(W * 0.23),
+          r: round2(Math.min(W * 0.23, H * 0.18)),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Fluffy cream shiba cheek mask (B&W-safe soft fur mask)
+        // Iconic warm fur-tone cream shiba cheek & muzzle markings (urajiro)
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.66, W * 0.18, H * 0.09, 10),
+          points: [
+            pt(cx - W * 0.2, H * 0.67),
+            pt(cx - W * 0.12, H * 0.72),
+            pt(cx, H * 0.69),
+            pt(cx + W * 0.12, H * 0.72),
+            pt(cx + W * 0.2, H * 0.67),
+            pt(cx + W * 0.16, H * 0.58),
+            pt(cx, H * 0.55),
+            pt(cx - W * 0.16, H * 0.58),
+          ],
           role: 'trim',
-          stroke: 'none',
-          bwFill: 'white',
-          opacity: 0.94,
-          smooth: true,
-        },
-        // Soft rosy pup cheeks
-        {
-          kind: 'circle',
-          cx: round2(cx - 3.3),
-          cy: round2(H * 0.67),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          opacity: 0.45,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 3.3),
-          cy: round2(H * 0.67),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          opacity: 0.45,
-        },
-        // Bright playful eyes & little nose
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.1),
-          cy: round2(H * 0.73),
-          r: 0.9,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          shade: -0.22,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.1),
-          cy: round2(H * 0.73),
-          r: 0.9,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          shade: -0.22,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.68),
-          r: 1.1,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          shade: -0.25,
-        },
-        {
-          kind: 'polyline',
-          points: [pt(cx - 1.6, H * 0.64), pt(cx, H * 0.62), pt(cx + 1.6, H * 0.64)],
-          role: 'secondary',
+          fixedHex: SPRING_SHIBA_CREAM,
           stroke: 'detail',
+          bwFill: 'white',
           smooth: true,
         },
+        // Cute shiba cream brow dots
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.085),
+          cy: round2(H * 0.79),
+          r: 0.75,
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.085),
+          cy: round2(H * 0.79),
+          r: 0.75,
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Pupiled sparkling eyes + happy shiba snout grin
+        ...characterFacePrimitives(cx, H * 0.7, Math.min(W * 0.2, H * 0.155), {
+          eyeRole: 'secondary',
+          cheekRole: 'roof',
+          mouthRole: 'secondary',
+          snoutRole: 'trim',
+          snoutHex: SPRING_SHIBA_CREAM,
+          mouthStyle: 'snout',
+          eyeStyle: 'round',
+        }),
       ];
       const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Seated shiba back body
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.34, W * 0.31, H * 0.24, 12),
+          points: ovalPolygon(cx, H * 0.34, W * 0.31, H * 0.23, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Curly fluffy shiba tail on back
+        // Wrapped bandana collar + tied bandana knot & trailing tips on back
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.36),
-          r: round2(W * 0.14),
-          role: 'trim',
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.49),
+          w: round2(W * 0.46),
+          h: round2(H * 0.065),
+          rx: 1.2,
+          role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.04, H * 0.51),
+            pt(cx - W * 0.16, H * 0.41),
+            pt(cx - W * 0.07, H * 0.39),
+            pt(cx, H * 0.49),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.04, H * 0.51),
+            pt(cx + W * 0.16, H * 0.41),
+            pt(cx + W * 0.07, H * 0.39),
+            pt(cx, H * 0.49),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.51),
+          r: round2(W * 0.055),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Fluffy curly shiba tail resting proudly on back
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.28),
+          r: round2(W * 0.145),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: 0.08,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.03, H * 0.31, W * 0.085, H * 0.06, 10),
+          role: 'trim',
+          fixedHex: SPRING_SHIBA_CREAM,
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Perky ears & back of shiba head
+        ...shibaEars,
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.71),
-          r: round2(W * 0.22),
+          r: round2(Math.min(W * 0.23, H * 0.18)),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -2277,10 +2641,36 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        // Cozy tucked bunny paws at sides
+        // Puffed sakura dress arm sleeves connected smoothly to cozy bunny paws
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.24, H * 0.36, W * 0.068, H * 0.062, 10),
+          points: [
+            pt(cx - W * 0.18, H * 0.47),
+            pt(cx - W * 0.32, H * 0.43),
+            pt(cx - W * 0.3, H * 0.35),
+            pt(cx - W * 0.19, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.47),
+            pt(cx + W * 0.32, H * 0.43),
+            pt(cx + W * 0.3, H * 0.35),
+            pt(cx + W * 0.19, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.29, H * 0.35, W * 0.068, H * 0.056, 10),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -2288,7 +2678,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'poly',
-          points: ovalPolygon(cx + W * 0.24, H * 0.36, W * 0.068, H * 0.062, 10),
+          points: ovalPolygon(cx + W * 0.29, H * 0.35, W * 0.068, H * 0.056, 10),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -2336,12 +2726,16 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Expressive storybook bunny face
+        // Expressive storybook bunny face with locked facial contrast
         ...characterFacePrimitives(cx, H * 0.605, W * 0.175, {
           eyeRole: 'roof',
           scleraRole: 'trim',
           cheekRole: 'roof',
           mouthRole: 'roof',
+          eyeHex: SPRING_EYE_PUPIL,
+          scleraHex: SPRING_EYE_SCLERA,
+          cheekHex: SPRING_CHEEK_ROSY,
+          mouthHex: SPRING_SMILE_WARM,
           mouthStyle: 'cat',
           eyeStyle: 'round',
           showCheeks: true,
@@ -2372,6 +2766,49 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: ovalPolygon(cx + W * 0.16, H * 0.11, W * 0.105, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Matching puffed sakura sleeves & bunny paws on back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.47),
+            pt(cx - W * 0.32, H * 0.43),
+            pt(cx - W * 0.3, H * 0.35),
+            pt(cx - W * 0.19, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.47),
+            pt(cx + W * 0.32, H * 0.43),
+            pt(cx + W * 0.3, H * 0.35),
+            pt(cx + W * 0.19, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.29, H * 0.35, W * 0.068, H * 0.056, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.29, H * 0.35, W * 0.068, H * 0.056, 10),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -2547,10 +2984,16 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        // Resting left paw tucked on belly
+        // Attached resting left foreleg & paw tucked on belly
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.14, H * 0.35, W * 0.075, H * 0.065, 10),
+          points: [
+            pt(cx - W * 0.2, H * 0.46),
+            pt(cx - W * 0.25, H * 0.37),
+            pt(cx - W * 0.14, H * 0.32),
+            pt(cx - W * 0.1, H * 0.38),
+            pt(cx - W * 0.16, H * 0.43),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -2635,39 +3078,46 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Happy smiling lucky cat face
+        // Happy smiling lucky cat face with crisp locked nose & facial contrast
         ...characterFacePrimitives(cx, H * 0.675, W * 0.175, {
           eyeRole: 'foliage',
           scleraRole: 'trim',
           cheekRole: 'roof',
           mouthRole: 'roof',
+          eyeHex: SPRING_EYE_PUPIL,
+          cheekHex: SPRING_CHEEK_ROSY,
+          mouthHex: SPRING_SMILE_WARM,
           mouthStyle: 'cat',
           eyeStyle: 'happy',
           showCheeks: true,
         }),
-        // Crisp cat whiskers (left & right)
+        // Crisp locked cat whiskers (left & right)
         {
           kind: 'polyline',
           points: [pt(cx - W * 0.14, H * 0.66), pt(cx - W * 0.26, H * 0.68)],
           role: 'foliage',
+          fixedHex: SPRING_WHISKER_INK,
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [pt(cx - W * 0.14, H * 0.63), pt(cx - W * 0.25, H * 0.62)],
           role: 'foliage',
+          fixedHex: SPRING_WHISKER_INK,
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [pt(cx + W * 0.14, H * 0.66), pt(cx + W * 0.26, H * 0.68)],
           role: 'foliage',
+          fixedHex: SPRING_WHISKER_INK,
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [pt(cx + W * 0.14, H * 0.63), pt(cx + W * 0.25, H * 0.62)],
           role: 'foliage',
+          fixedHex: SPRING_WHISKER_INK,
           stroke: 'detail',
         },
       ];
@@ -2803,18 +3253,32 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Slender poised crane legs standing on pond bank
+        // Slender solid poised crane legs & feet standing on pond bank
         {
-          kind: 'polyline',
-          points: [pt(cx - W * 0.07, H * 0.1), pt(cx - W * 0.06, H * 0.3)],
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.088, H * 0.1),
+            pt(cx - W * 0.048, H * 0.1),
+            pt(cx - W * 0.042, H * 0.3),
+            pt(cx - W * 0.078, H * 0.3),
+          ],
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
         },
         {
-          kind: 'polyline',
-          points: [pt(cx + W * 0.07, H * 0.1), pt(cx + W * 0.08, H * 0.22), pt(cx + W * 0.04, H * 0.3)],
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.052, H * 0.1),
+            pt(cx + W * 0.092, H * 0.1),
+            pt(cx + W * 0.095, H * 0.22),
+            pt(cx + W * 0.06, H * 0.3),
+            pt(cx + W * 0.025, H * 0.3),
+            pt(cx + W * 0.06, H * 0.22),
+          ],
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
         },
         // Dark slate bustle tail feathers tucked behind snowy body
         {
@@ -2908,7 +3372,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Poised snowy crane head & signature red crown patch
+        // Poised snowy crane head & locked crisp red crown patch
         {
           kind: 'poly',
           points: ovalPolygon(cx, H * 0.81, W * 0.115, H * 0.072, 12),
@@ -2921,30 +3385,42 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           kind: 'poly',
           points: ovalPolygon(cx + W * 0.01, H * 0.865, W * 0.075, H * 0.036, 10),
           role: 'roof',
+          fixedHex: SPRING_CRANE_CROWN,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Friendly eye with sparkle & soft cheek
+        // Crisp locked eye (warm white sclera, espresso pupil, white sparkle) & rosy cheek
         {
           kind: 'circle',
           cx: round2(cx - W * 0.035),
           cy: round2(H * 0.815),
-          r: round2(W * 0.032),
-          role: 'secondary',
+          r: round2(W * 0.042),
+          role: 'trim',
+          fixedHex: SPRING_EYE_SCLERA,
           stroke: 'major',
           bwFill: 'white',
-          shade: -0.32,
         },
         {
           kind: 'circle',
-          cx: round2(cx - W * 0.043),
-          cy: round2(H * 0.824),
-          r: round2(W * 0.012),
+          cx: round2(cx - W * 0.038),
+          cy: round2(H * 0.814),
+          r: round2(W * 0.025),
+          role: 'secondary',
+          fixedHex: SPRING_EYE_PUPIL,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.045),
+          cy: round2(H * 0.822),
+          r: round2(W * 0.011),
           role: 'trim',
+          fixedHex: SPRING_EYE_SCLERA,
           stroke: 'none',
           bwFill: 'white',
-          opacity: 0.9,
+          opacity: 0.94,
         },
         {
           kind: 'circle',
@@ -2952,9 +3428,10 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           cy: round2(H * 0.79),
           r: round2(W * 0.032),
           role: 'roof',
+          fixedHex: SPRING_CHEEK_ROSY,
           stroke: 'none',
           bwFill: 'white',
-          opacity: 0.4,
+          opacity: 0.42,
         },
         // Tiny sakura bloom accent beside pond moss
         ...blossomFlowerPrimitives(cx - W * 0.24, H * 0.17, W * 0.075, {
@@ -2977,16 +3454,28 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           smooth: true,
         },
         {
-          kind: 'polyline',
-          points: [pt(cx - W * 0.07, H * 0.1), pt(cx - W * 0.06, H * 0.3)],
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.088, H * 0.1),
+            pt(cx - W * 0.048, H * 0.1),
+            pt(cx - W * 0.042, H * 0.3),
+            pt(cx - W * 0.078, H * 0.3),
+          ],
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
         },
         {
-          kind: 'polyline',
-          points: [pt(cx + W * 0.07, H * 0.1), pt(cx + W * 0.06, H * 0.3)],
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.048, H * 0.1),
+            pt(cx + W * 0.088, H * 0.1),
+            pt(cx + W * 0.078, H * 0.3),
+            pt(cx + W * 0.042, H * 0.3),
+          ],
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
         },
         // Layered tail plumage & folded back wings
         {
@@ -3055,6 +3544,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           kind: 'poly',
           points: ovalPolygon(cx, H * 0.865, W * 0.075, H * 0.036, 10),
           role: 'roof',
+          fixedHex: SPRING_CRANE_CROWN,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,

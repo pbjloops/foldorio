@@ -18,12 +18,115 @@ import {
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
+  SKIN_CARAMEL,
+  SKIN_HONEY,
   standeeStickerBacking,
   starPolygon,
   timberPlanks,
   vFoldWingBowProfile,
   vFoldWingPt,
 } from './primitives.ts';
+
+const REEF_HAIR_DARK = '#8d8582';
+const REEF_HAIR_AUBURN = '#d6856b';
+const REEF_EYE_PUPIL = '#3c2e26';
+const REEF_EYE_SCLERA = '#fffdf9';
+const REEF_CHEEK_ROSY = '#f0a49e';
+const REEF_SMILE_WARM = '#6b3f36';
+
+/**
+ * Wraps `fishPrimitives` with `fixedHex`-locked facial contrast (warm espresso pupil,
+ * crisp white catchlight seated inside the pupil, rosy cheek, and friendly smile) so
+ * clownfish faces stay bright and cheerful under every palette swatch.
+ */
+function clownfishWithLockedFace(
+  cx: number,
+  cy: number,
+  lengthMm: number,
+  heightMm: number,
+  facing: 'left' | 'right',
+  stripes: 2 | 3,
+): ArtPrimitive[] {
+  const base = fishPrimitives(cx, cy, lengthMm, heightMm, {
+    facing,
+    bodyRole: 'primary',
+    finRole: 'accent',
+    stripeRole: 'trim',
+    eyeRole: 'roof',
+    cheekRole: 'roof',
+    stripes,
+    tailStyle: 'fan',
+    showSmile: false,
+  });
+  // Strip trailing un-locked cheek + sclera + pupil + catchlight (4 primitives)
+  const bodyOnly = base.slice(0, -4);
+  const len = Math.max(5.0, lengthMm);
+  const h = Math.max(3.2, heightMm);
+  const halfL = len * 0.5;
+  const halfH = h * 0.5;
+  const dir = facing === 'left' ? -1 : 1;
+  const fpt = (u: number, v: number) => pt(cx + dir * u * halfL, cy + v * halfH);
+  const eyeR = Math.max(0.75, Math.min(2.2, Math.min(len * 0.095, h * 0.155)));
+  const eyePt = fpt(0.62, 0.14);
+  const pupilCx = round2(eyePt.x + dir * eyeR * 0.16);
+  const pupilCy = round2(eyePt.y - eyeR * 0.03);
+  const pupilR = round2(Math.max(0.45, eyeR * 0.62));
+  const cheekPt = fpt(0.56, -0.14);
+
+  return [
+    ...bodyOnly,
+    {
+      kind: 'circle',
+      cx: cheekPt.x,
+      cy: cheekPt.y,
+      r: round2(Math.max(0.5, eyeR * 0.72)),
+      role: 'roof',
+      fixedHex: REEF_CHEEK_ROSY,
+      stroke: 'none',
+      bwFill: 'white',
+      opacity: 0.42,
+    },
+    {
+      kind: 'circle',
+      cx: eyePt.x,
+      cy: eyePt.y,
+      r: round2(eyeR),
+      role: 'trim',
+      fixedHex: REEF_EYE_SCLERA,
+      stroke: 'major',
+      bwFill: 'white',
+    },
+    {
+      kind: 'circle',
+      cx: pupilCx,
+      cy: pupilCy,
+      r: pupilR,
+      role: 'roof',
+      fixedHex: REEF_EYE_PUPIL,
+      stroke: 'detail',
+      bwFill: 'white',
+    },
+    {
+      kind: 'circle',
+      cx: round2(pupilCx - dir * pupilR * 0.22),
+      cy: round2(pupilCy + pupilR * 0.28),
+      r: round2(Math.max(0.28, pupilR * 0.34)),
+      role: 'trim',
+      fixedHex: REEF_EYE_SCLERA,
+      stroke: 'none',
+      bwFill: 'white',
+      opacity: 0.94,
+    },
+    {
+      kind: 'polyline',
+      points: [fpt(0.86, -0.05), fpt(0.76, -0.15), fpt(0.66, -0.1)],
+      role: 'roof',
+      fixedHex: REEF_SMILE_WARM,
+      stroke: 'detail',
+      smooth: true,
+    },
+  ];
+}
 
 const REEF_ARCH_PALETTE: Readonly<Record<ColorRole, string>> = {
   primary: '#e8a898',   // Sunlit pink-coral arch
@@ -1401,128 +1504,282 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
+      const scuteCenterY = H * 0.38;
+      const hexR_x = W * 0.135;
+      const hexR_y = H * 0.11;
+      const hexPts = [
+        pt(cx, scuteCenterY + hexR_y),
+        pt(cx + hexR_x, scuteCenterY + hexR_y * 0.5),
+        pt(cx + hexR_x, scuteCenterY - hexR_y * 0.5),
+        pt(cx, scuteCenterY - hexR_y),
+        pt(cx - hexR_x, scuteCenterY - hexR_y * 0.5),
+        pt(cx - hexR_x, scuteCenterY + hexR_y * 0.5),
+      ];
+      const scuteMosaic = (cyOff = 0): ArtPrimitive[] => {
+        const sy = scuteCenterY + cyOff;
+        const hp = hexPts.map((p) => pt(p.x, p.y + cyOff));
+        return [
+          // Inner rim border around carapace edge
+          {
+            kind: 'poly',
+            points: ovalPolygon(cx, sy, W * 0.24, H * 0.2, 12),
+            role: 'roof',
+            stroke: 'detail',
+            bwFill: 'white',
+            shade: -0.06,
+            smooth: true,
+          },
+          // Central hexagonal scute plate
+          {
+            kind: 'poly',
+            points: hp,
+            role: 'accent',
+            stroke: 'detail',
+            bwFill: 'white',
+          },
+          // 6 radial scute seams connecting center hexagon to carapace rim
+          {
+            kind: 'polyline',
+            points: [hp[0]!, pt(cx, sy + H * 0.2)],
+            role: 'roof',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [hp[1]!, pt(cx + W * 0.22, sy + H * 0.09)],
+            role: 'roof',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [hp[2]!, pt(cx + W * 0.22, sy - H * 0.09)],
+            role: 'roof',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [hp[3]!, pt(cx, sy - H * 0.2)],
+            role: 'roof',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [hp[4]!, pt(cx - W * 0.22, sy - H * 0.09)],
+            role: 'roof',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [hp[5]!, pt(cx - W * 0.22, sy + H * 0.09)],
+            role: 'roof',
+            stroke: 'detail',
+          },
+          // Soft sunlit carapace sheen
+          {
+            kind: 'poly',
+            points: ovalPolygon(cx - W * 0.06, sy + H * 0.09, W * 0.13, H * 0.055, 10),
+            role: 'roof',
+            stroke: 'none',
+            bwFill: 'white',
+            shade: 0.22,
+            opacity: 0.34,
+            smooth: true,
+          },
+        ];
+      };
+      const fourFlippersAndTail: ArtPrimitive[] = [
+        // Cute short turtle tail at base
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.06, H * 0.18),
+            pt(cx, H * 0.09),
+            pt(cx + W * 0.06, H * 0.18),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Rear swimming flippers (attached cleanly to lower shell)
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.24),
+            pt(cx - W * 0.31, H * 0.18),
+            pt(cx - W * 0.26, H * 0.1),
+            pt(cx - W * 0.1, H * 0.16),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.14, H * 0.24),
+            pt(cx + W * 0.31, H * 0.18),
+            pt(cx + W * 0.26, H * 0.1),
+            pt(cx + W * 0.1, H * 0.16),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Wide graceful front swimming flippers attached at shoulders
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.54),
+            pt(cx - W * 0.41, H * 0.56),
+            pt(cx - W * 0.42, H * 0.43),
+            pt(cx - W * 0.24, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.54),
+            pt(cx + W * 0.41, H * 0.56),
+            pt(cx + W * 0.42, H * 0.43),
+            pt(cx + W * 0.24, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Gentle flipper spot markings
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.33),
+          cy: round2(H * 0.49),
+          r: round2(W * 0.032),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.33),
+          cy: round2(H * 0.49),
+          r: round2(W * 0.032),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
       const frontArt: ArtPrimitive[] = [
-        // Wide swimming flippers
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx - W * 0.3, H * 0.44, W * 0.16, H * 0.12, 10),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx + W * 0.3, H * 0.44, W * 0.16, H * 0.12, 10),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        ...fourFlippersAndTail,
         // Patterned oval turtle carapace
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.28, H * 0.26, 12),
+          points: ovalPolygon(cx, scuteCenterY, W * 0.29, H * 0.24, 14),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Sunlit carapace top sheen
+        ...scuteMosaic(0),
+        // Sturdy sea turtle neck joining shell to head
         {
-          kind: 'poly',
-          points: ovalPolygon(cx - W * 0.06, H * 0.46, W * 0.14, H * 0.07, 10),
-          role: 'roof',
-          stroke: 'none',
+          kind: 'rect',
+          x: round2(cx - W * 0.11),
+          y: round2(H * 0.56),
+          w: round2(W * 0.22),
+          h: round2(H * 0.1),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
           bwFill: 'white',
-          shade: 0.2,
-          opacity: 0.36,
-          smooth: true,
-        },
-        // Inner scute medallion
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.15, H * 0.14, 6),
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
         },
         // Cheerful sea turtle head
         {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.72),
-          r: round2(W * 0.22),
+          cy: round2(H * 0.75),
+          r: round2(Math.min(W * 0.21, H * 0.165)),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Soft rosy turtle cheeks & smile
+        // Sunlit brow sheen on head
         {
-          kind: 'circle',
-          cx: round2(cx - 3.2),
-          cy: round2(H * 0.68),
-          r: 1.1,
-          role: 'roof',
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.05, H * 0.84, W * 0.08, H * 0.035, 8),
+          role: 'primary',
           stroke: 'none',
           bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.44,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 3.2),
-          cy: round2(H * 0.68),
-          r: 1.1,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.44,
-        },
-        // Friendly eyes
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.2),
-          cy: round2(H * 0.75),
-          r: 1.1,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.2),
-          cy: round2(H * 0.75),
-          r: 1.1,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'polyline',
-          points: [pt(cx - 1.8, H * 0.67), pt(cx, H * 0.64), pt(cx + 1.8, H * 0.67)],
-          role: 'foliage',
-          stroke: 'detail',
+          shade: 0.22,
+          opacity: 0.35,
           smooth: true,
         },
+        ...characterFacePrimitives(cx, H * 0.74, Math.min(W * 0.19, H * 0.145), {
+          eyeRole: 'foliage',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+        }),
       ];
       const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        ...fourFlippersAndTail,
+        // Back of head & neck visible above domed carapace
         {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.4, W * 0.3, H * 0.28, 12),
-          role: 'roof',
+          kind: 'rect',
+          x: round2(cx - W * 0.11),
+          y: round2(H * 0.56),
+          w: round2(W * 0.22),
+          h: round2(H * 0.1),
+          rx: 1.4,
+          role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.4, W * 0.16, H * 0.15, 6),
-          role: 'accent',
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.75),
+          r: round2(Math.min(W * 0.21, H * 0.165)),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.06),
+          cy: round2(H * 0.78),
+          r: round2(W * 0.042),
+          role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
         },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.07),
+          cy: round2(H * 0.74),
+          r: round2(W * 0.035),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Full domed rear carapace with hexagonal scute mosaic
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, scuteCenterY + H * 0.02, W * 0.3, H * 0.25, 14),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...scuteMosaic(H * 0.02),
       ];
       return {
         primitive: 'standee',
@@ -1551,39 +1808,166 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
       const cx = W / 2;
-      const frontArt: ArtPrimitive[] = [
-        // Curling playful tentacle scallops along base
-        {
-          kind: 'circle',
-          cx: round2(cx - W * 0.26),
-          cy: round2(H * 0.22),
-          r: 3.4,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.18),
-          r: 3.6,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.26),
-          cy: round2(H * 0.22),
-          r: 3.4,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Bulbous smiling octopus dome head
+      // 6 curling scalloped tentacles attached seamlessly beneath the mantle + suction dots
+      const sixTentacles: ArtPrimitive[] = [
+        // Outer pair curling upward/outward playfully
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.62, W * 0.32, H * 0.28, 14),
+          points: [
+            pt(cx - W * 0.16, H * 0.48),
+            pt(cx - W * 0.34, H * 0.42),
+            pt(cx - W * 0.41, H * 0.3),
+            pt(cx - W * 0.34, H * 0.22),
+            pt(cx - W * 0.27, H * 0.32),
+            pt(cx - W * 0.12, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.16, H * 0.48),
+            pt(cx + W * 0.34, H * 0.42),
+            pt(cx + W * 0.41, H * 0.3),
+            pt(cx + W * 0.34, H * 0.22),
+            pt(cx + W * 0.27, H * 0.32),
+            pt(cx + W * 0.12, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Middle curling pair sweeping down and outward
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.44),
+            pt(cx - W * 0.28, H * 0.26),
+            pt(cx - W * 0.34, H * 0.14),
+            pt(cx - W * 0.22, H * 0.11),
+            pt(cx - W * 0.16, H * 0.22),
+            pt(cx - W * 0.06, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.06,
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.14, H * 0.44),
+            pt(cx + W * 0.28, H * 0.26),
+            pt(cx + W * 0.34, H * 0.14),
+            pt(cx + W * 0.22, H * 0.11),
+            pt(cx + W * 0.16, H * 0.22),
+            pt(cx + W * 0.06, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.06,
+          smooth: true,
+        },
+        // Inner curling pair resting near center base
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.09, H * 0.42),
+            pt(cx - W * 0.16, H * 0.2),
+            pt(cx - W * 0.12, H * 0.1),
+            pt(cx - W * 0.03, H * 0.14),
+            pt(cx - W * 0.04, H * 0.28),
+            pt(cx, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.09, H * 0.42),
+            pt(cx + W * 0.16, H * 0.2),
+            pt(cx + W * 0.12, H * 0.1),
+            pt(cx + W * 0.03, H * 0.14),
+            pt(cx + W * 0.04, H * 0.28),
+            pt(cx, H * 0.38),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Suction cup dots nestled along curling tentacle undersides
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.34),
+          cy: round2(H * 0.29),
+          r: 0.95,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.34),
+          cy: round2(H * 0.29),
+          r: 0.95,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.25),
+          cy: round2(H * 0.16),
+          r: 1.0,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.25),
+          cy: round2(H * 0.16),
+          r: 1.0,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.09),
+          cy: round2(H * 0.15),
+          r: 0.95,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.09),
+          cy: round2(H * 0.15),
+          r: 0.95,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
+        ...sixTentacles,
+        // Bulbous smiling octopus dome mantle
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.64, W * 0.31, H * 0.24, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -1592,20 +1976,20 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
         // Sunlit mantle highlight
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.08, H * 0.76, W * 0.14, H * 0.07, 10),
+          points: ovalPolygon(cx - W * 0.08, H * 0.77, W * 0.13, H * 0.06, 10),
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.22,
-          opacity: 0.38,
+          opacity: 0.36,
           smooth: true,
         },
         // Cute lavender mantle spots
         {
           kind: 'circle',
-          cx: round2(cx - W * 0.12),
+          cx: round2(cx - W * 0.13),
           cy: round2(H * 0.78),
-          r: 1.8,
+          r: 1.6,
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
@@ -1614,94 +1998,66 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx + W * 0.14),
           cy: round2(H * 0.76),
+          r: 1.4,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        ...characterFacePrimitives(cx, H * 0.59, Math.min(W * 0.22, H * 0.16), {
+          eyeRole: 'roof',
+          cheekRole: 'primary',
+          mouthRole: 'roof',
+          eyeStyle: 'wide',
+          mouthStyle: 'smile',
+          eyeYOffsetRatio: 0.16,
+        }),
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
+        ...sixTentacles,
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.64, W * 0.31, H * 0.24, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.07, H * 0.77, W * 0.12, H * 0.055, 10),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.34,
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.75),
+          r: 2.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.15),
+          cy: round2(H * 0.66),
           r: 1.5,
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
         },
-        // Rosy octopus cheeks
         {
           kind: 'circle',
-          cx: round2(cx - 4.0),
-          cy: round2(H * 0.51),
-          r: 1.3,
-          role: 'primary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: -0.18,
-          opacity: 0.44,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 4.0),
-          cy: round2(H * 0.51),
-          r: 1.3,
-          role: 'primary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: -0.18,
-          opacity: 0.44,
-        },
-        // Big cheerful eyes & happy smile
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.6),
-          cy: round2(H * 0.58),
-          r: 1.7,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.6),
-          cy: round2(H * 0.58),
-          r: 1.7,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'polyline',
-          points: [pt(cx - 2.0, H * 0.5), pt(cx, H * 0.47), pt(cx + 2.0, H * 0.5)],
+          cx: round2(cx + W * 0.15),
+          cy: round2(H * 0.64),
+          r: 1.4,
           role: 'roof',
           stroke: 'detail',
-          smooth: true,
-        },
-      ];
-      const backArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.6, W * 0.32, H * 0.28, 14),
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.72),
-          r: 2.2,
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx - W * 0.2),
-          cy: round2(H * 0.22),
-          r: 3.2,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.2),
-          cy: round2(H * 0.22),
-          r: 3.2,
-          role: 'secondary',
-          stroke: 'major',
           bwFill: 'white',
         },
       ];
@@ -1751,7 +2107,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Wetsuit legs & torso
+        // Wetsuit legs
         {
           kind: 'rect',
           x: round2(cx - W * 0.22),
@@ -1774,22 +2130,74 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Waving diver arms
+        // Attached curved wetsuit arms & diving gloves (left holding dive torch, right waving)
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.31, H * 0.44, W * 0.1, H * 0.075, 10),
+          points: [
+            pt(cx - W * 0.21, H * 0.52),
+            pt(cx - W * 0.36, H * 0.44),
+            pt(cx - W * 0.37, H * 0.34),
+            pt(cx - W * 0.26, H * 0.36),
+            pt(cx - W * 0.2, H * 0.44),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
         {
+          kind: 'circle',
+          cx: round2(cx - W * 0.33),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.068),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Brass waterproof dive flashlight held cleanly in left glove
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.4),
+          y: round2(H * 0.36),
+          w: round2(W * 0.09),
+          h: round2(H * 0.085),
+          rx: 0.9,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.355),
+          cy: round2(H * 0.45),
+          r: round2(W * 0.042),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Right wetsuit arm raised in a friendly wave + diving glove
+        {
           kind: 'poly',
-          points: ovalPolygon(cx + W * 0.31, H * 0.48, W * 0.1, H * 0.075, 10),
+          points: [
+            pt(cx + W * 0.21, H * 0.52),
+            pt(cx + W * 0.35, H * 0.56),
+            pt(cx + W * 0.38, H * 0.64),
+            pt(cx + W * 0.29, H * 0.62),
+            pt(cx + W * 0.2, H * 0.45),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.34),
+          cy: round2(H * 0.64),
+          r: round2(W * 0.068),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
         },
         // Wetsuit chest with coral stripes & brass weight belt
         {
@@ -1858,7 +2266,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
         // Sunlit helmet dome highlight (omitted cleanly in B&W)
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.08, H * 0.84, W * 0.1, H * 0.04, 8),
+          points: ovalPolygon(cx - W * 0.08, H * 0.85, W * 0.1, H * 0.036, 8),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -1866,22 +2274,60 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           opacity: 0.42,
           smooth: true,
         },
-        // Helmet glass faceplate & friendly diver face
+        // Helmet glass faceplate rim + warm skin face + peeking dark hair inside helmet
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.72),
-          r: round2(Math.min(W * 0.2, H * 0.148)),
+          r: round2(Math.min(W * 0.2, H * 0.15)),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
-        ...characterFacePrimitives(cx, H * 0.72, Math.min(W * 0.18, H * 0.135), {
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.715),
+          r: round2(Math.min(W * 0.175, H * 0.132)),
+          role: 'secondary',
+          fixedHex: SKIN_CARAMEL,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Dark hair fringe peeking neatly at top of diver's forehead inside helmet
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.15, H * 0.755),
+            pt(cx - W * 0.04, H * 0.785),
+            pt(cx + W * 0.15, H * 0.75),
+            pt(cx + W * 0.11, H * 0.825),
+            pt(cx, H * 0.84),
+            pt(cx - W * 0.11, H * 0.825),
+          ],
+          role: 'primary',
+          fixedHex: REEF_HAIR_DARK,
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...characterFacePrimitives(cx, H * 0.71, Math.min(W * 0.165, H * 0.125), {
           eyeRole: 'primary',
           cheekRole: 'roof',
           mouthRole: 'roof',
           mouthStyle: 'smile',
         }),
+        // Subtle helmet glass glint (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.09, H * 0.78, W * 0.05, H * 0.025, 8),
+          role: 'trim',
+          fixedHex: REEF_EYE_SCLERA,
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.45,
+          smooth: true,
+        },
         // Rising diver bubbles
         {
           kind: 'circle',
@@ -1911,6 +2357,53 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
+        },
+        // Matching attached wetsuit arms & gloves on back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.21, H * 0.52),
+            pt(cx - W * 0.35, H * 0.56),
+            pt(cx - W * 0.38, H * 0.64),
+            pt(cx - W * 0.29, H * 0.62),
+            pt(cx - W * 0.2, H * 0.45),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.34),
+          cy: round2(H * 0.64),
+          r: round2(W * 0.068),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.21, H * 0.52),
+            pt(cx + W * 0.36, H * 0.44),
+            pt(cx + W * 0.37, H * 0.34),
+            pt(cx + W * 0.26, H * 0.36),
+            pt(cx + W * 0.2, H * 0.44),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.33),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.068),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
         },
         {
           kind: 'rect',
@@ -2082,30 +2575,10 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const frontArt: ArtPrimitive[] = [
         ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
         ...anemoneBackdrop,
-        // Cheerful parent clownfish nestled in anemone
-        ...fishPrimitives(cx + W * 0.02, H * 0.4, W * 0.62, H * 0.28, {
-          facing: 'right',
-          bodyRole: 'primary',
-          finRole: 'accent',
-          stripeRole: 'trim',
-          eyeRole: 'roof',
-          cheekRole: 'roof',
-          stripes: 3,
-          tailStyle: 'fan',
-          showSmile: true,
-        }),
+        // Cheerful parent clownfish nestled in anemone (locked facial & catchlight contrast)
+        ...clownfishWithLockedFace(cx + W * 0.02, H * 0.4, W * 0.62, H * 0.28, 'right', 3),
         // Adorable baby clownfish swimming playfully above
-        ...fishPrimitives(cx - W * 0.04, H * 0.72, W * 0.44, H * 0.21, {
-          facing: 'left',
-          bodyRole: 'primary',
-          finRole: 'accent',
-          stripeRole: 'trim',
-          eyeRole: 'roof',
-          cheekRole: 'roof',
-          stripes: 2,
-          tailStyle: 'fan',
-          showSmile: true,
-        }),
+        ...clownfishWithLockedFace(cx - W * 0.04, H * 0.72, W * 0.44, H * 0.21, 'left', 2),
         // Shimmering bubbles
         {
           kind: 'circle',
@@ -2120,28 +2593,8 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const backArt: ArtPrimitive[] = [
         ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
         ...anemoneBackdrop,
-        ...fishPrimitives(cx - W * 0.02, H * 0.4, W * 0.62, H * 0.28, {
-          facing: 'left',
-          bodyRole: 'primary',
-          finRole: 'accent',
-          stripeRole: 'trim',
-          eyeRole: 'roof',
-          cheekRole: 'roof',
-          stripes: 3,
-          tailStyle: 'fan',
-          showSmile: true,
-        }),
-        ...fishPrimitives(cx + W * 0.04, H * 0.72, W * 0.44, H * 0.21, {
-          facing: 'right',
-          bodyRole: 'primary',
-          finRole: 'accent',
-          stripeRole: 'trim',
-          eyeRole: 'roof',
-          cheekRole: 'roof',
-          stripes: 2,
-          tailStyle: 'fan',
-          showSmile: true,
-        }),
+        ...clownfishWithLockedFace(cx - W * 0.02, H * 0.4, W * 0.62, H * 0.28, 'left', 3),
+        ...clownfishWithLockedFace(cx + W * 0.04, H * 0.72, W * 0.44, H * 0.21, 'right', 2),
         {
           kind: 'circle',
           cx: round2(cx - W * 0.18),
@@ -2181,7 +2634,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const cx = W * 0.5;
       const frontArt: ArtPrimitive[] = [
         ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.9, waistRatio: 0.9 }),
-        // Flowing coral-rose mermaid hair behind shoulders
+        // Flowing auburn-coral mermaid hair behind shoulders (locked natural hair hex)
         {
           kind: 'poly',
           points: [
@@ -2193,11 +2646,12 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
             pt(cx + W * 0.28, H * 0.5),
           ],
           role: 'roof',
+          fixedHex: REEF_HAIR_AUBURN,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Sweeping twin-lobed mermaid tail fluke resting along base
+        // Sweeping twin-lobed mermaid tail fluke resting along base (stays recolorable)
         {
           kind: 'poly',
           points: [
@@ -2214,7 +2668,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Scalloped seafoam mermaid tail body
+        // Scalloped seafoam mermaid tail body (stays recolorable)
         {
           kind: 'poly',
           points: [
@@ -2243,49 +2697,121 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           smooth: true,
         },
-        // Upper torso & waving arms
+        // Graceful curved attached left arm & waving hand (locked warm skin)
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.24, H * 0.54, W * 0.09, H * 0.055, 8),
+          points: [
+            pt(cx - W * 0.14, H * 0.58),
+            pt(cx - W * 0.28, H * 0.58),
+            pt(cx - W * 0.35, H * 0.67),
+            pt(cx - W * 0.28, H * 0.71),
+            pt(cx - W * 0.22, H * 0.62),
+            pt(cx - W * 0.13, H * 0.52),
+          ],
           role: 'secondary',
+          fixedHex: SKIN_HONEY,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
         {
-          kind: 'poly',
-          points: ovalPolygon(cx + W * 0.24, H * 0.54, W * 0.09, H * 0.055, 8),
+          kind: 'circle',
+          cx: round2(cx - W * 0.32),
+          cy: round2(H * 0.7),
+          r: round2(W * 0.052),
           role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Graceful curved attached right arm & hand cradling a shimmering ocean pearl
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.14, H * 0.58),
+            pt(cx + W * 0.29, H * 0.53),
+            pt(cx + W * 0.3, H * 0.43),
+            pt(cx + W * 0.2, H * 0.42),
+            pt(cx + W * 0.22, H * 0.49),
+            pt(cx + W * 0.13, H * 0.52),
+          ],
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
+        // Upper torso & neck (locked warm skin)
         {
           kind: 'rect',
-          x: round2(cx - W * 0.17),
+          x: round2(cx - W * 0.16),
           y: round2(H * 0.43),
-          w: round2(W * 0.34),
+          w: round2(W * 0.32),
           h: round2(H * 0.19),
           rx: 2.0,
           role: 'secondary',
+          fixedHex: SKIN_HONEY,
           stroke: 'major',
           bwFill: 'white',
         },
-        // Scalloped shell bodice & pearl necklace
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.06),
+          y: round2(H * 0.58),
+          w: round2(W * 0.12),
+          h: round2(H * 0.07),
+          rx: 0.8,
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Right hand cradling glowing pearl at waist
         {
           kind: 'circle',
-          cx: round2(cx - W * 0.08),
-          cy: round2(H * 0.51),
-          r: round2(W * 0.085),
+          cx: round2(cx + W * 0.21),
+          cy: round2(H * 0.43),
+          r: round2(W * 0.052),
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.19),
+          cy: round2(H * 0.475),
+          r: round2(W * 0.068),
+          role: 'trim',
+          fixedHex: REEF_EYE_SCLERA,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.17),
+          cy: round2(H * 0.495),
+          r: round2(W * 0.025),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.6,
+        },
+        // Scalloped shell bodice & pearl necklace (recolorable!)
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.075),
+          cy: round2(H * 0.52),
+          r: round2(W * 0.08),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'circle',
-          cx: round2(cx + W * 0.08),
-          cy: round2(H * 0.51),
-          r: round2(W * 0.085),
+          cx: round2(cx + W * 0.075),
+          cy: round2(H * 0.52),
+          r: round2(W * 0.08),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -2297,17 +2823,18 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           smooth: true,
         },
-        // Smiling mermaid face
+        // Smiling mermaid face (locked warm skin)
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.72),
           r: round2(Math.min(W * 0.2, H * 0.14)),
           role: 'secondary',
+          fixedHex: SKIN_HONEY,
           stroke: 'major',
           bwFill: 'white',
         },
-        // Soft curved bangs framing forehead
+        // Soft curved auburn bangs framing forehead (locked natural hair)
         {
           kind: 'poly',
           points: [
@@ -2318,6 +2845,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
             pt(cx - W * 0.14, H * 0.86),
           ],
           role: 'roof',
+          fixedHex: REEF_HAIR_AUBURN,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
@@ -2376,7 +2904,34 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           smooth: true,
         },
-        // Cascading wavy mermaid hair covering upper back
+        // Waving right arm visible from behind
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.14, H * 0.58),
+            pt(cx + W * 0.28, H * 0.58),
+            pt(cx + W * 0.35, H * 0.67),
+            pt(cx + W * 0.28, H * 0.71),
+            pt(cx + W * 0.22, H * 0.62),
+            pt(cx + W * 0.13, H * 0.52),
+          ],
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.32),
+          cy: round2(H * 0.7),
+          r: round2(W * 0.052),
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cascading wavy auburn-coral mermaid hair covering upper back (locked natural hair)
         {
           kind: 'poly',
           points: [
@@ -2389,6 +2944,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
             pt(cx - W * 0.28, H * 0.76),
           ],
           role: 'roof',
+          fixedHex: REEF_HAIR_AUBURN,
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
