@@ -21,6 +21,7 @@ export interface TopBarCallbacks {
   readonly onOpenJson: () => void;
   readonly onAutoTidy: () => void;
   readonly onToggleFullscreen?: () => void;
+  readonly onTriggerInstall?: () => void;
 }
 
 export interface TopBarComponent {
@@ -96,6 +97,12 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
 
   budgetWrap.append(budgetPill, budgetPopover);
 
+  const btnInstall = el('button', 'f-btn f-btn-install hidden', {
+    type: 'button',
+    'data-testid': 'btn-pwa-install',
+  });
+  btnInstall.addEventListener('click', () => callbacks.onTriggerInstall?.());
+
   const btnShare = el('button', 'f-btn f-btn-share', {
     type: 'button',
     'data-testid': 'btn-share-world',
@@ -160,6 +167,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
 
   right.append(
     budgetWrap,
+    btnInstall,
     btnShare,
     fileGroup,
     historyGroup,
@@ -244,6 +252,23 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
         callbacks.onAutoTidy();
       });
       budgetPopover.append(tidyBtn);
+    }
+
+    // Subtle platform-aware Install helper button (auto-hidden in standalone or once dismissed)
+    const pwa = state.pwaStatus;
+    const showInstall =
+      !pwa.dismissed &&
+      (pwa.mode === 'chromium-prompt' || pwa.mode === 'ios-safari' || pwa.mode === 'in-app');
+    btnInstall.classList.toggle('hidden', !showInstall);
+    if (showInstall) {
+      const fullLabel =
+        pwa.mode === 'in-app' ? t(loc, 'pwaInAppBtn') : t(loc, 'pwaInstallBtn');
+      const shortLabel =
+        pwa.mode === 'in-app' ? t(loc, 'pwaInAppBtn') : t(loc, 'pwaInstallShortBtn');
+      btnInstall.innerHTML = `${ICONS.installApp}<span class="f-install-btn-label">${shortLabel}</span>`;
+      btnInstall.title = fullLabel;
+      btnInstall.setAttribute('aria-label', fullLabel);
+      btnInstall.dataset.pwaMode = pwa.mode;
     }
 
     // Share button

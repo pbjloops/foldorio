@@ -378,9 +378,26 @@ export interface I18nDictionary {
   readonly batchZeroCopiesError: string;
   readonly batchIncludeFoldGuidePerEntry: string;
 
-  // PBJLoops Launch — Fullscreen Toggle
+  // PBJLoops Launch — Fullscreen Toggle & Offline PWA Helper
   readonly btnFullscreenEnter: string;
   readonly btnFullscreenExit: string;
+  readonly pwaInstallBtn: string;
+  readonly pwaInstallShortBtn: string;
+  readonly pwaInstallOfflineSubtitle: string;
+  readonly pwaIosGuideTitle: string;
+  readonly pwaIosGuideSubtitle: string;
+  readonly pwaIosStep1: string;
+  readonly pwaIosStep2: string;
+  readonly pwaInAppBtn: string;
+  readonly pwaInAppTitle: string;
+  readonly pwaInAppSubtitle: string;
+  readonly pwaInAppBody: string;
+  readonly pwaCopyLinkBtn: string;
+  readonly pwaCopyLinkDone: string;
+  readonly pwaDismissHint: string;
+  readonly pwaUpdateReadyMsg: string;
+  readonly pwaUpdateRefreshBtn: string;
+  readonly btnClose: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

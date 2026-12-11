@@ -379,7 +379,25 @@ export const DE_MESSAGES: I18nDictionary = {
   batchZeroCopiesError: 'Wähle mindestens 1 Ausschneidebogen- oder Faltanleitung-Kopie.',
   batchIncludeFoldGuidePerEntry: 'Je 1 Faltanleitung pro Schüler-Welt beilegen',
 
-  // PBJLoops Launch — Vollbild
+  // PBJLoops Launch — Vollbild & Offline-PWA-Hilfe
   btnFullscreenEnter: 'Vollbild',
   btnFullscreenExit: 'Vollbild beenden',
+  pwaInstallBtn: 'App installieren',
+  pwaInstallShortBtn: 'App',
+  pwaInstallOfflineSubtitle: 'Nutze Foldorio komplett offline im Flugmodus ohne Browser-Leiste.',
+  pwaIosGuideTitle: 'Foldorio zum Home-Bildschirm hinzufügen',
+  pwaIosGuideSubtitle: 'Funktioniert 100 % offline im Vollbild auf iPad & iPhone:',
+  pwaIosStep1: '1. Tippe in Safari auf das Teilen-Symbol.',
+  pwaIosStep2: '2. Wähle „Zum Home-Bildschirm“.',
+  pwaInAppBtn: 'Im Browser öffnen',
+  pwaInAppTitle: 'In Safari oder Chrome öffnen',
+  pwaInAppSubtitle: 'Für Offline-Modus & PDF-Druck bitte in {browser} öffnen.',
+  pwaInAppBody:
+    'In-App-Browser blockieren oft PDF-Downloads und Offline-Speicher. Kopiere den Link und öffne ihn direkt in {browser}:',
+  pwaCopyLinkBtn: 'Link kopieren',
+  pwaCopyLinkDone: 'Kopiert ✓',
+  pwaDismissHint: 'Hinweis ausblenden',
+  pwaUpdateReadyMsg: 'Eine neue Foldorio-Version ist bereit.',
+  pwaUpdateRefreshBtn: 'Aktualisieren',
+  btnClose: 'Schließen',
 };

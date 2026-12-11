@@ -35,6 +35,7 @@ import type {
   VerificationReport,
 } from '../../core/types.ts';
 import type { SavedLibraryEntry } from '../persistence.ts';
+import type { PwaStatusSnapshot } from '../pwa.ts';
 import type { CameraPresetId, StageDebugOverlays, StageMoodId } from '../scene/index.ts';
 
 export type StudioTab = 'build' | 'print';
@@ -76,6 +77,7 @@ export interface StudioAppState {
   readonly printPreviewDataUrl: string | null;
   readonly fullscreenSupported: boolean;
   readonly isFullscreen: boolean;
+  readonly pwaStatus: PwaStatusSnapshot;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -555,4 +557,5 @@ export const ICONS = {
   grid: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
   fullscreenEnter: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
   fullscreenExit: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+  installApp: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg>`,
 } as const;

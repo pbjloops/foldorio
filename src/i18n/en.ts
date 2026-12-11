@@ -376,7 +376,25 @@ export const EN_MESSAGES: I18nDictionary = {
   batchZeroCopiesError: 'Choose at least 1 Cut-Out Copy or 1 Fold-Guide Copy.',
   batchIncludeFoldGuidePerEntry: 'Include 1 Fold-Guide per unique student world',
 
-  // PBJLoops Launch — Fullscreen Toggle
+  // PBJLoops Launch — Fullscreen Toggle & Offline PWA Helper
   btnFullscreenEnter: 'Fullscreen',
   btnFullscreenExit: 'Exit Fullscreen',
+  pwaInstallBtn: 'Install App',
+  pwaInstallShortBtn: 'Install',
+  pwaInstallOfflineSubtitle: 'Use Foldorio offline in Airplane Mode with zero browser bars.',
+  pwaIosGuideTitle: 'Add Foldorio to Home Screen',
+  pwaIosGuideSubtitle: 'Works 100% offline in full screen on iPad & iPhone:',
+  pwaIosStep1: '1. Tap the Share button in Safari\u2019s toolbar.',
+  pwaIosStep2: '2. Scroll down and tap \u201cAdd to Home Screen\u201d.',
+  pwaInAppBtn: 'Open in Browser',
+  pwaInAppTitle: 'Open in Safari or Chrome',
+  pwaInAppSubtitle: 'For offline mode & PDF printing, open in {browser}.',
+  pwaInAppBody:
+    'In-app browsers often restrict PDF downloads and offline caching. Copy the link below and open it directly in {browser}:',
+  pwaCopyLinkBtn: 'Copy Link',
+  pwaCopyLinkDone: 'Copied ✓',
+  pwaDismissHint: 'Hide hint',
+  pwaUpdateReadyMsg: 'A new version of Foldorio is ready.',
+  pwaUpdateRefreshBtn: 'Update',
+  btnClose: 'Close',
 };

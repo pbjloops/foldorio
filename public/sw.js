@@ -20,9 +20,14 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll([...SHELL_URLS, ...BUILD_ASSETS]))
-      .then(() => self.skipWaiting()),
+      .then((cache) => cache.addAll([...SHELL_URLS, ...BUILD_ASSETS])),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -30,7 +35,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('foldorio-offline-') && k !== CACHE_NAME)
+            .map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -52,6 +61,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Navigation requests (including /?query or /#s=...): serve cached app shell for Airplane Mode cold-boot
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches
+        .match('/index.html', { ignoreSearch: true, ignoreVary: true })
+        .then((cachedShell) => {
+          if (cachedShell) {
+            return cachedShell;
+          }
+          return fetch(req)
+            .then((response) => {
+              if (response && response.status === 200 && response.type === 'basic') {
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+              }
+              return response;
+            })
+            .catch(() => Response.error());
+        }),
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req, { ignoreVary: true }).then((cached) => {
       if (cached) {
@@ -65,14 +97,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => {
-          if (req.mode === 'navigate') {
-            return caches
-              .match('/index.html', { ignoreVary: true })
-              .then((fallback) => fallback || Response.error());
-          }
-          return Response.error();
-        });
+        .catch(() => Response.error());
     }),
   );
 });

@@ -107,6 +107,8 @@ import {
   saveNudgeDismissed,
 } from './persistence.ts';
 import type { SavedLibraryEntry } from './persistence.ts';
+import { createPwaController } from './pwa.ts';
+import type { PwaStatusSnapshot } from './pwa.ts';
 import { createStage3D } from './scene/index.ts';
 import type {
   CameraPresetId,
@@ -126,6 +128,7 @@ import { createFoldBar } from './ui/foldBar.ts';
 import { createPalette } from './ui/palette.ts';
 import type { PhotoCutoutModalComponent } from './ui/photoCutoutModal.ts';
 import { createPrintView } from './ui/printView.ts';
+import { createPwaHelper } from './ui/pwaHelper.ts';
 import { createSelectionBar } from './ui/selectionBar.ts';
 import type { CaptionSelectionPatch } from './ui/selectionBar.ts';
 import type { ShareModalComponent } from './ui/shareModal.ts';
@@ -385,6 +388,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let angleDeg = initialDoc.defaultAngleDeg ?? 90;
   const fullscreenSupported = detectFullscreenSupport();
   let isFullscreen = Boolean(document.fullscreenElement);
+  const isDevServer =
+    (import.meta as ImportMeta & { readonly env?: { readonly DEV?: boolean } }).env?.DEV === true;
+  const pwaController = createPwaController({ isDevServer });
+  let pwaStatus: PwaStatusSnapshot = pwaController.getStatus();
   let history: DocumentHistory = createDocumentHistory(initialDoc);
   const spreadHistories = new Map<string, DocumentHistory>();
   if (book) {
@@ -451,6 +458,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       printPreviewDataUrl,
       fullscreenSupported,
       isFullscreen,
+      pwaStatus,
     };
   }
 
@@ -697,6 +705,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selectionBar.update(state);
     printView.update(state);
     craftPro.update(state);
+    pwaHelper.update(state.pwaStatus, state.locale);
     buildView.classList.toggle('hidden', activeTab !== 'build');
   }
 
@@ -2252,6 +2261,38 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onExitBook: handleExitBookMode,
   });
 
+  const pwaHelper = createPwaHelper({
+    onInstallChromium() {
+      void pwaController.promptInstall();
+    },
+    onDismissInstall() {
+      pwaController.dismissInstallHelper();
+    },
+    onRefreshUpdate() {
+      pwaController.applyServiceWorkerUpdate();
+    },
+    onDismissUpdate() {
+      pwaController.dismissUpdateNotification();
+    },
+  });
+
+  function triggerInstallHelper(): void {
+    audio.playButtonClick();
+    const status = pwaController.getStatus();
+    if (status.mode === 'chromium-prompt') {
+      void pwaController.promptInstall();
+      return;
+    }
+    if (status.mode === 'ios-safari' || status.mode === 'in-app') {
+      pwaHelper.openGuide(status, locale);
+    }
+  }
+
+  pwaController.subscribe((nextStatus) => {
+    pwaStatus = nextStatus;
+    refreshAllUI();
+  });
+
   // Create UI Components
   const topBar = createTopBar({
     onSelectTab(tab) {
@@ -2309,6 +2350,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         });
       }
     },
+    onTriggerInstall: triggerInstallHelper,
     onToggleLocale() {
       audio.playButtonClick();
       locale = locale === 'en' ? 'de' : 'en';
@@ -2726,7 +2768,14 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   stageArea.append(bookSpreadBar.root, stageHost);
   buildView.append(palette.root, stageArea);
   workspace.append(buildView, printView.root, craftPro.root);
-  shell.append(topBar.root, workspace, selectionBar.toastRoot, fileInput);
+  shell.append(
+    topBar.root,
+    workspace,
+    selectionBar.toastRoot,
+    pwaHelper.updateToast,
+    pwaHelper.guideDialog,
+    fileInput,
+  );
   mount.append(shell);
 
   // Initialize Three.js WebGL2 Stage Controller
@@ -2996,6 +3045,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         shareModalInstance.close();
         return;
       }
+      if (pwaHelper.isGuideOpen()) {
+        pwaHelper.closeGuide();
+        return;
+      }
       if (activeDragSession || isActivelyResizing) {
         stage3D.cancelActiveInteraction?.();
         return;
@@ -3028,31 +3081,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       window.requestAnimationFrame(() => stage3D.resize());
     });
   }
-
-  // Offline PWA Service Worker registration (production / preview only, never interferes with Vite HMR)
-  const isDevServer =
-    (import.meta as ImportMeta & { readonly env?: { readonly DEV?: boolean } }).env?.DEV === true;
-  if (
-    !isDevServer &&
-    'serviceWorker' in navigator &&
-    (window.location.protocol === 'https:' || window.location.protocol === 'http:')
-  ) {
-    const registerOfflineSw = (): void => {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-        // Ignore SW registration failure in restricted webviews
-      });
-    };
-    if (document.readyState === 'complete') {
-      registerOfflineSw();
-    } else {
-      window.addEventListener('load', registerOfflineSw, { once: true });
-    }
-  }
-
-  // Capture optional PWA install prompt cleanly without console warnings
-  window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault();
-  });
 
   // Read-only QA Debug Hook
   window.__FOLDORIO_DEBUG__ = {

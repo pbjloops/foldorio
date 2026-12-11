@@ -3850,3 +3850,150 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── PBJLoops Launch: Subtle PWA Install Helper & SW Update Toast ─────────── */
+
+.f-btn-install {
+  border-color: rgba(46, 139, 111, 0.4);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.f-btn-install:hover:not(:disabled) {
+  background: rgba(46, 139, 111, 0.22);
+  border-color: var(--f-sage);
+}
+
+@media (max-width: 1080px) {
+  .f-install-btn-label {
+    display: none;
+  }
+
+  .f-btn-install {
+    padding: 0;
+    width: 44px;
+  }
+}
+
+.f-sw-update-toast {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--f-radius-md);
+  background: var(--f-ink);
+  color: #fffdf7;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: var(--f-shadow-lg);
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+.f-sw-update-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.f-sw-update-close {
+  min-width: 36px;
+  min-height: 36px;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fffdf7;
+}
+
+.f-sw-update-close:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.f-install-modal {
+  max-width: 460px;
+}
+
+.f-install-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.f-ios-install-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.f-ios-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface-alt);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--f-ink);
+}
+
+.f-ios-step-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--f-surface);
+  border: 1.5px solid var(--f-birch-deep);
+  color: var(--f-sage);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.f-inapp-hint-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.f-inapp-hint-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--f-ink-muted);
+}
+
+.f-inapp-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+}
+
+.f-inapp-url-code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--f-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--f-ink);
+}
+
+.f-install-footer {
+  justify-content: space-between;
+}
