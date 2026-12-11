@@ -1,13 +1,17 @@
 /* global self, caches, fetch, URL, Response */
 /* Foldorio Offline-First Service Worker (Zero external calls, cache-first shell + lazy chunks) */
-const CACHE_NAME = 'foldorio-offline-v4';
+const CACHE_VERSION = 'dev';
+const CACHE_NAME = `foldorio-offline-${CACHE_VERSION}`;
 const SHELL_URLS = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/icons/icon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-192.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
 ];
 /* Populated automatically at Vite build time with all initial + dynamic import() chunks */
 const BUILD_ASSETS = [];
@@ -64,7 +68,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() => {
           if (req.mode === 'navigate') {
             return caches
-              .match('./index.html', { ignoreVary: true })
+              .match('/index.html', { ignoreVary: true })
               .then((fallback) => fallback || Response.error());
           }
           return Response.error();

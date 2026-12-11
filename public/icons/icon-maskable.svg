@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#faf5eb"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="#fffdf7" stroke="#eadcc6" stroke-width="12"/>
+  <g transform="translate(64 64) scale(0.75)">
+    <!-- Folded Pop-Up Stage Base -->
+    <path d="M76 352 L256 420 L436 352 L436 188 L256 256 L76 188 Z" fill="#fffdf7" stroke="#25292e" stroke-width="22" stroke-linejoin="round"/>
+    <path d="M256 256 L256 420" stroke="#2e8b6f" stroke-width="20" stroke-linecap="round"/>
+    <!-- Pop-Up Storybook Peak -->
+    <path d="M148 292 L256 98 L364 292 Z" fill="#e6a23c" stroke="#25292e" stroke-width="22" stroke-linejoin="round"/>
+    <path d="M256 98 L256 292" stroke="#25292e" stroke-width="15" stroke-dasharray="14 14" stroke-linecap="round"/>
+    <!-- Sunlit Meadow Accent -->
+    <circle cx="364" cy="148" r="28" fill="#2e8b6f"/>
+  </g>
+</svg>

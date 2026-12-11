@@ -2996,7 +2996,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     (window.location.protocol === 'https:' || window.location.protocol === 'http:')
   ) {
     const registerOfflineSw = (): void => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
         // Ignore SW registration failure in restricted webviews
       });
     };
