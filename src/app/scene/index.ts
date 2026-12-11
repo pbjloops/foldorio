@@ -771,8 +771,14 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
         scheduleRender();
       }
 
-      // Priority 1: Active snap-zone ghost
-      const ghostHit = overlays.pickSnapGhost(raycaster);
+      // Priority 1: Active snap-zone ghost (or direct hover on an existing replaceable object)
+      let ghostHit = overlays.pickSnapGhost(raycaster);
+      if (!ghostHit && overlays.hasActiveSnapGhosts()) {
+        const directObj = stageMesh.pickInteractive(raycaster);
+        if (directObj && directObj.kind === 'object') {
+          ghostHit = overlays.findReplaceGhostForObject(directObj.id);
+        }
+      }
       if (ghostHit) {
         if (lastHoveredGhostIndex !== ghostHit.index) {
           lastHoveredGhostIndex = ghostHit.index;
@@ -781,7 +787,13 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
           scheduleRender();
         }
         stageMesh.setCaptionHovered(false);
-        studio.renderer.domElement.style.cursor = 'pointer';
+        const canAct =
+          ghostHit.candidate.valid ||
+          Boolean(
+            ghostHit.candidate.replaceableObjectIds &&
+              ghostHit.candidate.replaceableObjectIds.length > 0,
+          );
+        studio.renderer.domElement.style.cursor = canAct ? 'pointer' : 'not-allowed';
         return;
       }
 
@@ -829,8 +841,14 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
         return 'resize';
       }
 
-      // Priority 1: Active snap-zone ghost
-      const ghostHit = overlays.pickSnapGhost(raycaster);
+      // Priority 1: Active snap-zone ghost (or direct click on an existing replaceable object)
+      let ghostHit = overlays.pickSnapGhost(raycaster);
+      if (!ghostHit && overlays.hasActiveSnapGhosts()) {
+        const directObj = stageMesh.pickInteractive(raycaster);
+        if (directObj && directObj.kind === 'object') {
+          ghostHit = overlays.findReplaceGhostForObject(directObj.id);
+        }
+      }
       if (ghostHit) {
         pendingGhostCandidate = ghostHit.candidate;
         overlays.setHoveredGhostIndex(ghostHit.index);
@@ -1092,7 +1110,13 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     onGhostCommit: (clientX, clientY) => {
       let chosen = pendingGhostCandidate;
       if (setRayFromClient(clientX, clientY)) {
-        const currentHit = overlays.pickSnapGhost(raycaster);
+        let currentHit = overlays.pickSnapGhost(raycaster);
+        if (!currentHit && overlays.hasActiveSnapGhosts()) {
+          const directObj = stageMesh.pickInteractive(raycaster);
+          if (directObj && directObj.kind === 'object') {
+            currentHit = overlays.findReplaceGhostForObject(directObj.id);
+          }
+        }
         if (currentHit) chosen = currentHit.candidate;
       }
       pendingGhostCandidate = null;
@@ -1238,11 +1262,30 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     rebuildStage();
   };
 
+  const setReplaceTargetIds = (ids: readonly string[]): void => {
+    stageMesh.setReplaceTargetIds(ids);
+    scheduleRender();
+  };
+
   const setSnapGhosts = (state: DragGhostState | null): void => {
     lastHoveredGhostIndex = null;
     pendingGhostCandidate = null;
     overlays.setSnapGhosts(state);
+    if (!state) {
+      stageMesh.setReplaceTargetIds([]);
+    }
     scheduleRender();
+  };
+
+  const setActiveSnapGhostIndex = (index: number | null): void => {
+    overlays.setActiveCandidateIndex(index);
+    scheduleRender();
+  };
+
+  const pickObjectAtClient = (clientX: number, clientY: number): StageSelectionHit | null => {
+    if (!setRayFromClient(clientX, clientY)) return null;
+    const hit = stageMesh.pickInteractive(raycaster);
+    return hit && hit.kind === 'object' ? hit : null;
   };
 
   const pulsePlacement = (objectId: string): void => {
@@ -1366,7 +1409,10 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     setLocale,
     setSelectedId,
     setInvalidObjectIds,
+    setReplaceTargetIds,
     setSnapGhosts,
+    setActiveSnapGhostIndex,
+    pickObjectAtClient,
     setResizeBounds,
     cancelActiveInteraction,
     pulsePlacement,

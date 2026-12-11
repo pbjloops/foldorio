@@ -792,6 +792,12 @@ button:disabled {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  transition: background-color 120ms ease;
+}
+
+.f-drag-pill.is-replace {
+  background: #d97a1f;
+  box-shadow: 0 6px 18px rgba(217, 122, 31, 0.34);
 }
 
 /* ── Floating Selection Pill, Warning Banner & Toast ──────────────────────── */
@@ -3186,6 +3192,31 @@ button:disabled {
 
 .f-live-resize-chip[data-limit='max'],
 .f-live-resize-chip[data-limit='min'] {
+  border-color: var(--f-coral);
+  background: #fff5f3;
+  color: #9e2d21;
+}
+
+.f-placement-chip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -100%);
+  z-index: 26;
+  pointer-events: none;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(255, 251, 240, 0.98);
+  border: 2px solid #e6952e;
+  box-shadow: var(--f-shadow-md);
+  color: #7a4208;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.f-placement-chip[data-mode='blocked'] {
   border-color: var(--f-coral);
   background: #fff5f3;
   color: #9e2d21;

@@ -131,8 +131,14 @@ export interface Stage3DController {
   setSelectedId(id: string | null): void;
   /** Marks invalid/colliding object IDs with a pulsing coral rim halo and gentle wobble. */
   setInvalidObjectIds(ids: readonly string[]): void;
+  /** Fast in-place highlight for existing object(s) about to be replaced during placement hover/drag. */
+  setReplaceTargetIds?(ids: readonly string[]): void;
   /** Shows green/coral snap-zone ghost previews during drag-and-drop or tap-to-place. */
   setSnapGhosts(state: DragGhostState | null): void;
+  /** Fast in-place update of the active/highlighted snap ghost index without rebuilding meshes. */
+  setActiveSnapGhostIndex?(index: number | null): void;
+  /** Picks the interactive 3D object under a client pointer coordinate, if any. */
+  pickObjectAtClient?(clientX: number, clientY: number): StageSelectionHit | null;
   /** Sets safe & pro resize bounds for the currently selected item (shows/hides 3D resize rig). */
   setResizeBounds(bounds: ResizeBoundsResult | null, craftProMode?: boolean): void;
   /** Cancels any active 3D drag or resize handle interaction with spring-back. */

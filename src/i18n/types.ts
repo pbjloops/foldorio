@@ -59,6 +59,11 @@ export interface I18nDictionary {
   readonly stageSizeTwoSheet: string;
   readonly tapToPlaceHint: string;
   readonly cancelPlacement: string;
+  readonly replaceObjectChip: string;
+  readonly replaceMultipleChip: string;
+  readonly replacedObjectToast: string;
+  readonly replacedMultipleToast: string;
+  readonly spotCannotFitChip: string;
 
   // Fold Bar & Camera Chips
   readonly foldSliderLabel: string;

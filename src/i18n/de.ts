@@ -58,8 +58,13 @@ export const DE_MESSAGES: I18nDictionary = {
   stageSizeLabel: 'Bühnengröße',
   stageSizeOneSheet: '1-Bogen-Spielwelt',
   stageSizeTwoSheet: '2-Bogen-Diorama',
-  tapToPlaceHint: 'Tippe auf ein grünes Feld auf der Bühne zum Platzieren',
+  tapToPlaceHint: 'Grünes Feld zum Platzieren oder belegtes zum Ersetzen antippen',
   cancelPlacement: 'Abbrechen',
+  replaceObjectChip: '{name} ersetzen',
+  replaceMultipleChip: '{count} Objekte ersetzen',
+  replacedObjectToast: '{old} durch {new} ersetzt',
+  replacedMultipleToast: '{count} Objekte durch {new} ersetzt',
+  spotCannotFitChip: 'Passt hier nicht',
 
   // Fold Bar & Camera Chips
   foldSliderLabel: 'Bühne falten',

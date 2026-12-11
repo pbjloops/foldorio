@@ -811,6 +811,13 @@ export interface SnapZoneCandidate {
   readonly bridgeAnchorIds?: readonly [string, string];
   readonly valid: boolean;
   readonly reason?: string;
+  /**
+   * When `valid` is false solely because existing pop-up object(s) occupy this spot,
+   * lists the top-level `PlacedObject.id`s (including any mounted children or
+   * anchored bridges that depend on them) whose removal makes placing the recipe
+   * at this exact spot 100% valid.
+   */
+  readonly replaceableObjectIds?: readonly string[];
   /** Footprint rectangle in stage 3D floor/backdrop preview coords (mm). */
   readonly previewCenterWorldMm: Vec3;
   readonly previewSizeMm: { readonly widthMm: number; readonly depthMm: number; readonly heightMm: number };
@@ -824,6 +831,8 @@ export interface SnapPlacementResult {
   readonly placedObject?: PlacedObject;
   readonly standee?: StandeeCharacter;
   readonly decal?: SurfaceDecal;
+  /** Top-level PlacedObject IDs removed to make room for a replace-on-blocked placement. */
+  readonly replacedObjectIds?: readonly string[];
   readonly reason?: string;
 }
 

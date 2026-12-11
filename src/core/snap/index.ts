@@ -1188,6 +1188,7 @@ function buildPreviewCandidate(
     readonly parentSurface?: ParentMountSurface;
     readonly bridgeAnchorIds?: readonly [string, string];
     readonly reason?: string;
+    readonly replaceableObjectIds?: readonly string[];
   },
 ): SnapZoneCandidate {
   const isBackdrop = zone === 'backdrop-spine';
@@ -1202,6 +1203,9 @@ function buildPreviewCandidate(
     ...(extra?.bridgeAnchorIds !== undefined ? { bridgeAnchorIds: extra.bridgeAnchorIds } : {}),
     valid,
     ...(extra?.reason !== undefined ? { reason: extra.reason } : {}),
+    ...(extra?.replaceableObjectIds && extra.replaceableObjectIds.length > 0
+      ? { replaceableObjectIds: extra.replaceableObjectIds }
+      : {}),
     previewCenterWorldMm: vec3(roundMm(xMm), roundMm(yCenter), roundMm(zMm)),
     previewSizeMm: {
       widthMm: sizeMm.widthMm,
@@ -1209,6 +1213,202 @@ function buildPreviewCandidate(
       heightMm: sizeMm.heightMm,
     },
   };
+}
+
+function makeUniqueObjectId(prefix: string, existingIds: ReadonlySet<string>): string {
+  let idx = existingIds.size + 1;
+  let candidate = `${prefix}-${idx}`;
+  while (existingIds.has(candidate)) {
+    idx += 1;
+    candidate = `${prefix}-${idx}`;
+  }
+  return candidate;
+}
+
+function collectDependentObjectIds(
+  doc: FoldorioDocument,
+  seedIds: ReadonlySet<string>,
+): Set<string> {
+  const removed = new Set<string>(seedIds);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const obj of doc.objects) {
+      if (removed.has(obj.id)) continue;
+      const parentRemoved = obj.parentObjectId !== undefined && removed.has(obj.parentObjectId);
+      const bridgeRemoved =
+        obj.bridgeAnchorIds !== undefined &&
+        (removed.has(obj.bridgeAnchorIds[0]) || removed.has(obj.bridgeAnchorIds[1]));
+      if (parentRemoved || bridgeRemoved) {
+        removed.add(obj.id);
+        changed = true;
+      }
+    }
+  }
+  return removed;
+}
+
+function findBlockingObjectIds(
+  baseDoc: FoldorioDocument,
+  candidateObj: PlacedObject,
+  catalog: CatalogMap,
+  anglesDeg?: readonly number[],
+): {
+  readonly valid: boolean;
+  readonly reason?: string;
+  readonly blockingIds: readonly string[];
+  readonly selfBlocked: boolean;
+} {
+  const testDoc: FoldorioDocument = {
+    ...baseDoc,
+    objects: [...baseDoc.objects, candidateObj],
+  };
+  const compiled = compileScene(testDoc, catalog);
+
+  const ownerByMechId = new Map<string, string>();
+  const ownedIds = new Set<string>([candidateObj.id]);
+  for (const m of compiled.mechanisms) {
+    const ownerId = m.kind === 'parallel-stage' && m.ownerObjectId ? m.ownerObjectId : m.id;
+    ownerByMechId.set(m.id, ownerId);
+    if (ownerId === candidateObj.id) {
+      ownedIds.add(m.id);
+    }
+  }
+  const existingObjectIds = new Set(baseDoc.objects.map((o) => o.id));
+  const blockers = new Set<string>();
+  let firstReason: string | undefined;
+
+  // 2D tab overlap check (collect all conflicting existing owners without early return)
+  const tabs = computeMechanismTabFootprints(compiled);
+  const newTabs = tabs.filter((t) => ownedIds.has(t.mechanismId));
+  const otherTabs = tabs.filter((t) => !ownedIds.has(t.mechanismId));
+  for (const nt of newTabs) {
+    for (const ot of otherTabs) {
+      if (nt.hostPieceId !== ot.hostPieceId || nt.hostPage !== ot.hostPage) continue;
+      if (polygonsOverlap2D(nt.polygon, ot.polygon, SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM)) {
+        const ext = ownerByMechId.get(ot.mechanismId) ?? ot.mechanismId;
+        if (existingObjectIds.has(ext)) {
+          blockers.add(ext);
+          firstReason ??= 'TAB_OVERLAP_OR_OOB';
+        }
+      }
+    }
+  }
+
+  const report = verifyScene(compiled, anglesDeg ? { anglesDeg } : undefined);
+  let selfBlocked = false;
+  for (const d of report.diagnostics) {
+    const touchesCandidate =
+      ownedIds.has(d.objectId) || (d.otherObjectId !== undefined && ownedIds.has(d.otherObjectId));
+    if (!touchesCandidate) continue;
+    const isBlocking =
+      d.severity === 'error' ||
+      d.code === 'TAB_OVERLAP_OR_OOB' ||
+      d.code === 'INWARD_TAB_SPINE_COLLISION';
+    if (!isBlocking) continue;
+
+    firstReason ??= d.code;
+    let ext: string | undefined;
+    if (!ownedIds.has(d.objectId)) {
+      ext = ownerByMechId.get(d.objectId) ?? d.objectId;
+    } else if (d.otherObjectId !== undefined && !ownedIds.has(d.otherObjectId)) {
+      ext = ownerByMechId.get(d.otherObjectId) ?? d.otherObjectId;
+    }
+
+    if (ext !== undefined && existingObjectIds.has(ext)) {
+      blockers.add(ext);
+    } else {
+      selfBlocked = true;
+    }
+  }
+
+  if (selfBlocked) {
+    return {
+      valid: false,
+      ...(firstReason ? { reason: firstReason } : {}),
+      blockingIds: [],
+      selfBlocked: true,
+    };
+  }
+  if (blockers.size > 0) {
+    return {
+      valid: false,
+      ...(firstReason ? { reason: firstReason } : {}),
+      blockingIds: [...blockers],
+      selfBlocked: false,
+    };
+  }
+  return { valid: true, blockingIds: [], selfBlocked: false };
+}
+
+function solveReplaceableBlockers(
+  doc: FoldorioDocument,
+  candidateObj: PlacedObject,
+  catalog: CatalogMap,
+  options?: {
+    readonly protectedIds?: ReadonlySet<string>;
+    readonly fullVerify?: boolean;
+  },
+): {
+  readonly valid: boolean;
+  readonly reason?: string;
+  readonly replaceableObjectIds?: readonly string[];
+} {
+  const anglesDeg = options?.fullVerify ? undefined : FAST_SNAP_ANGLES_DEG;
+  const protectedIds = options?.protectedIds;
+  const initial = findBlockingObjectIds(doc, candidateObj, catalog, anglesDeg);
+  if (initial.valid) {
+    return { valid: true };
+  }
+  if (initial.selfBlocked || initial.blockingIds.length === 0) {
+    return { valid: false, ...(initial.reason ? { reason: initial.reason } : {}) };
+  }
+
+  let removed = new Set<string>();
+  let currentBlockers = initial.blockingIds;
+
+  for (let iter = 0; iter < 4; iter++) {
+    let addedNew = false;
+    for (const id of currentBlockers) {
+      if (protectedIds?.has(id)) {
+        return { valid: false, ...(initial.reason ? { reason: initial.reason } : {}) };
+      }
+      if (!removed.has(id)) {
+        removed.add(id);
+        addedNew = true;
+      }
+    }
+    if (!addedNew) break;
+
+    removed = collectDependentObjectIds(doc, removed);
+    if (protectedIds) {
+      for (const pid of protectedIds) {
+        if (removed.has(pid)) {
+          return { valid: false, ...(initial.reason ? { reason: initial.reason } : {}) };
+        }
+      }
+    }
+
+    const reducedDoc: FoldorioDocument = {
+      ...doc,
+      objects: doc.objects.filter((o) => !removed.has(o.id)),
+    };
+    const next = findBlockingObjectIds(reducedDoc, candidateObj, catalog, anglesDeg);
+    if (next.valid) {
+      const ordered = doc.objects.filter((o) => removed.has(o.id)).map((o) => o.id);
+      return {
+        valid: false,
+        ...(initial.reason ? { reason: initial.reason } : {}),
+        replaceableObjectIds: ordered,
+      };
+    }
+    if (next.selfBlocked || next.blockingIds.length === 0) {
+      return { valid: false, ...(initial.reason ? { reason: initial.reason } : {}) };
+    }
+    currentBlockers = next.blockingIds;
+  }
+
+  return { valid: false, ...(initial.reason ? { reason: initial.reason } : {}) };
 }
 
 function evaluateObjectPlacement(
@@ -1403,13 +1603,16 @@ export function listSnapZones(
           parentObjectId: mech.id,
           parentSurface: 'stage-back-hinge',
         };
-        const res = evaluateObjectPlacement(doc, candObj, effectiveCatalog);
+        const res = solveReplaceableBlockers(doc, candObj, effectiveCatalog, {
+          protectedIds: new Set([mech.id]),
+        });
         candidates.push(
           buildPreviewCandidate('mounted-child', mech.xCenterMm, mech.frontOffsetMm, sizeMm, res.valid, {
             depthSlot: 'mid',
             parentObjectId: mech.id,
             parentSurface: 'stage-back-hinge',
             ...(res.reason ? { reason: res.reason } : {}),
+            ...(res.replaceableObjectIds ? { replaceableObjectIds: res.replaceableObjectIds } : {}),
           }),
         );
       }
@@ -1437,26 +1640,89 @@ export function listSnapZones(
           scale: 1,
           bridgeAnchorIds: [leftSt.id, rightSt.id],
         };
-        const res = evaluateObjectPlacement(doc, candObj, effectiveCatalog);
+        const res = solveReplaceableBlockers(doc, candObj, effectiveCatalog, {
+          protectedIds: new Set([leftSt.id, rightSt.id]),
+        });
         candidates.push(
           buildPreviewCandidate('mid-stage', midX, leftSt.frontOffsetMm, sizeMm, res.valid, {
             depthSlot: leftSt.frontOffsetMm,
             bridgeAnchorIds: [leftSt.id, rightSt.id],
             ...(res.reason ? { reason: res.reason } : {}),
+            ...(res.replaceableObjectIds ? { replaceableObjectIds: res.replaceableObjectIds } : {}),
           }),
         );
       }
     }
   }
 
-  for (const zone of recipe.allowedZones) {
-    if (zone === 'mounted-child' || zone === 'floor-standee' || zone === 'surface-decal') continue;
+  const standardAllowedZones = recipe.allowedZones.filter(
+    (z): z is 'backdrop-spine' | 'mid-stage' | 'foreground' =>
+      z === 'backdrop-spine' || z === 'mid-stage' || z === 'foreground',
+  );
+  const seenReplaceSignatures = new Set<string>();
+  const evaluatedZoneXs: Array<{ readonly zone: SnapZoneId; readonly xMm: number }> = [];
+
+  const depthForZone = (zone: 'backdrop-spine' | 'mid-stage' | 'foreground') => {
     const depthSlot: 'near' | 'mid' | 'far' =
       zone === 'foreground' ? 'near' : zone === 'backdrop-spine' ? 'far' : 'mid';
     const previewZ =
       zone === 'backdrop-spine' ? 4 : zone === 'foreground' ? Math.max(16, sizeMm.depthMm) : sizeMm.depthMm;
+    return { depthSlot, previewZ };
+  };
+
+  // 1. Exact-centered candidates directly over existing top-level pop-up objects
+  // so replacing starter or user-dragged objects snaps dead-center onto them.
+  if (standardAllowedZones.length > 0) {
+    for (const existing of doc.objects) {
+      if (existing.parentObjectId || existing.bridgeAnchorIds) continue;
+      const targetZone: 'backdrop-spine' | 'mid-stage' | 'foreground' =
+        existing.zone !== 'mounted-child' && standardAllowedZones.includes(existing.zone)
+          ? existing.zone
+          : standardAllowedZones[0]!;
+      const cx = roundMm(clamp(existing.xMm, -xLimit, xLimit));
+      if (evaluatedZoneXs.some((e) => e.zone === targetZone && Math.abs(e.xMm - cx) < 3)) {
+        continue;
+      }
+      const { depthSlot, previewZ } = depthForZone(targetZone);
+      const candObj: PlacedObject = {
+        id: makeTempId('obj'),
+        source: itemSource,
+        recipeId: recipe.id,
+        zone: targetZone,
+        xMm: cx,
+        depthSlot,
+        scale: 1,
+      };
+      const res = solveReplaceableBlockers(doc, candObj, effectiveCatalog);
+      evaluatedZoneXs.push({ zone: targetZone, xMm: cx });
+      if (res.valid) {
+        candidates.push(
+          buildPreviewCandidate(targetZone, cx, previewZ, sizeMm, true, { depthSlot }),
+        );
+      } else if (res.replaceableObjectIds && res.replaceableObjectIds.length > 0) {
+        const sig = `${targetZone}|${res.replaceableObjectIds.join(',')}`;
+        if (!seenReplaceSignatures.has(sig)) {
+          seenReplaceSignatures.add(sig);
+          candidates.push(
+            buildPreviewCandidate(targetZone, cx, previewZ, sizeMm, false, {
+              depthSlot,
+              ...(res.reason ? { reason: res.reason } : {}),
+              replaceableObjectIds: res.replaceableObjectIds,
+            }),
+          );
+        }
+      }
+    }
+  }
+
+  // 2. Standard grid candidates across allowed zones
+  for (const zone of standardAllowedZones) {
+    const { depthSlot, previewZ } = depthForZone(zone);
 
     for (const x of uniqueXs) {
+      if (evaluatedZoneXs.some((e) => e.zone === zone && Math.abs(e.xMm - x) < 4)) {
+        continue;
+      }
       const candObj: PlacedObject = {
         id: makeTempId('obj'),
         source: itemSource,
@@ -1466,17 +1732,156 @@ export function listSnapZones(
         depthSlot,
         scale: 1,
       };
-      const res = evaluateObjectPlacement(doc, candObj, effectiveCatalog);
-      candidates.push(
-        buildPreviewCandidate(zone, x, previewZ, sizeMm, res.valid, {
-          depthSlot,
-          ...(res.reason ? { reason: res.reason } : {}),
-        }),
-      );
+      const res = solveReplaceableBlockers(doc, candObj, effectiveCatalog);
+      evaluatedZoneXs.push({ zone, xMm: x });
+      if (res.valid) {
+        candidates.push(
+          buildPreviewCandidate(zone, x, previewZ, sizeMm, true, { depthSlot }),
+        );
+      } else if (res.replaceableObjectIds && res.replaceableObjectIds.length > 0) {
+        const sig = `${zone}|${res.replaceableObjectIds.join(',')}`;
+        if (!seenReplaceSignatures.has(sig)) {
+          seenReplaceSignatures.add(sig);
+          candidates.push(
+            buildPreviewCandidate(zone, x, previewZ, sizeMm, false, {
+              depthSlot,
+              ...(res.reason ? { reason: res.reason } : {}),
+              replaceableObjectIds: res.replaceableObjectIds,
+            }),
+          );
+        }
+      } else {
+        const overlapsExisting = candidates.some(
+          (c) => c.zone === zone && Math.abs(c.xMm - x) < 12,
+        );
+        if (!overlapsExisting) {
+          candidates.push(
+            buildPreviewCandidate(zone, x, previewZ, sizeMm, false, {
+              depthSlot,
+              ...(res.reason ? { reason: res.reason } : {}),
+            }),
+          );
+        }
+      }
     }
   }
 
   return candidates;
+}
+
+/**
+ * Places a catalog or custom pop-up recipe at an exact (possibly blocked) snap candidate
+ * by removing the minimal set of conflicting existing objects (plus their mounted children
+ * or anchored bridges) and verifying full-angle fold-flat legality.
+ */
+export function solveReplacePlacement(
+  doc: FoldorioDocument,
+  recipe: CatalogRecipe,
+  candidate: SnapZoneCandidate,
+  catalog: CatalogMap,
+  options?: {
+    readonly scale?: number;
+  },
+): SnapPlacementResult {
+  const effectiveCatalog = buildEffectiveCatalog(catalog, recipe);
+  const itemSource: 'catalog' | 'custom' = catalog[recipe.id] ? 'catalog' : 'custom';
+  const scale = options?.scale ?? 1;
+
+  if (recipe.primitive === 'standee' || recipe.primitive === 'decal') {
+    return solveSnapPlacement(
+      doc,
+      recipe,
+      { x: candidate.xMm, z: candidate.zMm },
+      catalog,
+      { scale, preferredZone: candidate.zone },
+    );
+  }
+
+  const allowedObjectZones = recipe.allowedZones.filter(
+    (z): z is PlacedObjectZone =>
+      z === 'backdrop-spine' || z === 'mid-stage' || z === 'foreground' || z === 'mounted-child',
+  );
+  const targetZone: PlacedObjectZone = allowedObjectZones.includes(candidate.zone as PlacedObjectZone)
+    ? (candidate.zone as PlacedObjectZone)
+    : allowedObjectZones[0] ?? 'mid-stage';
+
+  const existingIds = new Set(doc.objects.map((o) => o.id));
+  const newId = makeUniqueObjectId(recipe.id, existingIds);
+
+  const protectedIds = new Set<string>();
+  if (candidate.parentObjectId) protectedIds.add(candidate.parentObjectId);
+  if (candidate.bridgeAnchorIds) {
+    protectedIds.add(candidate.bridgeAnchorIds[0]);
+    protectedIds.add(candidate.bridgeAnchorIds[1]);
+  }
+
+  const defaultDepthSlot: 'near' | 'mid' | 'far' =
+    targetZone === 'foreground' ? 'near' : targetZone === 'backdrop-spine' ? 'far' : 'mid';
+  const candidateSlots: readonly ('near' | 'mid' | 'far' | number)[] =
+    candidate.depthSlot !== undefined
+      ? targetZone === 'mounted-child' || candidate.bridgeAnchorIds !== undefined
+        ? [candidate.depthSlot]
+        : [
+            candidate.depthSlot,
+            ...(['mid', 'far', 'near'] as const).filter((s) => s !== candidate.depthSlot),
+          ]
+      : [defaultDepthSlot, ...(['mid', 'far', 'near'] as const).filter((s) => s !== defaultDepthSlot)];
+
+  let lastReason = candidate.reason ?? 'NO_VALID_SPOT';
+
+  for (const depthSlot of candidateSlots) {
+    const candObj: PlacedObject = {
+      id: newId,
+      source: itemSource,
+      recipeId: recipe.id,
+      zone: targetZone,
+      xMm: roundMm(candidate.xMm),
+      depthSlot,
+      scale,
+      ...(candidate.parentObjectId ? { parentObjectId: candidate.parentObjectId } : {}),
+      ...(candidate.parentSurface ? { parentSurface: candidate.parentSurface } : {}),
+      ...(candidate.bridgeAnchorIds ? { bridgeAnchorIds: candidate.bridgeAnchorIds } : {}),
+    };
+
+    const res = solveReplaceableBlockers(doc, candObj, effectiveCatalog, {
+      ...(protectedIds.size > 0 ? { protectedIds } : {}),
+      fullVerify: true,
+    });
+    if (res.valid) {
+      return {
+        valid: true,
+        snapped: false,
+        zone: targetZone,
+        candidate: { ...candidate, depthSlot, valid: true },
+        placedObject: candObj,
+      };
+    }
+    if (res.replaceableObjectIds && res.replaceableObjectIds.length > 0) {
+      return {
+        valid: true,
+        snapped: false,
+        zone: targetZone,
+        candidate: {
+          ...candidate,
+          depthSlot,
+          replaceableObjectIds: res.replaceableObjectIds,
+        },
+        placedObject: candObj,
+        replacedObjectIds: res.replaceableObjectIds,
+      };
+    }
+    if (res.reason) {
+      lastReason = res.reason;
+    }
+  }
+
+  return {
+    valid: false,
+    snapped: false,
+    zone: targetZone,
+    candidate,
+    reason: lastReason,
+  };
 }
 
 /**
@@ -1650,7 +2055,7 @@ export function solveSnapPlacement(
   }
 
   // 3. Pop-up mechanisms (parallel-stage, v-fold, cross-bridge, mounted-child)
-  const newId = excludeId ?? `${recipe.id}-${doc.objects.length + 1}`;
+  const newId = excludeId ?? makeUniqueObjectId(recipe.id, new Set(doc.objects.map((o) => o.id)));
   const preferredZone = options?.preferredZone;
   const allowedObjectZones = recipe.allowedZones.filter(
     (z): z is PlacedObjectZone =>

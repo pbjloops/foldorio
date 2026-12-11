@@ -55,8 +55,13 @@ export const EN_MESSAGES: I18nDictionary = {
   stageSizeLabel: 'Playset Size',
   stageSizeOneSheet: '1-Sheet Playset',
   stageSizeTwoSheet: '2-Sheet Diorama',
-  tapToPlaceHint: 'Tap a glowing spot on the stage to place',
+  tapToPlaceHint: 'Tap a green spot to place — or an occupied spot to replace',
   cancelPlacement: 'Cancel',
+  replaceObjectChip: 'Replace {name}',
+  replaceMultipleChip: 'Replace {count} objects',
+  replacedObjectToast: 'Replaced {old} with {new}',
+  replacedMultipleToast: 'Replaced {count} objects with {new}',
+  spotCannotFitChip: 'Doesn\u2019t fit here',
 
   // Fold Bar & Camera Chips
   foldSliderLabel: 'Fold Stage',

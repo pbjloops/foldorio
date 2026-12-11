@@ -4,6 +4,7 @@ import {
   compileScene,
   listSnapZones,
   snapSafeCraftProOverrides,
+  solveReplacePlacement,
   solveSnapPlacement,
 } from '../../src/core/snap/index.ts';
 import { verifyScene } from '../../src/core/verify/index.ts';
@@ -143,5 +144,98 @@ describe('core/snap', () => {
       );
       expect(report.valid).toBe(true);
     }
+  });
+
+  it('annotates occupied snap spots as replaceable and swaps cleanly via solveReplacePlacement', () => {
+    const doc = createSamplePlaysetDocument();
+    const zones = listSnapZones(doc, TEST_STAGE_RECIPE, TEST_CATALOG);
+
+    // Expect a centered replaceable candidate directly over tower-left (x = -58)
+    const leftReplace = zones.find(
+      (z) =>
+        !z.valid &&
+        Math.abs(z.xMm - -58) < 1 &&
+        z.replaceableObjectIds !== undefined &&
+        z.replaceableObjectIds.includes('tower-left'),
+    );
+    expect(leftReplace).toBeDefined();
+    expect(leftReplace!.replaceableObjectIds).toEqual(['tower-left']);
+
+    // Executing replace swaps out tower-left and yields a 100% fold-flat valid scene
+    const res = solveReplacePlacement(doc, TEST_STAGE_RECIPE, leftReplace!, TEST_CATALOG);
+    expect(res.valid).toBe(true);
+    expect(res.placedObject).toBeDefined();
+    expect(res.replacedObjectIds).toEqual(['tower-left']);
+    expect(res.placedObject!.id).not.toBe('tower-left');
+    expect(doc.objects.some((o) => o.id === res.placedObject!.id)).toBe(false);
+
+    const removedSet = new Set(res.replacedObjectIds ?? []);
+    const nextDoc = {
+      ...doc,
+      objects: [...doc.objects.filter((o) => !removedSet.has(o.id)), res.placedObject!],
+    };
+    const report = verifyScene(compileScene(nextDoc, TEST_CATALOG));
+    expect(report.valid).toBe(true);
+  });
+
+  it('cascades dependent cross-bridges when replacing an anchor stage and rejects structurally OOB spots', () => {
+    const base = createSamplePlaysetDocument();
+    const docWithBridge = {
+      ...base,
+      objects: [
+        ...base.objects,
+        {
+          id: 'bridge-1',
+          source: 'catalog' as const,
+          recipeId: TEST_BRIDGE_RECIPE.id,
+          zone: 'mid-stage' as const,
+          xMm: 0,
+          depthSlot: 'mid' as const,
+          scale: 1,
+          bridgeAnchorIds: ['tower-left', 'tower-right'] as const,
+        },
+      ],
+    };
+
+    const zones = listSnapZones(docWithBridge, TEST_STAGE_RECIPE, TEST_CATALOG);
+    const leftReplace = zones.find(
+      (z) =>
+        !z.valid &&
+        Math.abs(z.xMm - -58) < 1 &&
+        z.replaceableObjectIds?.includes('tower-left'),
+    );
+    expect(leftReplace).toBeDefined();
+    // Dependent cross-bridge anchored to tower-left must also be scheduled for removal
+    expect(leftReplace!.replaceableObjectIds).toContain('bridge-1');
+
+    const res = solveReplacePlacement(docWithBridge, TEST_STAGE_RECIPE, leftReplace!, TEST_CATALOG);
+    expect(res.valid).toBe(true);
+    expect(res.replacedObjectIds).toContain('tower-left');
+    expect(res.replacedObjectIds).toContain('bridge-1');
+
+    const removed = new Set(res.replacedObjectIds ?? []);
+    const nextDoc = {
+      ...docWithBridge,
+      objects: [...docWithBridge.objects.filter((o) => !removed.has(o.id)), res.placedObject!],
+    };
+    expect(verifyScene(compileScene(nextDoc, TEST_CATALOG)).valid).toBe(true);
+
+    // Structurally out-of-bounds candidate cannot be fixed by removing existing objects
+    const oobRes = solveReplacePlacement(
+      base,
+      TEST_STAGE_RECIPE,
+      {
+        zone: 'mid-stage',
+        xMm: 140,
+        zMm: 14,
+        depthSlot: 'mid',
+        valid: false,
+        previewCenterWorldMm: { x: 140, y: 20, z: 14 },
+        previewSizeMm: TEST_STAGE_RECIPE.nominalSizeMm,
+      },
+      TEST_CATALOG,
+    );
+    expect(oobRes.valid).toBe(false);
+    expect(oobRes.replacedObjectIds).toBeUndefined();
   });
 });

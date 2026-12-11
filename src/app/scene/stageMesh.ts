@@ -138,6 +138,7 @@ export interface StageMeshBuilder {
     invalidIds: ReadonlySet<string>,
   ) => void;
   readonly setSelectedId: (id: string | null) => void;
+  readonly setReplaceTargetIds: (ids: readonly string[]) => void;
   readonly setCaptionHovered: (hovered: boolean) => void;
   readonly setCleanCaptureMode: (clean: boolean) => void;
   readonly setLiveDragTransform: (
@@ -643,6 +644,7 @@ export function createStageMeshBuilder(
   let currentSelectedId: string | null = null;
   let currentAngleDeg = 90;
   let activeInvalidIds: ReadonlySet<string> = new Set();
+  let activeReplaceTargetIds: Set<string> = new Set();
 
   let decalSelectionLoop: THREE.LineLoop | null = null;
   let decalSelectionGeo: THREE.BufferGeometry | null = null;
@@ -730,14 +732,23 @@ export function createStageMeshBuilder(
   const applyItemVisualHighlight = (entry: ItemGroupEntry): void => {
     const isSelected = currentSelectedId === entry.id;
     const isInvalid = activeInvalidIds.has(entry.id);
-    const useSageEmissive = !isInvalid && isSelected;
+    const isReplaceTarget = activeReplaceTargetIds.has(entry.id);
+    const useSageEmissive = !isInvalid && !isReplaceTarget && isSelected;
 
-    const emissiveHex = isInvalid
+    const emissiveHex = isReplaceTarget
       ? INVALID_CORAL
-      : useSageEmissive
-        ? SELECTION_SAGE
-        : '#000000';
-    const emissiveIntensity = isInvalid ? 0.18 : useSageEmissive ? 0.12 : 0.0;
+      : isInvalid
+        ? INVALID_CORAL
+        : useSageEmissive
+          ? SELECTION_SAGE
+          : '#000000';
+    const emissiveIntensity = isReplaceTarget
+      ? 0.28
+      : isInvalid
+        ? 0.18
+        : useSageEmissive
+          ? 0.12
+          : 0.0;
 
     for (let i = 0; i < entry.frontMaterials.length; i += 1) {
       const mat = entry.frontMaterials[i];
@@ -746,7 +757,7 @@ export function createStageMeshBuilder(
       mat.emissiveIntensity = emissiveIntensity;
     }
 
-    const showSelectionOutline = isSelected && !isInvalid && currentAngleDeg > 3;
+    const showSelectionOutline = isSelected && !isInvalid && !isReplaceTarget && currentAngleDeg > 3;
     for (let i = 0; i < entry.selectionOutlines.length; i += 1) {
       const loop = entry.selectionOutlines[i];
       if (loop) loop.visible = showSelectionOutline;
@@ -801,6 +812,30 @@ export function createStageMeshBuilder(
     }
     applyCaptionHoverVisuals();
     rebuildDecalSelectionFrame();
+  };
+
+  const setReplaceTargetIds = (ids: readonly string[]): void => {
+    const next = new Set<string>();
+    for (let i = 0; i < ids.length; i += 1) {
+      const raw = ids[i];
+      if (raw) next.add(resolveOwnerId(raw));
+    }
+    let changed = next.size !== activeReplaceTargetIds.size;
+    if (!changed) {
+      for (const id of next) {
+        if (!activeReplaceTargetIds.has(id)) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return;
+    const touched = new Set<string>([...activeReplaceTargetIds, ...next]);
+    activeReplaceTargetIds = next;
+    for (const id of touched) {
+      const entry = itemEntriesById.get(id);
+      if (entry) applyItemVisualHighlight(entry);
+    }
   };
 
   const applyCaptionHoverVisuals = (): void => {
@@ -2285,6 +2320,7 @@ export function createStageMeshBuilder(
     itemGroupsById,
     update,
     setSelectedId,
+    setReplaceTargetIds,
     setCaptionHovered,
     setCleanCaptureMode,
     setLiveDragTransform,

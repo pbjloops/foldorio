@@ -31,6 +31,7 @@ import {
   listSnapZones,
   previewDrag,
   snapSafeCraftProOverrides,
+  solveReplacePlacement,
   solveSnapPlacement,
 } from '../core/snap/index.ts';
 import {
@@ -423,6 +424,11 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     role: 'status',
     'aria-live': 'polite',
   });
+  const placementChip = el('div', 'f-placement-chip hidden', {
+    'data-testid': 'placement-replace-chip',
+    role: 'status',
+    'aria-live': 'polite',
+  });
 
   // Hidden file input for .foldorio.json & .foldorio-book.json import
   const fileInput = el('input', 'hidden', {
@@ -694,9 +700,76 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     liveResizeChip.style.top = `${clampedY.toFixed(0)}px`;
   }
 
+  function hidePlacementChip(): void {
+    placementChip.classList.add('hidden');
+    placementChip.removeAttribute('data-mode');
+    stage3D.setReplaceTargetIds?.([]);
+  }
+
+  function getPlacedObjectLabel(doc: FoldorioDocument, objectId: string): string {
+    const obj = doc.objects.find((o) => o.id === objectId);
+    if (!obj) {
+      return objectId;
+    }
+    const cat = getRecipeById(obj.recipeId);
+    if (cat) {
+      return locale === 'de' ? cat.name.de : cat.name.en;
+    }
+    const custom = doc.customAssets?.find((a) => a.id === obj.recipeId);
+    if (custom) {
+      return locale === 'de' && custom.nameDe ? custom.nameDe : custom.name;
+    }
+    return objectId;
+  }
+
+  function formatReplaceChipText(doc: FoldorioDocument, ids: readonly string[]): string {
+    if (ids.length === 1) {
+      const label = getPlacedObjectLabel(doc, ids[0]!);
+      return `\u21c4 ${t(locale, 'replaceObjectChip').replace('{name}', label)}`;
+    }
+    return `\u21c4 ${t(locale, 'replaceMultipleChip').replace('{count}', String(ids.length))}`;
+  }
+
+  function updatePlacementChip(candidate: SnapZoneCandidate | null): void {
+    if (!candidate || candidate.valid) {
+      hidePlacementChip();
+      return;
+    }
+
+    const doc = history.current();
+    const replaceIds = candidate.replaceableObjectIds;
+    if (replaceIds && replaceIds.length > 0) {
+      stage3D.setReplaceTargetIds?.(replaceIds);
+      placementChip.dataset.mode = 'replace';
+      placementChip.textContent = formatReplaceChipText(doc, replaceIds);
+    } else {
+      stage3D.setReplaceTargetIds?.([]);
+      placementChip.dataset.mode = 'blocked';
+      placementChip.textContent = t(locale, 'spotCannotFitChip');
+    }
+
+    const anchorWorld = {
+      x: candidate.previewCenterWorldMm.x,
+      y: candidate.previewCenterWorldMm.y + candidate.previewSizeMm.heightMm * 0.5 + 8,
+      z: candidate.previewCenterWorldMm.z,
+    };
+    const projected = stage3D.projectWorldMmToClient(anchorWorld);
+    if (!projected) {
+      placementChip.classList.add('hidden');
+      return;
+    }
+    const hostRect = stageHost.getBoundingClientRect();
+    const clampedX = Math.max(76, Math.min(Math.max(76, hostRect.width - 76), projected.x));
+    const clampedY = Math.max(46, Math.min(Math.max(46, hostRect.height - 32), projected.y));
+    placementChip.style.left = `${clampedX.toFixed(0)}px`;
+    placementChip.style.top = `${clampedY.toFixed(0)}px`;
+    placementChip.classList.remove('hidden');
+  }
+
   function clearPendingPlacement(): void {
     pendingRecipeId = null;
     pendingCandidates = [];
+    hidePlacementChip();
     stage3D.setSnapGhosts(null);
   }
 
@@ -878,6 +951,58 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     candidate: SnapZoneCandidate,
   ): boolean {
     const doc = history.current();
+    const customSource = isCustomAssetId(doc, recipe.id) ? ('custom' as const) : undefined;
+
+    // Replace-on-blocked path: seamlessly swap out occupying object(s) in one undoable step
+    if (!candidate.valid) {
+      const hasReplaceables =
+        candidate.replaceableObjectIds !== undefined && candidate.replaceableObjectIds.length > 0;
+      if (!hasReplaceables) {
+        audio.playBumpWarning();
+        selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+        return false;
+      }
+
+      const replaceRes = solveReplacePlacement(doc, recipe, candidate, CATALOG_BY_ID);
+      if (!replaceRes.valid || !replaceRes.placedObject) {
+        audio.playBumpWarning();
+        selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
+        return false;
+      }
+
+      const replacedIds = replaceRes.replacedObjectIds ?? [];
+      const removedSet = new Set(replacedIds);
+      const placed: PlacedObject = customSource
+        ? { ...replaceRes.placedObject, source: customSource }
+        : replaceRes.placedObject;
+      const nextDoc: FoldorioDocument = {
+        ...doc,
+        objects: [...doc.objects.filter((o) => !removedSet.has(o.id)), placed],
+      };
+
+      const newLabel = locale === 'de' ? recipe.name.de : recipe.name.en;
+      const toastMsg =
+        replacedIds.length === 1
+          ? t(locale, 'replacedObjectToast')
+              .replace('{old}', getPlacedObjectLabel(doc, replacedIds[0]!))
+              .replace('{new}', newLabel)
+          : replacedIds.length > 1
+            ? t(locale, 'replacedMultipleToast')
+                .replace('{count}', String(replacedIds.length))
+                .replace('{new}', newLabel)
+            : null;
+
+      selection = { kind: 'object', id: placed.id };
+      clearPendingPlacement();
+      commitDocument(nextDoc);
+      stage3D.pulsePlacement(placed.id);
+      audio.playSnapPlace();
+      if (toastMsg) {
+        selectionBar.showToast(toastMsg, { undoable: true });
+      }
+      return true;
+    }
+
     const res = solveSnapPlacement(
       doc,
       recipe,
@@ -891,8 +1016,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       selectionBar.showToast(t(locale, 'warningNoValidSpot'), { tone: 'warn' });
       return false;
     }
-
-    const customSource = isCustomAssetId(doc, recipe.id) ? ('custom' as const) : undefined;
 
     if (res.placedObject) {
       const placed: PlacedObject = customSource
@@ -957,6 +1080,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       refreshAllUI();
       return;
     }
+    hidePlacementChip();
     pendingRecipeId = recipeId;
     pendingCandidates = listSnapZones(history.current(), recipe, CATALOG_BY_ID);
     const firstValidIdx = pendingCandidates.findIndex((c) => c.valid);
@@ -973,8 +1097,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     pendingRecipeId = recipe.id;
     pendingCandidates = candidates;
 
+    const defaultPillText = locale === 'de' ? recipe.name.de : recipe.name.en;
     const dragPill = el('div', 'f-drag-pill');
-    dragPill.textContent = locale === 'de' ? recipe.name.de : recipe.name.en;
+    dragPill.textContent = defaultPillText;
     dragPill.style.left = `${startEvent.clientX}px`;
     dragPill.style.top = `${startEvent.clientY}px`;
     document.body.append(dragPill);
@@ -982,19 +1107,49 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     let activeIndex: number | null = null;
 
     const findNearestCandidate = (clientX: number, clientY: number): number | null => {
+      if (candidates.length === 0) {
+        return null;
+      }
+      // Priority 1: Directly hovering an existing 3D object locks onto replacing it cleanly
+      const directHit = stage3D.pickObjectAtClient?.(clientX, clientY);
+      if (directHit && directHit.kind === 'object') {
+        let bestReplaceIdx: number | null = null;
+        let bestReplaceCount = Infinity;
+        candidates.forEach((cand, idx) => {
+          if (cand.valid) return;
+          const ids = cand.replaceableObjectIds;
+          if (!ids || !ids.includes(directHit.id)) return;
+          if (ids.length < bestReplaceCount) {
+            bestReplaceCount = ids.length;
+            bestReplaceIdx = idx;
+          }
+        });
+        if (bestReplaceIdx !== null) {
+          return bestReplaceIdx;
+        }
+      }
+
       const stagePt = stage3D.projectPointerToStageMm(clientX, clientY);
-      if (!stagePt || candidates.length === 0) {
+      if (!stagePt) {
         return null;
       }
       let bestIdx: number | null = null;
-      let bestDist = Infinity;
+      let bestScore = Infinity;
       candidates.forEach((cand, idx) => {
-        if (!cand.valid) {
+        const isReplaceable =
+          !cand.valid &&
+          cand.replaceableObjectIds !== undefined &&
+          cand.replaceableObjectIds.length > 0;
+        if (!cand.valid && !isReplaceable) {
           return;
         }
-        const d = Math.hypot(cand.xMm - stagePt.x, cand.zMm - stagePt.z);
-        if (d < bestDist) {
-          bestDist = d;
+        const rawDist = Math.hypot(cand.xMm - stagePt.x, cand.zMm - stagePt.z);
+        if (isReplaceable && rawDist > Math.max(36, cand.previewSizeMm.widthMm * 0.75)) {
+          return;
+        }
+        const score = cand.valid ? rawDist - 8 : rawDist;
+        if (score < bestScore) {
+          bestScore = score;
           bestIdx = idx;
         }
       });
@@ -1007,7 +1162,25 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       dragPill.style.left = `${e.clientX}px`;
       dragPill.style.top = `${e.clientY}px`;
       activeIndex = findNearestCandidate(e.clientX, e.clientY);
-      stage3D.setSnapGhosts({ recipe, candidates, activeCandidateIndex: activeIndex });
+      stage3D.setActiveSnapGhostIndex?.(activeIndex);
+      const activeCand = activeIndex !== null ? candidates[activeIndex] : undefined;
+      if (
+        activeCand &&
+        !activeCand.valid &&
+        activeCand.replaceableObjectIds &&
+        activeCand.replaceableObjectIds.length > 0
+      ) {
+        dragPill.classList.add('is-replace');
+        dragPill.textContent = formatReplaceChipText(
+          history.current(),
+          activeCand.replaceableObjectIds,
+        );
+        stage3D.setReplaceTargetIds?.(activeCand.replaceableObjectIds);
+      } else {
+        dragPill.classList.remove('is-replace');
+        dragPill.textContent = defaultPillText;
+        stage3D.setReplaceTargetIds?.([]);
+      }
     };
 
     const onUp = (e: PointerEvent): void => {
@@ -1015,6 +1188,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       dragPill.remove();
+      stage3D.setReplaceTargetIds?.([]);
 
       const rect = stageViewport.getBoundingClientRect();
       const insideStage =
@@ -1026,7 +1200,11 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       if (insideStage) {
         const idx = findNearestCandidate(e.clientX, e.clientY);
         const cand = idx !== null ? candidates[idx] : undefined;
-        if (cand && cand.valid) {
+        if (
+          cand &&
+          (cand.valid ||
+            (cand.replaceableObjectIds !== undefined && cand.replaceableObjectIds.length > 0))
+        ) {
           commitPlacementFromCandidate(recipe, cand);
           return;
         }
@@ -2871,6 +3049,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   stageHost.append(
     stageViewport,
     liveResizeChip,
+    placementChip,
     selectionBar.pillRoot,
     selectionBar.warningRoot,
     foldBar.root,
@@ -2920,22 +3099,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       },
       onHoverZone(candidate) {
         if (!pendingRecipeId) {
+          hidePlacementChip();
           return;
         }
-        const recipe = resolveRecipeById(history.current(), pendingRecipeId);
-        if (!recipe) {
-          return;
-        }
-        const idx = candidate
-          ? pendingCandidates.findIndex(
-              (c) => c.zone === candidate.zone && c.xMm === candidate.xMm && c.zMm === candidate.zMm,
-            )
-          : -1;
-        stage3D.setSnapGhosts({
-          recipe,
-          candidates: pendingCandidates,
-          activeCandidateIndex: idx >= 0 ? idx : null,
-        });
+        updatePlacementChip(candidate);
       },
       onCommitZone(candidate) {
         if (!pendingRecipeId) {

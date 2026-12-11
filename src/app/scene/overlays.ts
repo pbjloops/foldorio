@@ -51,9 +51,12 @@ export interface StageOverlaysController {
     bookDeskDropMm?: number,
   ) => void;
   readonly setSnapGhosts: (state: DragGhostState | null) => void;
+  readonly setActiveCandidateIndex: (index: number | null) => void;
   readonly setLiveDragLandingPad: (opts: LiveDragLandingPadOptions | null) => void;
   readonly setHoveredGhostIndex: (index: number | null) => void;
   readonly pickSnapGhost: (raycaster: THREE.Raycaster) => GhostPickHit | null;
+  readonly findReplaceGhostForObject: (objectId: string) => GhostPickHit | null;
+  readonly hasActiveSnapGhosts: () => boolean;
   readonly stepAnimations: (nowMs: number) => boolean;
   readonly dispose: () => void;
 }
@@ -61,6 +64,8 @@ export interface StageOverlaysController {
 const SAGE_HEX = '#2e8b6f';
 const SAGE_BRIGHT_HEX = '#3aa685';
 const CORAL_HEX = '#df5545';
+const REPLACE_AMBER_HEX = '#e6952e';
+const REPLACE_AMBER_RING_HEX = '#fff4df';
 const MOUNTAIN_HEX = '#c84b31';
 const VALLEY_HEX = '#1f7a63';
 const HINGE_HEX = '#e6a23c';
@@ -292,6 +297,10 @@ export function createStageOverlays(
       const entry = ghostEntries[i];
       if (!entry) continue;
       const isHighlighted = activeIdx === entry.index;
+      const isReplaceable =
+        !entry.candidate.valid &&
+        entry.candidate.replaceableObjectIds !== undefined &&
+        entry.candidate.replaceableObjectIds.length > 0;
       if (entry.candidate.valid) {
         entry.bodyMat.color.set(isHighlighted ? SAGE_BRIGHT_HEX : SAGE_HEX);
         entry.bodyMat.opacity = isHighlighted ? 0.72 : 0.55;
@@ -299,13 +308,20 @@ export function createStageOverlays(
         entry.padMat.opacity = isHighlighted ? 0.45 : 0.24;
         entry.ringMat.color.set(isHighlighted ? '#ffffff' : SAGE_HEX);
         entry.ringMat.opacity = isHighlighted ? 1.0 : 0.85;
+      } else if (isReplaceable) {
+        entry.bodyMat.color.set(isHighlighted ? REPLACE_AMBER_HEX : CORAL_HEX);
+        entry.bodyMat.opacity = isHighlighted ? 0.66 : 0.36;
+        entry.padMat.color.set(isHighlighted ? REPLACE_AMBER_HEX : CORAL_HEX);
+        entry.padMat.opacity = isHighlighted ? 0.4 : 0.18;
+        entry.ringMat.color.set(isHighlighted ? REPLACE_AMBER_RING_HEX : CORAL_HEX);
+        entry.ringMat.opacity = isHighlighted ? 1.0 : 0.72;
       } else {
         entry.bodyMat.color.set(CORAL_HEX);
-        entry.bodyMat.opacity = isHighlighted ? 0.58 : 0.38;
+        entry.bodyMat.opacity = isHighlighted ? 0.42 : 0.28;
         entry.padMat.color.set(CORAL_HEX);
-        entry.padMat.opacity = isHighlighted ? 0.36 : 0.2;
+        entry.padMat.opacity = isHighlighted ? 0.24 : 0.14;
         entry.ringMat.color.set(CORAL_HEX);
-        entry.ringMat.opacity = isHighlighted ? 0.95 : 0.7;
+        entry.ringMat.opacity = isHighlighted ? 0.78 : 0.52;
       }
     }
   };
@@ -398,6 +414,12 @@ export function createStageOverlays(
     applyGhostHighlightStyles();
   };
 
+  const setActiveCandidateIndex = (index: number | null): void => {
+    if (!ghostState || ghostState.activeCandidateIndex === index) return;
+    ghostState = { ...ghostState, activeCandidateIndex: index };
+    applyGhostHighlightStyles();
+  };
+
   const setHoveredGhostIndex = (index: number | null): void => {
     if (hoveredGhostIndex === index) return;
     hoveredGhostIndex = index;
@@ -460,6 +482,25 @@ export function createStageOverlays(
     if (!candidate) return null;
     return { index: idx, candidate };
   };
+
+  const findReplaceGhostForObject = (objectId: string): GhostPickHit | null => {
+    if (!ghostState) return null;
+    let best: GhostPickHit | null = null;
+    let bestCount = Infinity;
+    for (let i = 0; i < ghostState.candidates.length; i += 1) {
+      const candidate = ghostState.candidates[i];
+      if (!candidate || candidate.valid) continue;
+      const ids = candidate.replaceableObjectIds;
+      if (!ids || !ids.includes(objectId)) continue;
+      if (ids.length < bestCount) {
+        bestCount = ids.length;
+        best = { index: i, candidate };
+      }
+    }
+    return best;
+  };
+
+  const hasActiveSnapGhosts = (): boolean => Boolean(ghostState && ghostState.candidates.length > 0);
 
   const ensureCuttingMatGrid = (visible: boolean, stageWidthMm: number, stageHeightMm: number): void => {
     gridGroup.visible = visible;
@@ -776,9 +817,12 @@ export function createStageOverlays(
     root,
     updatePoseOverlays,
     setSnapGhosts,
+    setActiveCandidateIndex,
     setLiveDragLandingPad,
     setHoveredGhostIndex,
     pickSnapGhost,
+    findReplaceGhostForObject,
+    hasActiveSnapGhosts,
     stepAnimations,
     dispose,
   };
