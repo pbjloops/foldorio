@@ -505,10 +505,16 @@ describe('Live Integration Gate: All 10 Real Catalog Starter Scenes (compileScen
       const report = verifyScene(compiled);
       expect(report.valid, `${starterDoc.id} verifyScene failed`).toBe(true);
 
+      const hasTiered = compiled.mechanisms.some(
+        (m) => m.kind === 'parallel-stage' && m.tierRole === 'upper',
+      );
+      const expectedPieceCount = 1 + compiled.mechanisms.length + compiled.standees.length;
+      expect(expectedPieceCount).toBe(hasTiered ? 7 : 6);
+
       for (const pageSize of ['A4', 'LETTER'] as const) {
         const flat = unfoldScene(compiled, { pageSize, marginMm: 10 });
         expect(flat.sheets, `${starterDoc.id} (${pageSize}) must fit on 1 sheet`).toHaveLength(1);
-        expect(flat.pieces).toHaveLength(6);
+        expect(flat.pieces).toHaveLength(expectedPieceCount);
         assertSheetLayoutValid(flat.sheets);
 
         const budget = computePrintBudget(compiled, flat, report);

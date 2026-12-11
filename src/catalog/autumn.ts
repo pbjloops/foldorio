@@ -1,31 +1,42 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 10: Autumn Harvest Meadow (Herbstwiese)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
 import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
+  brickCourses,
   gableHouse,
   ovalPolygon,
+  pointedSpireCrest,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
   timberPlanks,
-  vFoldWingBowProfile,
   vFoldWingPt,
+  windmillSailPrimitives,
 } from './primitives.ts';
 
 const AUTUMN_BARN_PALETTE: Readonly<Record<ColorRole, string>> = {
-  primary: '#e8dec8',   // Golden hour harvest sky
-  secondary: '#dc9080', // Warm matte-gouache red barn siding
+  primary: '#dc9080',   // Warm matte-gouache red barn siding
+  secondary: '#e8dec8', // Warm harvest plaster & windmill timber
   roof: '#d29e80',      // Cinnamon gambrel shingle roof
   foliage: '#e8b878',   // Golden autumn maple flank
   accent: '#f2d682',    // Hayloft lantern & windmill gold
-  trim: '#f8f4ec',      // Crisp white barn door trim
+  trim: '#f8f4ec',      // Crisp white barn door & sail trim
+};
+
+const AUTUMN_WINDMILL_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#dfd4be',   // Warm miller's limestone
+  secondary: '#d2b898', // Weathered timber & stone mortar
+  roof: '#d9947c',      // Terracotta-cinnamon mill cap & door
+  foliage: '#a6c294',   // Harvest meadow ivy & wheat grass
+  accent: '#f2d682',    // Golden grain sacks & lantern glow
+  trim: '#f8f4ec',      // Canvas windmill sails & cream trim
 };
 
 const AUTUMN_CIDER_PALETTE: Readonly<Record<ColorRole, string>> = {
@@ -100,182 +111,281 @@ const AUTUMN_HEDGEHOG_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#f8f2e8',      // Bright cute hedgehog snout
 };
 
-function buildBarnWingArt(
-  wingLen: number,
-  ridgeLen: number,
-  beta: number,
-): ArtPrimitive[] {
-  const windowPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.24);
-  const windmillPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.17, 0.72);
-  return [
-    // Gambrel barn roof slope near upper ridge
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.44),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.4),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.64),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.66),
-      ],
-      role: 'roof',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Sunlit autumn roof highlight
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.07, 0.56),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.52),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.62),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.07, 0.64),
-      ],
-      role: 'trim',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.36,
-    },
-    // Warm red barn wall facade along lower wing
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.4),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.42),
-      ],
-      role: 'secondary',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Roof overhang cast shadow onto barn wall
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.33),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.49, 0.31),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.4),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.42),
-      ],
-      role: 'secondary',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: -0.22,
-      opacity: 0.28,
-    },
-    // Crisp white X-braced barn door trim lines
-    {
-      kind: 'polyline',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.08),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.28),
-      ],
-      role: 'trim',
-      stroke: 'detail',
-    },
-    {
-      kind: 'polyline',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.08),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.28),
-      ],
-      role: 'trim',
-      stroke: 'detail',
-    },
-    // Golden maple foliage mound beside barn
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.85, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.68, 0.28),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.56, 0.24),
-      ],
-      role: 'foliage',
-      stroke: 'major',
-      bwFill: 'white',
-      smooth: true,
-    },
-    // Warm hayloft lantern glow halo
-    {
-      kind: 'circle',
-      cx: windowPt.x,
-      cy: windowPt.y,
-      r: 3.8,
-      role: 'accent',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.34,
-    },
-    // Glowing golden hayloft window
-    {
-      kind: 'circle',
-      cx: windowPt.x,
-      cy: windowPt.y,
-      r: 2.4,
-      role: 'accent',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Farm windmill wheel near upper barn ridge
-    {
-      kind: 'circle',
-      cx: windmillPt.x,
-      cy: windmillPt.y,
-      r: 3.2,
-      role: 'accent',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    {
-      kind: 'polyline',
-      points: [
-        pt(windmillPt.x - 2.8, windmillPt.y),
-        pt(windmillPt.x + 2.8, windmillPt.y),
-      ],
-      role: 'trim',
-      stroke: 'detail',
-    },
-    {
-      kind: 'polyline',
-      points: [
-        pt(windmillPt.x, windmillPt.y - 2.8),
-        pt(windmillPt.x, windmillPt.y + 2.8),
-      ],
-      role: 'trim',
-      stroke: 'detail',
-    },
-  ];
-}
-
 export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
-  // 1. Red Barn & Windmill (Starter Centerpiece V-Fold)
+  // 1. Red Barn & Windmill (Starter Centerpiece 2-Story Tiered-Stage with Offset Windmill)
   {
     id: 'autumn-barn-vfold',
     world: 'autumn-meadow',
-    name: { en: 'Red Barn & Windmill', de: 'Rote Scheune' },
-    primitive: 'v-fold',
-    allowedZones: ['backdrop-spine'],
+    name: { en: 'Red Barn & Windmill', de: 'Rote Scheune & Windmühle' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 56, heightMm: 48, depthMm: 24 },
+    nominalSizeMm: { widthMm: 54, heightMm: 47, depthMm: 20 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: AUTUMN_BARN_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.06);
-      const wingArt = buildBarnWingArt(wingLen, ridgeLen, beta);
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 54;
+      const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
+      const offsetXMm = round2(12 * sx);
+      const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
+      const crestH = safeCrestHeight(3.0, d2);
+
+      // Lower story: Red Gambrel Barn (54 × 22 × 20 nominal)
+      const doorX = round2(w1 * 0.14);
+      const doorW = round2(w1 * 0.34);
+      const doorH = round2(h1 * 0.64);
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Warm sunlit red siding wash
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(h1 * 0.34),
+          w: round2(w1 - 3),
+          h: round2(h1 * 0.42),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.14,
+          opacity: 0.28,
+        },
+        // Barn horizontal timber siding
+        ...timberPlanks(1.6, 1.6, w1 - 3.2, h1 - 5.2, 5, 'roof'),
+        // Gambrel roof overhang shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 5.6),
+          w: round2(w1 - 2.4),
+          h: 2.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Cinnamon gambrel roof eave trim
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 3.6),
+          w: round2(w1 - 2.4),
+          h: 2.8,
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Crisp white-trimmed double X-braced barn doors
+        {
+          kind: 'rect',
+          x: doorX,
+          y: 0.8,
+          w: doorW,
+          h: doorH,
+          rx: 0.8,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(doorX + 1.4),
+          y: 1.6,
+          w: round2(doorW - 2.8),
+          h: round2(doorH - 2.2),
+          role: 'primary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(doorX + doorW * 0.5, 1.4), pt(doorX + doorW * 0.5, doorH)],
+          role: 'trim',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(doorX + 1.6, 1.8), pt(doorX + doorW * 0.48, doorH - 0.8)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(doorX + doorW * 0.48, 1.8), pt(doorX + 1.6, doorH - 0.8)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(doorX + doorW * 0.52, 1.8), pt(doorX + doorW - 1.6, doorH - 0.8)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(doorX + doorW - 1.6, 1.8), pt(doorX + doorW * 0.52, doorH - 0.8)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Warm glowing hayloft lantern halo on right side of barn
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.7),
+          cy: round2(h1 * 0.52),
+          r: round2(Math.min(4.6, h1 * 0.22)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Glowing round hayloft window
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.7),
+          cy: round2(h1 * 0.52),
+          r: round2(Math.min(3.1, h1 * 0.15)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.7 - 2.4, h1 * 0.52), pt(w1 * 0.7 + 2.4, h1 * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.7, h1 * 0.52 - 2.4), pt(w1 * 0.7, h1 * 0.52 + 2.4)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Golden rolled hay bale & autumn foliage cluster at right base
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.84, h1 * 0.17, w1 * 0.09, h1 * 0.14, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.61),
+          cy: round2(h1 * 0.16),
+          r: round2(Math.min(2.8, h1 * 0.14)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        ...timberPlanks(2.0, 2.0, w1 - 4.0, Math.max(4, d1 - 4.0), 4, 'roof'),
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 1.5,
+          w: round2(w1 - 4.0),
+          h: 2.4,
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      // Upper story: Offset 4-Blade Farm Windmill (24 × 25 × 8 nominal, offsetX = +12, C2 = 3.0)
+      const sailR = round2(Math.min(w2 * 0.41, h2 * 0.36));
+      const upperRiserArt: ArtPrimitive[] = [
+        // Tapered cream-timber windmill tower body
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, 0.8),
+            pt(w2 - 1.6, 0.8),
+            pt(w2 - 3.0, h2 - 4.2),
+            pt(3.0, h2 - 4.2),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cinnamon shingle windmill cap
+        {
+          kind: 'poly',
+          points: [
+            pt(2.4, h2 - 4.4),
+            pt(w2 - 2.4, h2 - 4.4),
+            pt(w2 * 0.72, h2 - 0.8),
+            pt(w2 * 0.28, h2 - 0.8),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Small warm miller's window at base of tower
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.36),
+          y: round2(h2 * 0.08),
+          w: round2(w2 * 0.28),
+          h: round2(h2 * 0.16),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // 4-blade storybook windmill sails with wooden spars & cloth lattice
+        ...windmillSailPrimitives(w2 * 0.5, h2 * 0.56, sailR, {
+          bladeRole: 'trim',
+          hubRole: 'roof',
+          latticeRole: 'primary',
+          angleOffsetDeg: 40,
+        }),
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.4,
+          w: round2(w2 - 3.6),
+          h: round2(Math.max(3.2, d2 - 2.8)),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
-        frontProfile: profile,
-        backProfile: profile,
-        artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },
@@ -585,108 +695,253 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 4. Pumpkin Patch Cart (Mid-stage / Foreground V-Fold)
+  // 4. Pumpkin Patch Cart (Mid-Stage / Foreground Parallel-Stage Prop)
   {
     id: 'autumn-pumpkin-cart',
     world: 'autumn-meadow',
     name: { en: 'Pumpkin Patch Cart', de: 'Kürbiswagen' },
-    primitive: 'v-fold',
+    primitive: 'parallel-stage',
     allowedZones: ['mid-stage', 'foreground'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 42, heightMm: 34, depthMm: 20 },
+    nominalSizeMm: { widthMm: 40, heightMm: 28, depthMm: 14 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: AUTUMN_PUMPKIN_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const wheelPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.14);
-      const pumpkinA = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.34);
-      const pumpkinB = vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.3);
-      const lanternPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.54);
-      const wingArt: ArtPrimitive[] = [
-        // Wooden harvest cart bed
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const D = sizeMm.depthMm;
+      const crestH = safeCrestHeight(5.2, D);
+      const wheelR = round2(Math.min(4.6, H * 0.17, W * 0.12));
+      const wheelY = round2(wheelR + 1.1);
+      const wheelL = round2(W * 0.27);
+      const wheelRgt = round2(W * 0.71);
+      const wheelSpokes = (wx: number): ArtPrimitive[] => {
+        const s = round2(wheelR * 0.72);
+        const d = round2(wheelR * 0.52);
+        return [
+          {
+            kind: 'circle',
+            cx: wx,
+            cy: wheelY,
+            r: wheelR,
+            role: 'trim',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'polyline',
+            points: [pt(wx - s, wheelY), pt(wx + s, wheelY)],
+            role: 'secondary',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [pt(wx, wheelY - s), pt(wx, wheelY + s)],
+            role: 'secondary',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [pt(wx - d, wheelY - d), pt(wx + d, wheelY + d)],
+            role: 'secondary',
+            stroke: 'detail',
+          },
+          {
+            kind: 'polyline',
+            points: [pt(wx - d, wheelY + d), pt(wx + d, wheelY - d)],
+            role: 'secondary',
+            stroke: 'detail',
+          },
+          {
+            kind: 'circle',
+            cx: wx,
+            cy: wheelY,
+            r: round2(Math.max(1.1, wheelR * 0.28)),
+            role: 'secondary',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+        ];
+      };
+
+      const riserArt: ArtPrimitive[] = [
+        // Grounded cart shadow under wheels
         {
           kind: 'poly',
-          points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.1),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.68, 0.1),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.28),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.3),
-          ],
+          points: ovalPolygon(W * 0.5, 1.6, W * 0.42, 1.2, 12),
           role: 'secondary',
-          stroke: 'major',
+          stroke: 'none',
           bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+          smooth: true,
         },
-        // Plump harvest pumpkins stacked in wagon
+        // Piled ribbed harvest pumpkins mounded inside wagon
         {
-          kind: 'circle',
-          cx: pumpkinA.x,
-          cy: pumpkinA.y,
-          r: 3.4,
+          kind: 'poly',
+          points: ovalPolygon(W * 0.3, H * 0.62, W * 0.14, H * 0.16, 12),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        {
-          kind: 'circle',
-          cx: pumpkinB.x,
-          cy: pumpkinB.y,
-          r: 2.9,
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Trailing green pumpkin vine
         {
           kind: 'polyline',
-          points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.42),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.38),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.24),
-          ],
+          points: [pt(W * 0.3, H * 0.48), pt(W * 0.3, H * 0.77)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.66, H * 0.62, W * 0.14, H * 0.16, 12),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.66, H * 0.48), pt(W * 0.66, H * 0.77)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Hero center ribbed harvest pumpkin
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.48, H * 0.69, W * 0.17, H * 0.19, 14),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Pumpkin rib contours & green curling stem
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.43, H * 0.52), pt(W * 0.44, H * 0.86)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.53, H * 0.52), pt(W * 0.52, H * 0.86)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.48, H * 0.87), pt(W * 0.51, H * 0.94), pt(W * 0.56, H * 0.91)],
           role: 'foliage',
           stroke: 'major',
           smooth: true,
         },
-        // Spoked wooden wagon wheel
+        // Trailing pumpkin vine draping across cart side
         {
-          kind: 'circle',
-          cx: wheelPt.x,
-          cy: wheelPt.y,
-          r: 3.1,
-          role: 'trim',
+          kind: 'polyline',
+          points: [pt(W * 0.2, H * 0.54), pt(W * 0.36, H * 0.5), pt(W * 0.58, H * 0.54), pt(W * 0.74, H * 0.48)],
+          role: 'foliage',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Flat wooden harvest wagon bed
+        {
+          kind: 'rect',
+          x: round2(W * 0.1),
+          y: round2(H * 0.24),
+          w: round2(W * 0.76),
+          h: round2(H * 0.28),
+          rx: 1.0,
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Warm glow halo & brass cart lantern
+        ...timberPlanks(W * 0.11, H * 0.25, W * 0.74, H * 0.26, 3, 'trim'),
+        // Vertical wooden wagon side-stakes
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.26, H * 0.25), pt(W * 0.26, H * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.48, H * 0.25), pt(W * 0.48, H * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.7, H * 0.25), pt(W * 0.7, H * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Wooden cart pull handle on left
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.1, H * 0.4), pt(W * 0.03, H * 0.48)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        // Lantern post & glowing brass farm lantern on right end of cart
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.85, H * 0.52), pt(W * 0.85, H * 0.76), pt(W * 0.89, H * 0.76)],
+          role: 'secondary',
+          stroke: 'major',
+        },
         {
           kind: 'circle',
-          cx: lanternPt.x,
-          cy: lanternPt.y,
-          r: 3.2,
+          cx: round2(W * 0.88),
+          cy: round2(H * 0.67),
+          r: 3.1,
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.18,
-          opacity: 0.32,
+          opacity: 0.34,
         },
         {
           kind: 'circle',
-          cx: lanternPt.x,
-          cy: lanternPt.y,
-          r: 2.0,
+          cx: round2(W * 0.88),
+          cy: round2(H * 0.67),
+          r: 1.9,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
+        // Twin spoked wooden wagon wheels
+        ...wheelSpokes(wheelL),
+        ...wheelSpokes(wheelRgt),
       ];
+
+      const deckArt: ArtPrimitive[] = [
+        ...timberPlanks(2.0, 2.0, W - 4.0, Math.max(4, D - 4.0), 3, 'secondary'),
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.34, D * 0.52, Math.min(4.8, W * 0.12), Math.min(3.4, D * 0.28), 10),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.64, D * 0.48, Math.min(4.8, W * 0.12), Math.min(3.4, D * 0.28), 10),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
+        primitive: 'parallel-stage',
+        ridgeWidthMm: safeRidgeWidth(W, 1.0),
+        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
         artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+          'stage-riser': riserArt,
+          'stage-deck': deckArt,
         },
       };
     },
@@ -1388,6 +1643,289 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         floorFlapMm: 14,
         frontArt,
         backArt,
+      };
+    },
+  },
+
+  // 10. Country Windmill Tower (Tall 2-Story Tiered-Stage Architectural Building)
+  {
+    id: 'autumn-windmill-tower',
+    world: 'autumn-meadow',
+    name: { en: 'Country Windmill Tower', de: 'Große Windmühle' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 42, heightMm: 47, depthMm: 20 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: AUTUMN_WINDMILL_PALETTE,
+    buildProfile: (sizeMm) => {
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 42;
+      const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
+      const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
+      const crestH = safeCrestHeight(3.5, d2);
+
+      // Lower story: Stone Miller's Base (42 × 22 × 20 nominal)
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Grounded stone base shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: 0.6,
+          w: round2(w1 - 2.4),
+          h: 2.6,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.25,
+        },
+        // Limestone miller's masonry
+        ...brickCourses(1.8, 1.8, w1 - 3.6, h1 - 5.6, 4, 5, 'secondary'),
+        // Wooden gallery overhang shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 5.6),
+          w: round2(w1 - 2.4),
+          h: 2.0,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Wooden miller's gallery balcony rail
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 3.8),
+          w: round2(w1 - 2.4),
+          h: 3.0,
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Balustrade pickets
+        ...[0.16, 0.3, 0.44, 0.56, 0.7, 0.84].map(
+          (f): ArtPrimitive => ({
+            kind: 'polyline',
+            points: [pt(w1 * f, h1 - 3.6), pt(w1 * f, h1 - 1.0)],
+            role: 'trim',
+            stroke: 'detail',
+          }),
+        ),
+        // Central arched timber miller's doorway
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.5),
+          y: 0.8,
+          w: round2(w1 * 0.28),
+          h: round2(h1 * 0.58),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.5, 1.2), pt(w1 * 0.5, h1 * 0.56)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Flanking warm glowing miller's windows
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.2),
+          cy: round2(h1 * 0.48),
+          r: 3.4,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.2),
+          cy: round2(h1 * 0.48),
+          r: 2.2,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.8),
+          cy: round2(h1 * 0.48),
+          r: 3.4,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.8),
+          cy: round2(h1 * 0.48),
+          r: 2.2,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Stacked golden flour/grain sacks & meadow ivy beside door
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.22, h1 * 0.15, w1 * 0.08, h1 * 0.12, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.8, h1 * 0.15, w1 * 0.08, h1 * 0.12, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        ...timberPlanks(2.0, 2.0, w1 - 4.0, Math.max(4, d1 - 4.0), 4, 'secondary'),
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 1.5,
+          w: round2(w1 - 4.0),
+          h: 2.2,
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      // Upper story: Tapered Mill & 4-Blade Sails (24 × 25 × 8 nominal, C2 = 3.5)
+      const sailR = round2(Math.min(w2 * 0.42, h2 * 0.37));
+      const upperRiserArt: ArtPrimitive[] = [
+        // Tapered whitewashed stone mill tower shaft
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, 0.8),
+            pt(w2 - 1.6, 0.8),
+            pt(w2 - 3.2, h2 - 4.8),
+            pt(3.2, h2 - 4.8),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Horizontal timber bracing bands on mill shaft
+        {
+          kind: 'polyline',
+          points: [pt(2.4, h2 * 0.3), pt(w2 - 2.4, h2 * 0.3)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(2.8, h2 * 0.58), pt(w2 - 2.8, h2 * 0.58)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Cinnamon-terracotta conical mill cap
+        {
+          kind: 'poly',
+          points: [
+            pt(2.4, h2 - 4.8),
+            pt(w2 - 2.4, h2 - 4.8),
+            pt(w2 * 0.72, h2 - 0.8),
+            pt(w2 * 0.28, h2 - 0.8),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit mill cap highlight
+        {
+          kind: 'poly',
+          points: [
+            pt(3.4, h2 - 4.4),
+            pt(w2 * 0.52, h2 - 4.4),
+            pt(w2 * 0.48, h2 - 1.2),
+            pt(w2 * 0.34, h2 - 1.2),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
+        // Small miller's loft window near bottom of shaft
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.36),
+          y: round2(h2 * 0.08),
+          w: round2(w2 * 0.28),
+          h: round2(h2 * 0.16),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Prominent 4-blade windmill sails
+        ...windmillSailPrimitives(w2 * 0.5, h2 * 0.56, sailR, {
+          bladeRole: 'trim',
+          hubRole: 'roof',
+          latticeRole: 'secondary',
+          angleOffsetDeg: 45,
+        }),
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.4,
+          w: round2(w2 - 3.6),
+          h: round2(Math.max(3.2, d2 - 2.8)),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
+        },
       };
     },
   },

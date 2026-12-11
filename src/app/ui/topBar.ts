@@ -212,6 +212,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
         <strong>${b.glueTabCount}</strong>
       </div>
       <div class="f-pop-badge" data-band="${worstBand}">${safetyText}</div>
+      <div class="f-pop-note f-pop-fold-guide-note" data-testid="budget-fold-guide-note">${t(loc, 'budgetFoldGuideNote')}</div>
       ${bookSummaryLine}
       ${coloringLine}
     `;

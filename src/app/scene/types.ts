@@ -7,7 +7,10 @@ import type {
   AssemblyGuideStepKind,
   CatalogRecipe,
   CompiledScene,
+  DragPreviewResult,
+  DragSession,
   PrintColorMode,
+  ResizeBoundsResult,
   SnapZoneCandidate,
   StagePose3D,
   Vec3,
@@ -34,6 +37,27 @@ export interface StageSelectionHit {
   readonly id: string;
 }
 
+export type ResizeHandleKind = 'uniform' | 'scaleY' | 'scaleX';
+
+export interface LiveResizePreview {
+  readonly objectId: string;
+  readonly handle: ResizeHandleKind;
+  readonly scale: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly atLimit: 'min' | 'max' | null;
+  readonly limitReason?: string;
+  readonly clientPos: { readonly x: number; readonly y: number };
+}
+
+export interface ResizeCommitPatch {
+  readonly scale: number;
+  readonly scaleX?: number;
+  readonly scaleY?: number;
+}
+
 export interface Stage3DCallbacks {
   readonly onSelect?: (hit: StageSelectionHit | null) => void;
   readonly onHoverZone?: (candidate: SnapZoneCandidate | null) => void;
@@ -42,6 +66,23 @@ export interface Stage3DCallbacks {
     hit: StageSelectionHit,
     stagePointMm: { readonly x: number; readonly z: number },
     isFinal: boolean,
+  ) => void;
+  readonly onDragStart?: (hit: StageSelectionHit) => DragSession | null;
+  readonly onDragPreview?: (
+    hit: StageSelectionHit,
+    rawPosMm: { readonly x: number; readonly z: number },
+  ) => DragPreviewResult | null;
+  readonly onDragCommit?: (
+    hit: StageSelectionHit,
+    preview: DragPreviewResult | null,
+    cancelled: boolean,
+  ) => void;
+  readonly onResizeStart?: (objectId: string, handle: ResizeHandleKind) => void;
+  readonly onResizePreview?: (preview: LiveResizePreview | null) => void;
+  readonly onResizeCommit?: (
+    objectId: string,
+    patch: ResizeCommitPatch | null,
+    cancelled: boolean,
   ) => void;
 }
 
@@ -93,6 +134,10 @@ export interface Stage3DController {
   setInvalidObjectIds(ids: readonly string[]): void;
   /** Shows green/coral snap-zone ghost previews during drag-and-drop or tap-to-place. */
   setSnapGhosts(state: DragGhostState | null): void;
+  /** Sets safe & pro resize bounds for the currently selected item (shows/hides 3D resize rig). */
+  setResizeBounds(bounds: ResizeBoundsResult | null, craftProMode?: boolean): void;
+  /** Cancels any active 3D drag or resize handle interaction with spring-back. */
+  cancelActiveInteraction?(): void;
   /** Triggers a short 140 ms damped paper-pop spring animation on a newly placed item. */
   pulsePlacement(objectId: string): void;
   /** Updates stacked book page edges and triggers a tactile spread-flip visual transition. */

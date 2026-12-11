@@ -4,6 +4,7 @@
  */
 
 export { exportPrintablePdf, exportPrintSheetsPdf } from './pdf.ts';
+export { exportFoldGuidePdf, exportFoldGuideSvgPages } from './foldGuide.ts';
 export { exportClassroomBatchPdf } from './batchPdf.ts';
 export { exportBookPdf } from './bookPdf.ts';
 export { exportPreviewSvgPages, exportCricutSvgPages } from './svg.ts';

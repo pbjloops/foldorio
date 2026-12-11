@@ -23,9 +23,14 @@ import { buildAssemblyGuide } from '../core/guide/index.ts';
 import { solveStagePose } from '../core/kinematics/index.ts';
 import { createBlankStageDocument } from '../core/model/index.ts';
 import {
+  applyDragPreviewToDocument,
+  applyResizeToDocument,
   autoTidyScene,
   compileScene,
+  computeSafeResizeBounds,
+  createDragSession,
   listSnapZones,
+  previewDrag,
   snapSafeCraftProOverrides,
   solveSnapPlacement,
 } from '../core/snap/index.ts';
@@ -39,6 +44,8 @@ import type {
   CraftProMechanismOverrides,
   CustomAssetSpec,
   CustomTargetPrimitive,
+  DragPreviewResult,
+  DragSession,
   ExportOptions,
   FlatNetResult,
   FoldGuideStyle,
@@ -52,6 +59,8 @@ import type {
   PrintBudget,
   PrintColorMode,
   PrintOptions,
+  PrintSheetSelection,
+  ResizeBoundsResult,
   SceneCaption,
   SnapZoneCandidate,
   StagePresetId,
@@ -97,6 +106,9 @@ import type { SavedLibraryEntry } from './persistence.ts';
 import { createStage3D } from './scene/index.ts';
 import type {
   CameraPresetId,
+  LiveResizePreview,
+  ResizeCommitPatch,
+  ResizeHandleKind,
   Stage3DController,
   StageAssemblyGuideState,
   StageDebugOverlays,
@@ -319,6 +331,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let foldNudgeVisible = !loadNudgeDismissed();
   let cameraPreset: CameraPresetId = 'play';
   let selection: SelectionState | null = null;
+  let activeDragSession: DragSession | null = null;
+  let activeResizeBounds: ResizeBoundsResult | null = null;
+  let isActivelyResizing = false;
   let pendingRecipeId: string | null = null;
   let pendingCandidates: readonly SnapZoneCandidate[] = [];
   let foldTestRunning = false;
@@ -384,6 +399,11 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   const stageArea = el('div', 'f-stage-area');
   const stageHost = el('div', 'f-stage-host');
   const stageViewport = el('div', 'f-stage-viewport', { 'data-testid': 'stage-viewport' });
+  const liveResizeChip = el('div', 'f-live-resize-chip hidden', {
+    'data-testid': 'live-resize-chip',
+    role: 'status',
+    'aria-live': 'polite',
+  });
 
   // Hidden file input for .foldorio.json & .foldorio-book.json import
   const fileInput = el('input', 'hidden', {
@@ -409,6 +429,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       flatNet,
       budget,
       selection,
+      resizeBounds: activeResizeBounds,
       pendingRecipeId,
       canUndo: history.canUndo(),
       canRedo: history.canRedo(),
@@ -464,6 +485,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     try {
       if (needClearSel) {
         stage3D.setSelectedId(null);
+        stage3D.setResizeBounds(null, craftProOpen);
       }
       if (needClearGhosts) {
         stage3D.setSnapGhosts(null);
@@ -514,6 +536,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       }
       if (needClearSel) {
         stage3D.setSelectedId(prevSelected);
+        stage3D.setResizeBounds(activeResizeBounds, craftProOpen);
       }
       if (needPauseSnow) {
         syncStageAmbience();
@@ -648,6 +671,67 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     refreshAllUI();
   }
 
+  function syncActiveResizeBounds(): void {
+    if (!selection || buildGuideActive) {
+      activeResizeBounds = null;
+    } else {
+      activeResizeBounds = computeSafeResizeBounds(
+        history.current(),
+        selection.id,
+        CATALOG_BY_ID,
+      );
+    }
+    stage3D.setResizeBounds(activeResizeBounds, craftProOpen);
+  }
+
+  function hideLiveResizeChip(): void {
+    liveResizeChip.classList.add('hidden');
+    liveResizeChip.removeAttribute('data-limit');
+  }
+
+  function updateLiveResizeChip(preview: LiveResizePreview | null): void {
+    if (!preview) {
+      hideLiveResizeChip();
+      return;
+    }
+
+    const isNonUniform = Math.abs(preview.scaleX - preview.scaleY) > 0.015;
+    const pctText = isNonUniform
+      ? `${Math.round(preview.scaleX * 100)}% \u00d7 ${Math.round(preview.scaleY * 100)}%`
+      : `${Math.round(preview.scale * 100)}%`;
+
+    const parts: string[] = [pctText];
+    if (craftProOpen) {
+      parts.push(`${Math.round(preview.widthMm)} \u00d7 ${Math.round(preview.heightMm)} mm`);
+    }
+    if (preview.atLimit === 'max') {
+      parts.push(t(locale, 'resizeMaxSafe'));
+      liveResizeChip.dataset.limit = 'max';
+    } else if (preview.atLimit === 'min') {
+      parts.push(t(locale, 'resizeMinSafe'));
+      liveResizeChip.dataset.limit = 'min';
+    } else {
+      liveResizeChip.removeAttribute('data-limit');
+    }
+
+    liveResizeChip.textContent = parts.join(' \u00b7 ');
+    liveResizeChip.classList.remove('hidden');
+
+    const hostRect = stageHost.getBoundingClientRect();
+    const relX =
+      preview.clientPos.x >= 0 && preview.clientPos.x <= hostRect.width
+        ? preview.clientPos.x
+        : preview.clientPos.x - hostRect.left;
+    const relY =
+      preview.clientPos.y >= 0 && preview.clientPos.y <= hostRect.height
+        ? preview.clientPos.y
+        : preview.clientPos.y - hostRect.top;
+    const clampedX = Math.max(56, Math.min(Math.max(56, hostRect.width - 56), relX));
+    const clampedY = Math.max(44, Math.min(Math.max(44, hostRect.height - 28), relY - 26));
+    liveResizeChip.style.left = `${clampedX.toFixed(0)}px`;
+    liveResizeChip.style.top = `${clampedY.toFixed(0)}px`;
+  }
+
   function enterBuildGuide(options?: { readonly switchToBuildTab?: boolean }): void {
     const switchingTab = Boolean(options?.switchToBuildTab && activeTab !== 'build');
     if (switchingTab) {
@@ -658,12 +742,14 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     clearPendingPlacement();
     selection = null;
     stage3D.setSelectedId(null);
+    hideLiveResizeChip();
     if (foldNudgeVisible) {
       foldNudgeVisible = false;
       saveNudgeDismissed();
     }
     buildGuideActive = true;
     buildGuideStepIndex = 0;
+    syncActiveResizeBounds();
     syncStageAmbience();
     applyGuideStep(0, true);
     if (switchingTab) {
@@ -679,6 +765,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     cancelGuideFoldAnimation();
     buildGuideActive = false;
     stage3D.setAssemblyGuideState?.(null);
+    syncActiveResizeBounds();
     if (wasActive && options?.playAudio) {
       audio.playButtonClick();
     }
@@ -835,6 +922,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     stage3D.setColorMode(doc.print.colorMode);
     stage3D.setLocale(locale);
     stage3D.setSelectedId(selection?.id ?? null);
+    syncActiveResizeBounds();
     stage3D.setInvalidObjectIds(report.invalidObjectIds);
     stage3D.setDebugOverlays(debugOverlays);
     syncStageAssemblyGuide();
@@ -1266,49 +1354,69 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       return;
     }
     const doc = history.current();
-    if (selection.kind === 'object') {
-      commitDocument({
-        ...doc,
-        objects: doc.objects.map((o) =>
-          o.id === selection?.id ? { ...o, scale: nextScale } : o,
-        ),
-      });
-    } else if (selection.kind === 'standee') {
-      commitDocument({
-        ...doc,
-        standees: doc.standees.map((s) =>
-          s.id === selection?.id ? { ...s, scale: nextScale } : s,
-        ),
-      });
-    } else {
-      commitDocument({
-        ...doc,
-        decals: doc.decals.map((d) =>
-          d.id === selection?.id ? { ...d, scale: nextScale } : d,
-        ),
-      });
-    }
+    const clamped = Math.max(0.5, Math.min(2.0, Math.round(nextScale * 100) / 100));
+    commitDocument(
+      applyResizeToDocument(doc, selection.id, {
+        scale: clamped,
+        scaleX: undefined,
+        scaleY: undefined,
+      }),
+    );
   }
 
-  function setSelectionScaleTier(tier: 's' | 'm' | 'l'): void {
+  function stepSelectionScale(deltaRatio: number): void {
     if (!selection) {
       return;
     }
-    audio.playButtonClick();
     const doc = history.current();
-    let recipeId: string | undefined;
-    if (selection.kind === 'object') {
-      recipeId = doc.objects.find((o) => o.id === selection?.id)?.recipeId;
-    } else if (selection.kind === 'standee') {
-      recipeId = doc.standees.find((s) => s.id === selection?.id)?.recipeId;
-    } else {
-      recipeId = doc.decals.find((d) => d.id === selection?.id)?.recipeId;
+    const bounds =
+      activeResizeBounds && activeResizeBounds.objectId === selection.id
+        ? activeResizeBounds
+        : computeSafeResizeBounds(doc, selection.id, CATALOG_BY_ID);
+    const limits = bounds
+      ? craftProOpen
+        ? bounds.pro
+        : bounds.safe
+      : { minScale: 0.78, maxScale: 1.4 };
+    const currentEffective = bounds
+      ? (bounds.current.scaleX + bounds.current.scaleY) * 0.5
+      : 1.0;
+    const isNonUniform = bounds
+      ? Math.abs(bounds.current.scaleX - bounds.current.scaleY) > 0.015
+      : false;
+    const rawNext = Math.round((currentEffective + deltaRatio) * 100) / 100;
+    const clamped = Math.max(
+      limits.minScale,
+      Math.min(limits.maxScale, rawNext),
+    );
+    const rounded = Math.round(clamped * 100) / 100;
+    if (Math.abs(rounded - currentEffective) < 0.004 && !isNonUniform) {
+      audio.playBumpWarning();
+      return;
     }
-    const recipe = recipeId ? resolveRecipeById(doc, recipeId) : undefined;
-    const minS = recipe ? recipe.safeScaleRange[0] : 0.85;
-    const maxS = recipe ? recipe.safeScaleRange[1] : 1.15;
-    const scale = tier === 's' ? minS : tier === 'l' ? maxS : 1.0;
-    setSelectionScale(scale);
+    audio.playButtonClick();
+    commitDocument(
+      applyResizeToDocument(doc, selection.id, {
+        scale: rounded,
+        scaleX: undefined,
+        scaleY: undefined,
+      }),
+    );
+  }
+
+  function resetSelectionScale(): void {
+    if (!selection) {
+      return;
+    }
+    const doc = history.current();
+    audio.playButtonClick();
+    commitDocument(
+      applyResizeToDocument(doc, selection.id, {
+        scale: 1,
+        scaleX: undefined,
+        scaleY: undefined,
+      }),
+    );
   }
 
   function flipSelection(): void {
@@ -1759,7 +1867,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selectionBar.showToast(t(locale, 'bookSavedNotice'), { tone: 'info' });
   }
 
-  async function handleDownloadBookPdf(includeCoverSheet: boolean): Promise<void> {
+  async function handleDownloadBookPdf(
+    includeCoverSheet: boolean,
+    includeFoldGuide: boolean,
+  ): Promise<void> {
     if (!book) {
       return;
     }
@@ -1773,6 +1884,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     const res = bookPdfMod.exportBookPdf(currentBook, CATALOG_BY_ID, {
       ...getExportOptions(doc, locale),
       includeCoverSheet,
+      includeFoldGuide,
       previewImageDataUrl,
     });
     const filename = `${sanitizeFilename(currentBook.title || currentBook.id, 'foldorio-book')}-popup-book.pdf`;
@@ -2150,6 +2262,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onToggleCraftPro() {
       audio.playButtonClick();
       craftProOpen = !craftProOpen;
+      syncActiveResizeBounds();
       refreshAllUI();
       window.requestAnimationFrame(() => stage3D.resize());
     },
@@ -2340,7 +2453,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
 
   const selectionBar = createSelectionBar({
     onApplyPalette: applyPaletteToSelection,
-    onSetScaleTier: setSelectionScaleTier,
+    onStepScale: stepSelectionScale,
+    onResetScale: resetSelectionScale,
     onFlip: flipSelection,
     onDuplicate: duplicateSelection,
     onDelete: deleteSelection,
@@ -2395,7 +2509,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         stage: { ...doc.stage, paperStockId },
       });
     },
-    onDownloadPdf() {
+    onDownloadPdf(sheetSelection: PrintSheetSelection) {
       audio.playButtonClick();
       const doc = history.current();
       const currentCompiled = compiled;
@@ -2407,17 +2521,24 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       ]).then(([previewImageDataUrl, pdfMod]) => {
         const bytes = pdfMod.exportPrintablePdf(currentCompiled, currentFlatNet, {
           ...opts,
+          sheetSelection,
           previewImageDataUrl,
         });
-        const suffix = doc.print.colorMode === 'coloring-page' ? '-coloring' : '';
-        const filename = `${sanitizeFilename(doc.title || doc.id)}${suffix}.pdf`;
+        const colorSuffix = doc.print.colorMode === 'coloring-page' ? '-coloring' : '';
+        const selectionSuffix =
+          sheetSelection === 'fold-guide-only'
+            ? '-fold-guide'
+            : sheetSelection === 'cutouts-only'
+              ? `${colorSuffix}-cutouts`
+              : colorSuffix;
+        const filename = `${sanitizeFilename(doc.title || doc.id)}${selectionSuffix}.pdf`;
         downloadBinaryFile(bytes, filename, 'application/pdf');
       });
     },
-    onDownloadBookPdf(includeCoverSheet: boolean) {
-      void handleDownloadBookPdf(includeCoverSheet);
+    onDownloadBookPdf(includeCoverSheet: boolean, includeFoldGuide: boolean) {
+      void handleDownloadBookPdf(includeCoverSheet, includeFoldGuide);
     },
-    onPrintNow() {
+    onPrintNow(_sheetSelection: PrintSheetSelection) {
       audio.playButtonClick();
       window.print();
     },
@@ -2426,7 +2547,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       const doc = history.current();
       const currentBudget = budget;
       const loc = locale;
-      void getBatchModal().then((modal) => modal.open(doc, currentBudget, loc));
+      const initialPreviewUrl = printPreviewDataUrl ?? undefined;
+      void getBatchModal().then((modal) => {
+        modal.open(doc, currentBudget, loc, initialPreviewUrl);
+        if (!initialPreviewUrl) {
+          void ensurePrintPreviewSnapshot().then((url) => {
+            if (url && modal.isOpen()) {
+              modal.setPreviewImageDataUrl(url);
+            }
+          });
+        }
+      });
     },
     onOpenBuildGuide() {
       enterBuildGuide({ switchToBuildTab: true });
@@ -2438,6 +2569,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onClose() {
       audio.playButtonClick();
       craftProOpen = false;
+      syncActiveResizeBounds();
       refreshAllUI();
       window.requestAnimationFrame(() => stage3D.resize());
     },
@@ -2459,7 +2591,13 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       });
     },
     onSetProScale(scale: number) {
-      setSelectionScale(Math.max(0.65, Math.min(1.35, scale)));
+      const bounds =
+        selection && activeResizeBounds && activeResizeBounds.objectId === selection.id
+          ? activeResizeBounds
+          : null;
+      const minS = bounds ? bounds.pro.minScale : 0.5;
+      const maxS = bounds ? bounds.pro.maxScale : 2.0;
+      setSelectionScale(Math.max(minS, Math.min(maxS, scale)));
     },
     onSnapSafe(objectId: string) {
       audio.playSnapPlace();
@@ -2532,6 +2670,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   // Assemble DOM tree before mounting WebGL2 renderer so container has real layout dimensions
   stageHost.append(
     stageViewport,
+    liveResizeChip,
     selectionBar.pillRoot,
     selectionBar.warningRoot,
     foldBar.root,
@@ -2552,13 +2691,25 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           // Clicking empty stage while picking or in Build Guide does not select
           return;
         }
-        if (!hit || hit.kind === 'stage' || hit.kind === 'caption') {
+        if (hit?.kind === 'caption') {
+          selection = null;
+          stage3D.setSelectedId(null);
+          syncActiveResizeBounds();
+          activeTab = 'build';
+          paletteTab = 'decor';
+          audio.playButtonClick();
+          refreshAllUI();
+          palette.focusCaptionEditor();
+          return;
+        }
+        if (!hit || hit.kind === 'stage') {
           selection = null;
         } else {
           selection = { kind: hit.kind, id: hit.id };
           audio.playButtonClick();
         }
         stage3D.setSelectedId(selection?.id ?? null);
+        syncActiveResizeBounds();
         selectionBar.update(getState());
         craftPro.update(getState());
       },
@@ -2596,6 +2747,64 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           return;
         }
         handleMoveSelection(hit, stagePointMm, isFinal);
+      },
+      onDragStart(hit) {
+        if (buildGuideActive || pendingRecipeId) {
+          return null;
+        }
+        if (hit.kind !== 'object' && hit.kind !== 'standee' && hit.kind !== 'decal') {
+          return null;
+        }
+        activeDragSession = createDragSession(history.current(), hit.id, CATALOG_BY_ID);
+        return activeDragSession;
+      },
+      onDragPreview(_hit, rawPosMm) {
+        if (!activeDragSession) {
+          return null;
+        }
+        return previewDrag(activeDragSession, rawPosMm);
+      },
+      onDragCommit(hit, preview: DragPreviewResult | null, cancelled: boolean) {
+        const session = activeDragSession;
+        activeDragSession = null;
+        if (cancelled || !preview || !preview.valid) {
+          if (cancelled || (preview !== null && !preview.valid)) {
+            audio.playBumpWarning();
+          }
+          return;
+        }
+        const moved =
+          !session ||
+          Math.abs(preview.xMm - session.initialXMm) > 0.05 ||
+          Math.abs(preview.zMm - session.initialZMm) > 0.05 ||
+          preview.depthSlot !== session.depthSlot ||
+          (preview.zone !== undefined && preview.zone !== session.zone);
+        if (!moved) {
+          return;
+        }
+        const nextDoc = applyDragPreviewToDocument(history.current(), hit.id, preview);
+        commitDocument(nextDoc);
+        audio.playSnapPlace();
+        stage3D.pulsePlacement(hit.id);
+      },
+      onResizeStart(_objectId: string, _handle: ResizeHandleKind) {
+        isActivelyResizing = true;
+      },
+      onResizePreview(preview: LiveResizePreview | null) {
+        updateLiveResizeChip(preview);
+      },
+      onResizeCommit(objectId: string, patch: ResizeCommitPatch | null, cancelled: boolean) {
+        isActivelyResizing = false;
+        hideLiveResizeChip();
+        if (cancelled || !patch) {
+          if (cancelled) {
+            audio.playBumpWarning();
+          }
+          return;
+        }
+        const nextDoc = applyResizeToDocument(history.current(), objectId, patch);
+        commitDocument(nextDoc);
+        audio.playSnapPlace();
       },
     },
   });
@@ -2762,6 +2971,13 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         shareModalInstance.close();
         return;
       }
+      if (activeDragSession || isActivelyResizing) {
+        stage3D.cancelActiveInteraction?.();
+        return;
+      }
+      if (palette.closeThemePopover()) {
+        return;
+      }
       if (buildGuideActive) {
         exitBuildGuide({ playAudio: true });
         return;
@@ -2772,6 +2988,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       } else if (selection) {
         selection = null;
         stage3D.setSelectedId(null);
+        syncActiveResizeBounds();
         refreshAllUI();
       }
       return;

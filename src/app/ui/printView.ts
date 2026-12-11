@@ -1,16 +1,28 @@
 /**
  * Print Sheet Tab Component:
- * Left/Center (70%): Paginated 1:1 true-scale SVG sheet preview (exportPreviewSvgPages).
- * Right (30%): Equal side-by-side Color Print vs. Coloring Page (B&W) cards,
- * Paper Size (A4/Letter), Paper Weight (160/250 gsm), live Print Budget + desk tools checklist,
- * Download Printable PDF & Print Now.
+ * Left/Center (70%): Preview switcher (All Sheets | Cut-Out Sheets (1:1) | B&W Fold-Guide (1 Sheet))
+ * rendering live true-scale Cut-Out SVGs (exportPreviewSvgPages) and compact monochrome B&W Fold-Guide
+ * SVGs (exportFoldGuideSvgPages), with scoped @media print support.
+ * Right (30%): Finished 3D preview, Book Mode card (with Cover + Fold-Guide options),
+ * Equal Color Print vs. Coloring Page (B&W) cards, Paper Size, Paper Weight,
+ * Independent Cut-Out & B&W Fold-Guide toggle rows with inline quick [ PDF ] buttons,
+ * dynamic primary Download PDF & Print Now buttons, and Classroom Pack card.
  */
 
+import type * as FoldGuideExportModule from '../../core/export/foldGuide.ts';
 import type * as SvgExportModule from '../../core/export/svg.ts';
-import type { PageSizeId, PaperStockId, PrintColorMode } from '../../core/types.ts';
+import type {
+  ExportOptions,
+  PageSizeId,
+  PaperStockId,
+  PrintColorMode,
+  PrintSheetSelection,
+} from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
 import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';
+
+type PreviewTabFilter = 'all' | 'cutouts' | 'fold-guide';
 
 let svgExportModulePromise: Promise<typeof SvgExportModule> | null = null;
 function loadSvgExportModule(): Promise<typeof SvgExportModule> {
@@ -23,13 +35,24 @@ function loadSvgExportModule(): Promise<typeof SvgExportModule> {
   return svgExportModulePromise;
 }
 
+let foldGuideExportModulePromise: Promise<typeof FoldGuideExportModule> | null = null;
+function loadFoldGuideExportModule(): Promise<typeof FoldGuideExportModule> {
+  if (!foldGuideExportModulePromise) {
+    foldGuideExportModulePromise = import('../../core/export/foldGuide.ts').catch((err) => {
+      foldGuideExportModulePromise = null;
+      throw err;
+    });
+  }
+  return foldGuideExportModulePromise;
+}
+
 export interface PrintViewCallbacks {
   readonly onSetColorMode: (mode: PrintColorMode) => void;
   readonly onSetPageSize: (size: PageSizeId) => void;
   readonly onSetPaperStock: (stock: PaperStockId) => void;
-  readonly onDownloadPdf: () => void;
-  readonly onDownloadBookPdf: (includeCoverSheet: boolean) => void;
-  readonly onPrintNow: () => void;
+  readonly onDownloadPdf: (selection: PrintSheetSelection) => void;
+  readonly onDownloadBookPdf: (includeCoverSheet: boolean, includeFoldGuide: boolean) => void;
+  readonly onPrintNow: (selection: PrintSheetSelection) => void;
   readonly onOpenBatchModal: () => void;
   readonly onOpenBuildGuide: () => void;
   readonly onSelectBookSpread?: (spreadIndex: number) => void;
@@ -41,6 +64,15 @@ export interface PrintViewComponent {
 }
 
 export function createPrintView(callbacks: PrintViewCallbacks): PrintViewComponent {
+  let previewFilter: PreviewTabFilter = 'all';
+  let includeCutouts = true;
+  let includeFoldGuide = true;
+  let foldGuidePageCount = 1;
+  let cutoutPageCount = 1;
+  let includeCoverSheet = true;
+  let includeBookFoldGuide = true;
+  let lastState: StudioAppState | null = null;
+
   const root = el('section', 'f-print-view hidden', {
     'data-testid': 'print-sheet-view',
   });
@@ -48,13 +80,38 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   // Left/Center (70%): Sheet Preview Area
   const previewPane = el('div', 'f-print-preview-pane');
   const previewToolbar = el('div', 'f-print-preview-toolbar');
+
+  // Preview type switcher (All Sheets | Cut-Out Sheets (1:1) | B&W Fold-Guide (1 Sheet))
+  const previewTypeSwitcher = el('div', 'f-print-preview-switcher', {
+    role: 'tablist',
+    'aria-label': 'Sheet preview filter',
+    'data-testid': 'print-preview-switcher',
+  });
+  const btnPreviewAll = el('button', 'f-chip-btn f-preview-tab-btn', {
+    type: 'button',
+    role: 'tab',
+    'data-testid': 'print-preview-tab-all',
+  });
+  const btnPreviewCutouts = el('button', 'f-chip-btn f-preview-tab-btn', {
+    type: 'button',
+    role: 'tab',
+    'data-testid': 'print-preview-tab-cutouts',
+  });
+  const btnPreviewFoldGuide = el('button', 'f-chip-btn f-preview-tab-btn', {
+    type: 'button',
+    role: 'tab',
+    'data-testid': 'print-preview-tab-fold-guide',
+  });
+  previewTypeSwitcher.append(btnPreviewAll, btnPreviewCutouts, btnPreviewFoldGuide);
+
   const spreadTabs = el('div', 'f-sheet-tabs hidden');
   const sheetTabs = el('div', 'f-sheet-tabs');
   const actualSizeNote = el('span', 'f-actual-size-note');
-  previewToolbar.append(spreadTabs, sheetTabs, actualSizeNote);
+  previewToolbar.append(previewTypeSwitcher, spreadTabs, sheetTabs, actualSizeNote);
 
   const previewContainer = el('div', 'f-print-preview-container', {
     'data-testid': 'print-preview-container',
+    'data-print-selection': 'combined',
   });
   previewPane.append(previewToolbar, previewContainer);
 
@@ -148,6 +205,75 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   weightRow.append(btn160, btn250);
   weightSection.append(weightHeading, weightRow);
 
+  // Wave 11: Independent Cut-Out Sheets & B&W Fold-Guide Sheet Toggle Rows + Quick [ PDF ]
+  const sheetsSection = el('div', 'f-print-section f-print-sheets-card', {
+    'data-testid': 'print-sheets-selection',
+  });
+  const sheetsHeading = el('h3', 'f-section-label');
+
+  // Row 1: Cut-Out Sheets
+  const cutoutsRow = el('div', 'f-print-sheet-toggle-row', {
+    'data-testid': 'print-toggle-row-cutouts',
+  });
+  const cutoutsLabel = el('label', 'f-print-sheet-toggle-label');
+  const cutoutsCheckbox = el('input', 'f-pro-checkbox f-print-sheet-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'print-toggle-cutouts',
+  });
+  const cutoutsTextWrap = el('span', 'f-print-sheet-toggle-text');
+  const cutoutsTitleRow = el('span', 'f-print-sheet-title-row');
+  const cutoutsTitle = el('strong', 'f-print-sheet-title');
+  const cutoutsCountBadge = el('span', 'f-print-sheet-badge', {
+    'data-testid': 'print-cutouts-sheet-badge',
+  });
+  cutoutsTitleRow.append(cutoutsTitle, cutoutsCountBadge);
+  const cutoutsHint = el('span', 'f-print-sheet-hint');
+  cutoutsTextWrap.append(cutoutsTitleRow, cutoutsHint);
+  cutoutsLabel.append(cutoutsCheckbox, cutoutsTextWrap);
+
+  const btnQuickCutoutsPdf = el('button', 'f-btn f-btn-outline f-print-quick-pdf-btn', {
+    type: 'button',
+    'data-testid': 'print-quick-cutouts-pdf',
+  });
+  btnQuickCutoutsPdf.addEventListener('click', () => callbacks.onDownloadPdf('cutouts-only'));
+  cutoutsRow.append(cutoutsLabel, btnQuickCutoutsPdf);
+
+  // Row 2: B&W Fold-Guide Sheet
+  const foldGuideRow = el('div', 'f-print-sheet-toggle-row', {
+    'data-testid': 'print-toggle-row-fold-guide',
+  });
+  const foldGuideLabel = el('label', 'f-print-sheet-toggle-label');
+  const foldGuideCheckbox = el('input', 'f-pro-checkbox f-print-sheet-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'print-toggle-fold-guide',
+  });
+  const foldGuideTextWrap = el('span', 'f-print-sheet-toggle-text');
+  const foldGuideTitleRow = el('span', 'f-print-sheet-title-row');
+  const foldGuideTitle = el('strong', 'f-print-sheet-title');
+  const foldGuideCountBadge = el('span', 'f-print-sheet-badge f-print-sheet-badge-bw', {
+    'data-testid': 'print-fold-guide-sheet-badge',
+  });
+  foldGuideTitleRow.append(foldGuideTitle, foldGuideCountBadge);
+  const foldGuideHint = el('span', 'f-print-sheet-hint');
+  foldGuideTextWrap.append(foldGuideTitleRow, foldGuideHint);
+  foldGuideLabel.append(foldGuideCheckbox, foldGuideTextWrap);
+
+  const btnQuickFoldGuidePdf = el('button', 'f-btn f-btn-outline f-print-quick-pdf-btn', {
+    type: 'button',
+    'data-testid': 'print-quick-fold-guide-pdf',
+  });
+  btnQuickFoldGuidePdf.addEventListener('click', () => callbacks.onDownloadPdf('fold-guide-only'));
+  foldGuideRow.append(foldGuideLabel, btnQuickFoldGuidePdf);
+
+  const noSheetsHint = el('p', 'f-print-no-sheets-hint hidden', {
+    'data-testid': 'print-no-sheets-hint',
+    role: 'status',
+  });
+
+  sheetsSection.append(sheetsHeading, cutoutsRow, foldGuideRow, noSheetsHint);
+
   // Budget & Desk Tools Checklist
   const toolsSection = el('div', 'f-print-section f-print-tools-card');
   const budgetSummary = el('div', 'f-print-budget-summary');
@@ -156,9 +282,6 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   toolsSection.append(budgetSummary, toolsHeading, toolsList);
 
   // Pop-Up Book Print Card (visible in Book Mode)
-  let includeCoverSheet = true;
-  let lastBookState: StudioAppState | null = null;
-
   const bookSection = el('div', 'f-print-section f-book-print-card hidden', {
     'data-testid': 'book-print-section',
   });
@@ -176,18 +299,28 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   const bookCoverToggleText = el('span');
   bookCoverToggleLabel.append(bookCoverCheckbox, bookCoverToggleText);
 
+  const bookFoldGuideToggleLabel = el('label', 'f-pro-toggle-row');
+  const bookFoldGuideCheckbox = el('input', 'f-pro-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'book-include-fold-guide',
+  });
+  const bookFoldGuideToggleText = el('span');
+  bookFoldGuideToggleLabel.append(bookFoldGuideCheckbox, bookFoldGuideToggleText);
+
   const btnDownloadBookPdf = el('button', 'f-btn f-btn-primary f-btn-lg', {
     type: 'button',
     'data-testid': 'btn-download-book-pdf',
   });
   btnDownloadBookPdf.addEventListener('click', () =>
-    callbacks.onDownloadBookPdf(includeCoverSheet),
+    callbacks.onDownloadBookPdf(includeCoverSheet, includeBookFoldGuide),
   );
   bookSection.append(
     bookHeading,
     bookDesc,
     bookSummaryBadge,
     bookCoverToggleLabel,
+    bookFoldGuideToggleLabel,
     btnDownloadBookPdf,
   );
 
@@ -205,8 +338,18 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     type: 'button',
     'data-testid': 'btn-print-build-guide',
   });
-  btnDownloadPdf.addEventListener('click', () => callbacks.onDownloadPdf());
-  btnPrintNow.addEventListener('click', () => callbacks.onPrintNow());
+  btnDownloadPdf.addEventListener('click', () => {
+    const selection = getSelectedSheetSelection();
+    if (selection) {
+      callbacks.onDownloadPdf(selection);
+    }
+  });
+  btnPrintNow.addEventListener('click', () => {
+    const selection = getSelectedSheetSelection();
+    if (selection) {
+      callbacks.onPrintNow(selection);
+    }
+  });
   btnBuildGuide.addEventListener('click', () => callbacks.onOpenBuildGuide());
   actionsSection.append(btnDownloadPdf, btnPrintNow, btnBuildGuide);
 
@@ -227,11 +370,143 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     styleSection,
     sizeSection,
     weightSection,
-    toolsSection,
+    sheetsSection,
     actionsSection,
+    toolsSection,
     batchSection,
   );
   root.append(previewPane, controlsPane);
+
+  function getSelectedSheetSelection(): PrintSheetSelection | null {
+    if (includeCutouts && includeFoldGuide) {
+      return 'combined';
+    }
+    if (includeCutouts) {
+      return 'cutouts-only';
+    }
+    if (includeFoldGuide) {
+      return 'fold-guide-only';
+    }
+    return null;
+  }
+
+  function syncPreviewFilterUI(): void {
+    const tabs: readonly [HTMLButtonElement, PreviewTabFilter][] = [
+      [btnPreviewAll, 'all'],
+      [btnPreviewCutouts, 'cutouts'],
+      [btnPreviewFoldGuide, 'fold-guide'],
+    ];
+    for (const [btn, id] of tabs) {
+      const active = previewFilter === id;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+
+    const cards = Array.from(previewContainer.querySelectorAll<HTMLElement>('.f-svg-sheet-card'));
+    for (const card of cards) {
+      const kind = card.dataset.sheetKind;
+      const hiddenOnScreen =
+        (previewFilter === 'cutouts' && kind !== 'cutout') ||
+        (previewFilter === 'fold-guide' && kind !== 'fold-guide');
+      card.classList.toggle('is-preview-hidden', hiddenOnScreen);
+    }
+
+    syncSheetJumpTabs();
+  }
+
+  function syncSheetJumpTabs(): void {
+    sheetTabs.innerHTML = '';
+    const loc = lastState?.locale ?? 'en';
+    const visibleCards = Array.from(
+      previewContainer.querySelectorAll<HTMLElement>('.f-svg-sheet-card:not(.is-preview-hidden)'),
+    );
+    if (visibleCards.length <= 1) {
+      sheetTabs.classList.add('hidden');
+      return;
+    }
+    sheetTabs.classList.remove('hidden');
+    visibleCards.forEach((card, idx) => {
+      const tabBtn = el('button', 'f-chip-btn', {
+        type: 'button',
+        'aria-pressed': String(idx === 0),
+      });
+      const kind = card.dataset.sheetKind;
+      const num = card.dataset.sheetNumber ?? String(idx + 1);
+      tabBtn.textContent =
+        kind === 'fold-guide'
+          ? `${t(loc, 'printToggleFoldGuideTitle')} ${num}`
+          : `${t(loc, 'budgetSheetSingular')} ${num}`;
+      tabBtn.classList.toggle('is-active', idx === 0);
+      tabBtn.addEventListener('click', () => {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        sheetTabs.querySelectorAll('.f-chip-btn').forEach((b, i) => {
+          b.classList.toggle('is-active', i === idx);
+          b.setAttribute('aria-pressed', String(i === idx));
+        });
+      });
+      sheetTabs.append(tabBtn);
+    });
+  }
+
+  function syncSelectionControls(state: StudioAppState): void {
+    const loc = state.locale;
+    const selection = getSelectedSheetSelection();
+    previewContainer.dataset.printSelection = selection ?? 'none';
+
+    cutoutsCheckbox.checked = includeCutouts;
+    foldGuideCheckbox.checked = includeFoldGuide;
+    cutoutsRow.classList.toggle('is-selected', includeCutouts);
+    foldGuideRow.classList.toggle('is-selected', includeFoldGuide);
+
+    sheetsHeading.textContent = t(loc, 'printSheetsHeading');
+    cutoutsTitle.textContent = t(loc, 'printToggleCutoutsTitle');
+    cutoutsHint.textContent = t(loc, 'printToggleCutoutsHint');
+    const cutoutWord =
+      cutoutPageCount === 1 ? t(loc, 'budgetSheetSingular') : t(loc, 'budgetSheetPlural');
+    cutoutsCountBadge.textContent = `${cutoutPageCount} ${cutoutWord}`;
+
+    foldGuideTitle.textContent = t(loc, 'printToggleFoldGuideTitle');
+    foldGuideHint.textContent = t(loc, 'printToggleFoldGuideHint');
+    foldGuideCountBadge.textContent =
+      foldGuidePageCount <= 1
+        ? t(loc, 'printFoldGuideOneSheetBadge')
+        : t(loc, 'printFoldGuideMultiSheetBadge').replace('{count}', String(foldGuidePageCount));
+
+    btnQuickCutoutsPdf.textContent = t(loc, 'printQuickPdfBtn');
+    btnQuickCutoutsPdf.setAttribute('aria-label', t(loc, 'printQuickCutoutsPdfAria'));
+    btnQuickCutoutsPdf.title = t(loc, 'printQuickCutoutsPdfAria');
+
+    btnQuickFoldGuidePdf.textContent = t(loc, 'printQuickPdfBtn');
+    btnQuickFoldGuidePdf.setAttribute('aria-label', t(loc, 'printQuickFoldGuidePdfAria'));
+    btnQuickFoldGuidePdf.title = t(loc, 'printQuickFoldGuidePdfAria');
+
+    if (selection === 'combined') {
+      btnDownloadPdf.textContent = t(loc, 'printDownloadPdfCombined');
+      btnPrintNow.textContent = t(loc, 'printNowCombined');
+      btnDownloadPdf.disabled = false;
+      btnPrintNow.disabled = false;
+      noSheetsHint.classList.add('hidden');
+    } else if (selection === 'cutouts-only') {
+      btnDownloadPdf.textContent = t(loc, 'printDownloadPdfCutoutsOnly');
+      btnPrintNow.textContent = t(loc, 'printNowCutoutsOnly');
+      btnDownloadPdf.disabled = false;
+      btnPrintNow.disabled = false;
+      noSheetsHint.classList.add('hidden');
+    } else if (selection === 'fold-guide-only') {
+      btnDownloadPdf.textContent = t(loc, 'printDownloadPdfFoldGuideOnly');
+      btnPrintNow.textContent = t(loc, 'printNowFoldGuideOnly');
+      btnDownloadPdf.disabled = false;
+      btnPrintNow.disabled = false;
+      noSheetsHint.classList.add('hidden');
+    } else {
+      btnDownloadPdf.textContent = t(loc, 'printDownloadPdfNone');
+      btnPrintNow.textContent = t(loc, 'printNow');
+      btnDownloadPdf.disabled = true;
+      btnPrintNow.disabled = true;
+      noSheetsHint.textContent = t(loc, 'printNoSheetsSelected');
+      noSheetsHint.classList.remove('hidden');
+    }
+  }
 
   function syncBookSummaryText(state: StudioAppState): void {
     const book = state.book;
@@ -243,7 +518,8 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     const spreadSheets = state.bookBudget
       ? state.bookBudget.spreadBudgets.reduce((sum, b) => sum + b.sheets, 0)
       : book.spreads.length;
-    const totalSheets = spreadSheets + (includeCoverSheet ? 1 : 0);
+    const totalSheets =
+      spreadSheets + (includeCoverSheet ? 1 : 0) + (includeBookFoldGuide ? spreadCount : 0);
     const totalMinutes = state.bookBudget?.totalMinutes ?? state.budget.minutes * spreadCount;
     bookSummaryBadge.textContent = t(loc, 'bookSheetSummary')
       .replace('{spreads}', String(spreadCount))
@@ -251,19 +527,53 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       .replace('{minutes}', String(totalMinutes));
   }
 
+  btnPreviewAll.addEventListener('click', () => {
+    previewFilter = 'all';
+    syncPreviewFilterUI();
+  });
+  btnPreviewCutouts.addEventListener('click', () => {
+    previewFilter = 'cutouts';
+    syncPreviewFilterUI();
+  });
+  btnPreviewFoldGuide.addEventListener('click', () => {
+    previewFilter = 'fold-guide';
+    syncPreviewFilterUI();
+  });
+
+  cutoutsCheckbox.addEventListener('change', () => {
+    includeCutouts = cutoutsCheckbox.checked;
+    if (lastState) {
+      syncSelectionControls(lastState);
+    }
+  });
+  foldGuideCheckbox.addEventListener('change', () => {
+    includeFoldGuide = foldGuideCheckbox.checked;
+    if (lastState) {
+      syncSelectionControls(lastState);
+    }
+  });
+
   bookCoverCheckbox.addEventListener('change', () => {
     includeCoverSheet = bookCoverCheckbox.checked;
-    if (lastBookState) {
-      syncBookSummaryText(lastBookState);
+    if (lastState) {
+      syncBookSummaryText(lastState);
+    }
+  });
+  bookFoldGuideCheckbox.addEventListener('change', () => {
+    includeBookFoldGuide = bookFoldGuideCheckbox.checked;
+    if (lastState) {
+      syncBookSummaryText(lastState);
     }
   });
 
   let lastPreviewSignature = '';
-  let activeSheetIndex = 0;
   let previewRenderSeq = 0;
 
   function renderPreview(state: StudioAppState): void {
     const doc = state.document;
+    const previewSig = state.printPreviewDataUrl
+      ? `${state.printPreviewDataUrl.length}:${state.printPreviewDataUrl.slice(-16)}`
+      : '';
     const sig = [
       doc.id,
       state.locale,
@@ -277,6 +587,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       state.flatNet.sheets.length,
       state.flatNet.pieces.length,
       state.flatNet.totalTabs,
+      previewSig,
       JSON.stringify(doc.caption ?? null),
       JSON.stringify(doc.objects),
       JSON.stringify(doc.standees),
@@ -292,7 +603,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     const compiled = state.compiled;
     const flatNet = state.flatNet;
     const locale = state.locale;
-    const exportOpts = {
+    const exportOpts: ExportOptions = {
       pageSize: doc.print.pageSize,
       colorMode: doc.print.colorMode,
       marginMm: doc.print.marginMm,
@@ -300,55 +611,85 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       includeGlueOrderStrip: doc.print.includeGlueOrderStrip,
       foldGuideStyle: doc.print.foldGuideStyle,
       locale,
+      ...(state.printPreviewDataUrl ? { previewImageDataUrl: state.printPreviewDataUrl } : {}),
     };
 
-    void loadSvgExportModule().then(({ exportPreviewSvgPages }) => {
-      if (seq !== previewRenderSeq) {
-        return;
-      }
-      const pages = exportPreviewSvgPages(compiled, flatNet, exportOpts);
-
-      if (activeSheetIndex >= pages.length) {
-        activeSheetIndex = 0;
-      }
-
-      sheetTabs.innerHTML = '';
-      previewContainer.innerHTML = '';
-
-      pages.forEach((page, idx) => {
-        if (pages.length > 1) {
-          const tabBtn = el('button', 'f-chip-btn', {
-            type: 'button',
-            'aria-pressed': String(idx === activeSheetIndex),
-          });
-          tabBtn.textContent = `${t(locale, 'budgetSheetSingular')} ${idx + 1}`;
-          tabBtn.classList.toggle('is-active', idx === activeSheetIndex);
-          tabBtn.addEventListener('click', () => {
-            activeSheetIndex = idx;
-            const target = previewContainer.children[idx];
-            if (target instanceof HTMLElement) {
-              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-            sheetTabs.querySelectorAll('.f-chip-btn').forEach((b, i) => {
-              b.classList.toggle('is-active', i === idx);
-              b.setAttribute('aria-pressed', String(i === idx));
-            });
-          });
-          sheetTabs.append(tabBtn);
+    void Promise.all([loadSvgExportModule(), loadFoldGuideExportModule()]).then(
+      ([svgMod, foldGuideMod]) => {
+        if (seq !== previewRenderSeq) {
+          return;
         }
+        const cutoutPages = svgMod.exportPreviewSvgPages(compiled, flatNet, exportOpts);
+        const foldGuidePages = foldGuideMod.exportFoldGuideSvgPages(compiled, flatNet, exportOpts);
 
-        const sheetCard = el('article', 'f-svg-sheet-card');
-        const header = el('div', 'f-svg-sheet-label');
-        const sheetLabel = t(locale, 'printSheetOf')
-          .replace('{current}', String(idx + 1))
-          .replace('{total}', String(pages.length));
-        header.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
-        const frame = el('div', 'f-svg-sheet-frame');
-        frame.innerHTML = page.svg;
-        sheetCard.append(header, frame);
-        previewContainer.append(sheetCard);
-      });
-    });
+        cutoutPageCount = Math.max(1, cutoutPages.length);
+        foldGuidePageCount = Math.max(1, foldGuidePages.length);
+
+        previewContainer.innerHTML = '';
+
+        // 1. Cut-Out Sheets (1:1 true scale)
+        cutoutPages.forEach((page, idx) => {
+          const isLastCutout = idx === cutoutPages.length - 1;
+          const sheetCard = el(
+            'article',
+            `f-svg-sheet-card f-svg-sheet-card--cutout${isLastCutout ? ' is-last-cutout' : ''}`,
+            {
+              'data-sheet-kind': 'cutout',
+              'data-sheet-number': String(idx + 1),
+              'data-testid': `print-sheet-cutout-${idx + 1}`,
+            },
+          );
+          const header = el('div', 'f-svg-sheet-label');
+          const labelMain = el('span', 'f-svg-sheet-label-main');
+          const sheetLabel = t(locale, 'printCutoutSheetLabel')
+            .replace('{current}', String(idx + 1))
+            .replace('{total}', String(cutoutPages.length));
+          labelMain.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
+          header.append(labelMain);
+          if ((doc.print.foldGuideStyle ?? 'clean') === 'clean') {
+            const cueBadge = el('span', 'f-svg-sheet-cue');
+            cueBadge.textContent = t(locale, 'printCleanCutoutHint');
+            header.append(cueBadge);
+          }
+          const frame = el('div', 'f-svg-sheet-frame');
+          frame.innerHTML = page.svg;
+          sheetCard.append(header, frame);
+          previewContainer.append(sheetCard);
+        });
+
+        // 2. Compact Monochrome B&W Fold-Guide Sheet(s)
+        foldGuidePages.forEach((page, idx) => {
+          const isLastFoldGuide = idx === foldGuidePages.length - 1;
+          const sheetCard = el(
+            'article',
+            `f-svg-sheet-card f-svg-sheet-card--fold-guide${isLastFoldGuide ? ' is-last-fold-guide' : ''}`,
+            {
+              'data-sheet-kind': 'fold-guide',
+              'data-sheet-number': String(idx + 1),
+              'data-testid': `print-sheet-fold-guide-${idx + 1}`,
+            },
+          );
+          const header = el('div', 'f-svg-sheet-label f-svg-sheet-label--fold-guide');
+          const labelMain = el('span', 'f-svg-sheet-label-main');
+          const sheetLabel = t(locale, 'printFoldGuideSheetLabel')
+            .replace('{current}', String(idx + 1))
+            .replace('{total}', String(foldGuidePages.length));
+          labelMain.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
+          const doNotCutBadge = el('span', 'f-svg-sheet-cue f-svg-sheet-cue-bw');
+          doNotCutBadge.textContent = t(locale, 'printDoNotCutHint');
+          header.append(labelMain, doNotCutBadge);
+          const frame = el('div', 'f-svg-sheet-frame f-svg-sheet-frame--fold-guide');
+          frame.innerHTML = page.svg;
+          sheetCard.append(header, frame);
+          previewContainer.append(sheetCard);
+        });
+
+        syncPreviewFilterUI();
+        if (lastState) {
+          syncSelectionControls(lastState);
+        }
+      },
+    );
   }
 
   function update(state: StudioAppState): void {
@@ -358,9 +699,16 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       return;
     }
 
-    lastBookState = state;
+    lastState = state;
     const loc = state.locale;
     const doc = state.document;
+    cutoutPageCount = Math.max(1, state.flatNet.sheets.length);
+
+    // Preview toolbar switcher labels
+    btnPreviewAll.textContent = t(loc, 'printPreviewTabAll');
+    btnPreviewCutouts.textContent = t(loc, 'printPreviewTabCutouts');
+    btnPreviewFoldGuide.textContent = t(loc, 'printPreviewTabFoldGuide');
+    syncPreviewFilterUI();
 
     // Wave 7: Finished World 3D Preview Card
     const has3dPreview = Boolean(state.printPreviewDataUrl);
@@ -388,6 +736,8 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       );
       bookCoverCheckbox.checked = includeCoverSheet;
       bookCoverToggleText.textContent = t(loc, 'bookIncludeCoverSheet');
+      bookFoldGuideCheckbox.checked = includeBookFoldGuide;
+      bookFoldGuideToggleText.textContent = t(loc, 'bookIncludeFoldGuide');
       btnDownloadBookPdf.textContent = t(loc, 'bookDownloadPdf');
       syncBookSummaryText(state);
 
@@ -441,6 +791,9 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     btn160.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'school-160'));
     btn250.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'cardstock-250'));
 
+    // Independent sheet toggle rows & dynamic primary actions
+    syncSelectionControls(state);
+
     // Budget summary & tools
     const b = state.budget;
     const sheetWord = b.sheets === 1 ? t(loc, 'budgetSheetSingular') : t(loc, 'budgetSheetPlural');
@@ -462,8 +815,6 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     }
     toolsList.innerHTML = tools.map((item) => `<li>${item}</li>`).join('');
 
-    btnDownloadPdf.textContent = t(loc, 'printDownloadPdf');
-    btnPrintNow.textContent = t(loc, 'printNow');
     btnBuildGuide.innerHTML = `${ICONS.guide}<span>${t(loc, 'guidePrintShortcut')}</span>`;
 
     batchHeading.textContent = t(loc, 'batchSectionTitle');

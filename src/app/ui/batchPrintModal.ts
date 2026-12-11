@@ -1,9 +1,11 @@
 /**
  * Classroom Pack Batch PDF Modal (Teachers, 100% Offline).
  *
- * Mode 1: Print 2–30 copies of the current world in one classroom PDF.
- * Mode 2: Bundle 1–30 student `.foldorio.json` files with editable student names & copy counts.
- * Optionally prepends a 1-page Teacher Prep Summary Sheet and downloads a single `.pdf`.
+ * Mode 1: Print independent Cut-Out Copies (0–30) and B&W Fold-Guide Copies (0–30) of the current world,
+ *         plus a quick "Download Fold-Guides Only" action.
+ * Mode 2: Bundle 1–30 student `.foldorio.json` files with editable student names, copy counts,
+ *         and optional 1 B&W Fold-Guide per unique student world.
+ * Outputs contiguous page blocks: [Teacher Summary Sheet -> All B&W Fold-Guides -> All Cut-Out Sheets].
  */
 
 import { CATALOG_BY_ID } from '../../catalog/index.ts';
@@ -27,7 +29,13 @@ export interface BatchPrintModalCallbacks {
 
 export interface BatchPrintModalComponent {
   readonly root: HTMLElement;
-  open(doc: FoldorioDocument, budget: PrintBudget, locale: LocaleId): void;
+  open(
+    doc: FoldorioDocument,
+    budget: PrintBudget,
+    locale: LocaleId,
+    previewImageDataUrl?: string,
+  ): void;
+  setPreviewImageDataUrl(previewImageDataUrl: string | undefined): void;
   close(): void;
   isOpen(): boolean;
 }
@@ -40,6 +48,15 @@ interface RosterItem {
 }
 
 const MAX_ENTRIES = SCISSORS_SAFE_CONSTANTS.CLASSROOM_BATCH_MAX_ENTRIES;
+const CUTOUT_QUICK_CHIPS = [10, 20, 25, 30] as const;
+const FOLD_GUIDE_QUICK_CHIPS = [0, 1, 5, 10] as const;
+
+function clampCopies(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(MAX_ENTRIES, Math.round(value)));
+}
 
 export function createBatchPrintModal(
   callbacks: BatchPrintModalCallbacks = {},
@@ -48,9 +65,12 @@ export function createBatchPrintModal(
   let openState = false;
   let currentDoc: FoldorioDocument | null = null;
   let currentBudget: PrintBudget | null = null;
+  let currentPreviewImageDataUrl: string | undefined;
   let mode: 'copies' | 'bundle' = 'copies';
-  let classCopies = 10;
+  let cutoutCopies = 10;
+  let foldGuideCopies = 5;
   let includeSummary = true;
+  let includeFoldGuidePerEntry = true;
   let roster: RosterItem[] = [];
 
   const root = el('div', 'f-modal-backdrop hidden', {
@@ -106,19 +126,75 @@ export function createBatchPrintModal(
   teacherLabel.append(teacherSpan, teacherInput);
   metaGrid.append(classLabel, teacherLabel);
 
-  // Mode 1: Copies panel
+  // Mode 1: Independent Cut-Out Copies + B&W Fold-Guide Copies
   const copiesPanel = el('div', 'f-batch-panel');
-  const copiesLabel = el('label', 'f-field-label');
-  const copiesSpan = el('span');
-  const copiesInput = el('input', 'f-input', {
+  const copiesGrid = el('div', 'f-batch-copies-grid');
+
+  // Cut-Out Copies Card
+  const cutoutCard = el('div', 'f-batch-copy-card');
+  const cutoutCopiesLabel = el('label', 'f-field-label');
+  const cutoutCopiesSpan = el('span');
+  const cutoutCopiesInput = el('input', 'f-input', {
     type: 'number',
-    min: '2',
+    min: '0',
     max: String(MAX_ENTRIES),
-    value: String(classCopies),
-    'data-testid': 'batch-copies-input',
+    value: String(cutoutCopies),
+    'data-testid': 'batch-cutout-copies',
   });
-  copiesLabel.append(copiesSpan, copiesInput);
-  copiesPanel.append(copiesLabel);
+  cutoutCopiesLabel.append(cutoutCopiesSpan, cutoutCopiesInput);
+  const cutoutChipRow = el('div', 'f-batch-chip-row');
+  const cutoutChipButtons = CUTOUT_QUICK_CHIPS.map((count) => {
+    const chip = el('button', 'f-chip-btn f-batch-quick-chip', {
+      type: 'button',
+      'data-testid': `batch-cutout-chip-${count}`,
+    });
+    chip.textContent = String(count);
+    chip.addEventListener('click', () => {
+      cutoutCopies = count;
+      cutoutCopiesInput.value = String(count);
+      syncQuickChipStates();
+      updateStats();
+    });
+    cutoutChipRow.append(chip);
+    return { count, chip };
+  });
+  cutoutCard.append(cutoutCopiesLabel, cutoutChipRow);
+
+  // B&W Fold-Guide Copies Card
+  const foldGuideCard = el('div', 'f-batch-copy-card f-batch-copy-card-bw');
+  const foldGuideCopiesLabel = el('label', 'f-field-label');
+  const foldGuideCopiesSpan = el('span');
+  const foldGuideCopiesInput = el('input', 'f-input', {
+    type: 'number',
+    min: '0',
+    max: String(MAX_ENTRIES),
+    value: String(foldGuideCopies),
+    'data-testid': 'batch-fold-guide-copies',
+  });
+  foldGuideCopiesLabel.append(foldGuideCopiesSpan, foldGuideCopiesInput);
+  const foldGuideChipRow = el('div', 'f-batch-chip-row');
+  const foldGuideChipButtons = FOLD_GUIDE_QUICK_CHIPS.map((count) => {
+    const chip = el('button', 'f-chip-btn f-batch-quick-chip', {
+      type: 'button',
+      'data-testid': `batch-fold-guide-chip-${count}`,
+    });
+    chip.textContent = String(count);
+    chip.addEventListener('click', () => {
+      foldGuideCopies = count;
+      foldGuideCopiesInput.value = String(count);
+      syncQuickChipStates();
+      updateStats();
+    });
+    foldGuideChipRow.append(chip);
+    return { count, chip };
+  });
+  const foldGuideHintEl = el('p', 'f-batch-copy-hint', {
+    'data-testid': 'batch-fold-guide-hint',
+  });
+  foldGuideCard.append(foldGuideCopiesLabel, foldGuideChipRow, foldGuideHintEl);
+
+  copiesGrid.append(cutoutCard, foldGuideCard);
+  copiesPanel.append(copiesGrid);
 
   // Mode 2: Student files panel
   const bundlePanel = el('div', 'f-batch-panel hidden');
@@ -132,8 +208,17 @@ export function createBatchPrintModal(
   const fileBtnSpan = el('span');
   filePickerLabel.append(fileInput, fileBtnSpan);
 
+  const includeGuidePerEntryLabel = el('label', 'f-pro-toggle-row');
+  const includeGuidePerEntryCheck = el('input', 'f-pro-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'batch-include-fold-guide-per-entry',
+  });
+  const includeGuidePerEntrySpan = el('span');
+  includeGuidePerEntryLabel.append(includeGuidePerEntryCheck, includeGuidePerEntrySpan);
+
   const rosterList = el('div', 'f-batch-roster');
-  bundlePanel.append(filePickerLabel, rosterList);
+  bundlePanel.append(filePickerLabel, includeGuidePerEntryLabel, rosterList);
 
   // Teacher summary checkbox
   const summaryLabel = el('label', 'f-pro-toggle-row');
@@ -145,23 +230,44 @@ export function createBatchPrintModal(
   const summarySpan = el('span');
   summaryLabel.append(summaryCheck, summarySpan);
 
-  // Live stats & error banner
+  // Live stats, contiguous page-order summary & error banner
+  const statsWrap = el('div', 'f-batch-stats-wrap');
   const statsBox = el('div', 'f-batch-stats', { 'data-testid': 'batch-stats' });
+  const pageOrderBox = el('div', 'f-batch-page-order', { 'data-testid': 'batch-page-order' });
+  statsWrap.append(statsBox, pageOrderBox);
+
   const errorEl = el('div', 'f-modal-error hidden');
 
-  body.append(modeRow, metaGrid, copiesPanel, bundlePanel, summaryLabel, statsBox, errorEl);
+  body.append(modeRow, metaGrid, copiesPanel, bundlePanel, summaryLabel, statsWrap, errorEl);
 
   // Footer
-  const footer = el('div', 'f-modal-footer');
+  const footer = el('div', 'f-modal-footer f-batch-footer');
   const btnCancel = el('button', 'f-btn f-btn-outline', { type: 'button' });
+  const btnDownloadGuidesOnly = el('button', 'f-btn f-btn-outline', {
+    type: 'button',
+    'data-testid': 'batch-download-fold-guides-only',
+  });
   const btnDownload = el('button', 'f-btn f-btn-primary', {
     type: 'button',
     'data-testid': 'batch-download-pdf',
   });
-  footer.append(btnCancel, btnDownload);
+  footer.append(btnCancel, btnDownloadGuidesOnly, btnDownload);
 
   dialog.append(header, body, footer);
   root.append(dialog);
+
+  function syncQuickChipStates(): void {
+    for (const { count, chip } of cutoutChipButtons) {
+      const active = cutoutCopies === count;
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+    for (const { count, chip } of foldGuideChipButtons) {
+      const active = foldGuideCopies === count;
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+  }
 
   function renderRoster(): void {
     rosterList.innerHTML = '';
@@ -210,19 +316,22 @@ export function createBatchPrintModal(
 
   function updateStats(): void {
     const summaryPages = includeSummary ? 1 : 0;
-    const sheetsPerCurrent = currentBudget?.sheets ?? 1;
-    let entriesCount = 0;
-    let totalSheets = summaryPages;
+    const sheetsPerCurrent = Math.max(1, currentBudget?.sheets ?? 1);
+    let cutoutSheets = 0;
+    let guidePages = 0;
 
     if (mode === 'copies') {
-      const clamped = Math.max(2, Math.min(MAX_ENTRIES, classCopies));
-      entriesCount = clamped;
-      totalSheets += clamped * sheetsPerCurrent;
+      const clampedCutouts = clampCopies(cutoutCopies);
+      const clampedGuides = clampCopies(foldGuideCopies);
+      cutoutSheets = clampedCutouts * sheetsPerCurrent;
+      guidePages = clampedGuides;
     } else {
-      entriesCount = roster.length;
       const totalCopies = roster.reduce((acc, r) => acc + Math.max(1, r.copies), 0);
-      totalSheets += totalCopies * Math.max(1, sheetsPerCurrent);
+      cutoutSheets = totalCopies * sheetsPerCurrent;
+      guidePages = includeFoldGuidePerEntry ? roster.length : 0;
     }
+
+    const totalPages = summaryPages + guidePages + cutoutSheets;
 
     const status =
       currentBudget?.scissorsSafe === 'scissors-safe'
@@ -231,12 +340,48 @@ export function createBatchPrintModal(
           ? t(locale, 'budgetTrickyCuts')
           : t(locale, 'budgetMakerOnly');
 
-    statsBox.textContent = t(locale, 'batchSummaryStats')
-      .replace('{entries}', String(entriesCount))
-      .replace('{sheets}', String(totalSheets))
+    statsBox.textContent = t(locale, 'batchSummaryStatsDetailed')
+      .replace('{cutouts}', String(cutoutSheets))
+      .replace('{guides}', String(guidePages))
+      .replace('{total}', String(totalPages))
       .replace('{status}', status);
 
-    btnDownload.disabled = mode === 'bundle' && roster.length === 0;
+    const orderSegments: string[] = [];
+    if (summaryPages > 0) {
+      orderSegments.push(t(locale, 'batchPageOrderSummaryItem'));
+    }
+    if (guidePages > 0) {
+      orderSegments.push(
+        t(locale, 'batchPageOrderFoldGuidesItem').replace('{count}', String(guidePages)),
+      );
+    }
+    if (cutoutSheets > 0) {
+      orderSegments.push(
+        t(locale, 'batchPageOrderCutoutsItem').replace('{count}', String(cutoutSheets)),
+      );
+    }
+
+    if (orderSegments.length > 0) {
+      pageOrderBox.textContent = t(locale, 'batchPageOrderSummary').replace(
+        '{order}',
+        orderSegments.join(' → '),
+      );
+      pageOrderBox.classList.remove('hidden');
+    } else {
+      pageOrderBox.textContent = '';
+      pageOrderBox.classList.add('hidden');
+    }
+
+    const nothingSelectedMode1 = mode === 'copies' && cutoutCopies === 0 && foldGuideCopies === 0;
+    btnDownload.disabled =
+      nothingSelectedMode1 || (mode === 'bundle' && roster.length === 0);
+
+    if (nothingSelectedMode1) {
+      errorEl.textContent = t(locale, 'batchZeroCopiesError');
+      errorEl.classList.remove('hidden');
+    } else if (errorEl.textContent === t(locale, 'batchZeroCopiesError')) {
+      errorEl.classList.add('hidden');
+    }
   }
 
   function syncControls(): void {
@@ -247,23 +392,36 @@ export function createBatchPrintModal(
     btnModeBundle.textContent = t(locale, 'batchModeBundle');
     btnModeCopies.classList.toggle('is-active', mode === 'copies');
     btnModeBundle.classList.toggle('is-active', mode === 'bundle');
+    btnModeCopies.setAttribute('aria-pressed', String(mode === 'copies'));
+    btnModeBundle.setAttribute('aria-pressed', String(mode === 'bundle'));
 
     copiesPanel.classList.toggle('hidden', mode !== 'copies');
     bundlePanel.classList.toggle('hidden', mode !== 'bundle');
+    btnDownloadGuidesOnly.classList.toggle('hidden', mode !== 'copies');
 
     classSpan.textContent = t(locale, 'batchClassNameLabel');
     classInput.placeholder = t(locale, 'batchClassNamePlaceholder');
     teacherSpan.textContent = t(locale, 'batchTeacherNameLabel');
     teacherInput.placeholder = t(locale, 'batchTeacherNamePlaceholder');
 
-    copiesSpan.textContent = t(locale, 'batchCopiesLabel');
+    cutoutCopiesSpan.textContent = t(locale, 'batchCutoutCopiesLabel');
+    foldGuideCopiesSpan.textContent = t(locale, 'batchFoldGuideCopiesLabel');
+    foldGuideHintEl.textContent = t(locale, 'batchFoldGuideHint');
+    cutoutCopiesInput.value = String(cutoutCopies);
+    foldGuideCopiesInput.value = String(foldGuideCopies);
+
     fileBtnSpan.textContent = t(locale, 'batchAddFilesBtn');
+    includeGuidePerEntrySpan.textContent = t(locale, 'batchIncludeFoldGuidePerEntry');
+    includeGuidePerEntryCheck.checked = includeFoldGuidePerEntry;
+
     summarySpan.textContent = t(locale, 'batchIncludeSummaryLabel');
     summaryCheck.checked = includeSummary;
 
     btnCancel.textContent = t(locale, 'drawCancel');
+    btnDownloadGuidesOnly.textContent = t(locale, 'batchDownloadFoldGuidesOnly');
     btnDownload.textContent = t(locale, 'batchDownloadPdf');
 
+    syncQuickChipStates();
     renderRoster();
     updateStats();
   }
@@ -280,11 +438,28 @@ export function createBatchPrintModal(
     syncControls();
   });
 
-  copiesInput.addEventListener('input', () => {
-    const v = Number(copiesInput.value);
+  cutoutCopiesInput.addEventListener('input', () => {
+    const raw = cutoutCopiesInput.value.trim();
+    const v = raw === '' ? 0 : Number(raw);
     if (Number.isFinite(v)) {
-      classCopies = Math.max(2, Math.min(MAX_ENTRIES, Math.round(v)));
+      cutoutCopies = clampCopies(v);
     }
+    syncQuickChipStates();
+    updateStats();
+  });
+
+  foldGuideCopiesInput.addEventListener('input', () => {
+    const raw = foldGuideCopiesInput.value.trim();
+    const v = raw === '' ? 0 : Number(raw);
+    if (Number.isFinite(v)) {
+      foldGuideCopies = clampCopies(v);
+    }
+    syncQuickChipStates();
+    updateStats();
+  });
+
+  includeGuidePerEntryCheck.addEventListener('change', () => {
+    includeFoldGuidePerEntry = includeGuidePerEntryCheck.checked;
     updateStats();
   });
 
@@ -340,39 +515,30 @@ export function createBatchPrintModal(
     });
   });
 
-  btnDownload.addEventListener('click', () => {
+  function runMode1Export(overrideCutouts: number, overrideFoldGuides: number, filenameSuffix: string): void {
     if (!currentDoc) {
       return;
     }
     errorEl.classList.add('hidden');
+    const clampedCutouts = clampCopies(overrideCutouts);
+    const clampedGuides = clampCopies(overrideFoldGuides);
+    if (clampedCutouts === 0 && clampedGuides === 0) {
+      errorEl.textContent = t(locale, 'batchZeroCopiesError');
+      errorEl.classList.remove('hidden');
+      return;
+    }
 
     const className = classInput.value.trim() || undefined;
     const teacherName = teacherInput.value.trim() || undefined;
 
-    let entries: ClassroomBatchEntry[];
-    if (mode === 'copies') {
-      const copies = Math.max(2, Math.min(MAX_ENTRIES, Number(copiesInput.value) || classCopies));
-      entries = [
-        {
-          studentName: className ?? (locale === 'de' ? 'Klasse' : 'Class'),
-          classLabel: className,
-          document: currentDoc,
-          copies,
-        },
-      ];
-    } else {
-      if (roster.length === 0) {
-        errorEl.textContent = t(locale, 'batchEmptyError');
-        errorEl.classList.remove('hidden');
-        return;
-      }
-      entries = roster.slice(0, MAX_ENTRIES).map((item) => ({
-        studentName: item.studentName.trim() || item.document.title || 'Student',
+    const entries: ClassroomBatchEntry[] = [
+      {
+        studentName: className ?? (locale === 'de' ? 'Klasse' : 'Class'),
         classLabel: className,
-        document: item.document,
-        copies: Math.max(1, Math.min(MAX_ENTRIES, item.copies)),
-      }));
-    }
+        document: currentDoc,
+        copies: clampedCutouts,
+      },
+    ];
 
     const result = exportClassroomBatchPdf(entries, CATALOG_BY_ID, {
       batchTitle: className ? `${className} — Foldorio` : undefined,
@@ -386,6 +552,69 @@ export function createBatchPrintModal(
       foldGuideStyle: currentDoc.print.foldGuideStyle,
       locale,
       includeTeacherSummarySheet: includeSummary,
+      foldGuideCopies: clampedGuides,
+      ...(currentPreviewImageDataUrl ? { previewImageDataUrl: currentPreviewImageDataUrl } : {}),
+    });
+
+    const baseName = sanitizeFilename(className || currentDoc.title || 'classroom-pack');
+    downloadBinaryFile(result.pdfBytes, `${baseName}${filenameSuffix}.pdf`, 'application/pdf');
+    callbacks.onDownloaded?.(result.totalPages);
+    close();
+  }
+
+  btnDownloadGuidesOnly.addEventListener('click', () => {
+    const guidesCount = Math.max(1, clampCopies(foldGuideCopies));
+    runMode1Export(0, guidesCount, '-fold-guides');
+  });
+
+  btnDownload.addEventListener('click', () => {
+    if (!currentDoc) {
+      return;
+    }
+    if (mode === 'copies') {
+      const parsedCutouts =
+        cutoutCopiesInput.value.trim() === ''
+          ? 0
+          : clampCopies(Number(cutoutCopiesInput.value));
+      const parsedGuides =
+        foldGuideCopiesInput.value.trim() === ''
+          ? 0
+          : clampCopies(Number(foldGuideCopiesInput.value));
+      runMode1Export(parsedCutouts, parsedGuides, '-classroom-pack');
+      return;
+    }
+
+    errorEl.classList.add('hidden');
+    if (roster.length === 0) {
+      errorEl.textContent = t(locale, 'batchEmptyError');
+      errorEl.classList.remove('hidden');
+      return;
+    }
+
+    const className = classInput.value.trim() || undefined;
+    const teacherName = teacherInput.value.trim() || undefined;
+
+    const entries: ClassroomBatchEntry[] = roster.slice(0, MAX_ENTRIES).map((item) => ({
+      studentName: item.studentName.trim() || item.document.title || 'Student',
+      classLabel: className,
+      document: item.document,
+      copies: Math.max(1, Math.min(MAX_ENTRIES, item.copies)),
+    }));
+
+    const result = exportClassroomBatchPdf(entries, CATALOG_BY_ID, {
+      batchTitle: className ? `${className} — Foldorio` : undefined,
+      className,
+      teacherName,
+      pageSize: currentDoc.print.pageSize,
+      colorMode: currentDoc.print.colorMode,
+      marginMm: currentDoc.print.marginMm,
+      includeCalibrationRuler: currentDoc.print.includeCalibrationRuler,
+      includeGlueOrderStrip: currentDoc.print.includeGlueOrderStrip,
+      foldGuideStyle: currentDoc.print.foldGuideStyle,
+      locale,
+      includeTeacherSummarySheet: includeSummary,
+      includeFoldGuidePerEntry,
+      ...(currentPreviewImageDataUrl ? { previewImageDataUrl: currentPreviewImageDataUrl } : {}),
     });
 
     const baseName = sanitizeFilename(className || currentDoc.title || 'classroom-pack');
@@ -402,18 +631,31 @@ export function createBatchPrintModal(
     }
   });
 
-  function open(doc: FoldorioDocument, budget: PrintBudget, nextLocale: LocaleId): void {
+  function open(
+    doc: FoldorioDocument,
+    budget: PrintBudget,
+    nextLocale: LocaleId,
+    previewImageDataUrl?: string,
+  ): void {
     currentDoc = doc;
     currentBudget = budget;
     locale = nextLocale;
+    currentPreviewImageDataUrl = previewImageDataUrl;
     mode = 'copies';
-    classCopies = 10;
+    cutoutCopies = 10;
+    foldGuideCopies = 5;
     includeSummary = true;
-    copiesInput.value = String(classCopies);
+    includeFoldGuidePerEntry = true;
+    cutoutCopiesInput.value = String(cutoutCopies);
+    foldGuideCopiesInput.value = String(foldGuideCopies);
     errorEl.classList.add('hidden');
     openState = true;
     root.classList.remove('hidden');
     syncControls();
+  }
+
+  function setPreviewImageDataUrl(previewImageDataUrl: string | undefined): void {
+    currentPreviewImageDataUrl = previewImageDataUrl;
   }
 
   function close(): void {
@@ -428,6 +670,7 @@ export function createBatchPrintModal(
   return {
     root,
     open,
+    setPreviewImageDataUrl,
     close,
     isOpen: () => openState,
   };

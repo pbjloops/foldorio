@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Modular Catalog & Starter Scenes
- * 90 cohesive modular recipes across 10 worlds + 10 verified 1-sheet starter scenes
+ * 95 cohesive modular recipes across 10 worlds + 10 verified 1-sheet starter scenes
  * + 24 scissors-free surface texture stamps + 10 curated matte-gouache palettes (all L* >= 55).
  */
 

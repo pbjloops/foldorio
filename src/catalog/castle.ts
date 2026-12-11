@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 1: Storybook Castle (Märchenburg)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -10,16 +10,16 @@ import {
   archWindow,
   brickCourses,
   crenellatedTop,
-  domeCrest,
   ovalPolygon,
+  pointedSpireCrest,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
   shieldPolygon,
   starPolygon,
+  steppedBattlementCrest,
   timberPlanks,
-  vFoldWingBowProfile,
   vFoldWingPt,
 } from './primitives.ts';
 
@@ -77,177 +77,369 @@ const CASTLE_DRAGON_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#f7f4ec',      // Paper outline cream
 };
 
-function buildCastleKeepWingArt(
-  wingLen: number,
-  ridgeLen: number,
-  beta: number,
-): ArtPrimitive[] {
-  const art: ArtPrimitive[] = [];
-  // Warm sunlit stone upper facet wash
-  art.push({
-    kind: 'poly',
-    points: [
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.42),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.48, 0.38),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.66),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.66),
-    ],
-    role: 'primary',
-    stroke: 'none',
-    bwFill: 'white',
-    shade: 0.18,
-    opacity: 0.32,
-  });
-  // Soft grounded base masonry shadow
-  art.push({
-    kind: 'poly',
-    points: [
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.04),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.82, 0.04),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.72, 0.16),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.16),
-    ],
-    role: 'secondary',
-    stroke: 'none',
-    bwFill: 'white',
-    shade: -0.2,
-    opacity: 0.26,
-  });
-  // Stone masonry courses along the wing
-  for (const v of [0.18, 0.34, 0.5, 0.66]) {
-    const uMax = Math.max(0.12, 0.88 - v);
-    art.push({
-      kind: 'polyline',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, v),
-        vFoldWingPt(wingLen, ridgeLen, beta, uMax, v),
-      ],
-      role: 'secondary',
-      stroke: 'detail',
-    });
-  }
-  // Warm glowing candlelit halo behind castle window
-  const wGlow = [
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.19, 0.11),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.49, 0.11),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.41),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.31, 0.54),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.17, 0.41),
-  ];
-  art.push({
-    kind: 'poly',
-    points: wGlow,
-    role: 'accent',
-    stroke: 'none',
-    bwFill: 'white',
-    shade: 0.18,
-    opacity: 0.32,
-    smooth: true,
-  });
-  // Tall pointed-arch castle window (printed, zero cutout)
-  const wPoly = [
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.14),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.14),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.38),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.31, 0.48),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.38),
-  ];
-  art.push({
-    kind: 'poly',
-    points: wPoly,
-    role: 'accent',
-    stroke: 'major',
-    bwFill: 'white',
-  });
-  // Window mullion glint
-  art.push({
-    kind: 'polyline',
-    points: [
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.33, 0.16),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.43),
-    ],
-    role: 'trim',
-    stroke: 'detail',
-  });
-  // Overhang shadow beneath terracotta roof cornice
-  art.push({
-    kind: 'poly',
-    points: [
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.62),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.62),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.68),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.68),
-    ],
-    role: 'primary',
-    stroke: 'none',
-    bwFill: 'white',
-    shade: -0.22,
-    opacity: 0.28,
-  });
-  // Decorative crenellation band near upper ridge
-  const bandPoly = [
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.68),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.68),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.78),
-    vFoldWingPt(wingLen, ridgeLen, beta, 0.04, 0.78),
-  ];
-  art.push({
-    kind: 'poly',
-    points: bandPoly,
-    role: 'roof',
-    stroke: 'major',
-    bwFill: 'white',
-  });
-  // Sunlit terracotta turret highlight
-  art.push({
-    kind: 'poly',
-    points: [
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.74),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.2, 0.74),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.78),
-      vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.78),
-    ],
-    role: 'roof',
-    stroke: 'none',
-    bwFill: 'white',
-    shade: 0.2,
-    opacity: 0.36,
-  });
-  return art;
-}
-
 export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
-  // 1. Grand Castle Keep (Starter Centerpiece V-Fold)
+  // 1. Grand Castle Keep (Starter Centerpiece 2-Story Tiered-Stage)
   {
     id: 'castle-keep-vfold',
     world: 'storybook-castle',
-    name: { en: 'Grand Castle Keep', de: 'Burgturm' },
-    primitive: 'v-fold',
-    allowedZones: ['backdrop-spine'],
+    name: { en: 'Grand Castle Keep', de: 'Großer Burgturm' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 54, heightMm: 48, depthMm: 24 },
+    nominalSizeMm: { widthMm: 54, heightMm: 47, depthMm: 20 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: CASTLE_STONE_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.07);
-      const wingArt = buildCastleKeepWingArt(wingLen, ridgeLen, beta);
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 23 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 54;
+      const w2 = round2(Math.min(w1, Math.max(14, 28 * sx)));
+      const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
+      const crestH = safeCrestHeight(3.5, d2);
+
+      // Lower story: Fortified Gatehouse (54 × 23 × 20 nominal)
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Sunlit upper limestone facade wash
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(h1 * 0.44),
+          w: round2(w1 - 3),
+          h: round2(h1 * 0.36),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.3,
+        },
+        // Grounded foundation stone shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: 0.6,
+          w: round2(w1 - 2.4),
+          h: round2(Math.min(3.4, h1 * 0.16)),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.25,
+        },
+        // Gatehouse limestone masonry courses
+        ...brickCourses(1.8, 1.8, w1 - 3.6, h1 - 5.6, 4, 6, 'secondary'),
+        // Flanking fortified gatehouse corner towers
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: 1.0,
+          w: round2(w1 * 0.16),
+          h: round2(h1 - 4.6),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 - 1.5 - w1 * 0.16),
+          y: 1.0,
+          w: round2(w1 * 0.16),
+          h: round2(h1 - 4.6),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Flanking candlelit arrow-slit windows
+        {
+          kind: 'arch',
+          cx: round2(1.5 + w1 * 0.08),
+          y: round2(h1 * 0.32),
+          w: round2(Math.max(2.6, w1 * 0.07)),
+          h: round2(h1 * 0.34),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'arch',
+          cx: round2(w1 - 1.5 - w1 * 0.08),
+          y: round2(h1 * 0.32),
+          w: round2(Math.max(2.6, w1 * 0.07)),
+          h: round2(h1 * 0.34),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Overhang shadow beneath terracotta parapet cornice
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 5.8),
+          w: round2(w1 - 2.4),
+          h: 2.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Terracotta gatehouse parapet cornice band
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 3.8),
+          w: round2(w1 - 2.4),
+          h: 3.0,
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit top parapet rim highlight
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: round2(h1 - 2.1),
+          w: round2(w1 - 4.0),
+          h: 1.1,
+          rx: 0.5,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
+        // Grand arched castle portcullis gate (printed, zero cutout)
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.5),
+          y: 0.8,
+          w: round2(w1 * 0.3),
+          h: round2(h1 * 0.62),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm oak highlight inside gate arch
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.5),
+          y: round2(h1 * 0.1),
+          w: round2(w1 * 0.2),
+          h: round2(h1 * 0.4),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.28,
+        },
+        // Portcullis iron grill bars
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.5, 1.2), pt(w1 * 0.5, h1 * 0.6)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.43, 1.2), pt(w1 * 0.43, h1 * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.57, 1.2), pt(w1 * 0.57, h1 * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.37, h1 * 0.24), pt(w1 * 0.63, h1 * 0.24)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.37, h1 * 0.42), pt(w1 * 0.63, h1 * 0.42)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Royal heraldic shield keystone above gatehouse arch
+        {
+          kind: 'poly',
+          points: shieldPolygon(w1 * 0.5, h1 * 0.72, Math.min(7.5, w1 * 0.14), Math.min(5.2, h1 * 0.22)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Soft courtyard ivy clusters flanking gate base
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.25, h1 * 0.14, w1 * 0.065, h1 * 0.11, 10),
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.72,
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.75, h1 * 0.14, w1 * 0.065, h1 * 0.11, 10),
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.72,
+          smooth: true,
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        // Courtyard battlement terrace flagstones
+        ...brickCourses(2.0, 2.0, w1 - 4.0, Math.max(4, d1 - 4.0), 3, 6, 'secondary'),
+        // Front parapet walkway border
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 1.5,
+          w: round2(w1 - 4.0),
+          h: 2.4,
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      // Upper story: Crenellated Royal Keep (28 × 24 × 8 nominal, C2 = 3.5)
+      const upperRiserArt: ArtPrimitive[] = [
+        // Grounded shadow where keep meets gatehouse terrace
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: 0.6,
+          w: round2(w2 - 2.8),
+          h: 2.4,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.26,
+        },
+        // Sunlit limestone keep tower masonry
+        ...brickCourses(1.6, 1.8, w2 - 3.2, h2 - 6.4, 4, 3, 'secondary'),
+        // Overhang shadow beneath keep battlement cornice
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: round2(h2 - 6.4),
+          w: round2(w2 - 2.8),
+          h: 2.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Terracotta turret cornice band
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: round2(h2 - 4.4),
+          w: round2(w2 - 2.8),
+          h: 3.4,
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit top cornice edge highlight
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: round2(h2 - 2.4),
+          w: round2(w2 - 4.0),
+          h: 1.1,
+          rx: 0.5,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
+        // Warm candlelit glow halo behind royal chamber window
+        {
+          kind: 'arch',
+          cx: round2(w2 * 0.5),
+          y: round2(h2 * 0.24),
+          w: round2(w2 * 0.46),
+          h: round2(h2 * 0.48),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Tall arched royal chamber window with mullions
+        ...archWindow(w2 * 0.5, h2 * 0.28, w2 * 0.34, h2 * 0.4, 'accent', 'trim'),
+        // Heraldic keep stone plinth band
+        {
+          kind: 'rect',
+          x: 1.6,
+          y: 1.0,
+          w: round2(w2 - 3.2),
+          h: 2.6,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          shade: -0.1,
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.4,
+          w: round2(w2 - 3.6),
+          h: round2(Math.max(3.2, d2 - 2.8)),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
-        frontProfile: profile,
-        backProfile: profile,
-        artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: steppedBattlementCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },
   },
 
-  // 2. Corner Watchtower (Starter Parallel-Stage Prop)
+  // 2. Corner Watchtower (Starter Tall Mixed-Tab Parallel-Stage Prop)
   {
     id: 'castle-watchtower',
     world: 'storybook-castle',
@@ -255,16 +447,16 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
     primitive: 'parallel-stage',
     allowedZones: ['mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 34, heightMm: 32, depthMm: 14 },
+    nominalSizeMm: { widthMm: 32, heightMm: 36, depthMm: 11 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: CASTLE_STONE_PALETTE,
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const crestH = safeCrestHeight(5.5, D);
       const riserArt: ArtPrimitive[] = [
-        // Roof overhang cast shadow beneath cornice
+        // Roof overhang cast shadow beneath turret cornice
         {
           kind: 'rect',
           x: 1.5,
@@ -277,13 +469,13 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.22,
           opacity: 0.28,
         },
-        // Roof cornice band
+        // Terracotta turret cornice band
         {
           kind: 'rect',
           x: 1.5,
-          y: round2(H - 5.5),
+          y: round2(H - 5.6),
           w: round2(W - 3),
-          h: 4.5,
+          h: 4.4,
           rx: 1,
           role: 'roof',
           stroke: 'major',
@@ -293,7 +485,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'rect',
           x: 2.2,
-          y: round2(H - 2.6),
+          y: round2(H - 2.8),
           w: round2(W - 4.4),
           h: 1.4,
           rx: 0.6,
@@ -303,28 +495,63 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           shade: 0.2,
           opacity: 0.36,
         },
-        ...brickCourses(2, 2, W - 4, H - 8.5, 4, 3, 'secondary'),
-        // Warm glowing lantern halo behind arched window
+        // Tall limestone watchtower masonry courses
+        ...brickCourses(1.8, 3.8, W - 3.6, H - 10.2, 5, 3, 'secondary'),
+        // Warm glowing lantern halo behind upper lookout window
         {
           kind: 'arch',
           cx: round2(W / 2),
-          y: round2(H * 0.31),
-          w: round2(W * 0.48),
-          h: round2(H * 0.42),
+          y: round2(H * 0.44),
+          w: round2(W * 0.46),
+          h: round2(H * 0.32),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.18,
-          opacity: 0.32,
+          opacity: 0.34,
         },
-        ...archWindow(W / 2, H * 0.34, W * 0.36, H * 0.34, 'accent', 'trim'),
-        // Base plinth band
+        ...archWindow(W / 2, H * 0.46, W * 0.34, H * 0.27, 'accent', 'trim'),
+        // Lower sentry timber doorway (printed, zero cutout)
+        {
+          kind: 'arch',
+          cx: round2(W / 2),
+          y: 0.8,
+          w: round2(W * 0.34),
+          h: round2(H * 0.28),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W / 2, 1.2), pt(W / 2, H * 0.26)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.36, H * 0.14), pt(W * 0.64, H * 0.14)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Base stone plinth ledges flanking doorway
         {
           kind: 'rect',
           x: 1.5,
           y: 0.8,
-          w: round2(W - 3),
-          h: 3.5,
+          w: round2(W * 0.18),
+          h: 3.2,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          shade: -0.1,
+        },
+        {
+          kind: 'rect',
+          x: round2(W - 1.5 - W * 0.18),
+          y: 0.8,
+          w: round2(W * 0.18),
+          h: 3.2,
           role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
@@ -335,10 +562,10 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'rect',
           x: 2,
-          y: 2,
+          y: 1.8,
           w: round2(W - 4),
-          h: round2(Math.max(4, D - 4)),
-          rx: 1.5,
+          h: round2(Math.max(4, D - 3.6)),
+          rx: 1.2,
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
@@ -346,8 +573,9 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
+        preferredTabPlacement: { front: 'outward', back: 'inward' },
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.74, 6),
+        ridgeCrestProfile: steppedBattlementCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -1086,6 +1314,310 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         floorFlapMm: 14,
         frontArt,
         backArt,
+      };
+    },
+  },
+
+  // 10. Royal Bell Spire (Tall 2-Story Tiered-Stage Architectural Building)
+  {
+    id: 'castle-grand-spire',
+    world: 'storybook-castle',
+    name: { en: 'Royal Bell Spire', de: 'Hoher Schlossturm' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 44, heightMm: 47, depthMm: 20 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: CASTLE_STONE_PALETTE,
+    buildProfile: (sizeMm) => {
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 44;
+      const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
+      const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
+      const crestH = safeCrestHeight(3.5, d2);
+
+      // Lower story: Vaulted Gate Hall (44 × 22 × 20 nominal)
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Sunlit limestone facade wash
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(h1 * 0.42),
+          w: round2(w1 - 3),
+          h: round2(h1 * 0.38),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.3,
+        },
+        // Grounded masonry base shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: 0.6,
+          w: round2(w1 - 2.4),
+          h: 2.6,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.25,
+        },
+        ...brickCourses(1.8, 1.8, w1 - 3.6, h1 - 5.4, 3, 5, 'secondary'),
+        // Cornice overhang shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 5.6),
+          w: round2(w1 - 2.4),
+          h: 2.2,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Terracotta vaulted hall cornice
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 3.6),
+          w: round2(w1 - 2.4),
+          h: 2.8,
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Flanking candlelit Gothic lancet window halos
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.18),
+          y: round2(h1 * 0.2),
+          w: round2(w1 * 0.18),
+          h: round2(h1 * 0.52),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.3,
+        },
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.82),
+          y: round2(h1 * 0.2),
+          w: round2(w1 * 0.18),
+          h: round2(h1 * 0.52),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.3,
+        },
+        ...archWindow(w1 * 0.18, h1 * 0.24, w1 * 0.13, h1 * 0.44, 'accent', 'trim'),
+        ...archWindow(w1 * 0.82, h1 * 0.24, w1 * 0.13, h1 * 0.44, 'accent', 'trim'),
+        // Central vaulted gate hall portal
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.5),
+          y: 0.8,
+          w: round2(w1 * 0.34),
+          h: round2(h1 * 0.64),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Vaulted doorway rib seams
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.5, 1.2), pt(w1 * 0.5, h1 * 0.62)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.36, h1 * 0.3), pt(w1 * 0.64, h1 * 0.3)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Royal crest medallion above vault
+        {
+          kind: 'poly',
+          points: shieldPolygon(w1 * 0.5, h1 * 0.74, Math.min(6.4, w1 * 0.15), Math.min(4.6, h1 * 0.2)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        ...brickCourses(2.0, 2.0, w1 - 4.0, Math.max(4, d1 - 4.0), 3, 5, 'secondary'),
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 1.5,
+          w: round2(w1 - 4.0),
+          h: 2.2,
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      // Upper story: Clock & Terracotta Steeple (24 × 25 × 8 nominal, C2 = 3.5)
+      const clockR = round2(Math.min(4.2, w2 * 0.19, h2 * 0.17));
+      const clockY = round2(h2 * 0.52);
+      const upperRiserArt: ArtPrimitive[] = [
+        // Belfry stone courses
+        ...brickCourses(1.6, 1.4, w2 - 3.2, h2 * 0.66, 3, 3, 'secondary'),
+        // Steeple roof overhang shadow
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: round2(h2 * 0.68),
+          w: round2(w2 - 2.8),
+          h: 2.0,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Terracotta spire steeple roof spanning top 30%
+        {
+          kind: 'poly',
+          points: [
+            pt(1.2, h2 * 0.72),
+            pt(w2 - 1.2, h2 * 0.72),
+            pt(w2 * 0.74, h2 - 0.8),
+            pt(w2 * 0.26, h2 - 0.8),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit left steeple slope highlight
+        {
+          kind: 'poly',
+          points: [
+            pt(2.4, h2 * 0.74),
+            pt(w2 * 0.5, h2 * 0.74),
+            pt(w2 * 0.48, h2 - 1.2),
+            pt(w2 * 0.3, h2 - 1.2),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
+        // Golden warm clock glow halo
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: clockY,
+          r: round2(clockR * 1.28),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        // Golden bezel & cream clock face
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: clockY,
+          r: clockR,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: clockY,
+          r: round2(clockR * 0.74),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Clock hands (10:10 storybook pose)
+        {
+          kind: 'polyline',
+          points: [
+            pt(w2 * 0.5 - clockR * 0.4, clockY + clockR * 0.28),
+            pt(w2 * 0.5, clockY),
+            pt(w2 * 0.5 + clockR * 0.45, clockY + clockR * 0.42),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Arched belfry window below clock housing hanging brass bell
+        {
+          kind: 'arch',
+          cx: round2(w2 * 0.5),
+          y: round2(h2 * 0.08),
+          w: round2(w2 * 0.36),
+          h: round2(h2 * 0.26),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Hanging brass spire bell
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: round2(h2 * 0.19),
+          r: round2(Math.min(2.1, w2 * 0.095)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.4,
+          w: round2(w2 - 3.6),
+          h: round2(Math.max(3.2, d2 - 2.8)),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
+        },
       };
     },
   },

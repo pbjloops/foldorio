@@ -32,6 +32,18 @@ export interface GhostPickHit {
   readonly candidate: SnapZoneCandidate;
 }
 
+export interface LiveDragLandingPadOptions {
+  readonly centerWorldMm: Vec3;
+  readonly widthMm: number;
+  readonly depthMm: number;
+  readonly valid: boolean;
+  readonly snapped: boolean;
+  /** Optional plane basis for backdrop decals (defaults to stage floor y=0). */
+  readonly uAxis?: Vec3;
+  readonly vAxis?: Vec3;
+  readonly normal?: Vec3;
+}
+
 export interface StageOverlaysController {
   readonly root: THREE.Group;
   readonly updatePoseOverlays: (
@@ -42,6 +54,7 @@ export interface StageOverlaysController {
     guideState?: StageAssemblyGuideState | null,
   ) => void;
   readonly setSnapGhosts: (state: DragGhostState | null) => void;
+  readonly setLiveDragLandingPad: (opts: LiveDragLandingPadOptions | null) => void;
   readonly setHoveredGhostIndex: (index: number | null) => void;
   readonly pickSnapGhost: (raycaster: THREE.Raycaster) => GhostPickHit | null;
   readonly stepAnimations: (nowMs: number) => boolean;
@@ -353,6 +366,50 @@ export function createStageOverlays(
   gridGroup.name = 'cutting-mat-grid';
   root.add(gridGroup);
 
+  // Reusable zero-allocation Live Drag Landing Pad Ghost (R7)
+  const dragPadGroup = new THREE.Group();
+  dragPadGroup.name = 'live-drag-landing-pad';
+  dragPadGroup.visible = false;
+  root.add(dragPadGroup);
+
+  const dragPadGeo = new THREE.PlaneGeometry(1, 1);
+  const dragPadMat = new THREE.MeshBasicMaterial({
+    color: SAGE_HEX,
+    transparent: true,
+    opacity: 0.32,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const dragPadMesh = new THREE.Mesh(dragPadGeo, dragPadMat);
+  dragPadMesh.renderOrder = 8;
+  dragPadGroup.add(dragPadMesh);
+
+  const dragPadRingGeo = new THREE.BufferGeometry();
+  dragPadRingGeo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      [-0.5, -0.5, 0.05, 0.5, -0.5, 0.05, 0.5, 0.5, 0.05, -0.5, 0.5, 0.05],
+      3,
+    ),
+  );
+  const dragPadRingMat = new THREE.LineBasicMaterial({
+    color: SAGE_HEX,
+    transparent: true,
+    opacity: 0.94,
+    depthTest: true,
+  });
+  const dragPadRing = new THREE.LineLoop(dragPadRingGeo, dragPadRingMat);
+  dragPadRing.renderOrder = 9;
+  dragPadGroup.add(dragPadRing);
+
+  const tmpPadBasisMatrix = new THREE.Matrix4();
+  const tmpPadU = new THREE.Vector3();
+  const tmpPadV = new THREE.Vector3();
+  const tmpPadN = new THREE.Vector3();
+
   let ghostState: DragGhostState | null = null;
   let hoveredGhostIndex: number | null = null;
   let ghostEntries: GhostEntry[] = [];
@@ -519,6 +576,51 @@ export function createStageOverlays(
     if (hoveredGhostIndex === index) return;
     hoveredGhostIndex = index;
     applyGhostHighlightStyles();
+  };
+
+  const setLiveDragLandingPad = (opts: LiveDragLandingPadOptions | null): void => {
+    if (!opts) {
+      dragPadGroup.visible = false;
+      return;
+    }
+
+    const w = Math.max(opts.widthMm + 3, 10);
+    const d = Math.max(opts.depthMm + 3, 8);
+    const lift = 0.28;
+
+    if (opts.uAxis && opts.vAxis && opts.normal) {
+      tmpPadU.set(opts.uAxis.x, opts.uAxis.y, opts.uAxis.z).normalize();
+      tmpPadV.set(opts.vAxis.x, opts.vAxis.y, opts.vAxis.z).normalize();
+      tmpPadN.set(opts.normal.x, opts.normal.y, opts.normal.z).normalize();
+      tmpPadBasisMatrix.makeBasis(tmpPadU, tmpPadV, tmpPadN);
+      dragPadGroup.quaternion.setFromRotationMatrix(tmpPadBasisMatrix);
+      dragPadGroup.position.set(
+        opts.centerWorldMm.x + tmpPadN.x * lift,
+        opts.centerWorldMm.y + tmpPadN.y * lift,
+        opts.centerWorldMm.z + tmpPadN.z * lift,
+      );
+    } else {
+      // Horizontal floor plane (normal = +Y)
+      dragPadGroup.rotation.set(-Math.PI / 2, 0, 0);
+      dragPadGroup.position.set(opts.centerWorldMm.x, lift, opts.centerWorldMm.z);
+    }
+
+    dragPadMesh.scale.set(w, d, 1);
+    dragPadRing.scale.set(w, d, 1);
+
+    if (opts.valid) {
+      dragPadMat.color.set(opts.snapped ? SAGE_BRIGHT_HEX : SAGE_HEX);
+      dragPadMat.opacity = opts.snapped ? 0.36 : 0.26;
+      dragPadRingMat.color.set(opts.snapped ? SAGE_BRIGHT_HEX : SAGE_HEX);
+      dragPadRingMat.opacity = 0.94;
+    } else {
+      dragPadMat.color.set(CORAL_HEX);
+      dragPadMat.opacity = 0.34;
+      dragPadRingMat.color.set(CORAL_HEX);
+      dragPadRingMat.opacity = 0.96;
+    }
+
+    dragPadGroup.visible = true;
   };
 
   const pickSnapGhost = (raycaster: THREE.Raycaster): GhostPickHit | null => {
@@ -935,12 +1037,17 @@ export function createStageOverlays(
     clearGhosts();
     clearDebug();
     clearGrid();
+    dragPadGeo.dispose();
+    dragPadMat.dispose();
+    dragPadRingGeo.dispose();
+    dragPadRingMat.dispose();
   };
 
   return {
     root,
     updatePoseOverlays,
     setSnapGhosts,
+    setLiveDragLandingPad,
     setHoveredGhostIndex,
     pickSnapGhost,
     stepAnimations,

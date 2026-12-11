@@ -1424,11 +1424,28 @@ button:disabled {
 
   .f-svg-sheet-card {
     max-width: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
     page-break-after: always;
     break-after: page;
   }
 
-  .f-svg-sheet-card:last-child {
+  .f-svg-sheet-card.is-preview-hidden {
+    display: flex !important;
+  }
+
+  .f-print-preview-container[data-print-selection='cutouts-only']
+    .f-svg-sheet-card[data-sheet-kind='fold-guide'],
+  .f-print-preview-container[data-print-selection='fold-guide-only']
+    .f-svg-sheet-card[data-sheet-kind='cutout'],
+  .f-print-preview-container[data-print-selection='none'] .f-svg-sheet-card {
+    display: none !important;
+  }
+
+  .f-svg-sheet-card:last-child,
+  .f-print-preview-container[data-print-selection='cutouts-only'] .f-svg-sheet-card.is-last-cutout,
+  .f-print-preview-container[data-print-selection='fold-guide-only']
+    .f-svg-sheet-card.is-last-fold-guide {
     page-break-after: auto;
     break-after: auto;
   }
@@ -2895,4 +2912,761 @@ button:disabled {
   font-size: 12px;
   line-height: 1.35;
   color: var(--f-ink-muted);
+}
+
+/* ── Wave 9: Selection Pill Stepper, Live Resize Chip, Plaque Pulse & Theme Picker ── */
+
+.f-scale-stepper {
+  gap: 0;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface);
+  overflow: hidden;
+}
+
+.f-scale-stepper .f-sel-btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.f-scale-step-btn {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--f-ink);
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.f-scale-step-btn:hover:not(:disabled) {
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-scale-pct-btn {
+  min-width: 58px;
+  padding: 0 8px;
+  border-left: 1px solid var(--f-birch) !important;
+  border-right: 1px solid var(--f-birch) !important;
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--f-sage);
+  background: var(--f-surface-alt) !important;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.f-scale-pct-btn.is-default {
+  color: var(--f-ink);
+  background: var(--f-surface) !important;
+}
+
+.f-scale-pct-btn:hover:not(:disabled) {
+  background: var(--f-marigold-soft) !important;
+  color: #7c4d08;
+}
+
+.f-live-resize-chip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -100%);
+  z-index: 26;
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.97);
+  border: 2px solid var(--f-marigold);
+  box-shadow: var(--f-shadow-md);
+  color: var(--f-ink);
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.f-live-resize-chip[data-limit='max'],
+.f-live-resize-chip[data-limit='min'] {
+  border-color: var(--f-coral);
+  background: #fff5f3;
+  color: #9e2d21;
+}
+
+/* 1-Click 3D Plaque Highlight Pulse (R9) */
+
+@keyframes f-caption-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(230, 162, 60, 0.65);
+    border-color: var(--f-marigold);
+    background: #fff8e8;
+  }
+  45% {
+    box-shadow: 0 0 0 6px rgba(46, 139, 111, 0.24);
+    border-color: var(--f-sage);
+    background: var(--f-sage-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(46, 139, 111, 0);
+    border-color: var(--f-birch);
+    background: var(--f-surface-alt);
+  }
+}
+
+.f-caption-editor.is-pulsing {
+  animation: f-caption-pulse 1.4s ease-out 1;
+}
+
+/* Sticky 2-Part Theme Picker Header & Visual 2-Column Popover (R10) */
+
+.f-theme-picker-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1.5px solid var(--f-birch);
+  background: var(--f-surface);
+  flex: 0 0 auto;
+}
+
+.f-theme-picker-trigger {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 8px;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+  color: var(--f-ink);
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.f-theme-picker-trigger:hover,
+.f-theme-picker-trigger.is-open {
+  border-color: var(--f-sage);
+  background: var(--f-surface);
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-theme-trigger-emblem {
+  width: 28px;
+  height: 20px;
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch);
+}
+
+.f-theme-trigger-emblem.is-all {
+  color: var(--f-sage);
+  background: var(--f-sage-soft);
+  border-color: rgba(46, 139, 111, 0.3);
+}
+
+.f-theme-trigger-emblem svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.f-theme-trigger-emblem.is-all svg {
+  width: 15px;
+  height: 15px;
+}
+
+.f-theme-trigger-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f-theme-trigger-count {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch-deep);
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--f-ink-muted);
+}
+
+.f-theme-trigger-caret {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--f-ink-muted);
+  transition: transform 140ms ease;
+}
+
+.f-theme-picker-trigger.is-open .f-theme-trigger-caret {
+  transform: rotate(180deg);
+  color: var(--f-sage);
+}
+
+.f-theme-scope-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--f-radius-sm);
+  border: 1px solid var(--f-birch);
+  background: var(--f-surface-alt);
+}
+
+.f-theme-scope-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--f-ink-muted);
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.f-theme-scope-btn:hover:not(:disabled):not(.is-active) {
+  color: var(--f-ink);
+  background: rgba(255, 253, 247, 0.65);
+}
+
+.f-theme-scope-btn.is-active {
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-theme-scope-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--f-marigold);
+}
+
+.f-theme-scope-btn.is-active .f-theme-scope-star {
+  color: #ffe299;
+}
+
+.f-theme-picker-popover {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 56px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface);
+  box-shadow: var(--f-shadow-lg);
+}
+
+.f-theme-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.f-theme-pop-option {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface-alt);
+  color: var(--f-ink);
+  text-align: left;
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.f-theme-pop-option:hover {
+  border-color: var(--f-sage);
+  background: var(--f-surface);
+}
+
+.f-theme-pop-option.is-active {
+  border-color: var(--f-sage);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-theme-pop-all {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  gap: 7px;
+}
+
+.f-theme-pop-emblem {
+  width: 24px;
+  height: 17px;
+  flex: 0 0 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch);
+}
+
+.f-theme-pop-emblem svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.f-theme-pop-emblem-all {
+  color: var(--f-sage);
+}
+
+.f-theme-pop-emblem-all svg {
+  width: 14px;
+  height: 14px;
+}
+
+.f-theme-pop-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f-theme-pop-count {
+  flex: 0 0 auto;
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--f-ink-muted);
+}
+
+.f-theme-pop-option.is-active .f-theme-pop-count {
+  color: var(--f-sage);
+}
+
+/* Grouped "All" Catalog View */
+
+.f-catalog-host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.f-theme-group-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.f-theme-group-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--f-surface-alt);
+  border: 1px solid var(--f-birch);
+}
+
+.f-theme-group-section.is-current-world .f-theme-group-header {
+  background: var(--f-sage-soft);
+  border-color: rgba(46, 139, 111, 0.35);
+}
+
+.f-theme-group-emblem {
+  width: 24px;
+  height: 16px;
+  flex: 0 0 24px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--f-birch);
+  background: var(--f-surface);
+  display: inline-flex;
+}
+
+.f-theme-group-emblem svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.f-theme-group-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--f-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f-theme-group-section.is-current-world .f-theme-group-title {
+  color: var(--f-sage);
+}
+
+.f-theme-group-star {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--f-marigold);
+}
+
+.f-theme-group-count {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch-deep);
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--f-ink-muted);
+}
+
+@media (max-width: 899px) {
+  .f-theme-picker-popover {
+    max-height: 250px;
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f-caption-editor.is-pulsing {
+    animation: none;
+    border-color: var(--f-sage);
+    box-shadow: 0 0 0 3px rgba(46, 139, 111, 0.25);
+  }
+
+  .f-theme-trigger-caret {
+    transition: none;
+  }
+}
+
+/* ── Wave 11: Clean Cut-Out Sheets, B&W Fold-Guide & Independent Teacher Print Controls ── */
+
+.f-pop-fold-guide-note {
+  margin-top: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--f-surface-alt);
+  border: 1px solid var(--f-birch);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-ink);
+}
+
+.f-choice-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.f-choice-row-3 .f-choice-btn {
+  padding: 6px 4px;
+  font-size: 11px;
+}
+
+.f-pro-helper {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--f-ink-muted);
+}
+
+/* Print Preview Switcher & Sheet Labels */
+
+.f-print-preview-switcher {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface-alt);
+}
+
+.f-preview-tab-btn {
+  min-height: 44px;
+  padding: 0 13px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.f-preview-tab-btn.is-active {
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-svg-sheet-card.is-preview-hidden {
+  display: none;
+}
+
+.f-svg-sheet-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.f-svg-sheet-label-main {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--f-ink);
+}
+
+.f-svg-sheet-cue {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--f-sage-soft);
+  border: 1px solid rgba(46, 139, 111, 0.3);
+  color: var(--f-sage);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.f-svg-sheet-cue-bw {
+  background: #f0f0f0;
+  border-color: #444444;
+  color: #222222;
+}
+
+.f-svg-sheet-frame--fold-guide {
+  border-color: #4a4f55;
+}
+
+/* Independent Sheet Toggle Rows & Inline Quick [ PDF ] Buttons */
+
+.f-print-sheets-card {
+  padding: 12px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+  gap: 8px;
+}
+
+.f-print-sheet-toggle-row {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.f-print-sheet-toggle-row.is-selected {
+  border-color: var(--f-sage);
+  background: rgba(46, 139, 111, 0.06);
+}
+
+.f-print-sheet-toggle-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.f-print-sheet-checkbox {
+  flex: 0 0 auto;
+  accent-color: var(--f-sage);
+}
+
+.f-print-sheet-toggle-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.f-print-sheet-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.f-print-sheet-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--f-ink);
+}
+
+.f-print-sheet-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--f-sage-soft);
+  border: 1px solid rgba(46, 139, 111, 0.35);
+  color: var(--f-sage);
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.f-print-sheet-badge-bw {
+  background: #f0f0f0;
+  border-color: #555555;
+  color: #222222;
+}
+
+.f-print-sheet-hint {
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--f-ink-muted);
+}
+
+.f-print-quick-pdf-btn {
+  flex: 0 0 auto;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.f-print-quick-pdf-btn:hover:not(:disabled) {
+  border-color: var(--f-sage);
+  color: var(--f-sage);
+  background: var(--f-sage-soft);
+}
+
+.f-print-no-sheets-hint {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--f-radius-sm);
+  background: #fff5f3;
+  border: 1px solid rgba(223, 85, 69, 0.4);
+  color: #9e2d21;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Classroom Batch Print Modal — Independent Cut-Out & B&W Fold-Guide Copy Controls */
+
+.f-batch-modal {
+  max-width: 680px;
+}
+
+.f-batch-copies-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.f-batch-copy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+}
+
+.f-batch-copy-card-bw {
+  background: #f4f4f2;
+  border-color: #b7b5ae;
+}
+
+.f-batch-chip-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.f-batch-quick-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  border-radius: var(--f-radius-sm);
+  font-family: var(--f-mono);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.f-batch-copy-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--f-ink-muted);
+}
+
+.f-batch-stats-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f-batch-page-order {
+  padding: 7px 12px;
+  border-radius: var(--f-radius-sm);
+  background: var(--f-surface-alt);
+  border: 1px solid var(--f-birch-deep);
+  color: var(--f-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.f-batch-footer {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .f-batch-copies-grid {
+    grid-template-columns: 1fr;
+  }
 }

@@ -30,6 +30,8 @@ import {
   MM_TO_PT,
   MM_TO_PX_96,
   TAB_BADGE_RADIUS_MM,
+  TAB_HINGE_LINE_HEX,
+  TAB_HINGE_LINE_WIDTH_MM,
   computeDiagonalHatchSegments,
   computeOutsidePieceCodePos,
   computeSheetMarginTicks,
@@ -232,7 +234,8 @@ function renderSheetSvg(
   const effectiveFoldStyle = isCricut
     ? 'on-piece'
     : resolveEffectiveFoldStyle(colorMode, foldGuideStyle);
-  const drawOnPieceFolds = isCricut || !isColor || effectiveFoldStyle === 'on-piece';
+  const drawOnPieceFolds = isCricut || effectiveFoldStyle === 'on-piece';
+  const isCleanFoldStyle = !isCricut && effectiveFoldStyle === 'clean';
 
   const defEls: string[] = [];
   const artworkEls: string[] = [];
@@ -383,6 +386,16 @@ function renderSheetSvg(
         artworkEls.push(`    <path d="${tabD}" fill="#FFFFFF" stroke="none" />`);
       }
       renderSvgHatchedPolygon(annotationEls, sheetPoly, scale, colorMode, false);
+      if (isCleanFoldStyle) {
+        const hStart = mapPt(tab.hingeSegment.start);
+        const hEnd = mapPt(tab.hingeSegment.end);
+        const hingeD = pointsToSvgPath([hStart, hEnd], false, scale);
+        if (hingeD) {
+          annotationEls.push(
+            `    <path d="${hingeD}" fill="none" stroke="${TAB_HINGE_LINE_HEX}" stroke-width="${s(TAB_HINGE_LINE_WIDTH_MM)}" data-kind="tab-hinge" />`,
+          );
+        }
+      }
     }
 
     // 3. Hosted glue target zones (#FFFFFF + 45° hatch + dashed border) -> #annotations
@@ -542,7 +555,7 @@ function renderSheetSvg(
   }
 
   // 9. Outside-margin alignment ticks ('margin-ticks' preview mode)
-  if (!isCricut && isColor && effectiveFoldStyle === 'margin-ticks') {
+  if (!isCricut && effectiveFoldStyle === 'margin-ticks') {
     const marginTicks = computeSheetMarginTicks(sheet);
     if (marginTicks.length > 0) {
       annotationEls.push(`    <g class="margin-score-ticks">`);
@@ -603,43 +616,70 @@ function renderSheetSvg(
       renderSvgCalibrationRuler(annotationEls, textLeftMm, stripTopMm + 18.2, copy.rulerNote, scale);
     }
 
-    // Vector Line Key (with vector triangles ▲ / ▼)
-    const keyRows = [
-      { y: stripTopMm + 4.4, kind: 'cut' as const, label: copy.legendCut },
-      { y: stripTopMm + 9.4, kind: 'mountain' as const, label: copy.legendMountain },
-      { y: stripTopMm + 14.4, kind: 'valley' as const, label: copy.legendValley },
-    ];
-    for (const row of keyRows) {
-      const st = getLineStyle(row.kind, colorMode);
-      const dashAttr =
-        st.dashMm.length > 0 ? ` stroke-dasharray="${st.dashMm.map((v) => s(v)).join(' ')}"` : '';
+    // Vector Line Key
+    if (isCleanFoldStyle) {
+      const cutY = stripTopMm + 4.8;
       annotationEls.push(
-        `    <line x1="${s(col2X)}" y1="${s(row.y)}" x2="${s(col2X + 10.0)}" y2="${s(row.y)}" stroke="${st.hex}" stroke-width="${s(st.widthMm)}"${dashAttr} />`,
+        `    <line x1="${s(col2X)}" y1="${s(cutY)}" x2="${s(col2X + 10.0)}" y2="${s(cutY)}" stroke="${cutStyle.hex}" stroke-width="${s(cutStyle.widthMm)}" />`,
       );
-      let labelX = col2X + 11.5;
-      if (row.kind === 'mountain') {
-        renderSvgLegendTriangle(annotationEls, col2X + 12.2, row.y, 'up', st.hex, scale);
-        labelX = col2X + 14.6;
-      } else if (row.kind === 'valley') {
-        renderSvgLegendTriangle(annotationEls, col2X + 12.2, row.y, 'down', st.hex, scale);
-        labelX = col2X + 14.6;
-      }
       annotationEls.push(
-        `    <text x="${s(labelX)}" y="${s(row.y + 0.65)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.4 / MM_TO_PT)}" fill="#242424">${escapeXml(row.label)}</text>`,
+        `    <text x="${s(col2X + 11.5)}" y="${s(cutY + 0.65)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.4 / MM_TO_PT)}" fill="#242424">${escapeXml(copy.legendCut)}</text>`,
+      );
+
+      const gzY = stripTopMm + 11.0;
+      const gzBox: Polygon2D = [
+        { x: col2X, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY + 1.5 },
+        { x: col2X, y: gzY + 1.5 },
+      ];
+      renderSvgHatchedPolygon(annotationEls, gzBox, scale, colorMode, true);
+      annotationEls.push(
+        `    <text x="${s(col2X + 11.5)}" y="${s(gzY + 0.65)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.4 / MM_TO_PT)}" fill="#242424">${escapeXml(copy.legendGlue)}</text>`,
+      );
+
+      const notePt = fitTextFontSizePt(copy.cleanFoldGuideNote, 5.2, col2W + 1.5, 4.0);
+      annotationEls.push(
+        `    <text x="${s(col2X)}" y="${s(stripTopMm + 18.2)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(notePt / MM_TO_PT)}" font-weight="bold" fill="#3D3D3D">${escapeXml(copy.cleanFoldGuideNote)}</text>`,
+      );
+    } else {
+      const keyRows = [
+        { y: stripTopMm + 4.4, kind: 'cut' as const, label: copy.legendCut },
+        { y: stripTopMm + 9.4, kind: 'mountain' as const, label: copy.legendMountain },
+        { y: stripTopMm + 14.4, kind: 'valley' as const, label: copy.legendValley },
+      ];
+      for (const row of keyRows) {
+        const st = getLineStyle(row.kind, colorMode);
+        const dashAttr =
+          st.dashMm.length > 0 ? ` stroke-dasharray="${st.dashMm.map((v) => s(v)).join(' ')}"` : '';
+        annotationEls.push(
+          `    <line x1="${s(col2X)}" y1="${s(row.y)}" x2="${s(col2X + 10.0)}" y2="${s(row.y)}" stroke="${st.hex}" stroke-width="${s(st.widthMm)}"${dashAttr} />`,
+        );
+        let labelX = col2X + 11.5;
+        if (row.kind === 'mountain') {
+          renderSvgLegendTriangle(annotationEls, col2X + 12.2, row.y, 'up', st.hex, scale);
+          labelX = col2X + 14.6;
+        } else if (row.kind === 'valley') {
+          renderSvgLegendTriangle(annotationEls, col2X + 12.2, row.y, 'down', st.hex, scale);
+          labelX = col2X + 14.6;
+        }
+        annotationEls.push(
+          `    <text x="${s(labelX)}" y="${s(row.y + 0.65)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.4 / MM_TO_PT)}" fill="#242424">${escapeXml(row.label)}</text>`,
+        );
+      }
+
+      const gzY = stripTopMm + 19.4;
+      const gzBox: Polygon2D = [
+        { x: col2X, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY + 1.5 },
+        { x: col2X, y: gzY + 1.5 },
+      ];
+      renderSvgHatchedPolygon(annotationEls, gzBox, scale, colorMode, true);
+      annotationEls.push(
+        `    <text x="${s(col2X + 11.5)}" y="${s(gzY + 0.65)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.4 / MM_TO_PT)}" fill="#242424">${escapeXml(copy.legendGlue)}</text>`,
       );
     }
-
-    const gzY = stripTopMm + 19.4;
-    const gzBox: Polygon2D = [
-      { x: col2X, y: gzY - 1.5 },
-      { x: col2X + 10.0, y: gzY - 1.5 },
-      { x: col2X + 10.0, y: gzY + 1.5 },
-      { x: col2X, y: gzY + 1.5 },
-    ];
-    renderSvgHatchedPolygon(annotationEls, gzBox, scale, colorMode, true);
-    annotationEls.push(
-      `    <text x="${s(col2X + 11.5)}" y="${s(gzY + 0.65)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.4 / MM_TO_PT)}" fill="#242424">${escapeXml(copy.legendGlue)}</text>`,
-    );
 
     // Back-to-Front Glue Order
     annotationEls.push(
@@ -663,6 +703,11 @@ function renderSheetSvg(
     if (includeCalibrationRuler) {
       renderSvgCalibrationRuler(annotationEls, textLeftMm, stripTopMm + 10.2, copy.rulerNote, scale);
     }
+    if (isCleanFoldStyle) {
+      annotationEls.push(
+        `    <text x="${s(textRightMm)}" y="${s(stripTopMm + 10.2)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.0 / MM_TO_PT)}" font-weight="bold" fill="#3D3D3D">${escapeXml(copy.cleanFoldGuideNote)}</text>`,
+      );
+    }
   }
 
   // Assemble final SVG root
@@ -674,12 +719,14 @@ function renderSheetSvg(
     : ` data-width-mm="${fmt(pageW)}" data-height-mm="${fmt(pageH)}"`;
 
   // CRITICAL R4/Cricut rule: Cricut score layers MUST have ZERO stroke-dasharray (solid continuous score paths)!
-  const mountainDashAttr = isCricut
-    ? ''
-    : ` stroke-dasharray="${mountainStyle.dashMm.map((v) => s(v)).join(' ')}"`;
-  const valleyDashAttr = isCricut
-    ? ''
-    : ` stroke-dasharray="${valleyStyle.dashMm.map((v) => s(v)).join(' ')}"`;
+  const mountainDashAttr =
+    isCricut || mountainEls.length === 0
+      ? ''
+      : ` stroke-dasharray="${mountainStyle.dashMm.map((v) => s(v)).join(' ')}"`;
+  const valleyDashAttr =
+    isCricut || valleyEls.length === 0
+      ? ''
+      : ` stroke-dasharray="${valleyStyle.dashMm.map((v) => s(v)).join(' ')}"`;
 
   const lines: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -756,7 +803,7 @@ export function exportPreviewSvgPages(
   const printOpts = scene.document.print;
   const locale = options?.locale ?? printOpts.locale ?? 'en';
   const colorMode = options?.colorMode ?? printOpts.colorMode ?? 'color';
-  const foldGuideStyle = options?.foldGuideStyle ?? printOpts.foldGuideStyle ?? 'on-piece';
+  const foldGuideStyle = options?.foldGuideStyle ?? printOpts.foldGuideStyle ?? 'clean';
   const includeCalibrationRuler =
     options?.includeCalibrationRuler ?? printOpts.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =

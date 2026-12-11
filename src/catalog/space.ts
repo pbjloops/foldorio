@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 4: Space Station (Weltraumstation)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -10,12 +10,13 @@ import {
   crenellatedTop,
   domeCrest,
   ovalPolygon,
+  pointedSpireCrest,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
   starPolygon,
-  vFoldWingBowProfile,
+  steppedBattlementCrest,
   vFoldWingPt,
 } from './primitives.ts';
 
@@ -100,152 +101,341 @@ const SPACE_BOT_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#f8f9fb',      // Highlight cream
 };
 
-function buildSpaceDomeWingArt(
-  wingLen: number,
-  ridgeLen: number,
-  beta: number,
-): ArtPrimitive[] {
-  const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.66);
-  const portPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.3);
-  return [
-    // Luminous metallic orbital sheen on upper dome
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.56),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.56),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.8),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.82),
-      ],
-      role: 'primary',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.22,
-      opacity: 0.36,
-      smooth: true,
-    },
-    // Geodesic dome structural rib curves
-    {
-      kind: 'polyline',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.24),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.66, 0.24),
-      ],
-      role: 'secondary',
-      stroke: 'detail',
-    },
-    {
-      kind: 'polyline',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.5),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.5),
-      ],
-      role: 'secondary',
-      stroke: 'detail',
-    },
-    // Mission stripe collar shadow & band near upper dome
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.47),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.41, 0.47),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.52),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.52),
-      ],
-      role: 'primary',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: -0.22,
-      opacity: 0.26,
-    },
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.52),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.52),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.6),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.6),
-      ],
-      role: 'roof',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Glowing viewport halo behind command porthole
-    {
-      kind: 'circle',
-      cx: portPt.x,
-      cy: portPt.y,
-      r: round2(Math.min(5.8, wingLen * 0.2)),
-      role: 'accent',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.32,
-    },
-    // Panoramic command viewport porthole (printed, zero cutout)
-    {
-      kind: 'circle',
-      cx: portPt.x,
-      cy: portPt.y,
-      r: round2(Math.min(4.6, wingLen * 0.16)),
-      role: 'secondary',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Specular window glint inside porthole
-    {
-      kind: 'circle',
-      cx: round2(portPt.x - 1.2),
-      cy: round2(portPt.y + 1.2),
-      r: 1.1,
-      role: 'trim',
-      stroke: 'none',
-      bwFill: 'white',
-      opacity: 0.7,
-    },
-    // Mission star emblem near dome summit
-    {
-      kind: 'poly',
-      points: starPolygon(starPt.x, starPt.y, 2.8, 1.3),
-      role: 'accent',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-  ];
-}
+const SPACE_LAUNCH_TOWER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#dce2ec',   // Launch bunker alloy mist
+  secondary: '#aebfd6', // Heavy steel gantry blue
+  roof: '#e4987c',      // Rocket fairing & fin coral
+  foliage: '#9cc7b4',   // Telemetry bunker stripe mint
+  accent: '#f2d67c',    // Thruster flame & porthole gold
+  trim: '#f7f8fa',      // Fuselage ceramic white
+};
 
 export const SPACE_RECIPES: readonly CatalogRecipe[] = [
-  // 1. Orbital Command Dome (Starter Centerpiece V-Fold)
+  // 1. Orbital Command Dome (Starter Centerpiece Tiered-Stage: Pressurized Habitat & Observatory Dome)
   {
     id: 'space-dome-vfold',
     world: 'space-station',
     name: { en: 'Orbital Command Dome', de: 'Raumstation-Kuppel' },
-    primitive: 'v-fold',
-    allowedZones: ['backdrop-spine'],
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 56, heightMm: 48, depthMm: 24 },
+    nominalSizeMm: { widthMm: 54, heightMm: 46, depthMm: 20 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: SPACE_DOME_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.08);
-      const wingArt = buildSpaceDomeWingArt(wingLen, ridgeLen, beta);
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 46;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 54;
+      const w2 = round2(Math.min(w1, Math.max(14, 28 * sx)));
+      const d2 = 8.0;
+      const crestH = safeCrestHeight(3.5, d2);
+      const cx1 = w1 * 0.5;
+      const cx2 = w2 * 0.5;
+
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Pressurized alloy foundation deck bar
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 0.8,
+          w: round2(w1 - 4.0),
+          h: round2(h1 * 0.16),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Main pressurized habitat bulkhead
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.06),
+          y: round2(h1 * 0.16),
+          w: round2(w1 * 0.88),
+          h: round2(h1 * 0.66),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Structural bulkhead rib seams
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.34, h1 * 0.18), pt(w1 * 0.34, h1 * 0.8)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.66, h1 * 0.18), pt(w1 * 0.66, h1 * 0.8)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Left & right hydroponic bay windows
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.11),
+          y: round2(h1 * 0.32),
+          w: round2(w1 * 0.18),
+          h: round2(h1 * 0.34),
+          rx: 1.4,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.71),
+          y: round2(h1 * 0.32),
+          w: round2(w1 * 0.18),
+          h: round2(h1 * 0.34),
+          rx: 1.4,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm beacon glow behind central pressurized airlock hatch
+        {
+          kind: 'circle',
+          cx: round2(cx1),
+          cy: round2(h1 * 0.44),
+          r: round2(Math.min(6.4, h1 * 0.28)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.3,
+        },
+        // Central arched airlock entrance door
+        {
+          kind: 'arch',
+          cx: round2(cx1),
+          y: round2(h1 * 0.16),
+          w: round2(w1 * 0.22),
+          h: round2(h1 * 0.54),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Circular airlock hatch viewport
+        {
+          kind: 'circle',
+          cx: round2(cx1),
+          cy: round2(h1 * 0.45),
+          r: round2(Math.min(2.8, h1 * 0.12)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Shadow strip beneath mission collar
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.06),
+          y: round2(h1 * 0.72),
+          w: round2(w1 * 0.88),
+          h: round2(h1 * 0.09),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+        },
+        // Coral orbital mission collar band across upper deck rim
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: round2(h1 * 0.8),
+          w: round2(w1 - 4.0),
+          h: round2(h1 * 0.16),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 3.0,
+          y: 2.0,
+          w: round2(w1 - 6.0),
+          h: round2(Math.max(4.0, d1 - 4.0)),
+          rx: 1.5,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx1),
+          cy: round2(d1 * 0.5),
+          r: round2(Math.min(5.4, d1 * 0.28)),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperRiserArt: ArtPrimitive[] = [
+        // Observatory turret collar base
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 0.8,
+          w: round2(w2 - 3.6),
+          h: round2(h2 * 0.14),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Geodesic upper observatory hull
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.1),
+          y: round2(h2 * 0.14),
+          w: round2(w2 * 0.8),
+          h: round2(h2 * 0.78),
+          rx: 2.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Metallic sunlit dome sheen on upper quadrant
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.16, h2 * 0.62),
+            pt(w2 * 0.84, h2 * 0.62),
+            pt(w2 * 0.74, h2 * 0.88),
+            pt(w2 * 0.26, h2 * 0.88),
+          ],
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
+          smooth: true,
+        },
+        // Geodesic structural dome rib lines
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.12, h2 * 0.36), pt(w2 * 0.88, h2 * 0.36)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.12, h2 * 0.66), pt(w2 * 0.88, h2 * 0.66)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Coral observatory stripe collar
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.1),
+          y: round2(h2 * 0.66),
+          w: round2(w2 * 0.8),
+          h: round2(h2 * 0.11),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Glowing viewport halo behind panoramic command porthole
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.44),
+          r: round2(Math.min(6.0, w2 * 0.24)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        // Panoramic command viewport porthole
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.44),
+          r: round2(Math.min(4.6, w2 * 0.18)),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Specular window glint inside command viewport
+        {
+          kind: 'circle',
+          cx: round2(cx2 - 1.2),
+          cy: round2(h2 * 0.44 + 1.2),
+          r: 1.1,
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.7,
+        },
+        // Mission star emblem near dome summit
+        {
+          kind: 'poly',
+          points: starPolygon(cx2, h2 * 0.85, 2.4, 1.1),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(d2 * 0.5),
+          r: round2(Math.min(3.2, d2 * 0.38)),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(d2 * 0.5),
+          r: 1.3,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
-        frontProfile: profile,
-        backProfile: profile,
-        artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: steppedBattlementCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },
   },
 
-  // 2. Launch Pad Rocket (Starter Parallel-Stage Prop)
+  // 2. Launch Pad Rocket (Starter Tall Mixed-Tab Parallel-Stage Prop)
   {
     id: 'space-rocket-stage',
     world: 'space-station',
@@ -253,35 +443,61 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
     primitive: 'parallel-stage',
     allowedZones: ['mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 36, heightMm: 32, depthMm: 14 },
+    nominalSizeMm: { widthMm: 34, heightMm: 36, depthMm: 11 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: SPACE_ROCKET_PALETTE,
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
-      const cx = W / 2;
+      const crestH = safeCrestHeight(6.0, D);
+      const cx = W * 0.56;
       const riserArt: ArtPrimitive[] = [
-        // Launch gantry base platform
+        // Launch gantry steel base platform
         {
           kind: 'rect',
-          x: 2,
+          x: 2.0,
           y: 0.8,
-          w: round2(W - 4),
-          h: 4.0,
+          w: round2(W - 4.0),
+          h: 3.8,
           rx: 0.8,
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
+        // Left steel gantry truss tower beside rocket
+        {
+          kind: 'rect',
+          x: round2(W * 0.08),
+          y: 4.6,
+          w: round2(W * 0.16),
+          h: round2(H * 0.72),
+          rx: 0.6,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Gantry cross-bracing ribs
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.08, H * 0.28), pt(W * 0.24, H * 0.42), pt(W * 0.08, H * 0.56), pt(W * 0.24, H * 0.7)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Umbilical service arm reaching upper rocket stage
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.24, H * 0.68), pt(cx - W * 0.18, H * 0.68)],
+          role: 'foliage',
+          stroke: 'major',
+        },
         // Left & right rocket stabilizer fins
         {
           kind: 'poly',
           points: [
-            pt(cx - W * 0.18, H * 0.36),
-            pt(cx - W * 0.38, H * 0.16),
-            pt(cx - W * 0.18, H * 0.16),
+            pt(cx - W * 0.17, H * 0.34),
+            pt(cx - W * 0.34, H * 0.14),
+            pt(cx - W * 0.17, H * 0.14),
           ],
           role: 'roof',
           stroke: 'major',
@@ -290,47 +506,58 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(cx + W * 0.18, H * 0.36),
-            pt(cx + W * 0.38, H * 0.16),
-            pt(cx + W * 0.18, H * 0.16),
+            pt(cx + W * 0.17, H * 0.34),
+            pt(cx + W * 0.34, H * 0.14),
+            pt(cx + W * 0.17, H * 0.14),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Central rocket hull cylinder
+        // Multi-stage rocket fuselage cylinder
         {
           kind: 'rect',
-          x: round2(cx - W * 0.2),
-          y: round2(H * 0.16),
-          w: round2(W * 0.4),
-          h: round2(H * 0.64),
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.14),
+          w: round2(W * 0.36),
+          h: round2(H * 0.78),
           rx: 2.0,
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Soft fuselage shading along right edge of cylinder
+        // Soft fuselage shading along right edge
         {
           kind: 'rect',
-          x: round2(cx + W * 0.08),
-          y: round2(H * 0.17),
-          w: round2(W * 0.11),
-          h: round2(H * 0.51),
-          rx: 1.0,
+          x: round2(cx + W * 0.06),
+          y: round2(H * 0.15),
+          w: round2(W * 0.1),
+          h: round2(H * 0.66),
+          rx: 0.8,
           role: 'secondary',
           stroke: 'none',
           bwFill: 'white',
           shade: -0.18,
           opacity: 0.28,
         },
-        // Nosecone stripe band
+        // Multi-stage interstage separation band (mint telemetry ring)
         {
           kind: 'rect',
-          x: round2(cx - W * 0.2),
-          y: round2(H * 0.68),
-          w: round2(W * 0.4),
-          h: round2(H * 0.12),
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.42),
+          w: round2(W * 0.36),
+          h: round2(H * 0.07),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Nosecone fairing coral stripe band
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.78),
+          w: round2(W * 0.36),
+          h: round2(H * 0.14),
           rx: 1.0,
           role: 'roof',
           stroke: 'major',
@@ -340,8 +567,8 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.5),
-          r: round2(Math.min(5.6, W * 0.16)),
+          cy: round2(H * 0.63),
+          r: round2(Math.min(5.2, W * 0.15)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -352,8 +579,8 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.5),
-          r: round2(Math.min(4.2, W * 0.12)),
+          cy: round2(H * 0.63),
+          r: round2(Math.min(3.8, W * 0.11)),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
@@ -361,7 +588,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Thruster warm flame glow
         {
           kind: 'poly',
-          points: ovalPolygon(cx, 6.2, W * 0.22, 3.2, 10),
+          points: ovalPolygon(cx, 5.8, W * 0.2, 3.0, 10),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -373,10 +600,10 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(cx - W * 0.12, H * 0.16),
-            pt(cx + W * 0.12, H * 0.16),
-            pt(cx + W * 0.16, 4.8),
-            pt(cx - W * 0.16, 4.8),
+            pt(cx - W * 0.11, H * 0.14),
+            pt(cx + W * 0.11, H * 0.14),
+            pt(cx + W * 0.15, 4.6),
+            pt(cx - W * 0.15, 4.6),
           ],
           role: 'accent',
           stroke: 'major',
@@ -386,9 +613,9 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const deckArt: ArtPrimitive[] = [
         {
           kind: 'circle',
-          cx: round2(cx),
-          cy: round2(D / 2),
-          r: round2(Math.min(4.8, D * 0.35)),
+          cx: round2(W * 0.5),
+          cy: round2(D * 0.5),
+          r: round2(Math.min(3.6, D * 0.32)),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -396,8 +623,9 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
+        preferredTabPlacement: { front: 'outward', back: 'inward' },
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.72, 6),
+        ridgeCrestProfile: pointedSpireCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -547,76 +775,194 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 4. Lunar Rover Bay (Mid-stage / Foreground V-Fold)
+  // 4. Lunar Rover Bay (Mid-stage / Foreground Parallel-Stage: Ribbed Hangar Arch & 6-Wheel Rover)
   {
     id: 'space-rover-vfold',
     world: 'space-station',
     name: { en: 'Lunar Rover Bay', de: 'Mondrover-Halle' },
-    primitive: 'v-fold',
+    primitive: 'parallel-stage',
     allowedZones: ['mid-stage', 'foreground'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 42, heightMm: 34, depthMm: 20 },
+    nominalSizeMm: { widthMm: 42, heightMm: 30, depthMm: 14 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: SPACE_ROVER_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const wheel1 = vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.14);
-      const wheel2 = vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.14);
-      const wingArt: ArtPrimitive[] = [
-        // Hangar bay awning stripe
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const D = sizeMm.depthMm;
+      const cx = W * 0.5;
+      const crestH = safeCrestHeight(6.0, D);
+      const wheelRadius = round2(Math.min(2.1, W * 0.048));
+      const wheelSpacing = W * 0.095;
+      const wheelY = round2(H * 0.18);
+      const wheels: ArtPrimitive[] = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((slot) => ({
+        kind: 'circle' as const,
+        cx: round2(cx + slot * wheelSpacing),
+        cy: wheelY,
+        r: wheelRadius,
+        role: 'secondary' as const,
+        stroke: 'major' as const,
+        bwFill: 'white' as const,
+      }));
+      const riserArt: ArtPrimitive[] = [
+        // Lunar dust bay floor pad
         {
-          kind: 'poly',
-          points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.54),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.5),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.64),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.68),
-          ],
+          kind: 'rect',
+          x: 2.0,
+          y: 0.8,
+          w: round2(W - 4.0),
+          h: round2(H * 0.12),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Wide ribbed lunar hangar arch opening
+        {
+          kind: 'arch',
+          cx: round2(cx),
+          y: round2(H * 0.12),
+          w: round2(W * 0.84),
+          h: round2(H * 0.72),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Structural hangar arch rib seams
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.12, H * 0.52), pt(W * 0.88, H * 0.52)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.18, H * 0.68), pt(W * 0.82, H * 0.68)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        // Shadow strip beneath coral hangar awning
+        {
+          kind: 'rect',
+          x: round2(W * 0.08),
+          y: round2(H * 0.76),
+          w: round2(W * 0.84),
+          h: round2(H * 0.07),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.26,
+        },
+        // Mission awning apricot header bar
+        {
+          kind: 'rect',
+          x: round2(W * 0.06),
+          y: round2(H * 0.82),
+          w: round2(W * 0.88),
+          h: round2(H * 0.13),
+          rx: 1.0,
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Rover chassis inside bay
+        // Warm rover headlight glow beam
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.2, 0.18),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.6, 0.18),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.36),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.36),
+            pt(cx + W * 0.26, H * 0.26),
+            pt(cx + W * 0.4, H * 0.34),
+            pt(cx + W * 0.4, H * 0.18),
           ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        // 6-wheel lunar rover chassis parked inside hangar
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.28),
+          y: round2(H * 0.22),
+          w: round2(W * 0.56),
+          h: round2(H * 0.2),
+          rx: 1.4,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Chunky lunar rover wheels
+        // Rover cabin canopy & sensor mast
         {
-          kind: 'circle',
-          cx: wheel1.x,
-          cy: wheel1.y,
-          r: 2.3,
-          role: 'secondary',
+          kind: 'rect',
+          x: round2(cx - W * 0.14),
+          y: round2(H * 0.42),
+          w: round2(W * 0.28),
+          h: round2(H * 0.16),
+          rx: 1.2,
+          role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: wheel2.x,
-          cy: wheel2.y,
-          r: 2.3,
+          kind: 'rect',
+          x: round2(cx - W * 0.09),
+          y: round2(H * 0.45),
+          w: round2(W * 0.18),
+          h: round2(H * 0.1),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Rover telemetry antenna mast on top of cabin
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.04, H * 0.58), pt(cx - W * 0.04, H * 0.7)],
           role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.04),
+          cy: round2(H * 0.71),
+          r: 1.4,
+          role: 'foliage',
           stroke: 'major',
+          bwFill: 'white',
+        },
+        // 6 chunky lunar rover wheels
+        ...wheels,
+      ];
+      const deckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 3.0,
+          y: 2.0,
+          w: round2(W - 6.0),
+          h: round2(Math.max(4.0, D - 4.0)),
+          rx: 1.2,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(D * 0.5),
+          r: round2(Math.min(3.4, D * 0.26)),
+          role: 'roof',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
+        primitive: 'parallel-stage',
+        ridgeWidthMm: safeRidgeWidth(W, 1.0),
+        ridgeCrestProfile: domeCrest(W, H, crestH, 0.44, 5),
         artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+          'stage-riser': riserArt,
+          'stage-deck': deckArt,
         },
       };
     },
@@ -1135,6 +1481,334 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         floorFlapMm: 14,
         frontArt,
         backArt,
+      };
+    },
+  },
+
+  // 10. Heavy Rocket & Gantry (Tall 2-Story Tiered-Stage Launch Complex)
+  {
+    id: 'space-launch-tower',
+    world: 'space-station',
+    name: { en: 'Heavy Rocket & Gantry', de: 'Große Weltraumrakete' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 46, heightMm: 47, depthMm: 20 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPACE_LAUNCH_TOWER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 46;
+      const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
+      const d2 = 8.0;
+      const crestH = safeCrestHeight(3.5, d2);
+      const cx1 = w1 * 0.5;
+      const cx2 = w2 * 0.5;
+
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Heavy reinforced launch bunker walls
+        {
+          kind: 'poly',
+          points: [
+            pt(1.5, 0.8),
+            pt(w1 - 1.5, 0.8),
+            pt(w1 - 4.0, h1 * 0.88),
+            pt(4.0, h1 * 0.88),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Bunker blast-pit arch opening
+        {
+          kind: 'arch',
+          cx: round2(cx1),
+          y: 0.8,
+          w: round2(w1 * 0.44),
+          h: round2(h1 * 0.62),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm booster ignition glow inside blast pit
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx1, h1 * 0.24, w1 * 0.19, h1 * 0.18, 10),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+          smooth: true,
+        },
+        // First-stage rocket core & twin side boosters
+        {
+          kind: 'rect',
+          x: round2(cx1 - w1 * 0.14),
+          y: round2(h1 * 0.28),
+          w: round2(w1 * 0.28),
+          h: round2(h1 * 0.66),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Coral stabilizer fins on heavy lower stage
+        {
+          kind: 'poly',
+          points: [
+            pt(cx1 - w1 * 0.14, h1 * 0.6),
+            pt(cx1 - w1 * 0.24, h1 * 0.28),
+            pt(cx1 - w1 * 0.14, h1 * 0.28),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx1 + w1 * 0.14, h1 * 0.6),
+            pt(cx1 + w1 * 0.24, h1 * 0.28),
+            pt(cx1 + w1 * 0.14, h1 * 0.28),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Thruster exhaust bell
+        {
+          kind: 'poly',
+          points: [
+            pt(cx1 - w1 * 0.09, h1 * 0.28),
+            pt(cx1 + w1 * 0.09, h1 * 0.28),
+            pt(cx1 + w1 * 0.12, h1 * 0.12),
+            pt(cx1 - w1 * 0.12, h1 * 0.12),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Left & right bunker control observation windows
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.1),
+          y: round2(h1 * 0.38),
+          w: round2(w1 * 0.14),
+          h: round2(h1 * 0.24),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.76),
+          y: round2(h1 * 0.38),
+          w: round2(w1 * 0.14),
+          h: round2(h1 * 0.24),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Upper bunker platform safety rim
+        {
+          kind: 'rect',
+          x: 2.5,
+          y: round2(h1 * 0.84),
+          w: round2(w1 - 5.0),
+          h: round2(h1 * 0.12),
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 3.0,
+          y: 2.0,
+          w: round2(w1 - 6.0),
+          h: round2(Math.max(4.0, d1 - 4.0)),
+          rx: 1.2,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx1),
+          cy: round2(d1 * 0.5),
+          r: round2(Math.min(5.0, d1 * 0.26)),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperRiserArt: ArtPrimitive[] = [
+        // Left & right vertical steel gantry ribs
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: 0.8,
+          w: round2(w2 * 0.17),
+          h: round2(h2 * 0.82),
+          rx: 0.5,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(w2 - 1.4 - w2 * 0.17),
+          y: 0.8,
+          w: round2(w2 * 0.17),
+          h: round2(h2 * 0.82),
+          rx: 0.5,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Gantry diagonal steel cross-bracing
+        {
+          kind: 'polyline',
+          points: [pt(1.4, h2 * 0.2), pt(1.4 + w2 * 0.17, h2 * 0.42), pt(1.4, h2 * 0.64)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(w2 - 1.4, h2 * 0.2),
+            pt(w2 - 1.4 - w2 * 0.17, h2 * 0.42),
+            pt(w2 - 1.4, h2 * 0.64),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Tall upper rocket capsule body
+        {
+          kind: 'rect',
+          x: round2(cx2 - w2 * 0.24),
+          y: 0.8,
+          w: round2(w2 * 0.48),
+          h: round2(h2 * 0.88),
+          rx: 1.6,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Right-edge cylindrical capsule shading
+        {
+          kind: 'rect',
+          x: round2(cx2 + w2 * 0.08),
+          y: 1.2,
+          w: round2(w2 * 0.14),
+          h: round2(h2 * 0.72),
+          rx: 0.6,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.26,
+        },
+        // Mint status collar ring
+        {
+          kind: 'rect',
+          x: round2(cx2 - w2 * 0.24),
+          y: round2(h2 * 0.28),
+          w: round2(w2 * 0.48),
+          h: round2(h2 * 0.1),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Coral nosecone fairing collar
+        {
+          kind: 'rect',
+          x: round2(cx2 - w2 * 0.24),
+          y: round2(h2 * 0.74),
+          w: round2(w2 * 0.48),
+          h: round2(h2 * 0.16),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm glow halo behind crew capsule porthole
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.56),
+          r: round2(Math.min(4.2, w2 * 0.17)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Crew capsule viewport porthole
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.56),
+          r: round2(Math.min(2.9, w2 * 0.12)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Mission star emblem near lower stage fairing
+        {
+          kind: 'poly',
+          points: starPolygon(cx2, h2 * 0.16, 2.0, 0.9),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(d2 * 0.5),
+          r: round2(Math.min(2.8, d2 * 0.34)),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
+        },
       };
     },
   },

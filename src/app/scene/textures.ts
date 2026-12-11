@@ -17,6 +17,7 @@ import type {
   PrintColorMode,
   SolvedCaption3D,
   SolvedCustomArtwork3D,
+  SolvedDecal3D,
   SolvedPanel3D,
   Vec2,
   Vec3,
@@ -1330,6 +1331,230 @@ function renderCaptionCanvasTexture(
   return tex;
 }
 
+/**
+ * Renders the non-printing empty 3D caption placeholder ghost texture
+ * ("+ Add Title" in EN / "+ Titel hinzufügen" in DE) with a warm dotted craft frame.
+ */
+function renderCaptionPlaceholderCanvasTexture(
+  locale: 'en' | 'de',
+  colorMode: PrintColorMode,
+  widthMm: number,
+  heightMm: number,
+  maxAnisotropy: number,
+): THREE.CanvasTexture {
+  const pxPerMm = 6;
+  const widthPx = Math.max(256, Math.min(1024, Math.ceil(widthMm * pxPerMm)));
+  const heightPx = Math.max(64, Math.min(256, Math.ceil(heightMm * pxPerMm)));
+  const canvas = createOffscreenCanvas(widthPx, heightPx);
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    ctx.clearRect(0, 0, widthPx, heightPx);
+    const isColoring = colorMode === 'coloring-page';
+    const pad = Math.max(4, Math.round(heightPx * 0.08));
+    const rx = Math.round(heightPx * 0.22);
+    const x = pad;
+    const y = pad;
+    const w = widthPx - pad * 2;
+    const h = heightPx - pad * 2;
+
+    ctx.beginPath();
+    ctx.moveTo(x + rx, y);
+    ctx.lineTo(x + w - rx, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rx);
+    ctx.lineTo(x + w, y + h - rx);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rx, y + h);
+    ctx.lineTo(x + rx, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rx);
+    ctx.lineTo(x, y + rx);
+    ctx.quadraticCurveTo(x, y, x + rx, y);
+    ctx.closePath();
+
+    ctx.fillStyle = isColoring ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 250, 240, 0.82)';
+    ctx.fill();
+
+    ctx.save();
+    ctx.setLineDash([10, 7]);
+    ctx.lineWidth = Math.max(2.5, Math.round(0.42 * pxPerMm));
+    ctx.strokeStyle = isColoring ? '#333333' : '#2e8b6f';
+    ctx.stroke();
+    ctx.restore();
+
+    const label = locale === 'de' ? '+ Titel hinzufügen' : '+ Add Title';
+    const fontSize = Math.max(16, Math.round(heightPx * 0.42));
+    ctx.fillStyle = isColoring ? '#222222' : '#246e57';
+    ctx.font = `700 ${fontSize}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, widthPx / 2, heightPx * 0.52, widthPx * 0.88);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(4, Math.max(1, maxAnisotropy));
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export interface FloatingDecalTextureResult {
+  readonly texture: THREE.CanvasTexture;
+  readonly uMin: number;
+  readonly uMax: number;
+  readonly vMin: number;
+  readonly vMax: number;
+}
+
+/**
+ * Renders a single dragged decal's artwork into a lightweight transparent texture
+ * so live 60fps decal dragging never repaints the 1536x1024 base stage texture.
+ */
+export function createFloatingDecalTexture(
+  decals: readonly SolvedDecal3D[],
+  basis: PanelProjectionBasis,
+  colorMode: PrintColorMode,
+  maxAnisotropy: number,
+): FloatingDecalTextureResult | null {
+  if (decals.length === 0) return null;
+
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+
+  for (let i = 0; i < decals.length; i += 1) {
+    const d = decals[i];
+    if (!d) continue;
+    for (let j = 0; j < d.vertices.length; j += 1) {
+      const v = d.vertices[j];
+      if (!v) continue;
+      const p2 = projectPointToBasis(v, basis);
+      if (p2.x < minU) minU = p2.x;
+      if (p2.x > maxU) maxU = p2.x;
+      if (p2.y < minV) minV = p2.y;
+      if (p2.y > maxV) maxV = p2.y;
+    }
+  }
+
+  if (!Number.isFinite(minU)) return null;
+
+  const pad = 1.6;
+  const uMin = minU - pad;
+  const uMax = maxU + pad;
+  const vMin = minV - pad;
+  const vMax = maxV + pad;
+  const uSpan = Math.max(uMax - uMin, 2);
+  const vSpan = Math.max(vMax - vMin, 2);
+
+  const pxPerMm = 6;
+  const widthPx = Math.max(64, Math.min(384, Math.ceil(uSpan * pxPerMm)));
+  const heightPx = Math.max(64, Math.min(384, Math.ceil(vSpan * pxPerMm)));
+  const canvas = createOffscreenCanvas(widthPx, heightPx);
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    ctx.clearRect(0, 0, widthPx, heightPx);
+    const toX = (u: number): number => ((u - uMin) / uSpan) * widthPx;
+    const toY = (v: number): number => (1 - (v - vMin) / vSpan) * heightPx;
+    const effPxPerMm = Math.min(widthPx / uSpan, heightPx / vSpan);
+    const isColoring = colorMode === 'coloring-page';
+    const lightHatch = isColoring ? createLightBwHatchPattern(ctx) : null;
+
+    for (let i = 0; i < decals.length; i += 1) {
+      const decal = decals[i];
+      if (!decal || decal.vertices.length < 2) continue;
+
+      if (
+        isColoring &&
+        !decal.isPolyline &&
+        decal.strokeTier === 'none' &&
+        decal.opacity !== undefined &&
+        decal.opacity < 0.999 &&
+        decal.bwFill !== 'light-hatch'
+      ) {
+        continue;
+      }
+
+      const hasAlpha =
+        !isColoring &&
+        decal.opacity !== undefined &&
+        decal.opacity > 0 &&
+        decal.opacity < 1;
+
+      if (hasAlpha) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, decal.opacity!));
+      }
+
+      ctx.beginPath();
+      for (let j = 0; j < decal.vertices.length; j += 1) {
+        const dv = decal.vertices[j];
+        if (!dv) continue;
+        const local = projectPointToBasis(dv, basis);
+        const cx = toX(local.x);
+        const cy = toY(local.y);
+        if (j === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      }
+
+      const strokeMm = isColoring
+        ? (decal.strokeWidthMm ?? (decal.strokeTier === 'major' ? 0.38 : 0.3))
+        : (decal.colorStrokeWidthMm ?? (decal.strokeTier === 'major' ? 0.34 : 0.22));
+      const strokePx = Math.max(1.0, strokeMm * effPxPerMm);
+
+      if (decal.isPolyline) {
+        ctx.strokeStyle = isColoring
+          ? '#222222'
+          : resolveColorModeStroke(
+              decal.colorStroke,
+              decal.stroke,
+              decal.fill || '#3d3028',
+            );
+        ctx.lineWidth = strokePx;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      } else {
+        ctx.closePath();
+        if (isColoring) {
+          ctx.fillStyle =
+            decal.bwFill === 'light-hatch' && lightHatch ? lightHatch : '#ffffff';
+          ctx.fill();
+          if (decal.strokeTier !== 'none') {
+            ctx.strokeStyle = '#222222';
+            ctx.lineWidth = strokePx;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = decal.fill;
+          ctx.fill();
+          if (decal.strokeTier !== 'none') {
+            ctx.strokeStyle = resolveColorModeStroke(
+              decal.colorStroke,
+              decal.stroke,
+              '#3d3028',
+            );
+            ctx.lineWidth = strokePx;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (hasAlpha) {
+        ctx.restore();
+      }
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(4, Math.max(1, maxAnisotropy));
+  texture.needsUpdate = true;
+
+  return { texture, uMin, uMax, vMin, vMax };
+}
+
 interface CachedCustomImage {
   readonly url: string;
   readonly img: HTMLImageElement;
@@ -1343,6 +1568,7 @@ export class StageTextureCache {
   private readonly onAsyncTextureReady?: () => void;
   private readonly panelTextures = new Map<string, THREE.CanvasTexture>();
   private readonly captionTextures = new Map<string, THREE.CanvasTexture | null>();
+  private readonly captionPlaceholderTextures = new Map<string, THREE.CanvasTexture>();
   private readonly tabBadgeTextures = new Map<number, THREE.CanvasTexture>();
   private readonly customImages = new Map<string, CachedCustomImage>();
   private paperBump160: THREE.CanvasTexture | null = null;
@@ -1561,6 +1787,31 @@ export class StageTextureCache {
     return created;
   }
 
+  getCaptionPlaceholderTexture(
+    locale: 'en' | 'de',
+    colorMode: PrintColorMode,
+    widthMm: number,
+    heightMm: number,
+  ): THREE.CanvasTexture {
+    const key = `${locale}|${colorMode}|${roundKey(widthMm)}|${roundKey(heightMm)}`;
+    const existing = this.captionPlaceholderTextures.get(key);
+    if (existing) return existing;
+
+    const created = renderCaptionPlaceholderCanvasTexture(
+      locale,
+      colorMode,
+      widthMm,
+      heightMm,
+      this.maxAnisotropy,
+    );
+    this.captionPlaceholderTextures.set(key, created);
+    return created;
+  }
+
+  getMaxAnisotropy(): number {
+    return this.maxAnisotropy;
+  }
+
   dispose(): void {
     this.disposed = true;
 
@@ -1569,6 +1820,9 @@ export class StageTextureCache {
 
     for (const tex of this.captionTextures.values()) tex?.dispose();
     this.captionTextures.clear();
+
+    for (const tex of this.captionPlaceholderTextures.values()) tex.dispose();
+    this.captionPlaceholderTextures.clear();
 
     for (const tex of this.tabBadgeTextures.values()) tex.dispose();
     this.tabBadgeTextures.clear();

@@ -84,10 +84,16 @@ describe('core/guide — buildAssemblyGuide', () => {
       );
       expect(baseStep.upcomingMechanismIds).toEqual(popupStripSteps.map((s) => s.objectId));
 
+      const popupPieceByObjectId = new Map(
+        unfold.pieces.filter((p) => p.kind === 'popup').map((p) => [p.objectId, p]),
+      );
       for (let i = 0; i < mechSteps.length; i++) {
         const step = mechSteps[i]!;
         const stripStep = popupStripSteps[i]!;
-        expect(step.pieceLabel).toBe(`P${i + 1}`);
+        const piece = popupPieceByObjectId.get(stripStep.objectId)!;
+        expect(piece).toBeDefined();
+        expect(step.pieceLabel).toBe(piece.pieceCode);
+        expect(step.pieceLabel).toMatch(/^P\d+[ab]?$/);
         expect(step.tabNumbers).toEqual(stripStep.tabNumbers);
         expect(step.activeStandeeIds).toEqual([]);
         expect(step.builtMechanismIds).toEqual(

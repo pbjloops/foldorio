@@ -38,6 +38,13 @@ export const GLUE_HATCH_RGB: readonly [number, number, number] = [
   102 / 255,
   102 / 255,
 ];
+export const TAB_HINGE_LINE_WIDTH_MM = 0.22;
+export const TAB_HINGE_LINE_HEX = '#666666';
+export const TAB_HINGE_LINE_RGB: readonly [number, number, number] = [
+  102 / 255,
+  102 / 255,
+  102 / 255,
+];
 export const MARGIN_TICK_LENGTH_MM = 3.0;
 export const MARGIN_TICK_WIDTH_MM = 0.32;
 export const HALO_WHITE_HEX = '#FFFFFF';
@@ -392,6 +399,7 @@ export interface ExportCopy {
   readonly paperLabel: (pageSize: string, gsm: number) => string;
   readonly gluePrefix: string;
   readonly preview3dLabel: string;
+  readonly cleanFoldGuideNote: string;
 }
 
 export function getExportCopy(locale: LocaleId = 'en'): ExportCopy {
@@ -412,6 +420,7 @@ export function getExportCopy(locale: LocaleId = 'en'): ExportCopy {
       paperLabel: (pageSize, gsm) => `${pageSize} · ${gsm} g/m²`,
       gluePrefix: 'Kleben',
       preview3dLabel: 'Fertige Ansicht',
+      cleanFoldGuideNote: 'Faltlinien -> siehe Faltanleitung',
     };
   }
   return {
@@ -430,6 +439,61 @@ export function getExportCopy(locale: LocaleId = 'en'): ExportCopy {
     paperLabel: (pageSize, gsm) => `${pageSize} · ${gsm} gsm`,
     gluePrefix: 'Glue',
     preview3dLabel: 'Finished 3D',
+    cleanFoldGuideNote: 'Fold lines -> See Fold-Guide Sheet',
+  };
+}
+
+export interface FoldGuideCopy {
+  readonly titlePrefix: string;
+  readonly doNotCutBanner: string;
+  readonly legendCut: string;
+  readonly legendMountain: string;
+  readonly legendValley: string;
+  readonly legendGlue: string;
+  readonly baseHeroTitle: string;
+  readonly stepBadge: (stepNum: number) => string;
+  readonly stepsHeading: string;
+  readonly closingTip: string;
+  readonly pageLabel: (pageNum: number, totalPages: number) => string;
+  readonly scaleNote: (pct: number) => string;
+  readonly rulerScoreCue: string;
+  readonly preview3dLabel: string;
+}
+
+export function getFoldGuideCopy(locale: LocaleId = 'en'): FoldGuideCopy {
+  if (locale === 'de') {
+    return {
+      titlePrefix: 'Faltanleitung',
+      doNotCutBanner: 'NICHT AUSSCHNEIDEN - NUR FALT- & KLEBEANLEITUNG',
+      legendCut: 'Schnittlinie',
+      legendMountain: 'Nach HINTEN - Bergfalte',
+      legendValley: 'Nach VORN - Talfalte',
+      legendGlue: 'Gleiche Zahlen kleben',
+      baseHeroTitle: 'BASE · Mittlere Talfalte (90°)',
+      stepBadge: (stepNum) => `Schritt ${stepNum}`,
+      stepsHeading: 'Bastel-Schritte (von hinten nach vorn):',
+      closingTip: 'Tipp: Nach jedem Teil kurz flach zuklappen (0°)!',
+      pageLabel: (pageNum, totalPages) => `Faltanleitung ${pageNum} / ${totalPages}`,
+      scaleNote: (pct) => `Diagramm ${pct} % (nicht 1:1)`,
+      rulerScoreCue: '250 g/m²: Falten mit Lineal vorfalzen',
+      preview3dLabel: '90°-Ansicht',
+    };
+  }
+  return {
+    titlePrefix: 'Fold-Guide',
+    doNotCutBanner: 'DO NOT CUT - FOLD & GLUE REFERENCE ONLY',
+    legendCut: 'Cut Outline',
+    legendMountain: 'Fold AWAY like a roof',
+    legendValley: 'Fold TOWARD you like a book',
+    legendGlue: 'Glue matching numbers',
+    baseHeroTitle: 'BASE · Center valley spine (90°)',
+    stepBadge: (stepNum) => `Step ${stepNum}`,
+    stepsHeading: 'Assembly Steps (Back to Front):',
+    closingTip: 'Tip: Test fold flat (0°) after each piece!',
+    pageLabel: (pageNum, totalPages) => `Fold-Guide ${pageNum} / ${totalPages}`,
+    scaleNote: (pct) => `Diagram ${pct}% (not 1:1)`,
+    rulerScoreCue: '250 gsm: score creases with ruler',
+    preview3dLabel: '90° View',
   };
 }
 
@@ -624,11 +688,10 @@ export interface MarginScoreTick {
 }
 
 export function resolveEffectiveFoldStyle(
-  colorMode: PrintColorMode,
+  _colorMode: PrintColorMode,
   foldGuideStyle?: FoldGuideStyle,
 ): FoldGuideStyle {
-  if (colorMode === 'coloring-page') return 'on-piece';
-  return foldGuideStyle ?? 'on-piece';
+  return foldGuideStyle ?? 'clean';
 }
 
 export function computeSheetMarginTicks(sheet: PageSheetLayout): readonly MarginScoreTick[] {

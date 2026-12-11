@@ -55,6 +55,8 @@ export interface PaletteCallbacks {
 export interface PaletteComponent {
   readonly root: HTMLElement;
   update(state: StudioAppState): void;
+  focusCaptionEditor(): void;
+  closeThemePopover(): boolean;
 }
 
 type StampFilter = 'all' | 'stage-floor' | 'stage-backdrop';
@@ -308,20 +310,108 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   });
   customCtaBar.append(btnDrawCutout, btnUploadCutout);
 
-  // Shared World Filter Pills bar (visible on Buildings & Props and Characters tabs)
-  const worldFilterBar = el('div', 'f-world-filter-bar hidden', {
-    role: 'group',
-    'aria-label': 'Filter by World',
-  });
-  const worldFilterButtons = new Map<WorldFilterId, HTMLButtonElement>();
-  for (const wf of WORLD_FILTERS) {
-    const pill = el('button', 'f-chip-btn f-world-filter-pill', {
-      type: 'button',
-      'data-testid': wf.testId,
-    });
-    worldFilterButtons.set(wf.id, pill);
-    worldFilterBar.append(pill);
+  // Sticky 2-part Theme Picker Header + Visual Popover (visible on Buildings & Props and Characters tabs)
+  const worldSvgById = new Map<ThemedWorldId, string>();
+  for (const wc of WORLD_CARDS) {
+    if (wc.id !== 'blank') {
+      worldSvgById.set(wc.id, wc.svg);
+    }
   }
+  const themedWorldFilters = WORLD_FILTERS.filter(
+    (wf): wf is { readonly id: ThemedWorldId; readonly testId: string; readonly titleKey: Exclude<WorldTitleKey, 'worldBlankStage'> } =>
+      wf.id !== 'all',
+  );
+  const worldTitleKeyById = new Map<ThemedWorldId, Exclude<WorldTitleKey, 'worldBlankStage'>>();
+  for (const wf of themedWorldFilters) {
+    worldTitleKeyById.set(wf.id, wf.titleKey);
+  }
+
+  const themePickerHeader = el('div', 'f-theme-picker-header hidden');
+
+  const themeTriggerBtn = el('button', 'f-theme-picker-trigger', {
+    type: 'button',
+    'data-testid': 'theme-picker-trigger',
+    'aria-haspopup': 'listbox',
+    'aria-expanded': 'false',
+  });
+  const themeTriggerEmblem = el('span', 'f-theme-trigger-emblem');
+  const themeTriggerName = el('span', 'f-theme-trigger-name');
+  const themeTriggerCount = el('span', 'f-theme-trigger-count');
+  const themeTriggerCaret = el('span', 'f-theme-trigger-caret');
+  themeTriggerCaret.innerHTML = ICONS.chevronDown;
+  themeTriggerBtn.append(
+    themeTriggerEmblem,
+    themeTriggerName,
+    themeTriggerCount,
+    themeTriggerCaret,
+  );
+
+  const themeScopeRow = el('div', 'f-theme-scope-toggle', {
+    role: 'group',
+  });
+  const btnScopeCurrent = el('button', 'f-theme-scope-btn', {
+    type: 'button',
+    'data-testid': 'theme-scope-current',
+    'aria-pressed': 'true',
+  });
+  const scopeCurrentStar = el('span', 'f-theme-scope-star');
+  scopeCurrentStar.innerHTML = ICONS.star;
+  const scopeCurrentLabel = el('span');
+  btnScopeCurrent.append(scopeCurrentStar, scopeCurrentLabel);
+
+  const btnScopeAll = el('button', 'f-theme-scope-btn', {
+    type: 'button',
+    'data-testid': 'theme-scope-all',
+    'aria-pressed': 'false',
+  });
+  themeScopeRow.append(btnScopeCurrent, btnScopeAll);
+
+  const themePopover = el('div', 'f-theme-picker-popover hidden', {
+    role: 'listbox',
+    'data-testid': 'theme-picker-popover',
+  });
+  const worldFilterButtons = new Map<
+    WorldFilterId,
+    { readonly btn: HTMLButtonElement; readonly nameEl: HTMLElement; readonly countEl: HTMLElement }
+  >();
+
+  // Top full-width "All Themes" option
+  const allThemesBtn = el('button', 'f-theme-pop-option f-theme-pop-all', {
+    type: 'button',
+    role: 'option',
+    'data-testid': 'world-filter-all',
+    'aria-selected': 'false',
+  });
+  const allThemesEmblem = el('span', 'f-theme-pop-emblem f-theme-pop-emblem-all');
+  allThemesEmblem.innerHTML = ICONS.grid;
+  const allThemesName = el('span', 'f-theme-pop-name');
+  const allThemesCount = el('span', 'f-theme-pop-count');
+  allThemesBtn.append(allThemesEmblem, allThemesName, allThemesCount);
+  worldFilterButtons.set('all', {
+    btn: allThemesBtn,
+    nameEl: allThemesName,
+    countEl: allThemesCount,
+  });
+
+  // 2-column grid of all 10 worlds
+  const themePopGrid = el('div', 'f-theme-pop-grid');
+  for (const wf of themedWorldFilters) {
+    const optBtn = el('button', 'f-theme-pop-option', {
+      type: 'button',
+      role: 'option',
+      'data-testid': wf.testId,
+      'aria-selected': 'false',
+    });
+    const emblem = el('span', 'f-theme-pop-emblem');
+    emblem.innerHTML = worldSvgById.get(wf.id) ?? '';
+    const nameEl = el('span', 'f-theme-pop-name');
+    const countEl = el('span', 'f-theme-pop-count');
+    optBtn.append(emblem, nameEl, countEl);
+    worldFilterButtons.set(wf.id, { btn: optBtn, nameEl, countEl });
+    themePopGrid.append(optBtn);
+  }
+  themePopover.append(allThemesBtn, themePopGrid);
+  themePickerHeader.append(themeTriggerBtn, themeScopeRow, themePopover);
 
   // Scrollable content body
   const body = el('div', 'f-palette-body');
@@ -502,23 +592,23 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     worldFileRow,
   );
 
-  // Panel 2: Buildings & Props (Custom Pop-Ups Shelf + Catalog Grid)
+  // Panel 2: Buildings & Props (Custom Pop-Ups Shelf + Catalog Host)
   const buildingsPanel = el('div', 'f-palette-panel hidden');
   const customPropsSection = el('section', 'f-custom-shelf hidden');
   const customPropsHeading = el('h3', 'f-section-label');
   const customPropsGrid = el('div', 'f-recipe-grid');
   customPropsSection.append(customPropsHeading, customPropsGrid);
-  const buildingsGrid = el('div', 'f-recipe-grid');
-  buildingsPanel.append(customPropsSection, buildingsGrid);
+  const buildingsCatalogHost = el('div', 'f-catalog-host');
+  buildingsPanel.append(customPropsSection, buildingsCatalogHost);
 
-  // Panel 3: Characters (Custom Standees Shelf + Catalog Grid)
+  // Panel 3: Characters (Custom Standees Shelf + Catalog Host)
   const charactersPanel = el('div', 'f-palette-panel hidden');
   const customCharsSection = el('section', 'f-custom-shelf hidden');
   const customCharsHeading = el('h3', 'f-section-label');
   const customCharsGrid = el('div', 'f-recipe-grid');
   customCharsSection.append(customCharsHeading, customCharsGrid);
-  const charactersGrid = el('div', 'f-recipe-grid');
-  charactersPanel.append(customCharsSection, charactersGrid);
+  const charactersCatalogHost = el('div', 'f-catalog-host');
+  charactersPanel.append(customCharsSection, charactersCatalogHost);
 
   // Panel 4: Decor & Title (Decals + Surface Stamps 0-Cuts Shelf + Book-Report Caption Editor)
   const decorPanel = el('div', 'f-palette-panel hidden');
@@ -547,8 +637,10 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const stampsGrid = el('div', 'f-recipe-grid');
   stampsSection.append(stampsHeading, stampsHint, stampsFilterRow, stampsGrid);
 
-  // Caption Editor
-  const captionBox = el('section', 'f-caption-editor');
+  // Caption Editor (TOP of Decor & Title tab, above decals & surface stamps)
+  const captionBox = el('section', 'f-caption-editor', {
+    'data-testid': 'caption-editor',
+  });
   const captionHeading = el('h3', 'f-section-label');
 
   const titleLabel = el('label', 'f-field-label');
@@ -602,24 +694,32 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     styleHeading,
     styleRow,
   );
-  decorPanel.append(decorGrid, stampsSection, captionBox);
+  decorPanel.append(captionBox, decorGrid, stampsSection);
 
   body.append(worldsPanel, buildingsPanel, charactersPanel, decorPanel);
-  root.append(tabsRow, pendingBanner, customCtaBar, worldFilterBar, body);
+  root.append(tabsRow, pendingBanner, customCtaBar, themePickerHeader, body);
 
   // Caches & local UI state
   const recipeCards = new Map<
     string,
-    { readonly btn: HTMLButtonElement; readonly world: ThemedWorldId; readonly filterable: boolean }
+    {
+      readonly btn: HTMLButtonElement;
+      readonly world: ThemedWorldId;
+      readonly bucket: 'buildings' | 'characters' | 'decor';
+    }
   >();
   const stampCards = new Map<string, { btn: HTMLButtonElement; target: 'stage-floor' | 'stage-backdrop' }>();
   let builtRecipeCount = -1;
   let builtStampCount = -1;
   let lastCustomAssetsSig = '';
   let lastLibrarySig = '';
+  let lastCatalogLayoutSig = '';
   let renamingEntryId: string | null = null;
   let stampFilter: StampFilter = 'all';
-  let worldFilter: WorldFilterId = 'all';
+  let worldFilter: WorldFilterId = 'storybook-castle';
+  let lastSyncedStageWorld: WorldThemeId | null = null;
+  let themePopoverOpen = false;
+  let captionPulseTimer: number | null = null;
   let lastState: StudioAppState | null = null;
 
   function formatSavedTimestamp(ts: number, locale: LocaleId): string {
@@ -832,27 +932,231 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     }
   }
 
-  function applyWorldFilter(): void {
-    for (const [id, pill] of worldFilterButtons.entries()) {
-      const active = worldFilter === id;
-      pill.classList.toggle('is-active', active);
-      pill.setAttribute('aria-pressed', String(active));
+  function setThemePopoverOpen(nextOpen: boolean): void {
+    themePopoverOpen = nextOpen;
+    themePopover.classList.toggle('hidden', !themePopoverOpen);
+    themeTriggerBtn.setAttribute('aria-expanded', String(themePopoverOpen));
+    themeTriggerBtn.classList.toggle('is-open', themePopoverOpen);
+  }
+
+  function closeThemePopover(): boolean {
+    if (!themePopoverOpen) {
+      return false;
     }
+    setThemePopoverOpen(false);
+    return true;
+  }
+
+  function focusCaptionEditor(): void {
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    captionBox.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+    if (captionPulseTimer !== null) {
+      window.clearTimeout(captionPulseTimer);
+      captionPulseTimer = null;
+    }
+    captionBox.classList.remove('is-pulsing');
+    void captionBox.offsetWidth;
+    captionBox.classList.add('is-pulsing');
+    captionPulseTimer = window.setTimeout(() => {
+      captionBox.classList.remove('is-pulsing');
+      captionPulseTimer = null;
+    }, 1400);
+    titleInput.focus();
+    titleInput.select();
+    window.requestAnimationFrame(() => {
+      titleInput.focus();
+      titleInput.select();
+    });
+  }
+
+  function getActiveCatalogBucket(): 'buildings' | 'characters' {
+    return lastState?.paletteTab === 'characters' ? 'characters' : 'buildings';
+  }
+
+  function countBucketItems(bucket: 'buildings' | 'characters', filter: WorldFilterId): number {
+    let count = 0;
     for (const entry of recipeCards.values()) {
-      if (!entry.filterable) {
+      if (entry.bucket !== bucket) {
         continue;
       }
-      const visible = worldFilter === 'all' || entry.world === worldFilter;
-      entry.btn.classList.toggle('hidden', !visible);
+      if (filter === 'all' || entry.world === filter) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  function renderBucketCatalog(
+    host: HTMLElement,
+    bucket: 'buildings' | 'characters',
+    stageWorld: WorldThemeId,
+    loc: LocaleId,
+  ): void {
+    host.innerHTML = '';
+
+    if (worldFilter !== 'all') {
+      const grid = el('div', 'f-recipe-grid');
+      for (const entry of recipeCards.values()) {
+        if (entry.bucket === bucket && entry.world === worldFilter) {
+          entry.btn.classList.remove('hidden');
+          grid.append(entry.btn);
+        }
+      }
+      host.append(grid);
+      return;
+    }
+
+    // Grouped "All" mode: Current Stage World sorted FIRST, followed by the remaining worlds
+    const orderedWorlds: ThemedWorldId[] = [];
+    if (stageWorld !== 'custom' && worldTitleKeyById.has(stageWorld)) {
+      orderedWorlds.push(stageWorld);
+    }
+    for (const wf of themedWorldFilters) {
+      if (wf.id !== stageWorld) {
+        orderedWorlds.push(wf.id);
+      }
+    }
+
+    for (const worldId of orderedWorlds) {
+      const cards: HTMLButtonElement[] = [];
+      for (const entry of recipeCards.values()) {
+        if (entry.bucket === bucket && entry.world === worldId) {
+          entry.btn.classList.remove('hidden');
+          cards.push(entry.btn);
+        }
+      }
+      if (cards.length === 0) {
+        continue;
+      }
+      const isCurrentStageWorld = stageWorld === worldId;
+      const section = el(
+        'section',
+        isCurrentStageWorld
+          ? 'f-theme-group-section is-current-world'
+          : 'f-theme-group-section',
+        { 'data-theme-group': worldId },
+      );
+      const header = el('div', 'f-theme-group-header');
+      const emblem = el('span', 'f-theme-group-emblem');
+      emblem.innerHTML = worldSvgById.get(worldId) ?? '';
+      const title = el('span', 'f-theme-group-title');
+      const titleKey = worldTitleKeyById.get(worldId);
+      title.textContent = titleKey ? t(loc, titleKey) : worldId;
+      const count = el('span', 'f-theme-group-count');
+      count.textContent = String(cards.length);
+      header.append(emblem, title);
+      if (isCurrentStageWorld) {
+        const star = el('span', 'f-theme-group-star');
+        star.innerHTML = ICONS.star;
+        header.append(star);
+      }
+      header.append(count);
+
+      const grid = el('div', 'f-recipe-grid');
+      for (const card of cards) {
+        grid.append(card);
+      }
+      section.append(header, grid);
+      host.append(section);
     }
   }
 
-  for (const [id, pill] of worldFilterButtons.entries()) {
-    pill.addEventListener('click', () => {
+  function applyWorldFilter(forceLayout = false): void {
+    const loc: LocaleId = lastState?.locale ?? 'en';
+    const stageWorld: WorldThemeId = lastState?.document.worldThemeId ?? 'storybook-castle';
+    const activeBucket = getActiveCatalogBucket();
+
+    // Update Theme Picker Trigger
+    themeTriggerBtn.setAttribute('aria-label', t(loc, 'paletteChooseTheme'));
+    if (worldFilter === 'all') {
+      themeTriggerEmblem.innerHTML = ICONS.grid;
+      themeTriggerEmblem.classList.add('is-all');
+      themeTriggerName.textContent = t(loc, 'paletteAllThemesOption');
+    } else {
+      themeTriggerEmblem.innerHTML = worldSvgById.get(worldFilter) ?? '';
+      themeTriggerEmblem.classList.remove('is-all');
+      const titleKey = worldTitleKeyById.get(worldFilter);
+      themeTriggerName.textContent = titleKey ? t(loc, titleKey) : worldFilter;
+    }
+    themeTriggerCount.textContent = String(countBucketItems(activeBucket, worldFilter));
+
+    // Update [ ★ This World | All ] segmented toggle
+    const hasStageTheme = stageWorld !== 'custom' && worldTitleKeyById.has(stageWorld);
+    const isThisWorld = hasStageTheme && worldFilter === stageWorld;
+    const isAll = worldFilter === 'all';
+    scopeCurrentLabel.textContent = t(loc, 'paletteThisWorld');
+    btnScopeAll.textContent = t(loc, 'paletteAllWorlds');
+    btnScopeCurrent.disabled = !hasStageTheme;
+    btnScopeCurrent.classList.toggle('is-active', isThisWorld);
+    btnScopeCurrent.setAttribute('aria-pressed', String(isThisWorld));
+    btnScopeAll.classList.toggle('is-active', isAll);
+    btnScopeAll.setAttribute('aria-pressed', String(isAll));
+
+    // Update Popover options & active counts
+    for (const [id, opt] of worldFilterButtons.entries()) {
+      const active = worldFilter === id;
+      opt.btn.classList.toggle('is-active', active);
+      opt.btn.setAttribute('aria-selected', String(active));
+      opt.btn.setAttribute('aria-pressed', String(active));
+      if (id === 'all') {
+        opt.nameEl.textContent = t(loc, 'paletteAllThemesOption');
+      } else {
+        const titleKey = worldTitleKeyById.get(id);
+        opt.nameEl.textContent = titleKey ? t(loc, titleKey) : id;
+      }
+      opt.countEl.textContent = String(countBucketItems(activeBucket, id));
+    }
+
+    const layoutSig = `${activeBucket}|${worldFilter}|${stageWorld}|${loc}|${builtRecipeCount}`;
+    if (!forceLayout && layoutSig === lastCatalogLayoutSig) {
+      return;
+    }
+    lastCatalogLayoutSig = layoutSig;
+
+    renderBucketCatalog(buildingsCatalogHost, 'buildings', stageWorld, loc);
+    renderBucketCatalog(charactersCatalogHost, 'characters', stageWorld, loc);
+  }
+
+  themeTriggerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setThemePopoverOpen(!themePopoverOpen);
+  });
+
+  btnScopeCurrent.addEventListener('click', () => {
+    const stageWorld = lastState?.document.worldThemeId;
+    if (stageWorld && stageWorld !== 'custom' && worldTitleKeyById.has(stageWorld)) {
+      worldFilter = stageWorld;
+      setThemePopoverOpen(false);
+      applyWorldFilter();
+    }
+  });
+
+  btnScopeAll.addEventListener('click', () => {
+    worldFilter = 'all';
+    setThemePopoverOpen(false);
+    applyWorldFilter();
+  });
+
+  for (const [id, opt] of worldFilterButtons.entries()) {
+    opt.btn.addEventListener('click', () => {
       worldFilter = id;
+      setThemePopoverOpen(false);
       applyWorldFilter();
     });
   }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!themePopoverOpen) {
+      return;
+    }
+    const target = e.target as Node | null;
+    if (target && !themePickerHeader.contains(target)) {
+      setThemePopoverOpen(false);
+    }
+  });
 
   btnDrawCutout.addEventListener('click', () => {
     const defaultTarget: CustomTargetPrimitive =
@@ -900,6 +1204,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       style: SceneCaption['style'];
     }>,
   ): void {
+    const loc: LocaleId = lastState?.locale ?? 'en';
     const existing = lastState?.document.caption;
     const nextTitle = (patch.title ?? titleInput.value).slice(
       0,
@@ -912,14 +1217,42 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     const placement = patch.placement ?? existing?.placement ?? 'front-apron';
     const style = patch.style ?? existing?.style ?? 'ribbon';
 
-    if (nextTitle.trim().length === 0 && nextAuthor.trim().length === 0) {
+    const hasTitle = nextTitle.trim().length > 0;
+    const hasAuthor = nextAuthor.trim().length > 0;
+
+    if (!hasTitle && !hasAuthor) {
       callbacks.onUpdateCaption(undefined);
+      return;
+    }
+
+    if (loc === 'de') {
+      const fallbackTitle = hasTitle
+        ? existing?.title && existing.title.trim().length > 0
+          ? existing.title
+          : nextTitle
+        : '';
+      const fallbackAuthor = hasAuthor
+        ? existing?.author && existing.author.trim().length > 0
+          ? existing.author
+          : nextAuthor
+        : undefined;
+      callbacks.onUpdateCaption({
+        title: fallbackTitle,
+        ...(hasTitle ? { titleDe: nextTitle } : {}),
+        ...(fallbackAuthor !== undefined ? { author: fallbackAuthor } : {}),
+        ...(hasAuthor ? { authorDe: nextAuthor } : {}),
+        placement,
+        style,
+        color: existing?.color,
+      });
       return;
     }
 
     callbacks.onUpdateCaption({
       title: nextTitle,
-      author: nextAuthor.trim().length > 0 ? nextAuthor : undefined,
+      ...(hasTitle && existing?.titleDe ? { titleDe: existing.titleDe } : {}),
+      ...(hasAuthor ? { author: nextAuthor } : {}),
+      ...(hasAuthor && existing?.authorDe ? { authorDe: existing.authorDe } : {}),
       placement,
       style,
       color: existing?.color,
@@ -1045,8 +1378,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     builtRecipeCount = ALL_RECIPES.length;
     builtStampCount = stampRecipes.length;
 
-    buildingsGrid.innerHTML = '';
-    charactersGrid.innerHTML = '';
+    buildingsCatalogHost.innerHTML = '';
+    charactersCatalogHost.innerHTML = '';
     decorGrid.innerHTML = '';
     stampsGrid.innerHTML = '';
     recipeCards.clear();
@@ -1057,14 +1390,15 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         continue;
       }
       const card = createRecipeCard(recipe, 'recipe-card');
-      const filterable = recipe.primitive !== 'decal';
-      recipeCards.set(recipe.id, { btn: card, world: recipe.world, filterable });
-      if (recipe.primitive === 'standee') {
-        charactersGrid.append(card);
-      } else if (recipe.primitive === 'decal') {
+      const bucket: 'buildings' | 'characters' | 'decor' =
+        recipe.primitive === 'standee'
+          ? 'characters'
+          : recipe.primitive === 'decal'
+            ? 'decor'
+            : 'buildings';
+      recipeCards.set(recipe.id, { btn: card, world: recipe.world, bucket });
+      if (bucket === 'decor') {
         decorGrid.append(card);
-      } else {
-        buildingsGrid.append(card);
       }
     }
 
@@ -1077,7 +1411,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
 
     stampsSection.classList.toggle('hidden', stampRecipes.length === 0);
     applyStampFilter();
-    applyWorldFilter();
+    applyWorldFilter(true);
   }
 
   function syncCustomShelves(state: StudioAppState): void {
@@ -1134,18 +1468,23 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     charactersPanel.classList.toggle('hidden', state.paletteTab !== 'characters');
     decorPanel.classList.toggle('hidden', state.paletteTab !== 'decor');
 
-    // Custom Draw / Photo CTA bar + World Filter Pills shown on Buildings & Props and Characters tabs
+    // Auto-sync theme filter to "This World" whenever the active stage world changes
+    const stageWorld = state.document.worldThemeId;
+    if (stageWorld !== lastSyncedStageWorld) {
+      lastSyncedStageWorld = stageWorld;
+      worldFilter =
+        stageWorld !== 'custom' && worldTitleKeyById.has(stageWorld) ? stageWorld : 'all';
+    }
+
+    // Custom Draw / Photo CTA bar + Sticky Theme Picker shown on Buildings & Props and Characters tabs
     const showCustomCta = state.paletteTab === 'buildings' || state.paletteTab === 'characters';
     customCtaBar.classList.toggle('hidden', !showCustomCta);
-    worldFilterBar.classList.toggle('hidden', !showCustomCta);
+    themePickerHeader.classList.toggle('hidden', !showCustomCta);
+    if (!showCustomCta && themePopoverOpen) {
+      setThemePopoverOpen(false);
+    }
     btnDrawCutout.innerHTML = `${ICONS.pencil}<span>${t(loc, 'btnDrawCutout')}</span>`;
     btnUploadCutout.innerHTML = `${ICONS.camera}<span>${t(loc, 'btnUploadCutout')}</span>`;
-    for (const wf of WORLD_FILTERS) {
-      const pill = worldFilterButtons.get(wf.id);
-      if (pill) {
-        pill.textContent = t(loc, wf.titleKey);
-      }
-    }
     applyWorldFilter();
 
     // Pending pick-then-tap banner
@@ -1309,5 +1648,5 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     btnStyleMinimal.setAttribute('aria-pressed', String(style === 'minimal'));
   }
 
-  return { root, update };
+  return { root, update, focusCaptionEditor, closeThemePopover };
 }

@@ -37,6 +37,7 @@ import {
   sheetToPdfPoint,
   type PdfPageSpec,
 } from './pdf.ts';
+import { renderFoldGuidePdfPages } from './foldGuide.ts';
 import {
   HALO_WHITE_RGB,
   HALO_WIDTH_MM,
@@ -734,17 +735,19 @@ export function exportBookPdf(
   const colorMode: PrintColorMode = options.colorMode ?? book.print.colorMode ?? 'color';
   const marginMm = options.marginMm ?? book.print.marginMm ?? DEFAULT_MARGIN_MM;
   const foldGuideStyle: FoldGuideStyle =
-    options.foldGuideStyle ?? book.print.foldGuideStyle ?? 'on-piece';
+    options.foldGuideStyle ?? book.print.foldGuideStyle ?? 'clean';
   const includeCalibrationRuler =
     options.includeCalibrationRuler ?? book.print.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options.includeGlueOrderStrip ?? book.print.includeGlueOrderStrip ?? true;
   const includeCoverSheet = options.includeCoverSheet !== false;
+  const includeFoldGuide = Boolean(options.includeFoldGuide);
 
   const copy = getBookPdfCopy(locale);
   const imageRegistry = new PdfImageRegistry();
   const extGStateRegistry = new PdfExtGStateRegistry();
   const spreadPages: PdfPageSpec[] = [];
+  const foldGuidePages: PdfPageSpec[] = [];
   const spreadSummaries: BookSpreadSummary[] = [];
 
   let totalSpreadSheets = 0;
@@ -821,9 +824,21 @@ export function exportBookPdf(
         extGStateNames: rendered.extGStateNames,
       });
     }
+
+    if (includeFoldGuide) {
+      const spreadGuidePages = renderFoldGuidePdfPages(compiled, net, imageRegistry, {
+        pageSize,
+        locale,
+        headerTag: spreadTag,
+      });
+      for (const gp of spreadGuidePages) {
+        foldGuidePages.push(gp);
+      }
+    }
   }
 
-  const totalPages = totalSpreadSheets + (includeCoverSheet ? 1 : 0);
+  const totalFoldGuidePages = foldGuidePages.length;
+  const totalPages = totalSpreadSheets + totalFoldGuidePages + (includeCoverSheet ? 1 : 0);
   const allPages: PdfPageSpec[] = [];
 
   if (includeCoverSheet) {
@@ -852,6 +867,9 @@ export function exportBookPdf(
   for (const p of spreadPages) {
     allPages.push(p);
   }
+  for (const gp of foldGuidePages) {
+    allPages.push(gp);
+  }
 
   const pdfBytes = assemblePdfDocument(allPages, imageRegistry, extGStateRegistry);
   const bindingMinutes = includeCoverSheet ? 2 + book.spreads.length : book.spreads.length;
@@ -862,6 +880,7 @@ export function exportBookPdf(
     spreadCount: book.spreads.length,
     hasCoverSheet: includeCoverSheet,
     totalSpreadSheets,
+    totalFoldGuidePages,
     totalEstimatedMinutes: spreadMinutes + bindingMinutes,
     allScissorsSafe,
     spreadSummaries,

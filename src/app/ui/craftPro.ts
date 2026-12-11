@@ -96,12 +96,24 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
   const exportHeading = el('h3', 'f-section-label');
 
   const foldGuideLabel = el('div', 'f-field-sublabel');
-  const foldGuideRow = el('div', 'f-choice-row');
-  const btnGuidesOnPiece = el('button', 'f-choice-btn', { type: 'button' });
-  const btnGuidesMargin = el('button', 'f-choice-btn', { type: 'button' });
-  btnGuidesOnPiece.addEventListener('click', () => callbacks.onSetFoldGuideStyle('on-piece'));
+  const foldGuideRow = el('div', 'f-choice-row f-choice-row-3');
+  const btnGuidesClean = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'craft-pro-fold-guide-clean',
+  });
+  const btnGuidesMargin = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'craft-pro-fold-guide-margin-ticks',
+  });
+  const btnGuidesOnPiece = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'craft-pro-fold-guide-on-piece',
+  });
+  btnGuidesClean.addEventListener('click', () => callbacks.onSetFoldGuideStyle('clean'));
   btnGuidesMargin.addEventListener('click', () => callbacks.onSetFoldGuideStyle('margin-ticks'));
-  foldGuideRow.append(btnGuidesOnPiece, btnGuidesMargin);
+  btnGuidesOnPiece.addEventListener('click', () => callbacks.onSetFoldGuideStyle('on-piece'));
+  foldGuideRow.append(btnGuidesClean, btnGuidesMargin, btnGuidesOnPiece);
+  const foldGuideHelper = el('p', 'f-pro-helper');
 
   const copierLabel = el('label', 'f-pro-toggle-row');
   const copierInput = el('input', 'f-pro-checkbox', { type: 'checkbox' });
@@ -126,6 +138,7 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
     exportHeading,
     foldGuideLabel,
     foldGuideRow,
+    foldGuideHelper,
     copierLabel,
     cricutRow,
   );
@@ -356,21 +369,18 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
 
     exportHeading.textContent = t(loc, 'craftProExportHeading');
     foldGuideLabel.textContent = t(loc, 'craftProFoldGuidesLabel');
-    btnGuidesOnPiece.textContent = t(loc, 'craftProFoldGuidesOnPiece');
+    const activeFoldGuideStyle: FoldGuideStyle = state.document.print.foldGuideStyle ?? 'clean';
+    btnGuidesClean.textContent = t(loc, 'craftProFoldGuidesClean');
     btnGuidesMargin.textContent = t(loc, 'craftProFoldGuidesMarginTicks');
-    btnGuidesOnPiece.classList.toggle('is-active', state.document.print.foldGuideStyle === 'on-piece');
-    btnGuidesMargin.classList.toggle(
-      'is-active',
-      state.document.print.foldGuideStyle === 'margin-ticks',
-    );
-    btnGuidesOnPiece.setAttribute(
-      'aria-pressed',
-      String(state.document.print.foldGuideStyle === 'on-piece'),
-    );
-    btnGuidesMargin.setAttribute(
-      'aria-pressed',
-      String(state.document.print.foldGuideStyle === 'margin-ticks'),
-    );
+    btnGuidesOnPiece.textContent = t(loc, 'craftProFoldGuidesOnPiece');
+    foldGuideHelper.textContent = t(loc, 'craftProFoldGuidesHelper');
+
+    btnGuidesClean.classList.toggle('is-active', activeFoldGuideStyle === 'clean');
+    btnGuidesMargin.classList.toggle('is-active', activeFoldGuideStyle === 'margin-ticks');
+    btnGuidesOnPiece.classList.toggle('is-active', activeFoldGuideStyle === 'on-piece');
+    btnGuidesClean.setAttribute('aria-pressed', String(activeFoldGuideStyle === 'clean'));
+    btnGuidesMargin.setAttribute('aria-pressed', String(activeFoldGuideStyle === 'margin-ticks'));
+    btnGuidesOnPiece.setAttribute('aria-pressed', String(activeFoldGuideStyle === 'on-piece'));
 
     copierSpan.textContent = t(loc, 'craftProCopierMarginLabel');
     copierInput.checked = state.document.print.marginMm >= SCISSORS_SAFE_CONSTANTS.COPIER_SAFE_MARGIN_MM;

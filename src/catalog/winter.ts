@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 7: Snowy Alpine Village (Winterdorf)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -11,23 +11,32 @@ import {
   gableHouse,
   layeredConifer,
   ovalPolygon,
+  pointedSpireCrest,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
   starPolygon,
   timberPlanks,
-  vFoldWingBowProfile,
   vFoldWingPt,
 } from './primitives.ts';
 
 const WINTER_CHALET_PALETTE: Readonly<Record<ColorRole, string>> = {
-  primary: '#c9d9e6',   // Crisp alpine winter sky
-  secondary: '#d8be9e', // Warm chalet spruce timber
+  primary: '#d8be9e',   // Warm chalet spruce timber
+  secondary: '#c9d9e6', // Frosted alpine stone foundation
   roof: '#d99882',      // Cozy terracotta chalet roof
   foliage: '#8eb8a2',   // Frosted alpine spruce
   accent: '#f2d682',    // Warm hearth window glow
   trim: '#f6f8fa',      // Fresh alpine snow
+};
+
+const WINTER_CLOCK_TOWER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#dfd6c8',   // Warm alpine village plaster & stone
+  secondary: '#c8b092', // Carved timber framing & beams
+  roof: '#d99888',      // Snow-dusted alpine terracotta steeple
+  foliage: '#90baa6',   // Evergreen holiday pine garlands
+  accent: '#f4dc84',    // Golden village clock face & brass bell
+  trim: '#f7f9fb',      // Fresh powder snow drifts
 };
 
 const WINTER_LODGE_PALETTE: Readonly<Record<ColorRole, string>> = {
@@ -102,158 +111,364 @@ const WINTER_SNOWMAN_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#f8fafc',      // Round snowball body
 };
 
-function buildChaletWingArt(
-  wingLen: number,
-  ridgeLen: number,
-  beta: number,
-): ArtPrimitive[] {
-  const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.72);
-  const windowPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.22);
-  return [
-    // Snow-blanketed chalet gable roof near upper ridge
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.56),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.56),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.84),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.86),
-      ],
-      role: 'trim',
-      stroke: 'major',
-      bwFill: 'white',
-      smooth: true,
-    },
-    // Warm chalet timber wall terrace along lower wing
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.62, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.48, 0.36),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.38),
-      ],
-      role: 'secondary',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Roof eaves overhang cast shadow onto timber wall
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.3),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.28),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.48, 0.36),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.38),
-      ],
-      role: 'secondary',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: -0.22,
-      opacity: 0.28,
-    },
-    // Cozy terracotta roof eaves strip
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.36),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.34),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.46),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.48),
-      ],
-      role: 'roof',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Sunlit roof snow-frost highlight
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.43),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.42),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.4, 0.46),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.47),
-      ],
-      role: 'trim',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.42,
-    },
-    // Frosted spruce flank along outer wing
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.62, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.84, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.62, 0.3),
-      ],
-      role: 'foliage',
-      stroke: 'major',
-      bwFill: 'white',
-      smooth: true,
-    },
-    // Warm hearth glow halo behind chalet window
-    {
-      kind: 'circle',
-      cx: windowPt.x,
-      cy: windowPt.y,
-      r: 4.0,
-      role: 'accent',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.34,
-    },
-    // Glowing golden chalet window
-    {
-      kind: 'circle',
-      cx: windowPt.x,
-      cy: windowPt.y,
-      r: 2.6,
-      role: 'accent',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Twinkling winter star near alpine summit
-    {
-      kind: 'circle',
-      cx: starPt.x,
-      cy: starPt.y,
-      r: 2.0,
-      role: 'accent',
-      stroke: 'detail',
-      bwFill: 'white',
-    },
-  ];
-}
-
 export const WINTER_RECIPES: readonly CatalogRecipe[] = [
-  // 1. Snowy Mountain Chalet (Starter Centerpiece V-Fold)
+  // 1. Snowy Mountain Chalet (Starter Centerpiece 2-Story Tiered-Stage)
   {
     id: 'winter-chalet-vfold',
     world: 'winter-village',
     name: { en: 'Snowy Mountain Chalet', de: 'Schneechalet' },
-    primitive: 'v-fold',
-    allowedZones: ['backdrop-spine'],
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 56, heightMm: 48, depthMm: 24 },
+    nominalSizeMm: { widthMm: 54, heightMm: 46, depthMm: 20 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: WINTER_CHALET_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.06);
-      const wingArt = buildChaletWingArt(wingLen, ridgeLen, beta);
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 46;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 54;
+      const w2 = round2(Math.min(w1, Math.max(14, 30 * sx)));
+      const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
+      const crestH = safeCrestHeight(3.5, d2);
+
+      // Lower story: Stone & Timber Alpine Lodge (54 × 22 × 20 nominal)
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Frosted alpine stone foundation band along lower 36%
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: 0.8,
+          w: round2(w1 - 2.8),
+          h: round2(h1 * 0.36),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...brickCourses(1.8, 1.0, w1 - 3.6, h1 * 0.34, 2, 6, 'trim'),
+        // Warm chalet timber log courses above stone base
+        ...timberPlanks(1.6, h1 * 0.38, w1 - 3.2, h1 * 0.44, 4, 'roof'),
+        // Snowy eaves cast shadow onto timber wall
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 5.4),
+          w: round2(w1 - 2.4),
+          h: 2.0,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Thick fresh snow blanket along lodge eaves
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 3.6),
+          w: round2(w1 - 2.4),
+          h: 2.8,
+          rx: 1.2,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Arched cozy chalet timber entrance door
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.5),
+          y: 0.8,
+          w: round2(w1 * 0.21),
+          h: round2(h1 * 0.56),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Festive alpine pine wreath on lodge door
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.5),
+          cy: round2(h1 * 0.38),
+          r: round2(Math.min(2.2, h1 * 0.11)),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm glowing hearth window halos left & right
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.14),
+          y: round2(h1 * 0.34),
+          w: round2(w1 * 0.2),
+          h: round2(h1 * 0.38),
+          rx: 2.2,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.66),
+          y: round2(h1 * 0.34),
+          w: round2(w1 * 0.2),
+          h: round2(h1 * 0.38),
+          rx: 2.2,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Mullioned chalet hearth windows
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.17),
+          y: round2(h1 * 0.38),
+          w: round2(w1 * 0.14),
+          h: round2(h1 * 0.28),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.24, h1 * 0.38), pt(w1 * 0.24, h1 * 0.66)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.17, h1 * 0.52), pt(w1 * 0.31, h1 * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.69),
+          y: round2(h1 * 0.38),
+          w: round2(w1 * 0.14),
+          h: round2(h1 * 0.28),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.76, h1 * 0.38), pt(w1 * 0.76, h1 * 0.66)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.69, h1 * 0.52), pt(w1 * 0.83, h1 * 0.52)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Frosted alpine spruce bushes flanking the stone lodge corners
+        {
+          kind: 'poly',
+          points: [pt(w1 * 0.04, 1.0), pt(w1 * 0.13, 1.0), pt(w1 * 0.085, h1 * 0.4)],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [pt(w1 * 0.87, 1.0), pt(w1 * 0.96, 1.0), pt(w1 * 0.915, h1 * 0.4)],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        // Snow-dusted chalet veranda deck
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.6,
+          w: round2(w1 - 3.6),
+          h: round2(Math.max(4, d1 - 3.2)),
+          rx: 1.5,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        ...timberPlanks(2.5, 2.4, w1 - 5.0, Math.max(3, d1 - 4.8), 3, 'secondary'),
+      ];
+
+      // Upper story: Balcony & Alpine Gable (30 × 24 × 8 nominal, C2 = 3.5)
+      const upperRiserArt: ArtPrimitive[] = [
+        // Chalet upper spruce timber planks
+        ...timberPlanks(1.6, 1.4, w2 - 3.2, h2 * 0.66, 4, 'roof'),
+        // Gable roof overhang cast shadow
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: round2(h2 * 0.64),
+          w: round2(w2 - 2.8),
+          h: 2.0,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Terracotta alpine gable roof eaves
+        {
+          kind: 'poly',
+          points: [
+            pt(1.0, h2 * 0.68),
+            pt(w2 - 1.0, h2 * 0.68),
+            pt(w2 * 0.72, h2 - 1.2),
+            pt(w2 * 0.28, h2 - 1.2),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Thick fresh snow blanket crowning the alpine gable
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, h2 * 0.76),
+            pt(w2 * 0.5, h2 - 0.8),
+            pt(w2 - 1.6, h2 * 0.76),
+            pt(w2 - 2.4, h2 * 0.7),
+            pt(w2 * 0.5, h2 * 0.88),
+            pt(2.4, h2 * 0.7),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Warm candlelit attic balcony window glow halo
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.24),
+          y: round2(h2 * 0.3),
+          w: round2(w2 * 0.52),
+          h: round2(h2 * 0.34),
+          rx: 2.2,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Double alpine balcony french doors / window
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.3),
+          y: round2(h2 * 0.32),
+          w: round2(w2 * 0.4),
+          h: round2(h2 * 0.3),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.5, h2 * 0.32), pt(w2 * 0.5, h2 * 0.62)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.3, h2 * 0.47), pt(w2 * 0.7, h2 * 0.47)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Carved wooden alpine balcony railing across lower tier
+        {
+          kind: 'rect',
+          x: 1.6,
+          y: 1.0,
+          w: round2(w2 - 3.2),
+          h: round2(h2 * 0.24),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Vertical carved balcony balusters
+        ...[0.2, 0.35, 0.5, 0.65, 0.8].map(
+          (f): ArtPrimitive => ({
+            kind: 'polyline',
+            points: [pt(w2 * f, 1.4), pt(w2 * f, h2 * 0.26)],
+            role: 'trim',
+            stroke: 'detail',
+          }),
+        ),
+        // Fluffy snow drift along balcony top rail
+        {
+          kind: 'rect',
+          x: 1.6,
+          y: round2(h2 * 0.25),
+          w: round2(w2 - 3.2),
+          h: 1.8,
+          rx: 0.9,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Twinkling golden alpine star in gable peak
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: round2(h2 * 0.77),
+          r: 1.5,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.4,
+          w: round2(w2 - 3.6),
+          h: round2(Math.max(3.2, d2 - 2.8)),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
-        frontProfile: profile,
-        backProfile: profile,
-        artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },
@@ -1243,6 +1458,360 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         floorFlapMm: 14,
         frontArt,
         backArt,
+      };
+    },
+  },
+
+  // 10. Alpine Bell Tower (Tall 2-Story Tiered-Stage Architectural Building)
+  {
+    id: 'winter-clock-tower',
+    world: 'winter-village',
+    name: { en: 'Alpine Bell Tower', de: 'Winter-Glockenturm' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 42, heightMm: 47, depthMm: 20 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: WINTER_CLOCK_TOWER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 42;
+      const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
+      const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
+      const crestH = safeCrestHeight(3.5, d2);
+
+      // Lower story: Timber Village Hall (42 × 22 × 20 nominal)
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Grounded snow-stone shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: 0.6,
+          w: round2(w1 - 2.4),
+          h: 2.6,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.25,
+        },
+        // Half-timbered alpine village framing posts & cross-beams
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.08, 1.0), pt(w1 * 0.08, h1 - 3.6)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.92, 1.0), pt(w1 * 0.92, h1 - 3.6)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.33, 1.0), pt(w1 * 0.33, h1 - 3.6)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.67, 1.0), pt(w1 * 0.67, h1 - 3.6)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.08, h1 * 0.24), pt(w1 * 0.33, h1 * 0.24)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.67, h1 * 0.24), pt(w1 * 0.92, h1 * 0.24)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Snow eaves cast shadow
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 5.4),
+          w: round2(w1 - 2.4),
+          h: 2.0,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Fresh snow-capped village hall cornice
+        {
+          kind: 'rect',
+          x: 1.2,
+          y: round2(h1 - 3.6),
+          w: round2(w1 - 2.4),
+          h: 2.8,
+          rx: 1.1,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Central arched timber hall portal
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.5),
+          y: 0.8,
+          w: round2(w1 * 0.28),
+          h: round2(h1 * 0.58),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.5, 1.2), pt(w1 * 0.5, h1 * 0.56)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Festive alpine pine garland over portal
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.5, h1 * 0.68, w1 * 0.14, h1 * 0.08, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Twin glowing village hall windows
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.12),
+          y: round2(h1 * 0.32),
+          w: round2(w1 * 0.18),
+          h: round2(h1 * 0.36),
+          rx: 2.0,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.15),
+          y: round2(h1 * 0.36),
+          w: round2(w1 * 0.12),
+          h: round2(h1 * 0.28),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.7),
+          y: round2(h1 * 0.32),
+          w: round2(w1 * 0.18),
+          h: round2(h1 * 0.36),
+          rx: 2.0,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.73),
+          y: round2(h1 * 0.36),
+          w: round2(w1 * 0.12),
+          h: round2(h1 * 0.28),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.6,
+          w: round2(w1 - 3.6),
+          h: round2(Math.max(4, d1 - 3.2)),
+          rx: 1.5,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        ...timberPlanks(2.4, 2.4, w1 - 4.8, Math.max(3, d1 - 4.8), 3, 'secondary'),
+      ];
+
+      // Upper story: Snowy Clock & Bell Steeple (24 × 25 × 8 nominal, C2 = 3.5)
+      const clockR = round2(Math.min(4.2, w2 * 0.19, h2 * 0.17));
+      const clockY = round2(h2 * 0.54);
+      const upperRiserArt: ArtPrimitive[] = [
+        // Half-timbered corner posts on alpine belfry
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.14, 1.0), pt(w2 * 0.14, h2 * 0.7)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.86, 1.0), pt(w2 * 0.86, h2 * 0.7)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        // Steeple overhang shadow
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: round2(h2 * 0.68),
+          w: round2(w2 - 2.8),
+          h: 2.0,
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Terracotta alpine steeple roof
+        {
+          kind: 'poly',
+          points: [
+            pt(1.2, h2 * 0.72),
+            pt(w2 - 1.2, h2 * 0.72),
+            pt(w2 * 0.72, h2 - 0.8),
+            pt(w2 * 0.28, h2 - 0.8),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Snow drift crowning the steeple eaves
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, h2 * 0.78),
+            pt(w2 * 0.5, h2 - 0.8),
+            pt(w2 - 1.6, h2 * 0.78),
+            pt(w2 - 2.4, h2 * 0.73),
+            pt(w2 * 0.5, h2 * 0.88),
+            pt(2.4, h2 * 0.73),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Warm golden alpine clock glow halo
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: clockY,
+          r: round2(clockR * 1.28),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        // Golden bezel & fresh white clock dial
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: clockY,
+          r: clockR,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: clockY,
+          r: round2(clockR * 0.74),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Clock hands
+        {
+          kind: 'polyline',
+          points: [
+            pt(w2 * 0.5 - clockR * 0.36, clockY + clockR * 0.3),
+            pt(w2 * 0.5, clockY),
+            pt(w2 * 0.5 + clockR * 0.44, clockY + clockR * 0.4),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Arched belfry alcove with hanging brass alpine bell
+        {
+          kind: 'arch',
+          cx: round2(w2 * 0.5),
+          y: round2(h2 * 0.08),
+          w: round2(w2 * 0.36),
+          h: round2(h2 * 0.26),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: round2(h2 * 0.19),
+          r: round2(Math.min(2.1, w2 * 0.095)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: 1.4,
+          w: round2(w2 - 3.6),
+          h: round2(Math.max(3.2, d2 - 2.8)),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
+        },
       };
     },
   },

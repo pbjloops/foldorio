@@ -31,7 +31,7 @@ const VALID_PAPER_STOCK_IDS = new Set<PaperStockId>(['school-160', 'cardstock-25
 const VALID_STAGE_PRESETS = new Set<StagePresetId>(['classroom-1sheet', 'standard', 'custom']);
 const VALID_PAGE_SIZES = new Set<PageSizeId>(['A4', 'LETTER']);
 const VALID_COLOR_MODES = new Set<PrintColorMode>(['color', 'coloring-page']);
-const VALID_FOLD_GUIDE_STYLES = new Set<FoldGuideStyle>(['on-piece', 'margin-ticks']);
+const VALID_FOLD_GUIDE_STYLES = new Set<FoldGuideStyle>(['clean', 'on-piece', 'margin-ticks']);
 const VALID_LOCALES = new Set<LocaleId>(['en', 'de']);
 const VALID_WORLD_THEMES = new Set<WorldThemeId>([
   'storybook-castle',
@@ -141,7 +141,7 @@ export function createBlankStageDocument(options?: {
       marginMm: SCISSORS_SAFE_CONSTANTS.DEFAULT_MARGIN_MM,
       includeCalibrationRuler: true,
       includeGlueOrderStrip: true,
-      foldGuideStyle: 'on-piece',
+      foldGuideStyle: 'clean',
       cricutSvgEnabled: false,
       locale,
     },
@@ -236,7 +236,7 @@ export function validatePrintOptions(
     typeof pr.foldGuideStyle !== 'string' ||
     !VALID_FOLD_GUIDE_STYLES.has(pr.foldGuideStyle as FoldGuideStyle)
   ) {
-    errors.push(`${path}.foldGuideStyle must be "on-piece" or "margin-ticks"`);
+    errors.push(`${path}.foldGuideStyle must be "clean", "on-piece", or "margin-ticks"`);
   }
   if (typeof pr.cricutSvgEnabled !== 'boolean') {
     errors.push(`${path}.cricutSvgEnabled must be a boolean`);
@@ -342,8 +342,14 @@ export function validateDocumentSchema(
       if (!validDepthSlot) {
         errors.push(`${p}.depthSlot must be "near", "mid", "far", or a non-negative finite number`);
       }
-      if (!isFiniteNumber(obj.scale) || obj.scale < 0.5 || obj.scale > 1.5) {
-        errors.push(`${p}.scale must be a finite number in [0.5, 1.5]`);
+      if (!isFiniteNumber(obj.scale) || obj.scale < 0.5 || obj.scale > 2.0) {
+        errors.push(`${p}.scale must be a finite number in [0.5, 2.0]`);
+      }
+      if (obj.scaleX !== undefined && (!isFiniteNumber(obj.scaleX) || obj.scaleX < 0.5 || obj.scaleX > 2.0)) {
+        errors.push(`${p}.scaleX must be a finite number in [0.5, 2.0]`);
+      }
+      if (obj.scaleY !== undefined && (!isFiniteNumber(obj.scaleY) || obj.scaleY < 0.5 || obj.scaleY > 2.0)) {
+        errors.push(`${p}.scaleY must be a finite number in [0.5, 2.0]`);
       }
       if (obj.flipX !== undefined && typeof obj.flipX !== 'boolean') {
         errors.push(`${p}.flipX must be a boolean`);
@@ -442,8 +448,8 @@ export function validateDocumentSchema(
       if (!isFiniteNumber(st.yawDeg)) {
         errors.push(`${p}.yawDeg must be a finite number`);
       }
-      if (!isFiniteNumber(st.scale) || st.scale < 0.5 || st.scale > 1.5) {
-        errors.push(`${p}.scale must be a finite number in [0.5, 1.5]`);
+      if (!isFiniteNumber(st.scale) || st.scale < 0.5 || st.scale > 2.0) {
+        errors.push(`${p}.scale must be a finite number in [0.5, 2.0]`);
       }
       if (st.customColors !== undefined) {
         validatePaletteOverride(st.customColors, `${p}.customColors`, errors);
@@ -482,8 +488,8 @@ export function validateDocumentSchema(
       if (!isFiniteNumber(dec.rotationDeg)) {
         errors.push(`${p}.rotationDeg must be a finite number`);
       }
-      if (!isFiniteNumber(dec.scale) || dec.scale <= 0 || dec.scale > 3) {
-        errors.push(`${p}.scale must be a finite number in (0, 3]`);
+      if (!isFiniteNumber(dec.scale) || dec.scale < 0.5 || dec.scale > 2.0) {
+        errors.push(`${p}.scale must be a finite number in [0.5, 2.0]`);
       }
       if (dec.customColors !== undefined) {
         validatePaletteOverride(dec.customColors, `${p}.customColors`, errors);
@@ -669,7 +675,7 @@ export function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: 
     ) {
       return roundMm(value);
     }
-    if (keyHint === 'scale') {
+    if (keyHint === 'scale' || keyHint === 'scaleX' || keyHint === 'scaleY') {
       const r = Math.round(value * 1000) / 1000;
       return Object.is(r, -0) ? 0 : r;
     }

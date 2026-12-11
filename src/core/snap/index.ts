@@ -14,6 +14,8 @@ import type {
   CrossBridgeMechanism,
   CustomAssetSpec,
   DecalTargetPanel,
+  DragPreviewResult,
+  DragSession,
   FoldorioDocument,
   HostedTabFootprint,
   MechanismPose3D,
@@ -24,6 +26,7 @@ import type {
   PlacedObjectZone,
   Polygon2D,
   PopUpMechanism,
+  ResizeBoundsResult,
   ResolvedCaption,
   ResolvedDecal,
   ResolvedStandee,
@@ -67,9 +70,9 @@ interface CachedBaseSnapData {
 
 interface CachedProtoTier {
   readonly depthSlot: 'near' | 'mid' | 'far';
-  readonly protoMech: PopUpMechanism;
+  readonly protoMechs: readonly PopUpMechanism[];
   readonly protoTabs: readonly HostedTabFootprint[];
-  readonly posesByAngle: readonly MechanismPose3D[];
+  readonly posesByAngle: readonly (readonly MechanismPose3D[])[];
   readonly triIndicesByPanelId: ReadonlyMap<string, readonly number[]>;
   readonly protoValidSolo: boolean;
 }
@@ -128,7 +131,7 @@ function buildBaseSnapSignature(doc: FoldorioDocument): string {
   ];
   for (const o of doc.objects) {
     parts.push(
-      `${o.id}:${o.source ?? 'catalog'}:${o.recipeId}:${o.zone}:${o.xMm}:${String(o.depthSlot)}:${o.scale}:${o.flipX ? 1 : 0}:${o.parentObjectId ?? ''}`,
+      `${o.id}:${o.source ?? 'catalog'}:${o.recipeId}:${o.zone}:${o.xMm}:${String(o.depthSlot)}:${o.scale}:${o.scaleX ?? o.scale}:${o.scaleY ?? o.scale}:${o.flipX ? 1 : 0}:${o.parentObjectId ?? ''}`,
     );
   }
   for (const st of doc.standees) {
@@ -221,23 +224,26 @@ function getCachedProtoTiers(
       scale,
     };
     const protoCompiled = compileScene({ ...baseDoc, objects: [protoObj], standees: [] }, effectiveCatalog);
-    const protoMech = protoCompiled.mechanisms[0];
-    if (!protoMech) continue;
-    const sig =
-      protoMech.kind === 'parallel-stage'
-        ? `ps:${protoMech.frontOffsetMm}:${protoMech.backOffsetMm}:${protoMech.riserLengthMm}:${protoMech.deckLengthMm}`
-        : protoMech.kind === 'v-fold'
-          ? `vf:${protoMech.frontAngleDeg}:${protoMech.ridgeLengthMm}`
-          : `cb:${protoMech.offsetMm}`;
+    const protoMechs = protoCompiled.mechanisms;
+    if (protoMechs.length === 0) continue;
+    const sig = protoMechs
+      .map((protoMech) =>
+        protoMech.kind === 'parallel-stage'
+          ? `ps:${protoMech.frontOffsetMm}:${protoMech.backOffsetMm}:${protoMech.riserLengthMm}:${protoMech.deckLengthMm}:${protoMech.xCenterMm}`
+          : protoMech.kind === 'v-fold'
+            ? `vf:${protoMech.frontAngleDeg}:${protoMech.ridgeLengthMm}`
+            : `cb:${protoMech.offsetMm}`,
+      )
+      .join('+');
     if (seenTierSig.has(sig)) continue;
     seenTierSig.add(sig);
 
     const posesByAngle = FAST_SNAP_ANGLES_DEG.map((ang) =>
-      solveSingleMechanismForVerify(protoMech, protoCompiled, ang),
+      protoMechs.map((pm) => solveSingleMechanismForVerify(pm, protoCompiled, ang)),
     );
     const triIndicesByPanelId = new Map<string, readonly number[]>();
-    const pose90 = posesByAngle[2];
-    if (pose90) {
+    const poses90 = posesByAngle[2] ?? [];
+    for (const pose90 of poses90) {
       for (const panel of pose90.panels) {
         triIndicesByPanelId.set(
           panel.id,
@@ -246,18 +252,20 @@ function getCachedProtoTiers(
       }
     }
 
+    const protoIdSet = new Set(protoMechs.map((pm) => pm.id));
+    protoIdSet.add(protoId);
     const soloReport = verifyScene(protoCompiled, { anglesDeg: [0, 180] });
     const protoValidSolo =
-      posesByAngle.every((p) => p.valid) &&
+      posesByAngle.every((poses) => poses.every((p) => p.valid)) &&
       !soloReport.diagnostics.some(
         (d) =>
-          d.objectId === protoId &&
+          protoIdSet.has(d.objectId) &&
           (d.severity === 'error' || d.code === 'INWARD_TAB_SPINE_COLLISION'),
       );
 
     protoTiers.push({
       depthSlot,
-      protoMech,
+      protoMechs,
       protoTabs: computeMechanismTabFootprints(protoCompiled),
       posesByAngle,
       triIndicesByPanelId,
@@ -350,8 +358,9 @@ function resolveParallelStageDepthMm(
   edgeMarginMm: number,
   thicknessMm: number,
 ): number {
+  const minDepth = Math.min(nominalDepthMm, 13.5);
   const maxSafeDepth = Math.max(
-    13.5,
+    minDepth,
     halfDepthMm - edgeMarginMm - thicknessMm - heightMm - crestHeadroomMm - 0.1,
   );
   if (typeof obj.depthSlot === 'number' && Number.isFinite(obj.depthSlot) && obj.depthSlot > 0) {
@@ -439,12 +448,31 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
     const palette = resolvePalette(recipe, obj.customColors);
     const ov = obj.mechanismOverrides;
 
+    const effectiveScaleX = obj.scaleX ?? obj.scale;
+    const effectiveScaleY = obj.scaleY ?? obj.scale;
+    const effectiveDepthScale =
+      obj.scaleX === undefined && obj.scaleY === undefined
+        ? obj.scale
+        : Math.min(effectiveScaleX, effectiveScaleY);
+    const scaledDepthMm =
+      recipe.primitive === 'parallel-stage'
+        ? Math.max(
+            Math.min(recipe.nominalSizeMm.depthMm, 13.5),
+            recipe.nominalSizeMm.depthMm * effectiveDepthScale,
+          )
+        : recipe.primitive === 'tiered-stage'
+          ? Math.max(
+              Math.min(recipe.nominalSizeMm.depthMm, 19.5),
+              recipe.nominalSizeMm.depthMm * effectiveDepthScale,
+            )
+          : recipe.nominalSizeMm.depthMm * effectiveDepthScale;
+
     const baseSize: CatalogSizeMm = {
-      widthMm: roundMm(ov?.widthMm ?? recipe.nominalSizeMm.widthMm * obj.scale),
+      widthMm: roundMm(ov?.widthMm ?? recipe.nominalSizeMm.widthMm * effectiveScaleX),
       heightMm: roundMm(
-        ov?.riserLengthMm ?? ov?.ridgeLengthMm ?? recipe.nominalSizeMm.heightMm * obj.scale,
+        ov?.riserLengthMm ?? ov?.ridgeLengthMm ?? recipe.nominalSizeMm.heightMm * effectiveScaleY,
       ),
-      depthMm: roundMm(ov?.deckLengthMm ?? recipe.nominalSizeMm.depthMm * obj.scale),
+      depthMm: roundMm(ov?.deckLengthMm ?? scaledDepthMm),
     };
 
     const profile = recipe.buildProfile(baseSize, palette, stageContext);
@@ -516,12 +544,36 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       const backOffsetMm = roundMm(ov?.backOffsetMm ?? riserLengthMm);
 
       const tabDepth = Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM, paperStock.minTabWidthMm);
-      const autoPlacement: StageTabPlacement =
-        Math.min(frontOffsetMm, backOffsetMm) >=
-        tabDepth + SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM + t
-          ? 'inward'
-          : 'outward';
-      const tabPlacement = ov?.tabPlacement ?? autoPlacement;
+      const minInwardOffset = tabDepth + SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM + t;
+      const autoFrontPlacement: StageTabPlacement =
+        frontOffsetMm >= minInwardOffset ? 'inward' : 'outward';
+      const autoBackPlacement: StageTabPlacement =
+        backOffsetMm >= minInwardOffset ? 'inward' : 'outward';
+      const pref = stageProf.preferredTabPlacement;
+      const resolvePrefSide = (
+        preferred: StageTabPlacement | undefined,
+        offsetMm: number,
+        autoSide: StageTabPlacement,
+      ): StageTabPlacement => {
+        if (!preferred) return autoSide;
+        if (preferred === 'inward' && offsetMm < minInwardOffset) {
+          return 'outward';
+        }
+        return preferred;
+      };
+      const frontTabPlacement: StageTabPlacement =
+        ov?.tabPlacement ?? resolvePrefSide(pref?.front, frontOffsetMm, autoFrontPlacement);
+      const backTabPlacement: StageTabPlacement =
+        ov?.tabPlacement ?? resolvePrefSide(pref?.back, backOffsetMm, autoBackPlacement);
+      const tabPlacement: StageTabPlacement =
+        ov?.tabPlacement ??
+        (frontTabPlacement === backTabPlacement
+          ? frontTabPlacement
+          : Math.min(frontOffsetMm, backOffsetMm) >= minInwardOffset
+            ? 'inward'
+            : 'outward');
+      const hasIndependentTabs =
+        frontTabPlacement !== tabPlacement || backTabPlacement !== tabPlacement || pref !== undefined;
 
       const flipW = obj.flipX ? widthMm : undefined;
       const riserLeft = obj.flipX
@@ -556,6 +608,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       const mech: ParallelStageMechanism = {
         id: obj.id,
         kind: 'parallel-stage',
+        ownerObjectId: obj.id,
         recipeId: obj.recipeId,
         name: recipe.name.en,
         nameDe: recipe.name.de,
@@ -563,6 +616,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         secondaryColor: palette.secondary,
         ...(parentMount ? { parentMount } : {}),
         tabPlacement,
+        ...(hasIndependentTabs ? { frontTabPlacement, backTabPlacement } : {}),
         xCenterMm: roundMm(obj.xMm),
         widthMm,
         ...(stageProf.ridgeWidthMm !== undefined ? { ridgeWidthMm: roundMm(stageProf.ridgeWidthMm) } : {}),
@@ -581,8 +635,248 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       };
       mechanisms.push(mech);
       mechById.set(mech.id, mech);
+    } else if (profile.primitive === 'tiered-stage') {
+      const tabDepth = Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM, paperStock.minTabWidthMm);
+      const lowerWidthMm = roundMm(ov?.widthMm ?? baseSize.widthMm);
+      let totalHeightMm = roundMm(ov?.riserLengthMm ?? baseSize.heightMm);
+      let lowerDepthMm = roundMm(
+        ov?.deckLengthMm ??
+          (typeof obj.depthSlot === 'number' && Number.isFinite(obj.depthSlot) && obj.depthSlot > 0
+            ? Math.max(19.5, obj.depthSlot)
+            : baseSize.depthMm),
+      );
+
+      let tieredProf = profile;
+      const computeTierDims = (
+        prof: Extract<typeof profile, { readonly primitive: 'tiered-stage' }>,
+        w1: number,
+        hTotal: number,
+        d1: number,
+      ) => {
+        const ratio = clamp(prof.lower.heightRatio, 0.25, 0.75);
+        const h1 = roundMm(clamp(hTotal * ratio, 15, Math.max(15, hTotal - 14)));
+        const h2 = roundMm(Math.max(14, hTotal - h1));
+        const w2 = roundMm(clamp(prof.upper.widthMm, 12, w1));
+        const d2Max = Math.max(6.0, d1 - tabDepth - 1.5);
+        const d2 = roundMm(clamp(prof.upper.depthMm, 6.0, d2Max));
+        const crestH2 = measureCrestHeadroomMm(prof.upper.ridgeCrestProfile, h2);
+        return { h1, h2, w2, d2, crestH2 };
+      };
+
+      if (Math.abs(lowerDepthMm - baseSize.depthMm) > 0.1) {
+        const rebuilt = recipe.buildProfile(
+          { widthMm: lowerWidthMm, heightMm: totalHeightMm, depthMm: lowerDepthMm },
+          palette,
+          stageContext,
+        );
+        if (rebuilt.primitive === 'tiered-stage') {
+          tieredProf = rebuilt;
+        }
+      }
+
+      let dims = computeTierDims(tieredProf, lowerWidthMm, totalHeightMm, lowerDepthMm);
+
+      // In Play Mode (no explicit Craft Pro geometry overrides), guarantee 2-tier 0° closed reach
+      // with explicit 2*t paper stack clearance on both 160 gsm and 250 gsm.
+      const hasExplicitDims =
+        ov?.riserLengthMm !== undefined ||
+        ov?.deckLengthMm !== undefined ||
+        ov?.frontOffsetMm !== undefined ||
+        ov?.backOffsetMm !== undefined;
+      if (!hasExplicitDims) {
+        const zLimit2T = halfDepth - edgeMargin - 2 * t - 0.15;
+        const reach0 = Math.max(lowerDepthMm + dims.h1, dims.h1 + dims.h2 + dims.d2 + dims.crestH2);
+        const overflow = reach0 - zLimit2T;
+        if (overflow > 0) {
+          totalHeightMm = roundMm(Math.max(29, totalHeightMm - overflow));
+          const rebuilt = recipe.buildProfile(
+            { widthMm: lowerWidthMm, heightMm: totalHeightMm, depthMm: lowerDepthMm },
+            palette,
+            stageContext,
+          );
+          if (rebuilt.primitive === 'tiered-stage') {
+            tieredProf = rebuilt;
+          }
+          dims = computeTierDims(tieredProf, lowerWidthMm, totalHeightMm, lowerDepthMm);
+          // Re-check lower reach D1 + H1 <= halfDepth - edgeMargin - t - 0.15
+          const lowerOverflow = lowerDepthMm + dims.h1 - (halfDepth - edgeMargin - t - 0.15);
+          if (lowerOverflow > 0) {
+            lowerDepthMm = roundMm(Math.max(19.5, lowerDepthMm - lowerOverflow));
+            const rebuilt2 = recipe.buildProfile(
+              { widthMm: lowerWidthMm, heightMm: totalHeightMm, depthMm: lowerDepthMm },
+              palette,
+              stageContext,
+            );
+            if (rebuilt2.primitive === 'tiered-stage') {
+              tieredProf = rebuilt2;
+            }
+            dims = computeTierDims(tieredProf, lowerWidthMm, totalHeightMm, lowerDepthMm);
+          }
+        }
+      }
+
+      const { h1, h2, w2, d2 } = dims;
+      const lowerFrontOffsetMm = roundMm(ov?.frontOffsetMm ?? lowerDepthMm);
+      const lowerBackOffsetMm = roundMm(ov?.backOffsetMm ?? h1);
+      const lowerFrontPlacement: StageTabPlacement =
+        ov?.tabPlacement ?? (lowerFrontOffsetMm >= 13.5 + t ? 'inward' : 'outward');
+      const lowerBackPlacement: StageTabPlacement =
+        ov?.tabPlacement ??
+        (lowerBackOffsetMm >= tabDepth + SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM + t
+          ? 'inward'
+          : 'outward');
+      const lowerTabPlacement: StageTabPlacement =
+        lowerFrontPlacement === lowerBackPlacement ? lowerFrontPlacement : 'inward';
+
+      const flipW1 = obj.flipX ? lowerWidthMm : undefined;
+      const lowerRiserLeft = obj.flipX
+        ? flipPointsX(tieredProf.lower.riserRightProfile, lowerWidthMm)
+        : tieredProf.lower.riserLeftProfile;
+      const lowerRiserRight = obj.flipX
+        ? flipPointsX(tieredProf.lower.riserLeftProfile, lowerWidthMm)
+        : tieredProf.lower.riserRightProfile;
+      const lowerDeckLeft = obj.flipX
+        ? flipPointsX(tieredProf.lower.deckRightProfile, lowerWidthMm)
+        : tieredProf.lower.deckLeftProfile;
+      const lowerDeckRight = obj.flipX
+        ? flipPointsX(tieredProf.lower.deckLeftProfile, lowerWidthMm)
+        : tieredProf.lower.deckRightProfile;
+
+      const lowerDecals: PanelDecal[] = [
+        ...expandArtList(
+          tieredProf.lower.artByPanel['stage-riser'],
+          `${obj.id}-riser`,
+          'stage-riser',
+          palette,
+          flipW1,
+        ),
+        ...expandArtList(
+          tieredProf.lower.artByPanel['stage-deck'],
+          `${obj.id}-deck`,
+          'stage-deck',
+          palette,
+          flipW1,
+        ),
+      ];
+
+      const lowerMech: ParallelStageMechanism = {
+        id: obj.id,
+        kind: 'parallel-stage',
+        ownerObjectId: obj.id,
+        tierRole: 'lower',
+        recipeId: obj.recipeId,
+        name: recipe.name.en,
+        nameDe: recipe.name.de,
+        color: palette.primary,
+        secondaryColor: palette.secondary,
+        tabPlacement: lowerTabPlacement,
+        frontTabPlacement: lowerFrontPlacement,
+        backTabPlacement: lowerBackPlacement,
+        xCenterMm: roundMm(obj.xMm),
+        widthMm: lowerWidthMm,
+        ...(tieredProf.lower.ridgeWidthMm !== undefined
+          ? { ridgeWidthMm: roundMm(tieredProf.lower.ridgeWidthMm) }
+          : {}),
+        frontOffsetMm: lowerFrontOffsetMm,
+        backOffsetMm: lowerBackOffsetMm,
+        riserLengthMm: h1,
+        deckLengthMm: lowerDepthMm,
+        ...(lowerRiserLeft ? { riserLeftProfile: lowerRiserLeft } : {}),
+        ...(lowerRiserRight ? { riserRightProfile: lowerRiserRight } : {}),
+        ...(lowerDeckLeft ? { deckLeftProfile: lowerDeckLeft } : {}),
+        ...(lowerDeckRight ? { deckRightProfile: lowerDeckRight } : {}),
+        ...(lowerDecals.length > 0 ? { decals: lowerDecals } : {}),
+        ...(obj.flipX ? { flipX: true } : {}),
+      };
+
+      // Upper tier mounted rigidly on lower tier's stage-back-hinge with 2*t clearance & mixed tabs
+      const upperId = `${obj.id}__upper`;
+      const maxOffsetX = Math.max(0, (lowerWidthMm - w2) * 0.5);
+      const rawOffsetX = tieredProf.upper.offsetXMm ?? 0;
+      const clampedOffsetX = clamp(rawOffsetX, -maxOffsetX, maxOffsetX);
+      const signedOffsetX = obj.flipX ? -clampedOffsetX : clampedOffsetX;
+      const upperXCenterMm = roundMm(obj.xMm + signedOffsetX);
+
+      const upperFrontPlacement: StageTabPlacement =
+        d2 < 13.5 + t && d2 + tabDepth <= lowerDepthMm - 1.5 + 1e-4 ? 'outward' : 'inward';
+      const upperBackPlacement: StageTabPlacement =
+        h2 >= tabDepth + SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM ? 'inward' : 'outward';
+      const upperTabPlacement: StageTabPlacement =
+        upperFrontPlacement === upperBackPlacement ? upperFrontPlacement : 'outward';
+
+      const flipW2 = obj.flipX ? w2 : undefined;
+      const upperRiserLeft = obj.flipX
+        ? flipPointsX(tieredProf.upper.riserRightProfile, w2)
+        : tieredProf.upper.riserLeftProfile;
+      const upperRiserRight = obj.flipX
+        ? flipPointsX(tieredProf.upper.riserLeftProfile, w2)
+        : tieredProf.upper.riserRightProfile;
+      const upperDeckLeft = obj.flipX
+        ? flipPointsX(tieredProf.upper.deckRightProfile, w2)
+        : tieredProf.upper.deckLeftProfile;
+      const upperDeckRight = obj.flipX
+        ? flipPointsX(tieredProf.upper.deckLeftProfile, w2)
+        : tieredProf.upper.deckRightProfile;
+      const upperRidgeCrest = obj.flipX
+        ? flipPointsX(tieredProf.upper.ridgeCrestProfile, w2)?.reverse()
+        : tieredProf.upper.ridgeCrestProfile;
+
+      const upperDecals: PanelDecal[] = [
+        ...expandArtList(
+          tieredProf.upper.artByPanel['stage-riser'],
+          `${upperId}-riser`,
+          'stage-riser',
+          palette,
+          flipW2,
+        ),
+        ...expandArtList(
+          tieredProf.upper.artByPanel['stage-deck'],
+          `${upperId}-deck`,
+          'stage-deck',
+          palette,
+          flipW2,
+        ),
+      ];
+
+      const upperMech: ParallelStageMechanism = {
+        id: upperId,
+        kind: 'parallel-stage',
+        ownerObjectId: obj.id,
+        tierRole: 'upper',
+        recipeId: obj.recipeId,
+        name: recipe.name.en,
+        nameDe: recipe.name.de,
+        color: palette.primary,
+        secondaryColor: palette.secondary,
+        parentMount: { parentId: obj.id, surface: 'stage-back-hinge' },
+        tabPlacement: upperTabPlacement,
+        frontTabPlacement: upperFrontPlacement,
+        backTabPlacement: upperBackPlacement,
+        xCenterMm: upperXCenterMm,
+        widthMm: w2,
+        ...(tieredProf.upper.ridgeWidthMm !== undefined
+          ? { ridgeWidthMm: roundMm(tieredProf.upper.ridgeWidthMm) }
+          : {}),
+        frontOffsetMm: d2,
+        backOffsetMm: h2,
+        riserLengthMm: h2,
+        deckLengthMm: d2,
+        ...(upperRiserLeft ? { riserLeftProfile: upperRiserLeft } : {}),
+        ...(upperRiserRight ? { riserRightProfile: upperRiserRight } : {}),
+        ...(upperDeckLeft ? { deckLeftProfile: upperDeckLeft } : {}),
+        ...(upperDeckRight ? { deckRightProfile: upperDeckRight } : {}),
+        ...(upperRidgeCrest ? { ridgeCrestProfile: upperRidgeCrest } : {}),
+        ...(upperDecals.length > 0 ? { decals: upperDecals } : {}),
+        ...(obj.flipX ? { flipX: true } : {}),
+      };
+
+      mechanisms.push(lowerMech, upperMech);
+      mechById.set(lowerMech.id, lowerMech);
+      mechById.set(upperMech.id, upperMech);
     } else if (profile.primitive === 'v-fold') {
-      const wingLen = roundMm(Math.max(20, baseSize.widthMm * 0.5));
+      const wingLen = roundMm(
+        Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM, baseSize.widthMm * 0.5),
+      );
       const ridgeLengthMm = roundMm(ov?.ridgeLengthMm ?? baseSize.heightMm);
       const frontAngleDeg = roundDeg(ov?.frontAngleDeg ?? 45);
       const backAngleDeg = roundDeg(ov?.backAngleDeg ?? 45);
@@ -875,9 +1169,15 @@ function evaluateObjectPlacement(
   const compiled = compileScene(testDoc, catalog);
 
   // Fast 2D tab pre-check before 3D collision sweep
+  const ownedIds = new Set<string>([candidateObj.id]);
+  for (const m of compiled.mechanisms) {
+    if (m.kind === 'parallel-stage' && m.ownerObjectId === candidateObj.id) {
+      ownedIds.add(m.id);
+    }
+  }
   const tabs = computeMechanismTabFootprints(compiled);
-  const newTabs = tabs.filter((t) => t.mechanismId === candidateObj.id);
-  const otherTabs = tabs.filter((t) => t.mechanismId !== candidateObj.id);
+  const newTabs = tabs.filter((t) => ownedIds.has(t.mechanismId));
+  const otherTabs = tabs.filter((t) => !ownedIds.has(t.mechanismId));
   for (const nt of newTabs) {
     for (const ot of otherTabs) {
       if (nt.hostPieceId !== ot.hostPieceId || nt.hostPage !== ot.hostPage) continue;
@@ -890,7 +1190,7 @@ function evaluateObjectPlacement(
   const report = verifyScene(compiled, { anglesDeg: FAST_SNAP_ANGLES_DEG });
   const blocking = report.diagnostics.find(
     (d) =>
-      (d.objectId === candidateObj.id || d.otherObjectId === candidateObj.id) &&
+      (ownedIds.has(d.objectId) || (d.otherObjectId !== undefined && ownedIds.has(d.otherObjectId))) &&
       (d.severity === 'error' ||
         d.code === 'TAB_OVERLAP_OR_OOB' ||
         d.code === 'INWARD_TAB_SPINE_COLLISION'),
@@ -1409,51 +1709,54 @@ export function solveSnapPlacement(
     // 2. Fast 5-angle 3D AABB reject + shifted triangle-triangle check (zero re-solving!)
     for (let ai = 0; ai < FAST_SNAP_ANGLES_DEG.length; ai++) {
       const ang = FAST_SNAP_ANGLES_DEG[ai]!;
-      const protoPose = tier.posesByAngle[ai]!;
-      const shiftedBB = shiftAABB3DX(protoPose.boundingBox, cx);
-      if (ang === 0 && (shiftedBB.minX < xMinStage - 1e-4 || shiftedBB.maxX > xMaxStage + 1e-4)) {
-        return null;
-      }
-
+      const protoPoses = tier.posesByAngle[ai]!;
       const isFlatAngle = ang <= 2 || ang >= 178;
       const basePoses = basePosesByAngle[ai]!;
-      for (let bi = 0; bi < basePoses.length; bi++) {
-        const bp = basePoses[bi]!;
-        if (!aabbOverlap3D(shiftedBB, bp.boundingBox, 0)) continue;
-        const isParallelPair =
-          (protoPose.kind === 'parallel-stage' || protoPose.kind === 'cross-bridge') &&
-          (bp.kind === 'parallel-stage' || bp.kind === 'cross-bridge');
-        const ignoreCoplanar = isParallelPair && isFlatAngle;
 
-        for (const pA of protoPose.panels) {
-          const idxA =
-            tier.triIndicesByPanelId.get(pA.id) ??
-            computePanelTriangulationIndices(pA.vertices, pA.normal);
-          for (const pB of bp.panels) {
-            const idxB =
-              baseSnap.triIndicesByPanelId.get(pB.id) ??
-              computePanelTriangulationIndices(pB.vertices, pB.normal);
-            for (let i = 0; i + 2 < idxA.length; i += 3) {
-              const v0 = pA.vertices[idxA[i]!]!;
-              const v1 = pA.vertices[idxA[i + 1]!]!;
-              const v2 = pA.vertices[idxA[i + 2]!]!;
-              const a0 = { x: v0.x + cx, y: v0.y, z: v0.z };
-              const a1 = { x: v1.x + cx, y: v1.y, z: v1.z };
-              const a2 = { x: v2.x + cx, y: v2.y, z: v2.z };
-              for (let j = 0; j + 2 < idxB.length; j += 3) {
-                if (
-                  trianglesIntersect3D(
-                    a0,
-                    a1,
-                    a2,
-                    pB.vertices[idxB[j]!]!,
-                    pB.vertices[idxB[j + 1]!]!,
-                    pB.vertices[idxB[j + 2]!]!,
-                    0.25,
-                    ignoreCoplanar,
-                  )
-                ) {
-                  return null;
+      for (const protoPose of protoPoses) {
+        const shiftedBB = shiftAABB3DX(protoPose.boundingBox, cx);
+        if (ang === 0 && (shiftedBB.minX < xMinStage - 1e-4 || shiftedBB.maxX > xMaxStage + 1e-4)) {
+          return null;
+        }
+
+        for (let bi = 0; bi < basePoses.length; bi++) {
+          const bp = basePoses[bi]!;
+          if (!aabbOverlap3D(shiftedBB, bp.boundingBox, 0)) continue;
+          const isParallelPair =
+            (protoPose.kind === 'parallel-stage' || protoPose.kind === 'cross-bridge') &&
+            (bp.kind === 'parallel-stage' || bp.kind === 'cross-bridge');
+          const ignoreCoplanar = isParallelPair && isFlatAngle;
+
+          for (const pA of protoPose.panels) {
+            const idxA =
+              tier.triIndicesByPanelId.get(pA.id) ??
+              computePanelTriangulationIndices(pA.vertices, pA.normal);
+            for (const pB of bp.panels) {
+              const idxB =
+                baseSnap.triIndicesByPanelId.get(pB.id) ??
+                computePanelTriangulationIndices(pB.vertices, pB.normal);
+              for (let i = 0; i + 2 < idxA.length; i += 3) {
+                const v0 = pA.vertices[idxA[i]!]!;
+                const v1 = pA.vertices[idxA[i + 1]!]!;
+                const v2 = pA.vertices[idxA[i + 2]!]!;
+                const a0 = { x: v0.x + cx, y: v0.y, z: v0.z };
+                const a1 = { x: v1.x + cx, y: v1.y, z: v1.z };
+                const a2 = { x: v2.x + cx, y: v2.y, z: v2.z };
+                for (let j = 0; j + 2 < idxB.length; j += 3) {
+                  if (
+                    trianglesIntersect3D(
+                      a0,
+                      a1,
+                      a2,
+                      pB.vertices[idxB[j]!]!,
+                      pB.vertices[idxB[j + 1]!]!,
+                      pB.vertices[idxB[j + 2]!]!,
+                      0.25,
+                      ignoreCoplanar,
+                    )
+                  ) {
+                    return null;
+                  }
                 }
               }
             }
@@ -1705,6 +2008,21 @@ export function snapSafeCraftProOverrides(
     return buildStageDoc(roundMm(clamp(nomW, 20, maxW)), riserLengthMm, deckLengthMm);
   }
 
+  if (recipe.primitive === 'tiered-stage') {
+    const nomW = recipe.nominalSizeMm.widthMm * (targetObj.scaleX ?? targetObj.scale);
+    const maxHalfW = Math.max(0, halfW - margin - nomW * 0.5);
+    const clampedX = roundMm(clamp(targetObj.xMm, -maxHalfW, maxHalfW));
+    const { mechanismOverrides: _unusedOv, ...withoutOverrides } = targetObj;
+    const updated: PlacedObject = {
+      ...withoutOverrides,
+      xMm: clampedX,
+    };
+    return {
+      ...doc,
+      objects: doc.objects.map((o) => (o.id === objectId ? updated : o)),
+    };
+  }
+
   if (recipe.primitive === 'v-fold') {
     const frontAngleDeg = roundDeg(clamp(ov.frontAngleDeg ?? 45, 25, 65));
     const backAngleDeg = roundDeg(clamp(ov.backAngleDeg ?? 45, 25, 65));
@@ -1733,6 +2051,1978 @@ export function snapSafeCraftProOverrides(
     return {
       ...doc,
       objects: doc.objects.map((o) => (o.id === objectId ? updated : o)),
+    };
+  }
+
+  return doc;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wave 9: 60fps Direct-Manipulation Drag Session & Continuous Safe Resize Bounds
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SCHEMA_MIN_SCALE = 0.5;
+const SCHEMA_MAX_SCALE = 2.0;
+const ASPECT_MIN_RATIO = 0.65;
+const ASPECT_MAX_RATIO = 1.55;
+const PLAY_MIN_HEIGHT_MM = 16.0;
+const PRO_MIN_SCALE_FLOOR = 0.65;
+const PLAY_STANDEE_MIN_SCALE = 0.78;
+const PLAY_STANDEE_MAX_SCALE = 1.4;
+const PRO_STANDEE_MAX_SCALE = 1.6;
+const Z_LIMIT_SAFETY_PAD_MM = 0.15;
+
+function floorScale3(v: number): number {
+  const r = Math.floor((v + 1e-9) * 1000) / 1000;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+function ceilScale3(v: number): number {
+  const r = Math.ceil((v - 1e-9) * 1000) / 1000;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+function roundScale3(v: number): number {
+  const r = Math.round(v * 1000) / 1000;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+function computeTabListBounds(
+  tabs: readonly HostedTabFootprint[],
+): { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null {
+  if (tabs.length === 0) return null;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const tab of tabs) {
+    for (const pt of tab.polygon) {
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y < minZ) minZ = pt.y;
+      if (pt.y > maxZ) maxZ = pt.y;
+    }
+  }
+  if (!Number.isFinite(minX)) return null;
+  return {
+    minX: roundMm(minX),
+    maxX: roundMm(maxX),
+    minZ: roundMm(minZ),
+    maxZ: roundMm(maxZ),
+  };
+}
+
+function isPlacedObjectZone(zone: SnapZoneId | undefined): zone is PlacedObjectZone {
+  return (
+    zone === 'backdrop-spine' ||
+    zone === 'mid-stage' ||
+    zone === 'foreground' ||
+    zone === 'mounted-child'
+  );
+}
+
+/**
+ * Precomputes stage bounds, paper thickness, target footprint, initial position, and 2D sibling
+ * clearance intervals ONCE on `pointerdown` so `previewDrag` runs in `< 0.5 ms` at 60fps.
+ */
+export function createDragSession(
+  doc: FoldorioDocument,
+  targetId: string,
+  catalog: CatalogMap,
+): DragSession | null {
+  const paperStock = getPaperStock(doc.stage.paperStockId);
+  const thicknessMm = paperStock.thicknessMm;
+  const stageWidthMm = doc.stage.widthMm;
+  const halfW = stageWidthMm * 0.5;
+  const stageHalfDepthMm = doc.stage.heightMm * 0.5;
+  const edgeMarginMm = doc.stage.edgeMarginMm;
+  const tabClearanceMm = SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM;
+  const customAssets = buildCustomAssetsMap(doc);
+
+  // 1. Pop-up PlacedObject
+  const targetObj = doc.objects.find((o) => o.id === targetId);
+  if (targetObj) {
+    const resolved = resolveRecipeForItem(targetObj.recipeId, targetObj.source, catalog, customAssets);
+    if (!resolved) return null;
+    const { recipe } = resolved;
+
+    const compiled = compileScene(doc, catalog);
+    const ownedMechs = compiled.mechanisms.filter(
+      (m) => m.id === targetId || (m.kind === 'parallel-stage' && m.ownerObjectId === targetId),
+    );
+    const targetMech = ownedMechs.find((m) => m.id === targetId) ?? ownedMechs[0];
+    if (!targetMech) return null;
+    const ownedIdSet = new Set(ownedMechs.map((m) => m.id));
+    const allTabs = computeMechanismTabFootprints(compiled);
+    const targetPose0 = solveSingleMechanismForVerify(targetMech, compiled, 0);
+    const targetUpperMech =
+      recipe.primitive === 'tiered-stage'
+        ? ownedMechs.find((m) => m.kind === 'parallel-stage' && m.tierRole === 'upper')
+        : undefined;
+    const targetUpperPose0 = targetUpperMech
+      ? solveSingleMechanismForVerify(targetUpperMech, compiled, 0)
+      : undefined;
+    const targetBaseTabs = allTabs.filter(
+      (tb) => ownedIdSet.has(tb.mechanismId) && tb.hostPieceId === 'stage-base',
+    );
+    const targetTabBounds = computeTabListBounds(targetBaseTabs);
+
+    const siblingIntervals: {
+      readonly id: string;
+      readonly minX: number;
+      readonly maxX: number;
+      readonly minZ: number;
+      readonly maxZ: number;
+    }[] = [];
+
+    for (const mech of compiled.mechanisms) {
+      if (ownedIdSet.has(mech.id)) continue;
+      if (mech.parentMount?.parentId === targetId) continue;
+      if (targetMech.parentMount) {
+        // Mounted children only collide with other children on the same parent
+        if (mech.parentMount?.parentId !== targetMech.parentMount.parentId) continue;
+      } else {
+        // Base mechanisms collide with other base mechanisms and tiered-stage upper tiers (which anchor on stage-base back)
+        const isTieredUpper = mech.kind === 'parallel-stage' && mech.tierRole === 'upper';
+        if (mech.parentMount && !isTieredUpper) continue;
+      }
+
+      const sibPose0 = solveSingleMechanismForVerify(mech, compiled, 0);
+      const sibTabs = allTabs.filter(
+        (tb) => tb.mechanismId === mech.id && tb.hostPieceId === 'stage-base',
+      );
+      const sibTabBounds = computeTabListBounds(sibTabs);
+      const minX = roundMm(
+        sibTabBounds ? Math.min(sibPose0.boundingBox.minX, sibTabBounds.minX) : sibPose0.boundingBox.minX,
+      );
+      const maxX = roundMm(
+        sibTabBounds ? Math.max(sibPose0.boundingBox.maxX, sibTabBounds.maxX) : sibPose0.boundingBox.maxX,
+      );
+      const minZ = 0;
+      const maxZ = roundMm(
+        Math.max(sibPose0.boundingBox.maxZ, sibTabBounds ? sibTabBounds.maxZ : 0),
+      );
+      siblingIntervals.push({ id: mech.id, minX, maxX, minZ, maxZ });
+    }
+
+    const initialXMm = roundMm(targetObj.xMm);
+    let initialZMm = 0;
+    let footprintWidthMm = roundMm(recipe.nominalSizeMm.widthMm * (targetObj.scaleX ?? targetObj.scale));
+    let footprintDepthMm = roundMm(recipe.nominalSizeMm.depthMm * targetObj.scale);
+    let heightMm = roundMm(recipe.nominalSizeMm.heightMm * (targetObj.scaleY ?? targetObj.scale));
+    let lockedXRange: readonly [number, number] | undefined;
+    let depthTiers:
+      | readonly {
+          readonly depthSlot: 'near' | 'mid' | 'far' | number;
+          readonly zMm: number;
+          readonly minZ: number;
+          readonly maxZ: number;
+        }[]
+      | undefined;
+
+    if (targetMech.kind === 'parallel-stage' && recipe.primitive === 'tiered-stage') {
+      const upperStage =
+        targetUpperMech && targetUpperMech.kind === 'parallel-stage' ? targetUpperMech : undefined;
+      footprintWidthMm = targetMech.widthMm;
+      footprintDepthMm = targetMech.deckLengthMm;
+      heightMm = roundMm(targetMech.riserLengthMm + (upperStage?.riserLengthMm ?? 0));
+      initialZMm = targetMech.frontOffsetMm;
+      const xLim = Math.max(0, halfW - edgeMarginMm - footprintWidthMm * 0.5);
+      lockedXRange = [roundMm(-xLim), roundMm(xLim)];
+
+      const tabDepth = Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM, paperStock.minTabWidthMm);
+      const lowerFrontInward = (targetMech.frontTabPlacement ?? targetMech.tabPlacement) === 'inward';
+      const maxZCombined = Math.max(
+        targetPose0.boundingBox.maxZ,
+        targetUpperPose0 ? targetUpperPose0.boundingBox.maxZ : 0,
+        lowerFrontInward ? targetMech.frontOffsetMm : targetMech.frontOffsetMm + tabDepth,
+      );
+      depthTiers = [
+        {
+          depthSlot: targetObj.depthSlot,
+          zMm: targetMech.frontOffsetMm,
+          minZ: roundMm(lowerFrontInward ? Math.max(0, targetMech.frontOffsetMm - tabDepth) : targetMech.frontOffsetMm),
+          maxZ: roundMm(maxZCombined),
+        },
+      ];
+    } else if (targetMech.kind === 'parallel-stage') {
+      footprintWidthMm = targetMech.widthMm;
+      footprintDepthMm = targetMech.deckLengthMm;
+      heightMm = targetMech.riserLengthMm;
+      initialZMm = targetMech.frontOffsetMm;
+
+      if (targetMech.parentMount) {
+        const parent = compiled.mechanisms.find((m) => m.id === targetMech.parentMount!.parentId);
+        if (parent && parent.kind === 'parallel-stage') {
+          const pMin = parent.xCenterMm - parent.widthMm * 0.5 + footprintWidthMm * 0.5;
+          const pMax = parent.xCenterMm + parent.widthMm * 0.5 - footprintWidthMm * 0.5;
+          lockedXRange = [roundMm(Math.min(pMin, pMax)), roundMm(Math.max(pMin, pMax))];
+        }
+      } else {
+        const xLim = Math.max(0, halfW - edgeMarginMm - footprintWidthMm * 0.5);
+        lockedXRange = [roundMm(-xLim), roundMm(xLim)];
+
+        // Precompute legal depth slots ('far', 'mid', 'near', plus current custom slot if numeric)
+        const crestH = measureCrestHeadroomMm(targetMech.ridgeCrestProfile, targetMech.riserLengthMm);
+        const tabDepth = Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM, paperStock.minTabWidthMm);
+        const effDepthScale =
+          targetObj.scaleX === undefined && targetObj.scaleY === undefined
+            ? targetObj.scale
+            : Math.min(targetObj.scaleX ?? targetObj.scale, targetObj.scaleY ?? targetObj.scale);
+        const nomD = Math.max(
+          Math.min(recipe.nominalSizeMm.depthMm, 13.5),
+          recipe.nominalSizeMm.depthMm * effDepthScale,
+        );
+        const rawSlots: ('far' | 'mid' | 'near' | number)[] = [targetObj.depthSlot, 'far', 'mid', 'near'];
+        const tiers: {
+          readonly depthSlot: 'near' | 'mid' | 'far' | number;
+          readonly zMm: number;
+          readonly minZ: number;
+          readonly maxZ: number;
+        }[] = [];
+        for (const slot of rawSlots) {
+          const zVal = resolveParallelStageDepthMm(
+            { ...targetObj, depthSlot: slot },
+            nomD,
+            targetMech.riserLengthMm,
+            crestH,
+            stageHalfDepthMm,
+            edgeMarginMm,
+            thicknessMm,
+          );
+          if (tiers.some((tr) => Math.abs(tr.zMm - zVal) < 0.5)) continue;
+          const isInward =
+            Math.min(zVal, targetMech.riserLengthMm) >=
+            tabDepth + SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM + thicknessMm;
+          tiers.push({
+            depthSlot: slot,
+            zMm: zVal,
+            minZ: roundMm(isInward ? Math.max(0, zVal - tabDepth) : zVal),
+            maxZ: roundMm(Math.max(zVal + targetMech.riserLengthMm + crestH, isInward ? zVal : zVal + tabDepth)),
+          });
+        }
+        depthTiers = tiers;
+      }
+    } else if (targetMech.kind === 'v-fold') {
+      heightMm = targetMech.ridgeLengthMm;
+      initialZMm = 0;
+      const localMinX =
+        (targetTabBounds
+          ? Math.min(targetPose0.boundingBox.minX, targetTabBounds.minX)
+          : targetPose0.boundingBox.minX) - initialXMm;
+      const localMaxX =
+        (targetTabBounds
+          ? Math.max(targetPose0.boundingBox.maxX, targetTabBounds.maxX)
+          : targetPose0.boundingBox.maxX) - initialXMm;
+      footprintWidthMm = roundMm(Math.max(10, localMaxX - localMinX));
+      footprintDepthMm = roundMm(Math.max(10, targetPose0.boundingBox.maxZ));
+
+      if (targetMech.parentMount) {
+        const parent = compiled.mechanisms.find((m) => m.id === targetMech.parentMount!.parentId);
+        if (parent && parent.kind === 'parallel-stage') {
+          const pLeft = parent.xCenterMm - parent.widthMm * 0.5;
+          const pRight = parent.xCenterMm + parent.widthMm * 0.5;
+          const wingDx =
+            targetMech.direction *
+            targetMech.frontWingLengthMm *
+            Math.cos(degToRad(targetMech.frontAngleDeg));
+          const minA = Math.max(pLeft, pLeft - wingDx);
+          const maxA = Math.min(pRight, pRight - wingDx);
+          lockedXRange = [roundMm(Math.min(minA, maxA)), roundMm(Math.max(minA, maxA))];
+          initialZMm = parent.frontOffsetMm;
+        }
+      } else {
+        const minApex = (-halfW + edgeMarginMm) - localMinX;
+        const maxApex = (halfW - edgeMarginMm) - localMaxX;
+        lockedXRange = [roundMm(Math.min(minApex, maxApex)), roundMm(Math.max(minApex, maxApex))];
+      }
+    } else if (targetMech.kind === 'cross-bridge') {
+      footprintWidthMm = roundMm(targetMech.xRightMm - targetMech.xLeftMm);
+      footprintDepthMm = roundMm(targetMech.offsetMm);
+      heightMm = targetMech.heightMm;
+      initialZMm = targetMech.offsetMm;
+      if (targetMech.parentStageId && targetMech.rightStageId) {
+        lockedXRange = [initialXMm, initialXMm];
+      } else {
+        const xLim = Math.max(0, halfW - edgeMarginMm - footprintWidthMm * 0.5);
+        lockedXRange = [roundMm(-xLim), roundMm(xLim)];
+      }
+    }
+
+    return {
+      targetId,
+      kind: 'object',
+      initialXMm,
+      initialZMm: roundMm(initialZMm),
+      initialPosWorldMm: vec3(initialXMm, 0, roundMm(initialZMm)),
+      footprintWidthMm,
+      footprintDepthMm,
+      heightMm,
+      zone: targetObj.zone,
+      depthSlot: targetObj.depthSlot,
+      stageWidthMm,
+      stageHalfDepthMm,
+      edgeMarginMm,
+      thicknessMm,
+      siblingIntervals,
+      primitive: recipe.primitive,
+      tabClearanceMm,
+      ...(depthTiers ? { depthTiers } : {}),
+      ...(lockedXRange ? { lockedXRange } : {}),
+      ...(targetObj.zone === 'mounted-child' ? { isMountedChild: true } : {}),
+      openAngleDeg: doc.defaultAngleDeg,
+    };
+  }
+
+  // 2. StandeeCharacter
+  const targetStandee = doc.standees.find((s) => s.id === targetId);
+  if (targetStandee) {
+    const resolved = resolveRecipeForItem(
+      targetStandee.recipeId,
+      targetStandee.source,
+      catalog,
+      customAssets,
+    );
+    if (!resolved) return null;
+    const { recipe } = resolved;
+
+    const rawW = roundMm(recipe.nominalSizeMm.widthMm * targetStandee.scale);
+    const rawFlap = roundMm(
+      Math.max(SCISSORS_SAFE_CONSTANTS.STANDEE_FLOOR_FLAP_MM, recipe.nominalSizeMm.depthMm * targetStandee.scale),
+    );
+    const heightMm = roundMm(recipe.nominalSizeMm.heightMm * targetStandee.scale);
+    const absCos = Math.abs(Math.cos(degToRad(targetStandee.yawDeg)));
+    const absSin = Math.abs(Math.sin(degToRad(targetStandee.yawDeg)));
+    const footprintWidthMm = roundMm(rawW * absCos + rawFlap * absSin);
+    const footprintDepthMm = roundMm(rawW * absSin + rawFlap * absCos);
+
+    const compiled = compileScene(doc, catalog);
+    const frontTabs = computeMechanismTabFootprints(compiled).filter(
+      (tb) => tb.hostPieceId === 'stage-base' && tb.hostPage === 'front',
+    );
+    const siblingIntervals: {
+      readonly id: string;
+      readonly minX: number;
+      readonly maxX: number;
+      readonly minZ: number;
+      readonly maxZ: number;
+    }[] = [];
+
+    for (const tab of frontTabs) {
+      const b = computeTabListBounds([tab]);
+      if (b) {
+        siblingIntervals.push({ id: `tab:${tab.mechanismId}`, ...b });
+      }
+    }
+    for (const other of compiled.standees) {
+      if (other.id === targetId) continue;
+      const oCos = Math.abs(Math.cos(degToRad(other.yawDeg)));
+      const oSin = Math.abs(Math.sin(degToRad(other.yawDeg)));
+      const oHW = (other.widthMm * oCos + other.floorFlapMm * oSin) * 0.5;
+      const oHD = (other.widthMm * oSin + other.floorFlapMm * oCos) * 0.5;
+      // Standee-to-standee requires 4.0 mm separation (tabClearanceMm is 3.0 -> +1.0 mm pad)
+      const extraPad = 1.0;
+      siblingIntervals.push({
+        id: other.id,
+        minX: roundMm(other.stagePosMm.x - oHW - extraPad),
+        maxX: roundMm(other.stagePosMm.x + oHW + extraPad),
+        minZ: roundMm(other.stagePosMm.z - oHD - extraPad),
+        maxZ: roundMm(other.stagePosMm.z + oHD + extraPad),
+      });
+    }
+
+    const initialXMm = roundMm(targetStandee.stagePosMm.x);
+    const initialZMm = roundMm(targetStandee.stagePosMm.z);
+
+    return {
+      targetId,
+      kind: 'standee',
+      initialXMm,
+      initialZMm,
+      initialPosWorldMm: vec3(initialXMm, 0, initialZMm),
+      footprintWidthMm,
+      footprintDepthMm,
+      heightMm,
+      zone: 'floor-standee',
+      stageWidthMm,
+      stageHalfDepthMm,
+      edgeMarginMm,
+      thicknessMm,
+      siblingIntervals,
+      primitive: 'standee',
+      tabClearanceMm,
+      openAngleDeg: doc.defaultAngleDeg,
+    };
+  }
+
+  // 3. SurfaceDecal
+  const targetDecal = doc.decals.find((d) => d.id === targetId);
+  if (targetDecal) {
+    const recipe = catalog[targetDecal.recipeId];
+    if (!recipe) return null;
+
+    const footprintWidthMm = roundMm(recipe.nominalSizeMm.widthMm * targetDecal.scale);
+    const footprintDepthMm = roundMm(recipe.nominalSizeMm.depthMm * targetDecal.scale);
+    const heightMm = roundMm(recipe.nominalSizeMm.heightMm * targetDecal.scale);
+    const initialXMm = roundMm(targetDecal.posMm.x);
+    const initialZMm = roundMm(targetDecal.posMm.y);
+    const openRad = degToRad(clamp(doc.defaultAngleDeg, 0, 180));
+    const initialPosWorldMm =
+      targetDecal.target === 'stage-backdrop'
+        ? vec3(initialXMm, roundMm(initialZMm * Math.sin(openRad)), roundMm(initialZMm * Math.cos(openRad)))
+        : vec3(initialXMm, 0, initialZMm);
+
+    return {
+      targetId,
+      kind: 'decal',
+      decalTarget: targetDecal.target,
+      initialXMm,
+      initialZMm,
+      initialPosWorldMm,
+      footprintWidthMm,
+      footprintDepthMm,
+      heightMm,
+      zone: 'surface-decal',
+      stageWidthMm,
+      stageHalfDepthMm,
+      edgeMarginMm,
+      thicknessMm,
+      siblingIntervals: [],
+      primitive: 'decal',
+      tabClearanceMm,
+      openAngleDeg: doc.defaultAngleDeg,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Ultra-fast `< 0.5 ms` pure-math drag preview evaluated at 60fps during pointermove.
+ * Zero `compileScene`, zero `verifyScene`, zero `unfoldScene`.
+ */
+export function previewDrag(
+  session: DragSession,
+  rawPosMm: { readonly x: number; readonly z: number },
+): DragPreviewResult {
+  const halfW = session.stageWidthMm * 0.5;
+  const halfDepth = session.stageHalfDepthMm;
+  const margin = session.edgeMarginMm;
+  const sep = session.tabClearanceMm ?? SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM;
+  const rx = Number.isFinite(rawPosMm.x) ? rawPosMm.x : session.initialXMm;
+  const rz = Number.isFinite(rawPosMm.z) ? rawPosMm.z : session.initialZMm;
+
+  // 1. Surface decals (floor or hinged backdrop)
+  if (session.kind === 'decal') {
+    const xPad = Math.max(margin, Math.min(10, session.footprintWidthMm * 0.25));
+    const zPad = Math.max(margin, 6);
+    const minX = -halfW + xPad;
+    const maxX = halfW - xPad;
+    const minZ = zPad;
+    const maxZ = Math.max(minZ, halfDepth - zPad);
+
+    const xMm = roundMm(clamp(rx, minX, maxX));
+    const zMm = roundMm(clamp(rz, minZ, maxZ));
+    const snapped = Math.abs(xMm - rx) > 0.05 || Math.abs(zMm - rz) > 0.05;
+
+    let deltaWorldMm = vec3(roundMm(xMm - session.initialXMm), 0, roundMm(zMm - session.initialZMm));
+    if (session.decalTarget === 'stage-backdrop') {
+      const openRad = degToRad(clamp(session.openAngleDeg ?? 90, 0, 180));
+      const dDist = zMm - session.initialZMm;
+      deltaWorldMm = vec3(
+        roundMm(xMm - session.initialXMm),
+        roundMm(dDist * Math.sin(openRad)),
+        roundMm(dDist * Math.cos(openRad)),
+      );
+    }
+
+    return {
+      valid: true,
+      snapped,
+      xMm,
+      zMm,
+      zone: 'surface-decal',
+      deltaWorldMm,
+    };
+  }
+
+  // 2. Floor standees
+  if (session.kind === 'standee') {
+    const hw = session.footprintWidthMm * 0.5;
+    const hd = session.footprintDepthMm * 0.5;
+    const xLim = Math.max(0, halfW - margin - hw);
+    const zMin = margin + hd;
+    const zMax = Math.max(zMin, halfDepth - margin - hd);
+
+    const xMm = roundMm(clamp(rx, -xLim, xLim));
+    const zMm = roundMm(clamp(rz, zMin, zMax));
+    const snapped = Math.abs(xMm - rx) > 0.05 || Math.abs(zMm - rz) > 0.05;
+
+    const candMinX = xMm - hw;
+    const candMaxX = xMm + hw;
+    const candMinZ = zMm - hd;
+    const candMaxZ = zMm + hd;
+
+    let blocked = false;
+    for (let i = 0; i < session.siblingIntervals.length; i++) {
+      const sib = session.siblingIntervals[i]!;
+      if (
+        candMinX < sib.maxX + sep - 1e-4 &&
+        candMaxX > sib.minX - sep + 1e-4 &&
+        candMinZ < sib.maxZ + sep - 1e-4 &&
+        candMaxZ > sib.minZ - sep + 1e-4
+      ) {
+        blocked = true;
+        break;
+      }
+    }
+
+    return {
+      valid: !blocked,
+      snapped,
+      xMm,
+      zMm,
+      zone: 'floor-standee',
+      deltaWorldMm: vec3(roundMm(xMm - session.initialXMm), 0, roundMm(zMm - session.initialZMm)),
+      ...(blocked ? { reason: 'STANDEE_COLLISION' } : {}),
+    };
+  }
+
+  // 3. Pop-up PlacedObject (parallel-stage, v-fold, cross-bridge, mounted-child)
+  const range = session.lockedXRange;
+  const minXAllowed = range ? range[0] : -Math.max(0, halfW - margin - session.footprintWidthMm * 0.5);
+  const maxXAllowed = range ? range[1] : Math.max(0, halfW - margin - session.footprintWidthMm * 0.5);
+  const xMm = roundMm(clamp(rx, minXAllowed, maxXAllowed));
+
+  let zMm = session.initialZMm;
+  let depthSlot = session.depthSlot;
+  let candMinZ = 0;
+  let candMaxZ = Math.max(session.footprintDepthMm, session.initialZMm + session.heightMm);
+
+  if (session.depthTiers && session.depthTiers.length > 0) {
+    let bestTier = session.depthTiers[0]!;
+    let bestDist = Math.abs(rz - bestTier.zMm);
+    for (let i = 1; i < session.depthTiers.length; i++) {
+      const tier = session.depthTiers[i]!;
+      const d = Math.abs(rz - tier.zMm);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTier = tier;
+      }
+    }
+    zMm = bestTier.zMm;
+    depthSlot = bestTier.depthSlot;
+    candMinZ = bestTier.minZ;
+    candMaxZ = bestTier.maxZ;
+  }
+
+  // Recover exact local X footprint bounds (handles asymmetric V-fold wings accurately)
+  let localMinX = -session.footprintWidthMm * 0.5;
+  let localMaxX = session.footprintWidthMm * 0.5;
+  if (range && !session.isMountedChild && session.primitive !== 'cross-bridge') {
+    localMinX = (-halfW + margin) - range[0];
+    localMaxX = (halfW - margin) - range[1];
+  }
+  const candMinX = xMm + localMinX;
+  const candMaxX = xMm + localMaxX;
+
+  let blocked = false;
+  for (let i = 0; i < session.siblingIntervals.length; i++) {
+    const sib = session.siblingIntervals[i]!;
+    if (
+      candMinX < sib.maxX + sep - 1e-4 &&
+      candMaxX > sib.minX - sep + 1e-4 &&
+      candMinZ < sib.maxZ + sep - 1e-4 &&
+      candMaxZ > sib.minZ - sep + 1e-4
+    ) {
+      blocked = true;
+      break;
+    }
+  }
+
+  const snapped =
+    Math.abs(xMm - rx) > 0.05 ||
+    Math.abs(zMm - rz) > 0.05 ||
+    depthSlot !== session.depthSlot;
+
+  return {
+    valid: !blocked,
+    snapped,
+    xMm,
+    zMm,
+    ...(depthSlot !== undefined ? { depthSlot } : {}),
+    zone: session.zone,
+    deltaWorldMm: vec3(roundMm(xMm - session.initialXMm), 0, roundMm(zMm - session.initialZMm)),
+    ...(blocked ? { reason: 'TAB_OVERLAP_OR_OOB' } : {}),
+  };
+}
+
+/**
+ * Estimates fast 2D footprint X interval `[minX, maxX]` and Z presence for a sibling PlacedObject
+ * in pure arithmetic (zero `compileScene` / `verifyScene`) for `< 0.5 ms` resize bounds checks.
+ */
+function estimateSiblingObjectXBounds(
+  sib: PlacedObject,
+  catalog: CatalogMap,
+  customAssets?: Readonly<Record<string, CustomAssetSpec>>,
+): { readonly minX: number; readonly maxX: number } | null {
+  const resolved = resolveRecipeForItem(sib.recipeId, sib.source, catalog, customAssets);
+  if (!resolved) return null;
+  const { recipe } = resolved;
+  const sx = sib.scaleX ?? sib.scale;
+  const sy = sib.scaleY ?? sib.scale;
+  const ov = sib.mechanismOverrides;
+
+  if (recipe.primitive === 'parallel-stage' || recipe.primitive === 'tiered-stage') {
+    const w = ov?.widthMm ?? recipe.nominalSizeMm.widthMm * sx;
+    return { minX: sib.xMm - w * 0.5, maxX: sib.xMm + w * 0.5 };
+  }
+
+  if (recipe.primitive === 'v-fold') {
+    const wingLen = Math.max(
+      SCISSORS_SAFE_CONSTANTS.TRICKY_TAB_HINGE_MIN_MM,
+      (ov?.widthMm ?? recipe.nominalSizeMm.widthMm * sx) * 0.5,
+    );
+    const ridgeLen = ov?.ridgeLengthMm ?? recipe.nominalSizeMm.heightMm * sy;
+    const alphaDeg = ov?.frontAngleDeg ?? 45;
+    const betaDeg = ov?.frontWingAngleDeg ?? 55;
+    const dir = sib.flipX ? -1 : 1;
+    const alphaRad = degToRad(alphaDeg);
+    const gammaRad = degToRad(alphaDeg + betaDeg);
+    const tabXPad = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM * Math.sin(alphaRad);
+    const x0 = sib.xMm;
+    const xWing = sib.xMm + dir * (wingLen * Math.cos(alphaRad) + tabXPad);
+    const xRidge = sib.xMm + dir * ridgeLen * Math.cos(gammaRad);
+    return {
+      minX: Math.min(x0, xWing, xRidge),
+      maxX: Math.max(x0, xWing, xRidge),
+    };
+  }
+
+  const w = ov?.widthMm ?? recipe.nominalSizeMm.widthMm * sx;
+  return { minX: sib.xMm - w * 0.5, maxX: sib.xMm + w * 0.5 };
+}
+
+/**
+ * Pure-math `< 0.5 ms` safe resize bounds solver per Foldorio v1.1 §3.1 (R8).
+ * Computes exact Play-Mode (`safe`, R3 Scissors-Safe) and Craft Pro (`pro`, hard floor)
+ * min/max bounds for uniform `scale`, `scaleX`, `scaleY`, `widthMm`, and `heightMm`.
+ */
+export function computeSafeResizeBounds(
+  doc: FoldorioDocument,
+  targetId: string,
+  catalog: CatalogMap,
+): ResizeBoundsResult | null {
+  const paperStock = getPaperStock(doc.stage.paperStockId);
+  const t = paperStock.thicknessMm;
+  const stageW = doc.stage.widthMm;
+  const halfW = stageW * 0.5;
+  const halfDepth = doc.stage.heightMm * 0.5;
+  const edgeMargin = doc.stage.edgeMarginMm;
+  const stageContext = { stageWidthMm: stageW, stageHalfDepthMm: halfDepth };
+  const customAssets = buildCustomAssetsMap(doc);
+
+  // 1. Pop-up PlacedObject
+  const obj = doc.objects.find((o) => o.id === targetId);
+  if (obj) {
+    const resolved = resolveRecipeForItem(obj.recipeId, obj.source, catalog, customAssets);
+    if (!resolved) return null;
+    const { recipe } = resolved;
+    const ov = obj.mechanismOverrides;
+
+    const nomW = Math.max(1, recipe.nominalSizeMm.widthMm);
+    const nomH = Math.max(1, recipe.nominalSizeMm.heightMm);
+    const nomD = Math.max(1, recipe.nominalSizeMm.depthMm);
+    const recipeMin = clamp(recipe.safeScaleRange[0], SCHEMA_MIN_SCALE, 1.0);
+
+    const curScale = clamp(obj.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE);
+    const curScaleX = clamp(obj.scaleX ?? obj.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE);
+    const curScaleY = clamp(obj.scaleY ?? obj.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE);
+
+    const isMounted = obj.zone === 'mounted-child' && obj.parentObjectId !== undefined;
+    const thicknessLayers = isMounted ? 2 : 1;
+    const zLimitSafe = Math.max(16, halfDepth - edgeMargin - thicknessLayers * t - Z_LIMIT_SAFETY_PAD_MM);
+    const zLimitPro = Math.max(16, halfDepth - edgeMargin - thicknessLayers * t - 0.05);
+
+    const parentObj = isMounted ? doc.objects.find((o) => o.id === obj.parentObjectId) : undefined;
+    const parentResolved = parentObj
+      ? resolveRecipeForItem(parentObj.recipeId, parentObj.source, catalog, customAssets)
+      : undefined;
+
+    // ── 1A. Parallel Stage ──
+    if (recipe.primitive === 'parallel-stage') {
+      const effDepthScale =
+        obj.scaleX === undefined && obj.scaleY === undefined
+          ? curScale
+          : Math.min(curScaleX, curScaleY);
+      const minDepthFloor = Math.min(nomD, 13.5);
+      const rawCurD = ov?.deckLengthMm ?? Math.max(minDepthFloor, nomD * effDepthScale);
+      const curW = roundMm(ov?.widthMm ?? nomW * curScaleX);
+      const curH = roundMm(ov?.riserLengthMm ?? nomH * curScaleY);
+
+      const sampleProf = recipe.buildProfile(
+        { widthMm: curW, heightMm: curH, depthMm: rawCurD },
+        recipe.defaultPalette,
+        stageContext,
+      );
+      const crestH =
+        sampleProf.primitive === 'parallel-stage'
+          ? measureCrestHeadroomMm(sampleProf.ridgeCrestProfile, curH)
+          : 0;
+      const curD = roundMm(
+        ov?.deckLengthMm ??
+          resolveParallelStageDepthMm(obj, rawCurD, curH, crestH, halfDepth, edgeMargin, t),
+      );
+
+      // Min width / height
+      const sWTabSafe = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM / nomW;
+      const sWTabPro = SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_HINGE_MIN_MM / nomW;
+      const sHMinSafe = PLAY_MIN_HEIGHT_MM / nomH;
+      const sHMinPro = PLAY_MIN_HEIGHT_MM / nomH;
+
+      const minScaleSafe = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, sWTabSafe, sHMinSafe, recipeMin), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+      const minScalePro = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWTabPro, sHMinPro), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+
+      const minScaleXSafe = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, sWTabSafe, recipeMin, curScaleY * ASPECT_MIN_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleXPro = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWTabPro, curScaleY * ASPECT_MIN_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleYSafe = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, sHMinSafe, recipeMin, curScaleX / ASPECT_MAX_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleYPro = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sHMinPro, curScaleX / ASPECT_MAX_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+
+      // Max width from stage edges (or parent span when mounted)
+      let maxHalfWStage = Math.max(0, halfW - edgeMargin - Math.abs(obj.xMm));
+      if (isMounted && parentObj && parentResolved) {
+        const pW =
+          parentObj.mechanismOverrides?.widthMm ??
+          parentResolved.recipe.nominalSizeMm.widthMm * (parentObj.scaleX ?? parentObj.scale);
+        const pLeft = parentObj.xMm - pW * 0.5;
+        const pRight = parentObj.xMm + pW * 0.5;
+        maxHalfWStage = Math.max(0, Math.min(pRight - obj.xMm, obj.xMm - pLeft));
+      }
+      const sWStage = (maxHalfWStage * 2) / nomW;
+
+      // Max width from same-depth sibling tab clearance
+      let maxHalfWNeighborSafe = Infinity;
+      let maxHalfWNeighborPro = Infinity;
+      for (const sib of doc.objects) {
+        if (sib.id === obj.id) continue;
+        if (sib.parentObjectId === obj.id) continue;
+        if (isMounted ? sib.parentObjectId !== obj.parentObjectId : sib.zone === 'mounted-child') {
+          continue;
+        }
+        // Skip cross-bridges anchored to this stage (handled via bridge span check below)
+        if (sib.bridgeAnchorIds?.includes(obj.id)) continue;
+
+        const sibBounds = estimateSiblingObjectXBounds(sib, catalog, customAssets);
+        if (!sibBounds) continue;
+        if (sibBounds.maxX <= obj.xMm) {
+          const gap = obj.xMm - sibBounds.maxX;
+          maxHalfWNeighborSafe = Math.min(
+            maxHalfWNeighborSafe,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM),
+          );
+          maxHalfWNeighborPro = Math.min(
+            maxHalfWNeighborPro,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM),
+          );
+        } else if (sibBounds.minX >= obj.xMm) {
+          const gap = sibBounds.minX - obj.xMm;
+          maxHalfWNeighborSafe = Math.min(
+            maxHalfWNeighborSafe,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM),
+          );
+          maxHalfWNeighborPro = Math.min(
+            maxHalfWNeighborPro,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM),
+          );
+        }
+      }
+
+      // Preserve >= 12 mm span for any cross-bridge anchored to this stage
+      for (const br of doc.objects) {
+        if (!br.bridgeAnchorIds || !br.bridgeAnchorIds.includes(obj.id)) continue;
+        const otherId = br.bridgeAnchorIds[0] === obj.id ? br.bridgeAnchorIds[1] : br.bridgeAnchorIds[0];
+        const otherObj = doc.objects.find((o) => o.id === otherId);
+        if (!otherObj) continue;
+        const otherBounds = estimateSiblingObjectXBounds(otherObj, catalog, customAssets);
+        if (!otherBounds) continue;
+        const spanGap =
+          otherBounds.minX >= obj.xMm
+            ? otherBounds.minX - obj.xMm - 12
+            : obj.xMm - otherBounds.maxX - 12;
+        maxHalfWNeighborSafe = Math.min(maxHalfWNeighborSafe, Math.max(0, spanGap));
+        maxHalfWNeighborPro = Math.min(maxHalfWNeighborPro, Math.max(0, spanGap));
+      }
+
+      const sWNeighborSafe = Number.isFinite(maxHalfWNeighborSafe)
+        ? (maxHalfWNeighborSafe * 2) / nomW
+        : Infinity;
+      const sWNeighborPro = Number.isFinite(maxHalfWNeighborPro)
+        ? (maxHalfWNeighborPro * 2) / nomW
+        : Infinity;
+
+      const sWAspectMax = curScaleY * ASPECT_MAX_RATIO;
+      const rawMaxScaleXSafe = Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborSafe, sWAspectMax);
+      const rawMaxScaleXPro = Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sWAspectMax);
+
+      // Max height from exact 0° fold-flat reach: D + H + C <= zLimit
+      const effDeckForReach = Math.min(curD, Math.max(minDepthFloor, nomD));
+      const parentBackOffset =
+        isMounted && parentObj && parentResolved
+          ? parentObj.mechanismOverrides?.backOffsetMm ??
+            parentResolved.recipe.nominalSizeMm.heightMm * (parentObj.scaleY ?? parentObj.scale)
+          : 0;
+      const backPref =
+        sampleProf.primitive === 'parallel-stage' ? sampleProf.preferredTabPlacement?.back : undefined;
+      const backForcedOutward = ov?.tabPlacement === 'outward' || backPref === 'outward';
+      const outwardTabCap = backForcedOutward
+        ? halfDepth - 1.0 - SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM - parentBackOffset
+        : Infinity;
+      const maxHFoldSafe = Math.min(zLimitSafe - parentBackOffset - effDeckForReach - crestH, outwardTabCap);
+      const maxHFoldPro = Math.min(zLimitPro - parentBackOffset - effDeckForReach - crestH, outwardTabCap);
+      const sHFoldSafe = Math.max(0, maxHFoldSafe) / nomH;
+      const sHFoldPro = Math.max(0, maxHFoldPro) / nomH;
+
+      // Uniform max scale allows deck to stay >= minDepthFloor (compileScene trims D toward 13.5 safely)
+      const sUniformFoldSafe =
+        Math.max(0, Math.min(zLimitSafe - parentBackOffset - minDepthFloor - crestH, outwardTabCap)) / nomH;
+      const sUniformFoldPro =
+        Math.max(0, Math.min(zLimitPro - parentBackOffset - minDepthFloor - crestH, outwardTabCap)) / nomH;
+
+      const sHAspectMax = curScaleX / ASPECT_MIN_RATIO;
+      const rawMaxScaleYSafe = Math.min(SCHEMA_MAX_SCALE, sHFoldSafe, sHAspectMax);
+      const rawMaxScaleYPro = Math.min(SCHEMA_MAX_SCALE, sHFoldPro, sHAspectMax);
+
+      const maxScaleSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborSafe, sUniformFoldSafe), minScaleSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScalePro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sUniformFoldPro), minScalePro, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleXSafe = floorScale3(clamp(rawMaxScaleXSafe, minScaleXSafe, SCHEMA_MAX_SCALE));
+      const maxScaleXPro = floorScale3(clamp(rawMaxScaleXPro, minScaleXPro, SCHEMA_MAX_SCALE));
+      const maxScaleYSafe = floorScale3(clamp(rawMaxScaleYSafe, minScaleYSafe, SCHEMA_MAX_SCALE));
+      const maxScaleYPro = floorScale3(clamp(rawMaxScaleYPro, minScaleYPro, SCHEMA_MAX_SCALE));
+
+      const maxHeightReason: ResizeBoundsResult['limitReasons']['maxHeight'] =
+        sHFoldSafe < SCHEMA_MAX_SCALE - 1e-4 ? 'fold-flat-edge' : 'recipe-max';
+      const maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] =
+        sWNeighborSafe < sWStage - 1e-4 && sWNeighborSafe < SCHEMA_MAX_SCALE - 1e-4
+          ? 'neighbor-clearance'
+          : sWStage < SCHEMA_MAX_SCALE - 1e-4
+            ? 'stage-edge'
+            : 'recipe-max';
+      const minSizeReason: ResizeBoundsResult['limitReasons']['minSize'] =
+        sWTabSafe >= recipeMin - 1e-4 && sWTabSafe >= sHMinSafe - 1e-4
+          ? 'scissors-safe-tab'
+          : sHMinSafe > recipeMin + 1e-4
+            ? 'scissors-safe-feature'
+            : 'recipe-min';
+
+      return {
+        objectId: targetId,
+        kind: 'popup',
+        allowWidth: true,
+        allowHeight: true,
+        current: {
+          scale: roundScale3(curScale),
+          scaleX: roundScale3(curScaleX),
+          scaleY: roundScale3(curScaleY),
+          widthMm: curW,
+          heightMm: curH,
+          depthMm: curD,
+        },
+        safe: {
+          minScale: minScaleSafe,
+          maxScale: maxScaleSafe,
+          minScaleX: minScaleXSafe,
+          maxScaleX: maxScaleXSafe,
+          minScaleY: minScaleYSafe,
+          maxScaleY: maxScaleYSafe,
+          minWidthMm: roundMm(nomW * minScaleXSafe),
+          maxWidthMm: roundMm(nomW * maxScaleXSafe),
+          minHeightMm: roundMm(nomH * minScaleYSafe),
+          maxHeightMm: roundMm(nomH * maxScaleYSafe),
+        },
+        pro: {
+          minScale: minScalePro,
+          maxScale: maxScalePro,
+          minScaleX: minScaleXPro,
+          maxScaleX: maxScaleXPro,
+          minScaleY: minScaleYPro,
+          maxScaleY: maxScaleYPro,
+          minWidthMm: roundMm(nomW * minScaleXPro),
+          maxWidthMm: roundMm(nomW * maxScaleXPro),
+          minHeightMm: roundMm(nomH * minScaleYPro),
+          maxHeightMm: roundMm(nomH * maxScaleYPro),
+        },
+        limitReasons: {
+          maxHeight: maxHeightReason,
+          maxWidth: maxWidthReason,
+          minSize: minSizeReason,
+        },
+      };
+    }
+
+    // ── 1A-2. Tiered Stage (2-Story Fold-Flat Primitive, R11) ──
+    if (recipe.primitive === 'tiered-stage') {
+      const tabDepth = Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM, paperStock.minTabWidthMm);
+      const effDepthScale =
+        obj.scaleX === undefined && obj.scaleY === undefined
+          ? curScale
+          : Math.min(curScaleX, curScaleY);
+      const minD1Floor = Math.min(nomD, 19.5);
+      const curW = roundMm(ov?.widthMm ?? nomW * curScaleX);
+      const curH = roundMm(ov?.riserLengthMm ?? nomH * curScaleY);
+      const curD = roundMm(ov?.deckLengthMm ?? Math.max(minD1Floor, nomD * effDepthScale));
+
+      const nomProf = recipe.buildProfile(
+        { widthMm: nomW, heightMm: nomH, depthMm: nomD },
+        recipe.defaultPalette,
+        stageContext,
+      );
+      const curProf = recipe.buildProfile(
+        { widthMm: curW, heightMm: curH, depthMm: curD },
+        recipe.defaultPalette,
+        stageContext,
+      );
+
+      const ratio =
+        nomProf.primitive === 'tiered-stage' ? clamp(nomProf.lower.heightRatio, 0.25, 0.75) : 0.48;
+      const nomH1 = Math.max(1, nomH * ratio);
+      const nomH2 = Math.max(1, nomH - nomH1);
+      const nomW2 =
+        nomProf.primitive === 'tiered-stage' ? clamp(nomProf.upper.widthMm, 12, nomW) : nomW * 0.5;
+      const nomOffsetX =
+        nomProf.primitive === 'tiered-stage' ? (nomProf.upper.offsetXMm ?? 0) : 0;
+      const nomD2 =
+        nomProf.primitive === 'tiered-stage'
+          ? clamp(nomProf.upper.depthMm, 6.0, Math.max(6.0, curD - tabDepth - 1.5))
+          : 8.0;
+      const curH1 = clamp(curH * ratio, 15, Math.max(15, curH - 14));
+      const curH2 = Math.max(14, curH - curH1);
+      const crestH2 =
+        curProf.primitive === 'tiered-stage'
+          ? measureCrestHeadroomMm(curProf.upper.ridgeCrestProfile, curH2)
+          : 0;
+
+      // Min width: W1 >= 20 (Play) / 12 (Pro) AND W2 >= 20 (Play) / 14 (Pro)
+      const sW1TabSafe = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM / nomW;
+      const sW1TabPro = SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_HINGE_MIN_MM / nomW;
+      const sW2TabSafe = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM / nomW2;
+      const sW2TabPro = SCISSORS_SAFE_CONSTANTS.TRICKY_TAB_HINGE_MIN_MM / nomW2;
+      const sWTabSafe = Math.max(sW1TabSafe, sW2TabSafe);
+      const sWTabPro = Math.max(sW1TabPro, sW2TabPro);
+
+      // Min height: H1 >= 15 mm AND H2 >= 14 mm
+      const sH1Min = 15.0 / nomH1;
+      const sH2Min = 14.0 / nomH2;
+      const sHMinSafe = Math.max(sH1Min, sH2Min);
+      const sHMinPro = Math.max(sH1Min, sH2Min);
+
+      const minScaleSafe = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, sWTabSafe, sHMinSafe, recipeMin), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+      const minScalePro = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWTabPro, sHMinPro), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+      const minScaleXSafe = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, sWTabSafe, recipeMin, curScaleY * ASPECT_MIN_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleXPro = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWTabPro, curScaleY * ASPECT_MIN_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleYSafe = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, sHMinSafe, recipeMin, curScaleX / ASPECT_MAX_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleYPro = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sHMinPro, curScaleX / ASPECT_MAX_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+
+      // Lateral extent bounds (respecting lower span and upper offsetXMm)
+      const signedNomOffset = obj.flipX ? -nomOffsetX : nomOffsetX;
+      const halfLeftNom = Math.max(nomW * 0.5, nomW2 * 0.5 - signedNomOffset);
+      const halfRightNom = Math.max(nomW * 0.5, nomW2 * 0.5 + signedNomOffset);
+      const availLeft = Math.max(0, obj.xMm - (-halfW + edgeMargin));
+      const availRight = Math.max(0, halfW - edgeMargin - obj.xMm);
+      const sWStage = Math.min(availLeft / halfLeftNom, availRight / halfRightNom);
+
+      // Neighbor tab clearance
+      let maxHalfWNeighborLeftSafe = Infinity;
+      let maxHalfWNeighborRightSafe = Infinity;
+      let maxHalfWNeighborLeftPro = Infinity;
+      let maxHalfWNeighborRightPro = Infinity;
+      for (const sib of doc.objects) {
+        if (sib.id === obj.id) continue;
+        if (sib.parentObjectId === obj.id) continue;
+        if (sib.zone === 'mounted-child') continue;
+        if (sib.bridgeAnchorIds?.includes(obj.id)) continue;
+
+        const sibBounds = estimateSiblingObjectXBounds(sib, catalog, customAssets);
+        if (!sibBounds) continue;
+        if (sibBounds.maxX <= obj.xMm) {
+          const gap = obj.xMm - sibBounds.maxX;
+          maxHalfWNeighborLeftSafe = Math.min(
+            maxHalfWNeighborLeftSafe,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM),
+          );
+          maxHalfWNeighborLeftPro = Math.min(
+            maxHalfWNeighborLeftPro,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM),
+          );
+        } else if (sibBounds.minX >= obj.xMm) {
+          const gap = sibBounds.minX - obj.xMm;
+          maxHalfWNeighborRightSafe = Math.min(
+            maxHalfWNeighborRightSafe,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM),
+          );
+          maxHalfWNeighborRightPro = Math.min(
+            maxHalfWNeighborRightPro,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM),
+          );
+        }
+      }
+      const sWNeighborSafe = Math.min(
+        Number.isFinite(maxHalfWNeighborLeftSafe) ? maxHalfWNeighborLeftSafe / halfLeftNom : Infinity,
+        Number.isFinite(maxHalfWNeighborRightSafe) ? maxHalfWNeighborRightSafe / halfRightNom : Infinity,
+      );
+      const sWNeighborPro = Math.min(
+        Number.isFinite(maxHalfWNeighborLeftPro) ? maxHalfWNeighborLeftPro / halfLeftNom : Infinity,
+        Number.isFinite(maxHalfWNeighborRightPro) ? maxHalfWNeighborRightPro / halfRightNom : Infinity,
+      );
+
+      // 2-tier 0° flat reach with explicit 2*t paper stack clearance:
+      // max(D1 + H1, H1 + H2 + D2 + C2) <= halfDepth - edgeMargin - 2*t
+      const zLimit2TSafe = Math.max(20, halfDepth - edgeMargin - 2 * t - Z_LIMIT_SAFETY_PAD_MM);
+      const zLimit2TPro = Math.max(20, halfDepth - edgeMargin - 2 * t - 0.05);
+      const maxHTotalSafe = Math.min(
+        zLimit2TSafe - nomD2 - crestH2,
+        (zLimit2TSafe - curD) / ratio,
+      );
+      const maxHTotalPro = Math.min(
+        zLimit2TPro - nomD2 - crestH2,
+        (zLimit2TPro - curD) / ratio,
+      );
+      const sHFoldSafe = Math.max(0, maxHTotalSafe) / nomH;
+      const sHFoldPro = Math.max(0, maxHTotalPro) / nomH;
+
+      const sWAspectMax = curScaleY * ASPECT_MAX_RATIO;
+      const sHAspectMax = curScaleX / ASPECT_MIN_RATIO;
+
+      const maxScaleSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborSafe, sHFoldSafe), minScaleSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScalePro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sHFoldPro), minScalePro, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleXSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborSafe, sWAspectMax), minScaleXSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleXPro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sWAspectMax), minScaleXPro, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleYSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sHFoldSafe, sHAspectMax), minScaleYSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleYPro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sHFoldPro, sHAspectMax), minScaleYPro, SCHEMA_MAX_SCALE),
+      );
+
+      const maxHeightReason: ResizeBoundsResult['limitReasons']['maxHeight'] =
+        sHFoldSafe < SCHEMA_MAX_SCALE - 1e-4 ? 'fold-flat-edge' : 'recipe-max';
+      const maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] =
+        sWNeighborSafe < sWStage - 1e-4 && sWNeighborSafe < SCHEMA_MAX_SCALE - 1e-4
+          ? 'neighbor-clearance'
+          : sWStage < SCHEMA_MAX_SCALE - 1e-4
+            ? 'stage-edge'
+            : 'recipe-max';
+      const minSizeReason: ResizeBoundsResult['limitReasons']['minSize'] =
+        sWTabSafe >= recipeMin - 1e-4 && sWTabSafe >= sHMinSafe - 1e-4
+          ? 'scissors-safe-tab'
+          : sHMinSafe > recipeMin + 1e-4
+            ? 'scissors-safe-feature'
+            : 'recipe-min';
+
+      return {
+        objectId: targetId,
+        kind: 'popup',
+        allowWidth: true,
+        allowHeight: true,
+        current: {
+          scale: roundScale3(curScale),
+          scaleX: roundScale3(curScaleX),
+          scaleY: roundScale3(curScaleY),
+          widthMm: curW,
+          heightMm: curH,
+          depthMm: curD,
+        },
+        safe: {
+          minScale: minScaleSafe,
+          maxScale: maxScaleSafe,
+          minScaleX: minScaleXSafe,
+          maxScaleX: maxScaleXSafe,
+          minScaleY: minScaleYSafe,
+          maxScaleY: maxScaleYSafe,
+          minWidthMm: roundMm(nomW * minScaleXSafe),
+          maxWidthMm: roundMm(nomW * maxScaleXSafe),
+          minHeightMm: roundMm(nomH * minScaleYSafe),
+          maxHeightMm: roundMm(nomH * maxScaleYSafe),
+        },
+        pro: {
+          minScale: minScalePro,
+          maxScale: maxScalePro,
+          minScaleX: minScaleXPro,
+          maxScaleX: maxScaleXPro,
+          minScaleY: minScaleYPro,
+          maxScaleY: maxScaleYPro,
+          minWidthMm: roundMm(nomW * minScaleXPro),
+          maxWidthMm: roundMm(nomW * maxScaleXPro),
+          minHeightMm: roundMm(nomH * minScaleYPro),
+          maxHeightMm: roundMm(nomH * maxScaleYPro),
+        },
+        limitReasons: {
+          maxHeight: maxHeightReason,
+          maxWidth: maxWidthReason,
+          minSize: minSizeReason,
+        },
+      };
+    }
+
+    // ── 1B. V-Fold ──
+    if (recipe.primitive === 'v-fold') {
+      const curW = roundMm(ov?.widthMm ?? nomW * curScaleX);
+      const curH = roundMm(ov?.ridgeLengthMm ?? nomH * curScaleY);
+      const curD = roundMm(nomD * curScale);
+      const sampleProf = recipe.buildProfile(
+        { widthMm: curW, heightMm: curH, depthMm: curD },
+        recipe.defaultPalette,
+        stageContext,
+      );
+      const alphaDeg = ov?.frontAngleDeg ?? 45;
+      const betaDeg =
+        ov?.frontWingAngleDeg ??
+        (sampleProf.primitive === 'v-fold' ? sampleProf.preferredWingAngleDeg : undefined) ??
+        55;
+      const alphaRad = degToRad(alphaDeg);
+      const gammaRad = degToRad(alphaDeg + betaDeg);
+      const sinAlpha = Math.max(0.1, Math.sin(alphaRad));
+      const cosAlpha = Math.max(0.1, Math.cos(alphaRad));
+      const sinGamma = Math.max(0.1, Math.sin(gammaRad));
+      const cosGamma = Math.cos(gammaRad);
+      const dir = obj.flipX ? -1 : 1;
+
+      // Measure any slight bow factor from frontProfile at 0°
+      let profileZFactor = 1.0;
+      if (sampleProf.primitive === 'v-fold' && sampleProf.frontProfile && sampleProf.frontProfile.length > 0) {
+        const nominalRidgeZ = curH * sinGamma;
+        if (nominalRidgeZ > 1) {
+          let maxPZ = nominalRidgeZ;
+          for (const pt of sampleProf.frontProfile) {
+            const zPt = pt.x * sinAlpha + pt.y * Math.cos(alphaRad);
+            if (zPt > maxPZ) maxPZ = zPt;
+          }
+          profileZFactor = Math.max(1.0, maxPZ / nominalRidgeZ);
+        }
+      }
+
+      // Min width (V-fold wing >= 20 mm Play / >= 14 mm Pro => total width = 2 * wing)
+      const sWingMinSafe = (SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM * 2) / nomW;
+      const sWingMinPro = (SCISSORS_SAFE_CONSTANTS.TRICKY_TAB_HINGE_MIN_MM * 2) / nomW;
+      const sHMinSafe = PLAY_MIN_HEIGHT_MM / nomH;
+      const sHMinPro = PLAY_MIN_HEIGHT_MM / nomH;
+
+      const minScaleSafe = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, sWingMinSafe, sHMinSafe, recipeMin), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+      const minScalePro = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWingMinPro, sHMinPro), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+      const minScaleXSafe = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, sWingMinSafe, recipeMin, curScaleY * ASPECT_MIN_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleXPro = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWingMinPro, curScaleY * ASPECT_MIN_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleYSafe = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, sHMinSafe, recipeMin, curScaleX / ASPECT_MAX_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+      const minScaleYPro = ceilScale3(
+        clamp(
+          Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sHMinPro, curScaleX / ASPECT_MAX_RATIO),
+          SCHEMA_MIN_SCALE,
+          SCHEMA_MAX_SCALE,
+        ),
+      );
+
+      // Max wing length (scaleX) from stage X edge, Z limit, parent deck (if mounted), and neighbors
+      const tabXPad = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM * sinAlpha;
+      let maxWingStage = zLimitSafe / sinAlpha;
+      const availXInDir =
+        dir > 0 ? halfW - edgeMargin - obj.xMm : obj.xMm - (-halfW + edgeMargin);
+      maxWingStage = Math.min(maxWingStage, Math.max(0, availXInDir - tabXPad) / cosAlpha);
+
+      let parentBackOffset = 0;
+      if (isMounted && parentObj && parentResolved) {
+        const pW =
+          parentObj.mechanismOverrides?.widthMm ??
+          parentResolved.recipe.nominalSizeMm.widthMm * (parentObj.scaleX ?? parentObj.scale);
+        const pD =
+          parentObj.mechanismOverrides?.deckLengthMm ??
+          parentResolved.recipe.nominalSizeMm.depthMm * parentObj.scale;
+        parentBackOffset =
+          parentObj.mechanismOverrides?.backOffsetMm ??
+          parentResolved.recipe.nominalSizeMm.heightMm * (parentObj.scaleY ?? parentObj.scale);
+        const pAvailX =
+          dir > 0
+            ? parentObj.xMm + pW * 0.5 - obj.xMm
+            : obj.xMm - (parentObj.xMm - pW * 0.5);
+        maxWingStage = Math.min(maxWingStage, Math.max(0, pAvailX) / cosAlpha, pD / sinAlpha);
+      }
+
+      const sWStage = (maxWingStage * 2) / nomW;
+
+      let maxWingNeighborSafe = Infinity;
+      let maxWingNeighborPro = Infinity;
+      let maxRidgeNeighborXSafe = Infinity;
+      let maxRidgeNeighborXPro = Infinity;
+      const ridgeDirX = dir * cosGamma;
+
+      for (const sib of doc.objects) {
+        if (sib.id === obj.id) continue;
+        if (sib.parentObjectId === obj.id) continue;
+        if (isMounted ? sib.parentObjectId !== obj.parentObjectId : sib.zone === 'mounted-child') {
+          continue;
+        }
+        const sibBounds = estimateSiblingObjectXBounds(sib, catalog, customAssets);
+        if (!sibBounds) continue;
+
+        if (dir > 0 && sibBounds.minX >= obj.xMm) {
+          const gap = sibBounds.minX - obj.xMm;
+          maxWingNeighborSafe = Math.min(
+            maxWingNeighborSafe,
+            Math.max(0, gap - tabXPad - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM) / cosAlpha,
+          );
+          maxWingNeighborPro = Math.min(
+            maxWingNeighborPro,
+            Math.max(0, gap - tabXPad - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM) / cosAlpha,
+          );
+        } else if (dir < 0 && sibBounds.maxX <= obj.xMm) {
+          const gap = obj.xMm - sibBounds.maxX;
+          maxWingNeighborSafe = Math.min(
+            maxWingNeighborSafe,
+            Math.max(0, gap - tabXPad - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM) / cosAlpha,
+          );
+          maxWingNeighborPro = Math.min(
+            maxWingNeighborPro,
+            Math.max(0, gap - tabXPad - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM) / cosAlpha,
+          );
+        }
+
+        if (ridgeDirX > 1e-4 && sibBounds.minX >= obj.xMm) {
+          const gap = sibBounds.minX - obj.xMm;
+          maxRidgeNeighborXSafe = Math.min(
+            maxRidgeNeighborXSafe,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM) / ridgeDirX,
+          );
+          maxRidgeNeighborXPro = Math.min(
+            maxRidgeNeighborXPro,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM) / ridgeDirX,
+          );
+        } else if (ridgeDirX < -1e-4 && sibBounds.maxX <= obj.xMm) {
+          const gap = obj.xMm - sibBounds.maxX;
+          maxRidgeNeighborXSafe = Math.min(
+            maxRidgeNeighborXSafe,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM) / (-ridgeDirX),
+          );
+          maxRidgeNeighborXPro = Math.min(
+            maxRidgeNeighborXPro,
+            Math.max(0, gap - SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM) / (-ridgeDirX),
+          );
+        }
+      }
+
+      const sWNeighborSafe = Number.isFinite(maxWingNeighborSafe)
+        ? (maxWingNeighborSafe * 2) / nomW
+        : Infinity;
+      const sWNeighborPro = Number.isFinite(maxWingNeighborPro)
+        ? (maxWingNeighborPro * 2) / nomW
+        : Infinity;
+
+      // Max ridge length (scaleY) from exact 0° fold-flat reach: ridgeLen * sin(alpha + beta) <= zLimit
+      let maxRidgeStageX = Infinity;
+      if (ridgeDirX > 1e-4) {
+        maxRidgeStageX = Math.max(0, halfW - edgeMargin - obj.xMm) / ridgeDirX;
+      } else if (ridgeDirX < -1e-4) {
+        maxRidgeStageX = Math.max(0, obj.xMm - (-halfW + edgeMargin)) / (-ridgeDirX);
+      }
+
+      const maxRidgeZSafe = Math.max(0, zLimitSafe - parentBackOffset) / (sinGamma * profileZFactor);
+      const maxRidgeZPro = Math.max(0, zLimitPro - parentBackOffset) / (sinGamma * profileZFactor);
+
+      const sHFoldSafe = Math.min(maxRidgeZSafe, maxRidgeStageX, maxRidgeNeighborXSafe) / nomH;
+      const sHFoldPro = Math.min(maxRidgeZPro, maxRidgeStageX, maxRidgeNeighborXPro) / nomH;
+
+      const sWAspectMax = curScaleY * ASPECT_MAX_RATIO;
+      const sHAspectMax = curScaleX / ASPECT_MIN_RATIO;
+
+      const maxScaleSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborSafe, sHFoldSafe), minScaleSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScalePro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sHFoldPro), minScalePro, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleXSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborSafe, sWAspectMax), minScaleXSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleXPro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sWAspectMax), minScaleXPro, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleYSafe = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sHFoldSafe, sHAspectMax), minScaleYSafe, SCHEMA_MAX_SCALE),
+      );
+      const maxScaleYPro = floorScale3(
+        clamp(Math.min(SCHEMA_MAX_SCALE, sHFoldPro, sHAspectMax), minScaleYPro, SCHEMA_MAX_SCALE),
+      );
+
+      const maxHeightReason: ResizeBoundsResult['limitReasons']['maxHeight'] =
+        sHFoldSafe < SCHEMA_MAX_SCALE - 1e-4 ? 'fold-flat-edge' : 'recipe-max';
+      const maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] =
+        sWNeighborSafe < sWStage - 1e-4 && sWNeighborSafe < SCHEMA_MAX_SCALE - 1e-4
+          ? 'neighbor-clearance'
+          : sWStage < SCHEMA_MAX_SCALE - 1e-4
+            ? 'stage-edge'
+            : 'recipe-max';
+      const minSizeReason: ResizeBoundsResult['limitReasons']['minSize'] =
+        sWingMinSafe >= recipeMin - 1e-4 && sWingMinSafe >= sHMinSafe - 1e-4
+          ? 'scissors-safe-tab'
+          : sHMinSafe > recipeMin + 1e-4
+            ? 'scissors-safe-feature'
+            : 'recipe-min';
+
+      return {
+        objectId: targetId,
+        kind: 'popup',
+        allowWidth: true,
+        allowHeight: true,
+        current: {
+          scale: roundScale3(curScale),
+          scaleX: roundScale3(curScaleX),
+          scaleY: roundScale3(curScaleY),
+          widthMm: curW,
+          heightMm: curH,
+          depthMm: curD,
+        },
+        safe: {
+          minScale: minScaleSafe,
+          maxScale: maxScaleSafe,
+          minScaleX: minScaleXSafe,
+          maxScaleX: maxScaleXSafe,
+          minScaleY: minScaleYSafe,
+          maxScaleY: maxScaleYSafe,
+          minWidthMm: roundMm(nomW * minScaleXSafe),
+          maxWidthMm: roundMm(nomW * maxScaleXSafe),
+          minHeightMm: roundMm(nomH * minScaleYSafe),
+          maxHeightMm: roundMm(nomH * maxScaleYSafe),
+        },
+        pro: {
+          minScale: minScalePro,
+          maxScale: maxScalePro,
+          minScaleX: minScaleXPro,
+          maxScaleX: maxScaleXPro,
+          minScaleY: minScaleYPro,
+          maxScaleY: maxScaleYPro,
+          minWidthMm: roundMm(nomW * minScaleXPro),
+          maxWidthMm: roundMm(nomW * maxScaleXPro),
+          minHeightMm: roundMm(nomH * minScaleYPro),
+          maxHeightMm: roundMm(nomH * maxScaleYPro),
+        },
+        limitReasons: {
+          maxHeight: maxHeightReason,
+          maxWidth: maxWidthReason,
+          minSize: minSizeReason,
+        },
+      };
+    }
+
+    // ── 1C. Cross-Bridge ──
+    if (recipe.primitive === 'cross-bridge') {
+      const anchorA = obj.bridgeAnchorIds
+        ? doc.objects.find((o) => o.id === obj.bridgeAnchorIds![0])
+        : undefined;
+      const anchorB = obj.bridgeAnchorIds
+        ? doc.objects.find((o) => o.id === obj.bridgeAnchorIds![1])
+        : undefined;
+      const isAnchored = anchorA !== undefined && anchorB !== undefined && anchorA.id !== anchorB.id;
+
+      let spanMm = roundMm(ov?.widthMm ?? nomW * curScaleX);
+      let offsetMm = roundMm(
+        ov?.frontOffsetMm ??
+          (typeof obj.depthSlot === 'number' && obj.depthSlot > 0 ? obj.depthSlot : Math.max(14, nomD)),
+      );
+      let hostRiserCap = Infinity;
+
+      if (isAnchored) {
+        const resA = resolveRecipeForItem(anchorA.recipeId, anchorA.source, catalog, customAssets);
+        const resB = resolveRecipeForItem(anchorB.recipeId, anchorB.source, catalog, customAssets);
+        if (resA && resB) {
+          const wA = anchorA.mechanismOverrides?.widthMm ?? resA.recipe.nominalSizeMm.widthMm * (anchorA.scaleX ?? anchorA.scale);
+          const wB = anchorB.mechanismOverrides?.widthMm ?? resB.recipe.nominalSizeMm.widthMm * (anchorB.scaleX ?? anchorB.scale);
+          const hA = anchorA.mechanismOverrides?.riserLengthMm ?? resA.recipe.nominalSizeMm.heightMm * (anchorA.scaleY ?? anchorA.scale);
+          const hB = anchorB.mechanismOverrides?.riserLengthMm ?? resB.recipe.nominalSizeMm.heightMm * (anchorB.scaleY ?? anchorB.scale);
+          const [leftX, leftW, rightX, rightW] =
+            anchorA.xMm <= anchorB.xMm
+              ? [anchorA.xMm, wA, anchorB.xMm, wB]
+              : [anchorB.xMm, wB, anchorA.xMm, wA];
+          const computedSpan = rightX - rightW * 0.5 - (leftX + leftW * 0.5);
+          if (computedSpan > 4) {
+            spanMm = roundMm(computedSpan);
+          }
+          hostRiserCap = Math.min(hA, hB);
+          offsetMm = roundMm(
+            anchorA.mechanismOverrides?.frontOffsetMm ??
+              Math.max(Math.min(resA.recipe.nominalSizeMm.depthMm, 13.5), resA.recipe.nominalSizeMm.depthMm * anchorA.scale),
+          );
+        }
+      }
+
+      const curH = roundMm(ov?.riserLengthMm ?? nomH * curScaleY);
+      const sHMinSafe = PLAY_MIN_HEIGHT_MM / nomH;
+      const sHMinPro = SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_HINGE_MIN_MM / nomH;
+      const minScaleYSafe = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, sHMinSafe, recipeMin), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+      const minScaleYPro = ceilScale3(
+        clamp(Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sHMinPro), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE),
+      );
+
+      const maxHFoldSafe = Math.min(zLimitSafe - offsetMm, hostRiserCap);
+      const maxHFoldPro = Math.min(zLimitPro - offsetMm, hostRiserCap);
+      const sHFoldSafe = Math.max(0, maxHFoldSafe) / nomH;
+      const sHFoldPro = Math.max(0, maxHFoldPro) / nomH;
+
+      const maxScaleYSafe = floorScale3(clamp(Math.min(SCHEMA_MAX_SCALE, sHFoldSafe), minScaleYSafe, SCHEMA_MAX_SCALE));
+      const maxScaleYPro = floorScale3(clamp(Math.min(SCHEMA_MAX_SCALE, sHFoldPro), minScaleYPro, SCHEMA_MAX_SCALE));
+
+      const allowWidth = !isAnchored;
+      let minScaleXSafe = curScaleX;
+      let maxScaleXSafe = curScaleX;
+      let minScaleXPro = curScaleX;
+      let maxScaleXPro = curScaleX;
+      let maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] = 'recipe-max';
+
+      if (allowWidth) {
+        const sWTabSafe = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM / nomW;
+        const sWTabPro = SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_HINGE_MIN_MM / nomW;
+        const sWStage = (Math.max(0, halfW - edgeMargin - Math.abs(obj.xMm)) * 2) / nomW;
+        minScaleXSafe = ceilScale3(clamp(Math.max(SCHEMA_MIN_SCALE, sWTabSafe, recipeMin), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE));
+        minScaleXPro = ceilScale3(clamp(Math.max(SCHEMA_MIN_SCALE, PRO_MIN_SCALE_FLOOR, sWTabPro), SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE));
+        maxScaleXSafe = floorScale3(clamp(Math.min(SCHEMA_MAX_SCALE, sWStage), minScaleXSafe, SCHEMA_MAX_SCALE));
+        maxScaleXPro = floorScale3(clamp(Math.min(SCHEMA_MAX_SCALE, sWStage), minScaleXPro, SCHEMA_MAX_SCALE));
+        if (sWStage < SCHEMA_MAX_SCALE - 1e-4) {
+          maxWidthReason = 'stage-edge';
+        }
+      }
+
+      const minScaleSafe = allowWidth ? Math.max(minScaleXSafe, minScaleYSafe) : minScaleYSafe;
+      const maxScaleSafe = floorScale3(
+        clamp(allowWidth ? Math.min(maxScaleXSafe, maxScaleYSafe) : maxScaleYSafe, minScaleSafe, SCHEMA_MAX_SCALE),
+      );
+      const minScalePro = allowWidth ? Math.max(minScaleXPro, minScaleYPro) : minScaleYPro;
+      const maxScalePro = floorScale3(
+        clamp(allowWidth ? Math.min(maxScaleXPro, maxScaleYPro) : maxScaleYPro, minScalePro, SCHEMA_MAX_SCALE),
+      );
+
+      const maxHeightReason: ResizeBoundsResult['limitReasons']['maxHeight'] =
+        sHFoldSafe < SCHEMA_MAX_SCALE - 1e-4
+          ? hostRiserCap < zLimitSafe - offsetMm
+            ? 'stage-height'
+            : 'fold-flat-edge'
+          : 'recipe-max';
+      const minSizeReason: ResizeBoundsResult['limitReasons']['minSize'] =
+        sHMinSafe > recipeMin + 1e-4 ? 'scissors-safe-feature' : 'recipe-min';
+
+      return {
+        objectId: targetId,
+        kind: 'popup',
+        allowWidth,
+        allowHeight: true,
+        current: {
+          scale: roundScale3(curScale),
+          scaleX: roundScale3(curScaleX),
+          scaleY: roundScale3(curScaleY),
+          widthMm: spanMm,
+          heightMm: curH,
+          depthMm: offsetMm,
+        },
+        safe: {
+          minScale: minScaleSafe,
+          maxScale: maxScaleSafe,
+          minScaleX: minScaleXSafe,
+          maxScaleX: maxScaleXSafe,
+          minScaleY: minScaleYSafe,
+          maxScaleY: maxScaleYSafe,
+          minWidthMm: allowWidth ? roundMm(nomW * minScaleXSafe) : spanMm,
+          maxWidthMm: allowWidth ? roundMm(nomW * maxScaleXSafe) : spanMm,
+          minHeightMm: roundMm(nomH * minScaleYSafe),
+          maxHeightMm: roundMm(nomH * maxScaleYSafe),
+        },
+        pro: {
+          minScale: minScalePro,
+          maxScale: maxScalePro,
+          minScaleX: minScaleXPro,
+          maxScaleX: maxScaleXPro,
+          minScaleY: minScaleYPro,
+          maxScaleY: maxScaleYPro,
+          minWidthMm: allowWidth ? roundMm(nomW * minScaleXPro) : spanMm,
+          maxWidthMm: allowWidth ? roundMm(nomW * maxScaleXPro) : spanMm,
+          minHeightMm: roundMm(nomH * minScaleYPro),
+          maxHeightMm: roundMm(nomH * maxScaleYPro),
+        },
+        limitReasons: {
+          maxHeight: maxHeightReason,
+          maxWidth: maxWidthReason,
+          minSize: minSizeReason,
+        },
+      };
+    }
+  }
+
+  // 2. StandeeCharacter (uniform scale only)
+  const standee = doc.standees.find((s) => s.id === targetId);
+  if (standee) {
+    const resolved = resolveRecipeForItem(standee.recipeId, standee.source, catalog, customAssets);
+    if (!resolved) return null;
+    const { recipe } = resolved;
+
+    const nomW = Math.max(1, recipe.nominalSizeMm.widthMm);
+    const nomH = Math.max(1, recipe.nominalSizeMm.heightMm);
+    const nomD = Math.max(SCISSORS_SAFE_CONSTANTS.STANDEE_FLOOR_FLAP_MM, recipe.nominalSizeMm.depthMm);
+    const recipeMin = clamp(recipe.safeScaleRange[0], SCHEMA_MIN_SCALE, 1.0);
+    const curScale = clamp(standee.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE);
+
+    const minScaleSafe = ceilScale3(
+      clamp(Math.max(SCHEMA_MIN_SCALE, recipeMin, PLAY_STANDEE_MIN_SCALE), SCHEMA_MIN_SCALE, PLAY_STANDEE_MAX_SCALE),
+    );
+    const minScalePro = PRO_MIN_SCALE_FLOOR;
+
+    // Closed-form stage floor margin cap accounting for standee yawDeg
+    const absCos = Math.abs(Math.cos(degToRad(standee.yawDeg)));
+    const absSin = Math.abs(Math.sin(degToRad(standee.yawDeg)));
+    const availX = Math.max(0, halfW - edgeMargin - Math.abs(standee.stagePosMm.x));
+    const availZ = Math.max(
+      0,
+      Math.min(standee.stagePosMm.z - edgeMargin, halfDepth - edgeMargin - standee.stagePosMm.z),
+    );
+    // Solve (nomW * s * absCos + nomD * s * absSin) / 2 <= availX and similar for Z
+    const rateX = (nomW * absCos + nomD * absSin) * 0.5;
+    const rateZ = (nomW * absSin + nomD * absCos) * 0.5;
+    // Also check when floorFlap is floored at 14 mm (for s < 1)
+    const minFlap = SCISSORS_SAFE_CONSTANTS.STANDEE_FLOOR_FLAP_MM;
+    const sStageX = Math.min(
+      rateX > 1e-4 ? availX / rateX : Infinity,
+      nomW * absCos > 1e-4 ? Math.max(0, (availX - minFlap * 0.5 * absSin) / (nomW * 0.5 * absCos)) : Infinity,
+    );
+    const sStageZ = Math.min(
+      rateZ > 1e-4 ? availZ / rateZ : Infinity,
+      nomW * absSin > 1e-4 ? Math.max(0, (availZ - minFlap * 0.5 * absCos) / (nomW * 0.5 * absSin)) : Infinity,
+    );
+    const sStage = Math.min(sStageX, sStageZ);
+
+    // Fast neighbor standee clearance cap (4.0 mm) + base front tab clearance (3.0 mm)
+    let sNeighborSafe = Infinity;
+    let sNeighborPro = Infinity;
+    for (const other of doc.standees) {
+      if (other.id === standee.id) continue;
+      const oRes = resolveRecipeForItem(other.recipeId, other.source, catalog, customAssets);
+      if (!oRes) continue;
+      const oW = oRes.recipe.nominalSizeMm.widthMm * other.scale;
+      const oD = Math.max(minFlap, oRes.recipe.nominalSizeMm.depthMm * other.scale);
+      const oCos = Math.abs(Math.cos(degToRad(other.yawDeg)));
+      const oSin = Math.abs(Math.sin(degToRad(other.yawDeg)));
+      const oHW = (oW * oCos + oD * oSin) * 0.5;
+      const oHD = (oW * oSin + oD * oCos) * 0.5;
+      const dx = Math.abs(standee.stagePosMm.x - other.stagePosMm.x);
+      const dz = Math.abs(standee.stagePosMm.z - other.stagePosMm.z);
+      // Only constrain along the dominant separating axis
+      if (dz < oHD + rateZ * 1.4 + 4.0 && dx > oHW) {
+        const sX = rateX > 1e-4 ? Math.max(0, (dx - oHW - 4.0) / rateX) : Infinity;
+        const sXPro = rateX > 1e-4 ? Math.max(0, (dx - oHW - 2.0) / rateX) : Infinity;
+        sNeighborSafe = Math.min(sNeighborSafe, sX);
+        sNeighborPro = Math.min(sNeighborPro, sXPro);
+      } else if (dx < oHW + rateX * 1.4 + 4.0 && dz > oHD) {
+        const sZ = rateZ > 1e-4 ? Math.max(0, (dz - oHD - 4.0) / rateZ) : Infinity;
+        const sZPro = rateZ > 1e-4 ? Math.max(0, (dz - oHD - 2.0) / rateZ) : Infinity;
+        sNeighborSafe = Math.min(sNeighborSafe, sZ);
+        sNeighborPro = Math.min(sNeighborPro, sZPro);
+      }
+    }
+
+    for (const o of doc.objects) {
+      if (o.zone === 'mounted-child') continue;
+      const sibX = estimateSiblingObjectXBounds(o, catalog, customAssets);
+      if (!sibX) continue;
+      const oRes = resolveRecipeForItem(o.recipeId, o.source, catalog, customAssets);
+      if (!oRes) continue;
+      // Front tab Z max of base object
+      const frontTabMaxZ =
+        oRes.recipe.primitive === 'parallel-stage' || oRes.recipe.primitive === 'tiered-stage'
+          ? o.mechanismOverrides?.frontOffsetMm ??
+            Math.max(
+              Math.min(oRes.recipe.nominalSizeMm.depthMm, oRes.recipe.primitive === 'tiered-stage' ? 19.5 : 13.5),
+              oRes.recipe.nominalSizeMm.depthMm * o.scale,
+            )
+          : Math.max(20, oRes.recipe.nominalSizeMm.widthMm * (o.scaleX ?? o.scale) * 0.5) *
+            Math.sin(degToRad(o.mechanismOverrides?.frontAngleDeg ?? 45));
+      // If standee X overlaps object X (with current/expanded footprint), constrain standee Z expansion toward tab
+      if (
+        standee.stagePosMm.x + rateX * 1.4 + 3.0 > sibX.minX &&
+        standee.stagePosMm.x - rateX * 1.4 - 3.0 < sibX.maxX &&
+        standee.stagePosMm.z > frontTabMaxZ
+      ) {
+        const gapZ = standee.stagePosMm.z - frontTabMaxZ;
+        if (rateZ > 1e-4) {
+          sNeighborSafe = Math.min(sNeighborSafe, Math.max(0, (gapZ - 3.0) / rateZ));
+          sNeighborPro = Math.min(sNeighborPro, Math.max(0, (gapZ - 2.0) / rateZ));
+        }
+      }
+    }
+
+    const maxScaleSafe = floorScale3(
+      clamp(Math.min(PLAY_STANDEE_MAX_SCALE, sStage, sNeighborSafe), minScaleSafe, PLAY_STANDEE_MAX_SCALE),
+    );
+    const maxScalePro = floorScale3(
+      clamp(Math.min(PRO_STANDEE_MAX_SCALE, sStage, sNeighborPro), minScalePro, PRO_STANDEE_MAX_SCALE),
+    );
+
+    const maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] =
+      sNeighborSafe < sStage - 1e-4 && sNeighborSafe < PLAY_STANDEE_MAX_SCALE - 1e-4
+        ? 'neighbor-clearance'
+        : sStage < PLAY_STANDEE_MAX_SCALE - 1e-4
+          ? 'stage-edge'
+          : 'recipe-max';
+
+    return {
+      objectId: targetId,
+      kind: 'standee',
+      allowWidth: false,
+      allowHeight: false,
+      current: {
+        scale: roundScale3(curScale),
+        scaleX: roundScale3(curScale),
+        scaleY: roundScale3(curScale),
+        widthMm: roundMm(nomW * curScale),
+        heightMm: roundMm(nomH * curScale),
+        depthMm: roundMm(Math.max(minFlap, nomD * curScale)),
+      },
+      safe: {
+        minScale: minScaleSafe,
+        maxScale: maxScaleSafe,
+        minScaleX: minScaleSafe,
+        maxScaleX: maxScaleSafe,
+        minScaleY: minScaleSafe,
+        maxScaleY: maxScaleSafe,
+        minWidthMm: roundMm(nomW * minScaleSafe),
+        maxWidthMm: roundMm(nomW * maxScaleSafe),
+        minHeightMm: roundMm(nomH * minScaleSafe),
+        maxHeightMm: roundMm(nomH * maxScaleSafe),
+      },
+      pro: {
+        minScale: minScalePro,
+        maxScale: maxScalePro,
+        minScaleX: minScalePro,
+        maxScaleX: maxScalePro,
+        minScaleY: minScalePro,
+        maxScaleY: maxScalePro,
+        minWidthMm: roundMm(nomW * minScalePro),
+        maxWidthMm: roundMm(nomW * maxScalePro),
+        minHeightMm: roundMm(nomH * minScalePro),
+        maxHeightMm: roundMm(nomH * maxScalePro),
+      },
+      limitReasons: {
+        maxHeight: sStageZ < PLAY_STANDEE_MAX_SCALE - 1e-4 ? 'stage-height' : 'recipe-max',
+        maxWidth: maxWidthReason,
+        minSize: PLAY_STANDEE_MIN_SCALE > recipeMin + 1e-4 ? 'scissors-safe-feature' : 'recipe-min',
+      },
+    };
+  }
+
+  // 3. SurfaceDecal (uniform scale only)
+  const decal = doc.decals.find((d) => d.id === targetId);
+  if (decal) {
+    const recipe = catalog[decal.recipeId];
+    if (!recipe) return null;
+
+    const nomW = Math.max(1, recipe.nominalSizeMm.widthMm);
+    const nomH = Math.max(1, recipe.nominalSizeMm.heightMm);
+    const nomD = Math.max(1, recipe.nominalSizeMm.depthMm);
+    const recipeMin = clamp(recipe.safeScaleRange[0], SCHEMA_MIN_SCALE, 1.0);
+    const curScale = clamp(decal.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE);
+
+    const minScaleSafe = ceilScale3(
+      clamp(Math.max(SCHEMA_MIN_SCALE, recipeMin, PLAY_STANDEE_MIN_SCALE), SCHEMA_MIN_SCALE, PLAY_STANDEE_MAX_SCALE),
+    );
+    const minScalePro = PRO_MIN_SCALE_FLOOR;
+
+    const availX = Math.max(0, halfW - edgeMargin - Math.abs(decal.posMm.x));
+    const availY = Math.max(
+      0,
+      Math.min(decal.posMm.y - edgeMargin, halfDepth - edgeMargin - decal.posMm.y),
+    );
+    const sStageX = (availX * 2) / nomW;
+    const sStageY = (availY * 2) / nomD;
+    const sStage = Math.min(sStageX, sStageY);
+
+    const maxScaleSafe = floorScale3(
+      clamp(Math.min(PLAY_STANDEE_MAX_SCALE, sStage), minScaleSafe, PLAY_STANDEE_MAX_SCALE),
+    );
+    const maxScalePro = floorScale3(
+      clamp(Math.min(PRO_STANDEE_MAX_SCALE, sStage), minScalePro, PRO_STANDEE_MAX_SCALE),
+    );
+
+    return {
+      objectId: targetId,
+      kind: 'decal',
+      allowWidth: false,
+      allowHeight: false,
+      current: {
+        scale: roundScale3(curScale),
+        scaleX: roundScale3(curScale),
+        scaleY: roundScale3(curScale),
+        widthMm: roundMm(nomW * curScale),
+        heightMm: roundMm(nomH * curScale),
+        depthMm: roundMm(nomD * curScale),
+      },
+      safe: {
+        minScale: minScaleSafe,
+        maxScale: maxScaleSafe,
+        minScaleX: minScaleSafe,
+        maxScaleX: maxScaleSafe,
+        minScaleY: minScaleSafe,
+        maxScaleY: maxScaleSafe,
+        minWidthMm: roundMm(nomW * minScaleSafe),
+        maxWidthMm: roundMm(nomW * maxScaleSafe),
+        minHeightMm: roundMm(nomH * minScaleSafe),
+        maxHeightMm: roundMm(nomH * maxScaleSafe),
+      },
+      pro: {
+        minScale: minScalePro,
+        maxScale: maxScalePro,
+        minScaleX: minScalePro,
+        maxScaleX: maxScalePro,
+        minScaleY: minScalePro,
+        maxScaleY: maxScalePro,
+        minWidthMm: roundMm(nomW * minScalePro),
+        maxWidthMm: roundMm(nomW * maxScalePro),
+        minHeightMm: roundMm(nomH * minScalePro),
+        maxHeightMm: roundMm(nomH * maxScalePro),
+      },
+      limitReasons: {
+        maxHeight: sStageY < PLAY_STANDEE_MAX_SCALE - 1e-4 ? 'stage-height' : 'recipe-max',
+        maxWidth: sStageX < PLAY_STANDEE_MAX_SCALE - 1e-4 ? 'stage-edge' : 'recipe-max',
+        minSize: PLAY_STANDEE_MIN_SCALE > recipeMin + 1e-4 ? 'scissors-safe-feature' : 'recipe-min',
+      },
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Atomically applies a valid `DragPreviewResult` to an immutable `FoldorioDocument` on pointerup.
+ * Returns `doc` unchanged if `preview.valid` is false or `targetId` is not found.
+ */
+export function applyDragPreviewToDocument(
+  doc: FoldorioDocument,
+  targetId: string,
+  preview: DragPreviewResult,
+): FoldorioDocument {
+  if (!preview.valid) return doc;
+
+  const targetObj = doc.objects.find((o) => o.id === targetId);
+  if (targetObj) {
+    const nextX = roundMm(preview.xMm);
+    const dx = roundMm(nextX - targetObj.xMm);
+    const nextZone = isPlacedObjectZone(preview.zone) ? preview.zone : targetObj.zone;
+    const nextDepthSlot = preview.depthSlot !== undefined ? preview.depthSlot : targetObj.depthSlot;
+
+    return {
+      ...doc,
+      objects: doc.objects.map((o) => {
+        if (o.id === targetId) {
+          return {
+            ...o,
+            xMm: nextX,
+            zone: nextZone,
+            depthSlot: nextDepthSlot,
+          };
+        }
+        // Shift any mounted child attached to the moved parent along with it
+        if (o.parentObjectId === targetId && Math.abs(dx) > 1e-6) {
+          return {
+            ...o,
+            xMm: roundMm(o.xMm + dx),
+          };
+        }
+        return o;
+      }),
+    };
+  }
+
+  if (doc.standees.some((s) => s.id === targetId)) {
+    return {
+      ...doc,
+      standees: doc.standees.map((s) =>
+        s.id === targetId
+          ? {
+              ...s,
+              stagePosMm: { x: roundMm(preview.xMm), z: roundMm(preview.zMm) },
+            }
+          : s,
+      ),
+    };
+  }
+
+  if (doc.decals.some((d) => d.id === targetId)) {
+    return {
+      ...doc,
+      decals: doc.decals.map((d) =>
+        d.id === targetId
+          ? {
+              ...d,
+              posMm: { x: roundMm(preview.xMm), y: roundMm(preview.zMm) },
+            }
+          : d,
+      ),
+    };
+  }
+
+  return doc;
+}
+
+/**
+ * Atomically applies a continuous resize patch (`scale`, optional `scaleX`/`scaleY`) to a
+ * `PlacedObject`, `StandeeCharacter`, or `SurfaceDecal`. Omits `scaleX`/`scaleY` when uniform
+ * (within 1e-4 of `scale`) to keep documents and QR payloads compact.
+ */
+export function applyResizeToDocument(
+  doc: FoldorioDocument,
+  targetId: string,
+  patch: { readonly scale: number; readonly scaleX?: number; readonly scaleY?: number },
+): FoldorioDocument {
+  const sc = roundScale3(clamp(patch.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE));
+
+  if (doc.objects.some((o) => o.id === targetId)) {
+    const sx =
+      patch.scaleX !== undefined
+        ? roundScale3(clamp(patch.scaleX, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE))
+        : undefined;
+    const sy =
+      patch.scaleY !== undefined
+        ? roundScale3(clamp(patch.scaleY, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE))
+        : undefined;
+
+    return {
+      ...doc,
+      objects: doc.objects.map((o) => {
+        if (o.id !== targetId) return o;
+        const {
+          scaleX: _prevX,
+          scaleY: _prevY,
+          mechanismOverrides: prevOv,
+          ...rest
+        } = o;
+
+        let nextOv = prevOv;
+        if (prevOv) {
+          const {
+            widthMm: _w,
+            riserLengthMm: _r,
+            ridgeLengthMm: _rg,
+            deckLengthMm: _d,
+            frontOffsetMm: _fo,
+            backOffsetMm: _bo,
+            ...remainingOv
+          } = prevOv;
+          nextOv = Object.keys(remainingOv).length > 0 ? remainingOv : undefined;
+        }
+
+        return {
+          ...rest,
+          scale: sc,
+          ...(sx !== undefined && Math.abs(sx - sc) > 1e-4 ? { scaleX: sx } : {}),
+          ...(sy !== undefined && Math.abs(sy - sc) > 1e-4 ? { scaleY: sy } : {}),
+          ...(nextOv !== undefined ? { mechanismOverrides: nextOv } : {}),
+        };
+      }),
+    };
+  }
+
+  if (doc.standees.some((s) => s.id === targetId)) {
+    return {
+      ...doc,
+      standees: doc.standees.map((s) => (s.id === targetId ? { ...s, scale: sc } : s)),
+    };
+  }
+
+  if (doc.decals.some((d) => d.id === targetId)) {
+    return {
+      ...doc,
+      decals: doc.decals.map((d) => (d.id === targetId ? { ...d, scale: sc } : d)),
     };
   }
 

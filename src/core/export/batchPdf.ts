@@ -31,6 +31,7 @@ import {
   sheetToPdfPoint,
   type PdfPageSpec,
 } from './pdf.ts';
+import { renderFoldGuidePdfPages } from './foldGuide.ts';
 import {
   MM_TO_PT,
   fitTextFontSizePt,
@@ -63,7 +64,15 @@ interface BatchCopy {
   readonly colMinutes: string;
   readonly colSafety: string;
   readonly safetyLabel: (level: ScissorsSafetyLevel) => string;
+  readonly pageRangesLabel: string;
+  readonly foldGuidesRange: (range: readonly [number, number]) => string;
+  readonly cutoutsRange: (range: readonly [number, number]) => string;
+  readonly noneLabel: string;
   readonly footerNote: (totalPages: number) => string;
+}
+
+function formatPageRange(range: readonly [number, number], prefix: string): string {
+  return range[0] === range[1] ? `${prefix} ${range[0]}` : `${prefix} ${range[0]}-${range[1]}`;
 }
 
 function getBatchCopy(locale: LocaleId): BatchCopy {
@@ -97,6 +106,10 @@ function getBatchCopy(locale: LocaleId): BatchCopy {
           : level === 'tricky-cuts'
             ? 'Knifflig'
             : 'Bastel-Profi',
+      pageRangesLabel: 'Druck-Reihenfolge:',
+      foldGuidesRange: (range) => `Faltanleitungen (S/W 80 g/m²): ${formatPageRange(range, 'S.')}`,
+      cutoutsRange: (range) => `Ausschneidebogen: ${formatPageRange(range, 'S.')}`,
+      noneLabel: 'keine',
       footerNote: (totalPages) => `Foldorio · 100 % Offline Klassenpaket · Bogen 1 / ${totalPages}`,
     };
   }
@@ -129,6 +142,10 @@ function getBatchCopy(locale: LocaleId): BatchCopy {
         : level === 'tricky-cuts'
           ? 'Tricky Cuts'
           : 'Maker Only',
+    pageRangesLabel: 'Print Order:',
+    foldGuidesRange: (range) => `Fold-Guides: ${formatPageRange(range, 'pp.')}`,
+    cutoutsRange: (range) => `Cut-Outs: ${formatPageRange(range, 'pp.')}`,
+    noneLabel: 'none',
     footerNote: (totalPages) => `Foldorio · 100% Offline Classroom Pack · Sheet 1 / ${totalPages}`,
   };
 }
@@ -154,6 +171,9 @@ function buildTeacherSummarySheetStream(
     readonly colorMode: PrintColorMode;
     readonly locale: LocaleId;
     readonly totalStudentSheets: number;
+    readonly totalFoldGuidePages: number;
+    readonly foldGuidePageRange: readonly [number, number] | null;
+    readonly cutoutPageRange: readonly [number, number] | null;
     readonly totalPages: number;
     readonly allScissorsSafe: boolean;
   },
@@ -227,7 +247,10 @@ function buildTeacherSummarySheetStream(
     },
     {
       label: copy.kpiSheets,
-      value: `${options.totalStudentSheets} (+1)`,
+      value:
+        options.totalFoldGuidePages > 0
+          ? `${options.totalPages} (${options.totalFoldGuidePages} FG + ${options.totalStudentSheets} CO)`
+          : `${options.totalStudentSheets} (+1)`,
     },
     {
       label: copy.kpiPaperMode,
@@ -266,7 +289,29 @@ function buildTeacherSummarySheetStream(
     s.text(valPt.x, valPt.y, kpi.value, fitTextFontSizePt(kpi.value, 9.0, kpiW - 6, 5.5), true, 'left');
   }
 
-  // ── 3. Desk Tool Checklist Box (y = 51..66 mm) ──
+  // ── 3. Contiguous Print Page-Range Banner & Desk Tool Checklist Box ──
+  const rangeParts: string[] = [];
+  if (options.foldGuidePageRange) {
+    rangeParts.push(copy.foldGuidesRange(options.foldGuidePageRange));
+  }
+  if (options.cutoutPageRange) {
+    rangeParts.push(copy.cutoutsRange(options.cutoutPageRange));
+  }
+  const rangeLine = `${copy.pageRangesLabel} ${rangeParts.length > 0 ? rangeParts.join(' · ') : copy.noneLabel}`;
+  drawBox(
+    margin,
+    50.5,
+    usableW,
+    7.0,
+    isBw ? [0.95, 0.95, 0.95] : [0.95, 0.96, 0.93],
+    isBw ? [0.25, 0.25, 0.25] : [0.65, 0.68, 0.62],
+    0.22,
+  );
+  const rpPt = sheetToPdfPoint({ x: margin + 3, y: 55.1 }, pageH);
+  s.setFillRgb(0.1, 0.12, 0.14);
+  s.text(rpPt.x, rpPt.y, rangeLine, fitTextFontSizePt(rangeLine, 7.2, usableW - 6, 5.2), true, 'left');
+
+  const checkBoxTopY = 59.5;
   const toolItems: string[] = [copy.toolScissorsGlue, copy.toolActualSize];
   if (stocks.has('cardstock-250')) {
     toolItems.push(copy.toolScoreRuler);
@@ -275,10 +320,10 @@ function buildTeacherSummarySheetStream(
     toolItems.push(copy.toolMarkers);
   }
 
-  const checkBoxH = toolItems.length > 2 ? 17 : 13;
-  drawBox(margin, 51, usableW, checkBoxH, [1, 1, 1], [0.72, 0.72, 0.72], 0.22);
+  const checkBoxH = toolItems.length > 2 ? 16.5 : 12.5;
+  drawBox(margin, checkBoxTopY, usableW, checkBoxH, [1, 1, 1], [0.72, 0.72, 0.72], 0.22);
 
-  const thPt = sheetToPdfPoint({ x: margin + 3, y: 55.2 }, pageH);
+  const thPt = sheetToPdfPoint({ x: margin + 3, y: checkBoxTopY + 4.1 }, pageH);
   s.setFillRgb(0.12, 0.14, 0.16);
   s.text(thPt.x, thPt.y, copy.toolsHeading, 7.2, true, 'left');
 
@@ -287,14 +332,14 @@ function buildTeacherSummarySheetStream(
     const col = i % 2;
     const row = Math.floor(i / 2);
     const tx = margin + 3 + col * (halfW + 3);
-    const ty = 59.8 + row * 4.4;
+    const ty = checkBoxTopY + 8.6 + row * 4.3;
     const tp = sheetToPdfPoint({ x: tx, y: ty }, pageH);
     s.setFillRgb(0.22, 0.22, 0.22);
     s.text(tp.x, tp.y, toolItems[i]!, fitTextFontSizePt(toolItems[i]!, 6.6, halfW, 5.0), false, 'left');
   }
 
   // ── 4. Student Roster Table (up to 30 rows) ──
-  const tableTopY = 51 + checkBoxH + 4;
+  const tableTopY = checkBoxTopY + checkBoxH + 3.5;
   const headerH = 6.2;
   const maxFooterY = pageH - 14;
   const availTableH = Math.max(40, maxFooterY - (tableTopY + headerH));
@@ -421,23 +466,52 @@ export function exportClassroomBatchPdf(
   const pageSize: PageSizeId = options.pageSize ?? firstDoc.print.pageSize ?? 'A4';
   const colorMode: PrintColorMode = options.colorMode ?? firstDoc.print.colorMode ?? 'color';
   const marginMm = options.marginMm ?? firstDoc.print.marginMm ?? DEFAULT_MARGIN_MM;
-  const foldGuideStyle = options.foldGuideStyle ?? firstDoc.print.foldGuideStyle ?? 'on-piece';
+  const foldGuideStyle = options.foldGuideStyle ?? firstDoc.print.foldGuideStyle ?? 'clean';
   const includeCalibrationRuler =
     options.includeCalibrationRuler ?? firstDoc.print.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options.includeGlueOrderStrip ?? firstDoc.print.includeGlueOrderStrip ?? true;
   const includeSummary = options.includeTeacherSummarySheet !== false;
+  const isSingleEntryMode = cappedEntries.length === 1;
+  const clampCount = (v: number): number => Math.max(0, Math.min(30, Math.round(v)));
 
   const imageRegistry = new PdfImageRegistry();
   const extGStateRegistry = new PdfExtGStateRegistry();
   const rows: ClassroomBatchSummaryRow[] = [];
+  const foldGuidePages: PdfPageSpec[] = [];
   const studentPages: PdfPageSpec[] = [];
   let totalStudentSheets = 0;
   let allScissorsSafe = true;
 
   for (let i = 0; i < cappedEntries.length; i++) {
     const entry = cappedEntries[i]!;
-    const copies = Math.max(1, Math.min(30, Math.round(entry.copies ?? 1)));
+    let entryFoldGuideCopies: number;
+    if (isSingleEntryMode) {
+      if (options.foldGuideCopies !== undefined) {
+        entryFoldGuideCopies = clampCount(options.foldGuideCopies);
+      } else if (entry.foldGuideCopies !== undefined) {
+        entryFoldGuideCopies = clampCount(entry.foldGuideCopies);
+      } else if (options.includeFoldGuidePerEntry === true) {
+        entryFoldGuideCopies = 1;
+      } else {
+        entryFoldGuideCopies = 0;
+      }
+    } else {
+      if (entry.foldGuideCopies !== undefined) {
+        entryFoldGuideCopies = clampCount(entry.foldGuideCopies);
+      } else if (options.includeFoldGuidePerEntry !== false) {
+        entryFoldGuideCopies = 1;
+      } else {
+        entryFoldGuideCopies = 0;
+      }
+    }
+
+    let copies = clampCount(entry.copies ?? 1);
+    if (isSingleEntryMode && copies === 0 && entryFoldGuideCopies === 0) {
+      // Safeguard against empty 0-page batch when neither Cut-Outs nor Fold-Guides were requested
+      copies = 1;
+    }
+
     const compiled = compileScene(entry.document, catalog);
     const net = unfoldScene(compiled, {
       pageSize,
@@ -494,39 +568,67 @@ export function exportClassroomBatchPdf(
       scissorsSafe: budget.scissorsSafe,
     });
 
-    // Render each sheet of this student's playset once, then repeat for `copies`
-    const renderedCopyPages: PdfPageSpec[] = sheets.map((sheet) => {
-      const rendered = renderSheetContentStream(
-        compiled,
-        net,
-        sheet,
-        sheets.length,
+    // Render B&W Fold-Guide sheet(s) once per entry, then repeat into the contiguous Fold-Guides block
+    if (entryFoldGuideCopies > 0) {
+      const renderedGuidePages = renderFoldGuidePdfPages(compiled, net, imageRegistry, {
+        pageSize,
         locale,
-        colorMode,
-        foldGuideStyle,
-        includeCalibrationRuler,
-        includeGlueOrderStrip,
-        imageRegistry,
-        studentName,
-        extGStateRegistry,
-      );
-      return {
-        widthMm: sheet.pageWidthMm,
-        heightMm: sheet.pageHeightMm,
-        streamBytes: rendered.streamBytes,
-        xObjectNames: rendered.xObjectNames,
-        extGStateNames: rendered.extGStateNames,
-      };
-    });
+        previewImageDataUrl: isSingleEntryMode ? options.previewImageDataUrl : undefined,
+        headerTag: isSingleEntryMode ? undefined : studentName,
+      });
+      for (let g = 0; g < entryFoldGuideCopies; g++) {
+        for (const page of renderedGuidePages) {
+          foldGuidePages.push(page);
+        }
+      }
+    }
 
-    for (let c = 0; c < copies; c++) {
-      for (const page of renderedCopyPages) {
-        studentPages.push(page);
+    // Render Cut-Out sheet(s) once per entry, then repeat into the contiguous Cut-Outs block
+    if (copies > 0) {
+      const renderedCopyPages: PdfPageSpec[] = sheets.map((sheet) => {
+        const rendered = renderSheetContentStream(
+          compiled,
+          net,
+          sheet,
+          sheets.length,
+          locale,
+          colorMode,
+          foldGuideStyle,
+          includeCalibrationRuler,
+          includeGlueOrderStrip,
+          imageRegistry,
+          studentName,
+          extGStateRegistry,
+          isSingleEntryMode && sheet.pageIndex === 0 ? options.previewImageDataUrl : undefined,
+        );
+        return {
+          widthMm: sheet.pageWidthMm,
+          heightMm: sheet.pageHeightMm,
+          streamBytes: rendered.streamBytes,
+          xObjectNames: rendered.xObjectNames,
+          extGStateNames: rendered.extGStateNames,
+        };
+      });
+
+      for (let c = 0; c < copies; c++) {
+        for (const page of renderedCopyPages) {
+          studentPages.push(page);
+        }
       }
     }
   }
 
-  const totalPages = totalStudentSheets + (includeSummary ? 1 : 0);
+  const totalFoldGuidePages = foldGuidePages.length;
+  const totalPages = (includeSummary ? 1 : 0) + totalFoldGuidePages + totalStudentSheets;
+
+  let pageCursor = includeSummary ? 2 : 1;
+  const foldGuidePageRange: readonly [number, number] | null =
+    totalFoldGuidePages > 0 ? [pageCursor, pageCursor + totalFoldGuidePages - 1] : null;
+  pageCursor += totalFoldGuidePages;
+  const cutoutPageRange: readonly [number, number] | null =
+    totalStudentSheets > 0 ? [pageCursor, pageCursor + totalStudentSheets - 1] : null;
+
+  // Contiguous page order: [Teacher Summary Sheet] -> [All B&W Fold-Guides] -> [All Cut-Out Sheets]
   const allPages: PdfPageSpec[] = [];
 
   if (includeSummary) {
@@ -539,6 +641,9 @@ export function exportClassroomBatchPdf(
       colorMode,
       locale,
       totalStudentSheets,
+      totalFoldGuidePages,
+      foldGuidePageRange,
+      cutoutPageRange,
       totalPages,
       allScissorsSafe,
     });
@@ -550,6 +655,9 @@ export function exportClassroomBatchPdf(
     });
   }
 
+  for (const page of foldGuidePages) {
+    allPages.push(page);
+  }
   for (const page of studentPages) {
     allPages.push(page);
   }
@@ -560,6 +668,9 @@ export function exportClassroomBatchPdf(
     pdfBytes,
     totalPages,
     totalStudentSheets,
+    totalFoldGuidePages,
+    foldGuidePageRange,
+    cutoutPageRange,
     hasSummarySheet: includeSummary,
     entriesCount: cappedEntries.length,
     allScissorsSafe,

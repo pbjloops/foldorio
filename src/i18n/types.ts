@@ -319,6 +319,67 @@ export interface I18nDictionary {
   readonly moodGolden: string;
   readonly moodTwilight: string;
   readonly moodWinter: string;
+
+  // Wave 9 — Theme Picker, Continuous Resize & 1-Click Plaque
+  readonly paletteThisWorld: string;
+  readonly paletteAllWorlds: string;
+  readonly paletteChooseTheme: string;
+  readonly paletteAllThemesOption: string;
+  readonly resizeShrink: string;
+  readonly resizeGrow: string;
+  readonly resizeReset: string;
+  readonly resizeMaxSafe: string;
+  readonly resizeMinSafe: string;
+  readonly resizeAtLimitFold: string;
+  readonly resizeAtLimitEdge: string;
+  readonly resizeAtLimitNeighbor: string;
+  readonly resizeHandleUniform: string;
+  readonly resizeHandleHeight: string;
+  readonly resizeHandleWidth: string;
+  readonly captionAddPlaceholder: string;
+  readonly captionClickToEdit: string;
+
+  // Wave 11 — Clean Cut-Outs, Compact B&W Fold-Guide & Independent Teacher Print Controls
+  readonly printPreviewTabAll: string;
+  readonly printPreviewTabCutouts: string;
+  readonly printPreviewTabFoldGuide: string;
+  readonly printCutoutSheetLabel: string;
+  readonly printFoldGuideSheetLabel: string;
+  readonly printSheetsHeading: string;
+  readonly printToggleCutoutsTitle: string;
+  readonly printToggleCutoutsHint: string;
+  readonly printToggleFoldGuideTitle: string;
+  readonly printToggleFoldGuideHint: string;
+  readonly printFoldGuideOneSheetBadge: string;
+  readonly printFoldGuideMultiSheetBadge: string;
+  readonly printQuickPdfBtn: string;
+  readonly printQuickCutoutsPdfAria: string;
+  readonly printQuickFoldGuidePdfAria: string;
+  readonly printDownloadPdfCombined: string;
+  readonly printDownloadPdfCutoutsOnly: string;
+  readonly printDownloadPdfFoldGuideOnly: string;
+  readonly printDownloadPdfNone: string;
+  readonly printNowCombined: string;
+  readonly printNowCutoutsOnly: string;
+  readonly printNowFoldGuideOnly: string;
+  readonly printNoSheetsSelected: string;
+  readonly printCleanCutoutHint: string;
+  readonly printDoNotCutHint: string;
+  readonly bookIncludeFoldGuide: string;
+  readonly budgetFoldGuideNote: string;
+  readonly craftProFoldGuidesClean: string;
+  readonly craftProFoldGuidesHelper: string;
+  readonly batchCutoutCopiesLabel: string;
+  readonly batchFoldGuideCopiesLabel: string;
+  readonly batchFoldGuideHint: string;
+  readonly batchDownloadFoldGuidesOnly: string;
+  readonly batchPageOrderSummary: string;
+  readonly batchPageOrderSummaryItem: string;
+  readonly batchPageOrderFoldGuidesItem: string;
+  readonly batchPageOrderCutoutsItem: string;
+  readonly batchSummaryStatsDetailed: string;
+  readonly batchZeroCopiesError: string;
+  readonly batchIncludeFoldGuidePerEntry: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

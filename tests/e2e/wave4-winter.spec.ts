@@ -180,7 +180,7 @@ test.describe('Foldorio Wave 4 Winter Update E2E', () => {
       expect(postFoldStats.uniqueSampleColors).toBeGreaterThan(8);
     }
 
-    // Verify winter world filter pills in Buildings & Props and Characters tabs
+    // Verify winter world theme picker options in Buildings & Props and Characters tabs
     for (const tabId of ['palette-tab-buildings', 'palette-tab-characters'] as const) {
       await page.getByTestId(tabId).click();
       for (const filterId of [
@@ -188,9 +188,11 @@ test.describe('Foldorio Wave 4 Winter Update E2E', () => {
         'world-filter-arctic-cove',
         'world-filter-all',
       ] as const) {
-        const pill = page.getByTestId(filterId);
-        await expect(pill).toBeVisible();
-        await pill.click();
+        await page.getByTestId('theme-picker-trigger').click();
+        await expect(page.getByTestId('theme-picker-popover')).toBeVisible();
+        const option = page.getByTestId(filterId);
+        await expect(option).toBeVisible();
+        await option.click();
         await page.waitForTimeout(100);
         const cardCount = await page.locator('[data-testid^="recipe-card-"]').count();
         expect(cardCount, `Expected recipes visible for ${tabId} / ${filterId}`).toBeGreaterThan(0);
@@ -346,7 +348,7 @@ test.describe('Foldorio Wave 4 Winter Update E2E', () => {
     expect(spread1Stats.nonEmptyPixels).toBeGreaterThan(500);
     expect(spread1Stats.uniqueSampleColors).toBeGreaterThan(8);
 
-    // Export 3-page Winter Book PDF from Print Sheet tab
+    // Export 5-page Winter Book PDF from Print Sheet tab (Cover + 2 spreads + 2 B&W Fold-Guides by default)
     await page.getByTestId('tab-print').click();
     await expect(page.getByTestId('print-sheet-view')).toBeVisible();
 
@@ -367,12 +369,13 @@ test.describe('Foldorio Wave 4 Winter Update E2E', () => {
       expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
       expect(pdfText).toContain('%%EOF');
       expect(pdfText).toContain('141.7323');
+      expect(pdfText).toContain('DO NOT CUT');
 
       const pageCount = parsePdfPageCount(pdfText);
       expect(
         pageCount,
-        '2-spread Winter Story Book PDF must have 3 pages (Cover & Spine-Binding sheet + 2 spreads)',
-      ).toBe(3);
+        '2-spread Winter Story Book PDF must have 5 pages (Cover & Spine-Binding sheet + 2 spreads + 2 B&W Fold-Guides)',
+      ).toBe(5);
     }
 
     // Return to Build World, exit Book Mode, and verify Offline QR Share round-trip on Arctic Ice Cove

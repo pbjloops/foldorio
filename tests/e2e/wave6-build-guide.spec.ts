@@ -299,12 +299,12 @@ test.describe('Foldorio Wave 6 Interactive 3D Build Guide E2E', () => {
     expect(step1Stats.nonEmptyPixels).toBeGreaterThan(500);
     expect(step1Stats.uniqueSampleColors).toBeGreaterThan(8);
 
-    // 4. Step to Step 2 (first Pop-Up mechanism P1)
+    // 4. Step to Step 2 (first Pop-Up mechanism P1 / P1a)
     await nextBtn.click();
     await expect(progress).toContainText(`Step 2 of ${totalSteps}`);
     await expect(prevBtn).toBeEnabled();
     await expect(pieceCode).toBeVisible();
-    await expect(pieceCode).toHaveText('P1');
+    await expect(pieceCode).toHaveText(/^P1a?$/);
 
     const tabPills = page.getByTestId('guide-tab-pill');
     const tabCount = await tabPills.count();
@@ -509,10 +509,10 @@ test.describe('Foldorio Wave 6 Interactive 3D Build Guide E2E', () => {
     expect(s1Stats.uniqueSampleColors).toBeGreaterThan(8);
     await page.screenshot({ path: path.join(SHOTS_DIR, `${prefix}-step1-stage-base.png`) });
 
-    // Step 2 (Active Pop-Up Piece P1 with numbered glue tabs & fold lines, upcoming ghosted)
+    // Step 2 (Active Pop-Up Piece P1 / P1a with numbered glue tabs & fold lines, upcoming ghosted)
     await nextBtn.click();
     await expect(progress).toContainText(`Step 2 of ${totalSteps}`);
-    await expect(page.getByTestId('guide-piece-code')).toHaveText('P1');
+    await expect(page.getByTestId('guide-piece-code')).toHaveText(/^P1a?$/);
     await page.waitForTimeout(450);
 
     expect(await isDrawerExpanded(drawer), 'Craft Pro drawer stays collapsed on Step 2').toBe(false);

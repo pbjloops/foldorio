@@ -147,8 +147,20 @@ export function buildAssemblyGuide(
       : glueStep
         ? [...glueStep.tabNumbers]
         : [];
-    const titleEn = nonEmpty(mech.name) ?? nonEmpty(glueStep?.labelEn) ?? pieceLabel;
-    const titleDe = nonEmpty(mech.nameDe) ?? nonEmpty(glueStep?.labelDe) ?? titleEn;
+    const baseEn = nonEmpty(mech.name) ?? nonEmpty(glueStep?.labelEn) ?? pieceLabel;
+    const baseDe = nonEmpty(mech.nameDe) ?? nonEmpty(glueStep?.labelDe) ?? baseEn;
+    const titleEn =
+      mech.kind === 'parallel-stage' && mech.tierRole === 'lower'
+        ? `${baseEn} (Lower)`
+        : mech.kind === 'parallel-stage' && mech.tierRole === 'upper'
+          ? `${baseEn} (Upper)`
+          : baseEn;
+    const titleDe =
+      mech.kind === 'parallel-stage' && mech.tierRole === 'lower'
+        ? `${baseDe} (Unten)`
+        : mech.kind === 'parallel-stage' && mech.tierRole === 'upper'
+          ? `${baseDe} (Oben)`
+          : baseDe;
 
     steps.push({
       stepIndex: i + 1,

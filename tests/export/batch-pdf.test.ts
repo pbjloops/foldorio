@@ -329,13 +329,18 @@ describe('Classroom Pack Multi-Page Batch PDF Exporter (Wave 2)', () => {
     expect(res.entriesCount).toBe(3);
     expect(res.rows).toHaveLength(3);
     expect(res.totalStudentSheets).toBe(4); // 2 + 1 + 1
-    expect(res.totalPages).toBe(5); // 1 summary + 4 student sheets
+    expect(res.totalFoldGuidePages).toBe(3); // Mode 2 default: 1 B&W Fold-Guide per unique student world
+    expect(res.foldGuidePageRange).toEqual([2, 4]);
+    expect(res.cutoutPageRange).toEqual([5, 8]);
+    expect(res.totalPages).toBe(8); // 1 summary + 3 fold-guides + 4 student sheets
     expect(res.allScissorsSafe).toBe(true);
 
     const text = pdfToLatin1(res.pdfBytes);
     expect(text.startsWith('%PDF-1.4\n')).toBe(true);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
-    expect(text).toContain('/Count 5 >>');
+    expect(text).toContain('/Count 8 >>');
+    expect(text).toContain('Fold-Guides: pp. 2-4');
+    expect(text).toContain('Cut-Outs: pp. 5-8');
     expect(text).toContain('Grade 4 Storybook Dioramas');
     expect(text).toContain('Class 4B');
     expect(text).toContain('Ms. Rivera');
@@ -343,6 +348,17 @@ describe('Classroom Pack Multi-Page Batch PDF Exporter (Wave 2)', () => {
     expect(text).toContain('Liam Novak');
     expect(text).toContain('Sofia Meier');
     expect(text).toContain('50mm calibration ruler (141.7323 pt)');
+
+    // Opting out of Mode 2 per-entry Fold-Guides returns exact 1 summary + 4 student sheets = 5 pages
+    const noGuidesRes = exportClassroomBatchPdf(entries, TEST_CATALOG, {
+      locale: 'en',
+      includeTeacherSummarySheet: true,
+      includeFoldGuidePerEntry: false,
+    });
+    expect(noGuidesRes.totalFoldGuidePages).toBe(0);
+    expect(noGuidesRes.foldGuidePageRange).toBeNull();
+    expect(noGuidesRes.cutoutPageRange).toEqual([2, 5]);
+    expect(noGuidesRes.totalPages).toBe(5);
 
     // Image XObjects should be deduplicated across Maya's 2 copies
     const imageObjCount = (text.match(/\/Subtype \/Image/g) ?? []).length;

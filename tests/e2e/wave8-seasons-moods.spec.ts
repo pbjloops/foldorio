@@ -272,7 +272,7 @@ test.describe('Foldorio Wave 8 — Seasonal Worlds, Stage Lighting Moods & 1.0 A
     expect(spaceStats.nonEmptyPixels).toBeGreaterThan(500);
     expect(spaceStats.uniqueSampleColors).toBeGreaterThan(8);
 
-    // 4. Verify Spring & Autumn world filter pills in Buildings & Characters tabs
+    // 4. Verify Spring & Autumn world theme picker options in Buildings & Characters tabs
     for (const tabId of ['palette-tab-buildings', 'palette-tab-characters'] as const) {
       await page.getByTestId(tabId).click();
       for (const filterId of [
@@ -280,9 +280,11 @@ test.describe('Foldorio Wave 8 — Seasonal Worlds, Stage Lighting Moods & 1.0 A
         'world-filter-autumn-meadow',
         'world-filter-all',
       ] as const) {
-        const pill = page.getByTestId(filterId);
-        await expect(pill).toBeVisible();
-        await pill.click();
+        await page.getByTestId('theme-picker-trigger').click();
+        await expect(page.getByTestId('theme-picker-popover')).toBeVisible();
+        const option = page.getByTestId(filterId);
+        await expect(option).toBeVisible();
+        await option.click();
         await page.waitForTimeout(80);
         const count = await page.locator('[data-testid^="recipe-card-"]').count();
         expect(count, `Expected recipes for ${tabId}/${filterId}`).toBeGreaterThan(0);

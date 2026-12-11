@@ -20,6 +20,7 @@ import {
   transformPiecePointToSheet,
 } from '../unfold/packer.ts';
 import { decodeImageDataUrlForPdf, type DecodedPdfImage } from './imageCodec.ts';
+import { renderFoldGuidePdfPages } from './foldGuide.ts';
 import {
   CALIBRATION_RULER_MM,
   GLUE_HATCH_PITCH_MM,
@@ -30,6 +31,8 @@ import {
   MARGIN_TICK_WIDTH_MM,
   MM_TO_PT,
   TAB_BADGE_RADIUS_MM,
+  TAB_HINGE_LINE_RGB,
+  TAB_HINGE_LINE_WIDTH_MM,
   WINANSI_EXTRA_MAP,
   computeDiagonalHatchSegments,
   computeOutsidePieceCodePos,
@@ -589,7 +592,8 @@ export function renderSheetContentStream(
   const isColor = colorMode === 'color';
   const isColoring = colorMode === 'coloring-page';
   const effectiveFoldStyle = resolveEffectiveFoldStyle(colorMode, foldGuideStyle);
-  const drawOnPieceFolds = !isColor || effectiveFoldStyle === 'on-piece';
+  const drawOnPieceFolds = effectiveFoldStyle === 'on-piece';
+  const isCleanFoldStyle = effectiveFoldStyle === 'clean';
 
   const mapSheetPt = (pt: Vec2, placement: PageSheetLayout['placements'][number]): Vec2 =>
     transformPiecePointToSheet(pt, placement);
@@ -762,6 +766,20 @@ export function renderSheetContentStream(
     for (const tab of piece.glueTabs) {
       const sheetPoly = tab.polygon.map((pt) => mapSheetPt(pt, placement));
       drawVectorHatchedPolygon(s, sheetPoly, pageH, colorMode, false);
+      if (isCleanFoldStyle) {
+        // Subtle 0.22 mm #666666 tab-boundary hinge line along tab.hingeSegment ONLY (never crosses artwork)
+        s.setStrokeRgb(
+          TAB_HINGE_LINE_RGB[0],
+          TAB_HINGE_LINE_RGB[1],
+          TAB_HINGE_LINE_RGB[2],
+          TAB_HINGE_LINE_WIDTH_MM * MM_TO_PT,
+          [],
+        );
+        s.polyline(
+          [mapPt(tab.hingeSegment.start, placement), mapPt(tab.hingeSegment.end, placement)],
+          false,
+        );
+      }
     }
 
     // 3. Hosted glue target zones (#FFFFFF + 45° diagonal hatch + [2.0, 1.5] dashed border)
@@ -927,8 +945,8 @@ export function renderSheetContentStream(
     }
   }
 
-  // 9. Outside-margin alignment ticks when foldGuideStyle === 'margin-ticks' in Color mode
-  if (isColor && effectiveFoldStyle === 'margin-ticks') {
+  // 9. Outside-margin alignment ticks when foldGuideStyle === 'margin-ticks'
+  if (effectiveFoldStyle === 'margin-ticks') {
     const marginTicks = computeSheetMarginTicks(sheet);
     for (const tick of marginTicks) {
       const style = getLineStyle(tick.kind, colorMode);
@@ -1025,45 +1043,81 @@ export function renderSheetContentStream(
       drawCalibrationRuler(s, textLeftMm, stripTopMm + 18.2, pageH, rulerLabel);
     }
 
-    // ── Block 2 (~25%): Vector Line Key (Cut, Mountain ▲, Valley ▼, 45°-Hatched Glue Tab) ──
-    const keyRows = [
-      { y: stripTopMm + 4.4, kind: 'cut' as const, label: copy.legendCut },
-      { y: stripTopMm + 9.4, kind: 'mountain' as const, label: copy.legendMountain },
-      { y: stripTopMm + 14.4, kind: 'valley' as const, label: copy.legendValley },
-    ];
-
-    for (const row of keyRows) {
-      const st = getLineStyle(row.kind, colorMode);
-      s.setStrokeStyle(row.kind, colorMode);
+    // ── Block 2 (~25%): Vector Line Key ──
+    if (isCleanFoldStyle) {
+      // Clean Cut-Out mode: Cut + Glue Tab key + concise Fold-Guide Sheet cue (zero mountain/valley strokes)
+      const cutY = stripTopMm + 4.8;
+      s.setStrokeStyle('cut', colorMode);
       s.polyline([
-        sheetToPdfPoint({ x: col2X, y: row.y }, pageH),
-        sheetToPdfPoint({ x: col2X + 10.0, y: row.y }, pageH),
+        sheetToPdfPoint({ x: col2X, y: cutY }, pageH),
+        sheetToPdfPoint({ x: col2X + 10.0, y: cutY }, pageH),
       ]);
-      let labelX = col2X + 11.5;
-      if (row.kind === 'mountain') {
-        drawLegendTriangle(s, col2X + 12.2, row.y, 'up', st.rgb, pageH);
-        labelX = col2X + 14.6;
-      } else if (row.kind === 'valley') {
-        drawLegendTriangle(s, col2X + 12.2, row.y, 'down', st.rgb, pageH);
-        labelX = col2X + 14.6;
-      }
-      const lblPt = sheetToPdfPoint({ x: labelX, y: row.y }, pageH);
+      const cutLblPt = sheetToPdfPoint({ x: col2X + 11.5, y: cutY }, pageH);
       s.setFillRgb(0.14, 0.14, 0.14);
-      s.text(lblPt.x, lblPt.y - 1.7, row.label, 5.4, false, 'left');
-    }
+      s.text(cutLblPt.x, cutLblPt.y - 1.7, copy.legendCut, 5.4, false, 'left');
 
-    // 45°-hatched Glue Tab legend swatch
-    const gzY = stripTopMm + 19.4;
-    const gzBox: Polygon2D = [
-      { x: col2X, y: gzY - 1.5 },
-      { x: col2X + 10.0, y: gzY - 1.5 },
-      { x: col2X + 10.0, y: gzY + 1.5 },
-      { x: col2X, y: gzY + 1.5 },
-    ];
-    drawVectorHatchedPolygon(s, gzBox, pageH, colorMode, true);
-    const gzLblPt = sheetToPdfPoint({ x: col2X + 11.5, y: gzY }, pageH);
-    s.setFillRgb(0.14, 0.14, 0.14);
-    s.text(gzLblPt.x, gzLblPt.y - 1.7, copy.legendGlue, 5.4, false, 'left');
+      const gzY = stripTopMm + 11.0;
+      const gzBox: Polygon2D = [
+        { x: col2X, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY + 1.5 },
+        { x: col2X, y: gzY + 1.5 },
+      ];
+      drawVectorHatchedPolygon(s, gzBox, pageH, colorMode, true);
+      const gzLblPt = sheetToPdfPoint({ x: col2X + 11.5, y: gzY }, pageH);
+      s.setFillRgb(0.14, 0.14, 0.14);
+      s.text(gzLblPt.x, gzLblPt.y - 1.7, copy.legendGlue, 5.4, false, 'left');
+
+      const notePt = sheetToPdfPoint({ x: col2X, y: stripTopMm + 18.2 }, pageH);
+      s.setFillRgb(0.24, 0.24, 0.24);
+      s.text(
+        notePt.x,
+        notePt.y,
+        copy.cleanFoldGuideNote,
+        fitTextFontSizePt(copy.cleanFoldGuideNote, 5.2, col2W + 1.5, 4.0),
+        true,
+        'left',
+      );
+    } else {
+      const keyRows = [
+        { y: stripTopMm + 4.4, kind: 'cut' as const, label: copy.legendCut },
+        { y: stripTopMm + 9.4, kind: 'mountain' as const, label: copy.legendMountain },
+        { y: stripTopMm + 14.4, kind: 'valley' as const, label: copy.legendValley },
+      ];
+
+      for (const row of keyRows) {
+        const st = getLineStyle(row.kind, colorMode);
+        s.setStrokeStyle(row.kind, colorMode);
+        s.polyline([
+          sheetToPdfPoint({ x: col2X, y: row.y }, pageH),
+          sheetToPdfPoint({ x: col2X + 10.0, y: row.y }, pageH),
+        ]);
+        let labelX = col2X + 11.5;
+        if (row.kind === 'mountain') {
+          drawLegendTriangle(s, col2X + 12.2, row.y, 'up', st.rgb, pageH);
+          labelX = col2X + 14.6;
+        } else if (row.kind === 'valley') {
+          drawLegendTriangle(s, col2X + 12.2, row.y, 'down', st.rgb, pageH);
+          labelX = col2X + 14.6;
+        }
+        const lblPt = sheetToPdfPoint({ x: labelX, y: row.y }, pageH);
+        s.setFillRgb(0.14, 0.14, 0.14);
+        s.text(lblPt.x, lblPt.y - 1.7, row.label, 5.4, false, 'left');
+      }
+
+      // 45°-hatched Glue Tab legend swatch
+      const gzY = stripTopMm + 19.4;
+      const gzBox: Polygon2D = [
+        { x: col2X, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY - 1.5 },
+        { x: col2X + 10.0, y: gzY + 1.5 },
+        { x: col2X, y: gzY + 1.5 },
+      ];
+      drawVectorHatchedPolygon(s, gzBox, pageH, colorMode, true);
+      const gzLblPt = sheetToPdfPoint({ x: col2X + 11.5, y: gzY }, pageH);
+      s.setFillRgb(0.14, 0.14, 0.14);
+      s.text(gzLblPt.x, gzLblPt.y - 1.7, copy.legendGlue, 5.4, false, 'left');
+    }
 
     // ── Block 3 (~40%): Deterministic Back-to-Front Numbered Glue Order ──
     const goHeadPt = sheetToPdfPoint({ x: col3X, y: stripTopMm + 3.8 }, pageH);
@@ -1124,29 +1178,62 @@ export function renderSheetContentStream(
 
     // Compact legend on right
     const legY = stripTopMm + 10.2;
-    const items = [
-      { x: textLeftMm + 64, kind: 'cut' as const, label: copy.legendCut },
-      { x: textLeftMm + 88, kind: 'mountain' as const, label: copy.legendMountain },
-      { x: textLeftMm + 122, kind: 'valley' as const, label: copy.legendValley },
-    ];
-    for (const item of items) {
-      const st = getLineStyle(item.kind, colorMode);
-      s.setStrokeStyle(item.kind, colorMode);
+    if (isCleanFoldStyle) {
+      s.setStrokeStyle('cut', colorMode);
       s.polyline([
-        sheetToPdfPoint({ x: item.x, y: legY }, pageH),
-        sheetToPdfPoint({ x: item.x + 6.5, y: legY }, pageH),
+        sheetToPdfPoint({ x: textLeftMm + 64, y: legY }, pageH),
+        sheetToPdfPoint({ x: textLeftMm + 70.5, y: legY }, pageH),
       ]);
-      let lx = item.x + 7.8;
-      if (item.kind === 'mountain') {
-        drawLegendTriangle(s, item.x + 8.4, legY, 'up', st.rgb, pageH);
-        lx = item.x + 10.4;
-      } else if (item.kind === 'valley') {
-        drawLegendTriangle(s, item.x + 8.4, legY, 'down', st.rgb, pageH);
-        lx = item.x + 10.4;
-      }
-      const lp = sheetToPdfPoint({ x: lx, y: legY }, pageH);
+      const cutLp = sheetToPdfPoint({ x: textLeftMm + 71.8, y: legY }, pageH);
       s.setFillRgb(0.18, 0.18, 0.18);
-      s.text(lp.x, lp.y - 1.6, item.label, 5.2, false, 'left');
+      s.text(cutLp.x, cutLp.y - 1.6, copy.legendCut, 5.2, false, 'left');
+
+      const gzBox: Polygon2D = [
+        { x: textLeftMm + 88, y: legY - 1.2 },
+        { x: textLeftMm + 94.5, y: legY - 1.2 },
+        { x: textLeftMm + 94.5, y: legY + 1.2 },
+        { x: textLeftMm + 88, y: legY + 1.2 },
+      ];
+      drawVectorHatchedPolygon(s, gzBox, pageH, colorMode, true);
+      const glueLp = sheetToPdfPoint({ x: textLeftMm + 95.8, y: legY }, pageH);
+      s.setFillRgb(0.18, 0.18, 0.18);
+      s.text(glueLp.x, glueLp.y - 1.6, copy.legendGlue, 5.2, false, 'left');
+
+      const noteLp = sheetToPdfPoint({ x: textLeftMm + 120, y: legY }, pageH);
+      s.setFillRgb(0.24, 0.24, 0.24);
+      s.text(
+        noteLp.x,
+        noteLp.y - 1.6,
+        copy.cleanFoldGuideNote,
+        fitTextFontSizePt(copy.cleanFoldGuideNote, 5.0, Math.max(30, compactRightLimit - (textLeftMm + 120)), 4.0),
+        true,
+        'left',
+      );
+    } else {
+      const items = [
+        { x: textLeftMm + 64, kind: 'cut' as const, label: copy.legendCut },
+        { x: textLeftMm + 88, kind: 'mountain' as const, label: copy.legendMountain },
+        { x: textLeftMm + 122, kind: 'valley' as const, label: copy.legendValley },
+      ];
+      for (const item of items) {
+        const st = getLineStyle(item.kind, colorMode);
+        s.setStrokeStyle(item.kind, colorMode);
+        s.polyline([
+          sheetToPdfPoint({ x: item.x, y: legY }, pageH),
+          sheetToPdfPoint({ x: item.x + 6.5, y: legY }, pageH),
+        ]);
+        let lx = item.x + 7.8;
+        if (item.kind === 'mountain') {
+          drawLegendTriangle(s, item.x + 8.4, legY, 'up', st.rgb, pageH);
+          lx = item.x + 10.4;
+        } else if (item.kind === 'valley') {
+          drawLegendTriangle(s, item.x + 8.4, legY, 'down', st.rgb, pageH);
+          lx = item.x + 10.4;
+        }
+        const lp = sheetToPdfPoint({ x: lx, y: legY }, pageH);
+        s.setFillRgb(0.18, 0.18, 0.18);
+        s.text(lp.x, lp.y - 1.6, item.label, 5.2, false, 'left');
+      }
     }
 
     if (registeredPreview) {
@@ -1332,36 +1419,97 @@ export function exportPrintablePdf(
   const printOpts = scene.document.print;
   const locale = options?.locale ?? printOpts.locale ?? 'en';
   const colorMode = options?.colorMode ?? printOpts.colorMode ?? 'color';
-  const foldGuideStyle = options?.foldGuideStyle ?? printOpts.foldGuideStyle ?? 'on-piece';
+  const foldGuideStyle = options?.foldGuideStyle ?? printOpts.foldGuideStyle ?? 'clean';
   const includeCalibrationRuler =
     options?.includeCalibrationRuler ?? printOpts.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options?.includeGlueOrderStrip ?? printOpts.includeGlueOrderStrip ?? true;
+  const sheetSelection = options?.sheetSelection ?? 'cutouts-only';
 
+  const includeCutouts = sheetSelection === 'cutouts-only' || sheetSelection === 'combined';
+  const includeFoldGuide = sheetSelection === 'fold-guide-only' || sheetSelection === 'combined';
+  const cutoutCopies = includeCutouts
+    ? Math.max(0, Math.min(30, Math.round(options?.cutoutCopies ?? 1)))
+    : 0;
+  const foldGuideCopies = includeFoldGuide
+    ? Math.max(0, Math.min(30, Math.round(options?.foldGuideCopies ?? 1)))
+    : 0;
+
+  const pageSize = options?.pageSize ?? printOpts.pageSize ?? 'A4';
+  const fallbackDims = pageSize === 'LETTER' ? { w: 215.9, h: 279.4 } : { w: 210, h: 297 };
   const sheets =
     flatNet.sheets.length > 0
       ? flatNet.sheets
       : [
           {
             pageIndex: 0,
-            pageSize: options?.pageSize ?? printOpts.pageSize ?? 'A4',
-            pageWidthMm: 210,
-            pageHeightMm: 297,
+            pageSize,
+            pageWidthMm: fallbackDims.w,
+            pageHeightMm: fallbackDims.h,
             marginMm: options?.marginMm ?? printOpts.marginMm ?? DEFAULT_MARGIN_MM,
             bottomReserveMm: SHEET1_STRIP_RESERVE_MM,
             placements: [],
           },
         ];
 
-  const totalPages = sheets.length;
+  const totalCutoutPagesPerCopy = sheets.length;
   const imageRegistry = new PdfImageRegistry();
   const extGStateRegistry = new PdfExtGStateRegistry();
-  const pages: PdfPageSpec[] = sheets.map((sheet) => {
+  const pages: PdfPageSpec[] = [];
+
+  if (cutoutCopies > 0) {
+    const renderedCutouts: PdfPageSpec[] = sheets.map((sheet) => {
+      const rendered = renderSheetContentStream(
+        scene,
+        flatNet,
+        sheet,
+        totalCutoutPagesPerCopy,
+        locale,
+        colorMode,
+        foldGuideStyle,
+        includeCalibrationRuler,
+        includeGlueOrderStrip,
+        imageRegistry,
+        undefined,
+        extGStateRegistry,
+        sheet.pageIndex === 0 ? options?.previewImageDataUrl : undefined,
+      );
+      return {
+        widthMm: sheet.pageWidthMm,
+        heightMm: sheet.pageHeightMm,
+        streamBytes: rendered.streamBytes,
+        xObjectNames: rendered.xObjectNames,
+        extGStateNames: rendered.extGStateNames,
+      };
+    });
+
+    for (let c = 0; c < cutoutCopies; c++) {
+      for (const page of renderedCutouts) {
+        pages.push(page);
+      }
+    }
+  }
+
+  if (foldGuideCopies > 0) {
+    const renderedGuides = renderFoldGuidePdfPages(scene, flatNet, imageRegistry, {
+      pageSize,
+      locale,
+      previewImageDataUrl: options?.previewImageDataUrl,
+    });
+    for (let c = 0; c < foldGuideCopies; c++) {
+      for (const page of renderedGuides) {
+        pages.push(page);
+      }
+    }
+  }
+
+  // Fallback safeguard if caller passed 0 copies for both
+  if (pages.length === 0) {
     const rendered = renderSheetContentStream(
       scene,
       flatNet,
-      sheet,
-      totalPages,
+      sheets[0]!,
+      totalCutoutPagesPerCopy,
       locale,
       colorMode,
       foldGuideStyle,
@@ -1370,16 +1518,16 @@ export function exportPrintablePdf(
       imageRegistry,
       undefined,
       extGStateRegistry,
-      sheet.pageIndex === 0 ? options?.previewImageDataUrl : undefined,
+      options?.previewImageDataUrl,
     );
-    return {
-      widthMm: sheet.pageWidthMm,
-      heightMm: sheet.pageHeightMm,
+    pages.push({
+      widthMm: sheets[0]!.pageWidthMm,
+      heightMm: sheets[0]!.pageHeightMm,
       streamBytes: rendered.streamBytes,
       xObjectNames: rendered.xObjectNames,
       extGStateNames: rendered.extGStateNames,
-    };
-  });
+    });
+  }
 
   return assemblePdfDocument(pages, imageRegistry, extGStateRegistry);
 }

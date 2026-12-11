@@ -70,7 +70,8 @@ export type PaperStockId = 'school-160' | 'cardstock-250';
 export type StagePresetId = 'classroom-1sheet' | 'standard' | 'custom';
 export type PageSizeId = 'A4' | 'LETTER';
 export type PrintColorMode = 'color' | 'coloring-page';
-export type FoldGuideStyle = 'on-piece' | 'margin-ticks';
+export type FoldGuideStyle = 'clean' | 'on-piece' | 'margin-ticks';
+export type PrintSheetSelection = 'cutouts-only' | 'fold-guide-only' | 'combined';
 export type LocaleId = 'en' | 'de';
 export type WorldThemeId =
   | 'storybook-castle'
@@ -96,7 +97,13 @@ export type SnapZoneId =
   | 'surface-decal';
 
 export type PlacedObjectZone = 'backdrop-spine' | 'mid-stage' | 'foreground' | 'mounted-child';
-export type CatalogPrimitiveKind = 'parallel-stage' | 'v-fold' | 'cross-bridge' | 'standee' | 'decal';
+export type CatalogPrimitiveKind =
+  | 'parallel-stage'
+  | 'tiered-stage'
+  | 'v-fold'
+  | 'cross-bridge'
+  | 'standee'
+  | 'decal';
 export type ParentMountSurface =
   | 'stage-back-hinge'
   | 'stage-front-hinge'
@@ -249,7 +256,12 @@ export interface PlacedObject {
   readonly zone: PlacedObjectZone;
   readonly xMm: number;
   readonly depthSlot: 'near' | 'mid' | 'far' | number;
+  /** Uniform scale multiplier in [0.5, 2.0]. */
   readonly scale: number;
+  /** Optional independent X width multiplier in [0.5, 2.0] (falls back to scale when omitted). */
+  readonly scaleX?: number;
+  /** Optional independent Y height multiplier in [0.5, 2.0] (falls back to scale when omitted). */
+  readonly scaleY?: number;
   readonly flipX?: boolean;
   readonly customColors?: PaletteOverride;
   readonly parentObjectId?: string;
@@ -459,10 +471,45 @@ export type ArtPrimitive =
       readonly opacity?: number;
     };
 
+export interface TieredStageProfileSpec {
+  readonly primitive: 'tiered-stage';
+  readonly lower: {
+    readonly heightRatio: number;
+    readonly ridgeWidthMm?: number;
+    readonly riserLeftProfile?: readonly Vec2[];
+    readonly riserRightProfile?: readonly Vec2[];
+    readonly deckLeftProfile?: readonly Vec2[];
+    readonly deckRightProfile?: readonly Vec2[];
+    readonly artByPanel: {
+      readonly 'stage-riser'?: readonly ArtPrimitive[];
+      readonly 'stage-deck'?: readonly ArtPrimitive[];
+    };
+  };
+  readonly upper: {
+    readonly widthMm: number;
+    readonly offsetXMm?: number;
+    readonly depthMm: number;
+    readonly ridgeWidthMm?: number;
+    readonly riserLeftProfile?: readonly Vec2[];
+    readonly riserRightProfile?: readonly Vec2[];
+    readonly ridgeCrestProfile?: readonly Vec2[];
+    readonly deckLeftProfile?: readonly Vec2[];
+    readonly deckRightProfile?: readonly Vec2[];
+    readonly artByPanel: {
+      readonly 'stage-riser'?: readonly ArtPrimitive[];
+      readonly 'stage-deck'?: readonly ArtPrimitive[];
+    };
+  };
+}
+
 export type RecipeProfileSpec =
   | {
       readonly primitive: 'parallel-stage';
       readonly ridgeWidthMm?: number;
+      readonly preferredTabPlacement?: {
+        readonly front?: StageTabPlacement;
+        readonly back?: StageTabPlacement;
+      };
       readonly riserLeftProfile?: readonly Vec2[];
       readonly riserRightProfile?: readonly Vec2[];
       readonly ridgeCrestProfile?: readonly Vec2[];
@@ -473,6 +520,7 @@ export type RecipeProfileSpec =
         readonly 'stage-deck'?: readonly ArtPrimitive[];
       };
     }
+  | TieredStageProfileSpec
   | {
       readonly primitive: 'v-fold';
       readonly preferredWingAngleDeg?: number;
@@ -603,6 +651,9 @@ export interface VFoldMechanism {
 export interface ParallelStageMechanism {
   readonly id: string;
   readonly kind: 'parallel-stage';
+  /** Maps composite/tiered mechanisms back to a single PlacedObject. */
+  readonly ownerObjectId?: string;
+  readonly tierRole?: 'lower' | 'upper';
   readonly recipeId: string;
   readonly name: string;
   readonly nameDe?: string;
@@ -610,6 +661,8 @@ export interface ParallelStageMechanism {
   readonly secondaryColor?: string;
   readonly parentMount?: ParentMountSpec;
   readonly tabPlacement?: StageTabPlacement;
+  readonly frontTabPlacement?: StageTabPlacement;
+  readonly backTabPlacement?: StageTabPlacement;
   readonly xCenterMm: number;
   readonly widthMm: number;
   readonly ridgeWidthMm?: number;
@@ -728,6 +781,98 @@ export interface SnapPlacementResult {
   readonly standee?: StandeeCharacter;
   readonly decal?: SurfaceDecal;
   readonly reason?: string;
+}
+
+export interface DragPreviewResult {
+  readonly valid: boolean;
+  readonly snapped: boolean;
+  readonly xMm: number;
+  readonly zMm: number;
+  readonly depthSlot?: 'near' | 'mid' | 'far' | number;
+  readonly zone?: SnapZoneId;
+  readonly deltaWorldMm: Vec3;
+  readonly reason?: string;
+}
+
+export interface DragSession {
+  readonly targetId: string;
+  readonly kind: 'object' | 'standee' | 'decal';
+  readonly decalTarget?: 'stage-floor' | 'stage-backdrop';
+  readonly initialXMm: number;
+  readonly initialZMm: number;
+  readonly initialPosWorldMm: Vec3;
+  readonly footprintWidthMm: number;
+  readonly footprintDepthMm: number;
+  readonly heightMm: number;
+  readonly zone: SnapZoneId;
+  readonly depthSlot?: 'near' | 'mid' | 'far' | number;
+  readonly stageWidthMm: number;
+  readonly stageHalfDepthMm: number;
+  readonly edgeMarginMm: number;
+  readonly thicknessMm: number;
+  readonly siblingIntervals: readonly {
+    readonly id: string;
+    readonly minX: number;
+    readonly maxX: number;
+    readonly minZ: number;
+    readonly maxZ: number;
+  }[];
+  /** Optional precomputed internal hints for O(1) previewDrag evaluation. */
+  readonly primitive?: CatalogPrimitiveKind;
+  readonly tabClearanceMm?: number;
+  readonly depthTiers?: readonly {
+    readonly depthSlot: 'near' | 'mid' | 'far' | number;
+    readonly zMm: number;
+    readonly minZ: number;
+    readonly maxZ: number;
+  }[];
+  readonly lockedXRange?: readonly [number, number];
+  readonly isMountedChild?: boolean;
+  readonly openAngleDeg?: number;
+}
+
+export interface ResizeBoundsResult {
+  readonly objectId: string;
+  readonly kind: 'popup' | 'standee' | 'decal';
+  readonly allowWidth: boolean;
+  readonly allowHeight: boolean;
+  readonly current: {
+    readonly scale: number;
+    readonly scaleX: number;
+    readonly scaleY: number;
+    readonly widthMm: number;
+    readonly heightMm: number;
+    readonly depthMm: number;
+  };
+  readonly safe: {
+    readonly minScale: number;
+    readonly maxScale: number;
+    readonly minScaleX: number;
+    readonly maxScaleX: number;
+    readonly minScaleY: number;
+    readonly maxScaleY: number;
+    readonly minWidthMm: number;
+    readonly maxWidthMm: number;
+    readonly minHeightMm: number;
+    readonly maxHeightMm: number;
+  };
+  readonly pro: {
+    readonly minScale: number;
+    readonly maxScale: number;
+    readonly minScaleX: number;
+    readonly maxScaleX: number;
+    readonly minScaleY: number;
+    readonly maxScaleY: number;
+    readonly minWidthMm: number;
+    readonly maxWidthMm: number;
+    readonly minHeightMm: number;
+    readonly maxHeightMm: number;
+  };
+  readonly limitReasons: {
+    readonly maxHeight: 'fold-flat-edge' | 'stage-height' | 'recipe-max';
+    readonly maxWidth: 'stage-edge' | 'neighbor-clearance' | 'recipe-max';
+    readonly minSize: 'scissors-safe-tab' | 'scissors-safe-feature' | 'recipe-min';
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1075,8 +1220,14 @@ export interface ExportOptions {
   readonly foldGuideStyle?: FoldGuideStyle;
   readonly locale?: LocaleId;
   readonly bleedMm?: number;
-  /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) embedded on Sheet 1. */
+  /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) embedded on Sheet 1 / Fold-Guide. */
   readonly previewImageDataUrl?: string;
+  /** Selects which sheet types to include in PDF export (default 'cutouts-only'). */
+  readonly sheetSelection?: PrintSheetSelection;
+  /** Number of Cut-Out sheet copies to emit (0..30; default 1 when Cut-Outs are selected). */
+  readonly cutoutCopies?: number;
+  /** Number of B&W Fold-Guide sheet copies to emit (0..30; default 1 when Fold-Guide is selected). */
+  readonly foldGuideCopies?: number;
 }
 
 export interface SvgSheetPage {
@@ -1096,8 +1247,10 @@ export interface ClassroomBatchEntry {
   readonly studentName: string;
   readonly classLabel?: string;
   readonly document: FoldorioDocument;
-  /** Number of copies of this playset to print (default 1, clamped 1..30). */
+  /** Number of Cut-Out copies of this playset to print (default 1, clamped 0..30). */
   readonly copies?: number;
+  /** Optional per-entry B&W Fold-Guide copy count (clamped 0..30). */
+  readonly foldGuideCopies?: number;
 }
 
 export interface ClassroomBatchOptions {
@@ -1113,6 +1266,12 @@ export interface ClassroomBatchOptions {
   readonly locale?: LocaleId;
   /** Default true: prepends a 1-page Teacher Prep Summary Sheet. */
   readonly includeTeacherSummarySheet?: boolean;
+  /** Mode 1 (single-world copies): number of shared B&W Fold-Guide copies (0..30). */
+  readonly foldGuideCopies?: number;
+  /** Mode 2 (multi-entry student bundle): include 1 B&W Fold-Guide per unique student world (default true). */
+  readonly includeFoldGuidePerEntry?: boolean;
+  /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) for Fold-Guide & Sheet 1. */
+  readonly previewImageDataUrl?: string;
 }
 
 export interface ClassroomBatchSummaryRow {
@@ -1130,6 +1289,11 @@ export interface ClassroomBatchResult {
   readonly pdfBytes: Uint8Array;
   readonly totalPages: number;
   readonly totalStudentSheets: number;
+  readonly totalFoldGuidePages?: number;
+  /** 1-based inclusive PDF page range [start, end] for the contiguous B&W Fold-Guide block, or null if none. */
+  readonly foldGuidePageRange?: readonly [number, number] | null;
+  /** 1-based inclusive PDF page range [start, end] for the contiguous Cut-Out sheets block, or null if none. */
+  readonly cutoutPageRange?: readonly [number, number] | null;
   readonly hasSummarySheet: boolean;
   readonly entriesCount: number;
   readonly allScissorsSafe: boolean;
@@ -1164,6 +1328,8 @@ export interface BookExportOptions {
   readonly locale?: LocaleId;
   /** Default true: prepends the printable Front/Back Cover & Spine-Binding Sheet. */
   readonly includeCoverSheet?: boolean;
+  /** Optional: appends compact monochrome B&W Fold-Guide sheet(s) for each spread (default false). */
+  readonly includeFoldGuide?: boolean;
   /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) embedded on the Cover sheet. */
   readonly previewImageDataUrl?: string;
 }
@@ -1183,6 +1349,7 @@ export interface BookExportResult {
   readonly spreadCount: number;
   readonly hasCoverSheet: boolean;
   readonly totalSpreadSheets: number;
+  readonly totalFoldGuidePages?: number;
   readonly totalEstimatedMinutes: number;
   readonly allScissorsSafe: boolean;
   readonly spreadSummaries: readonly BookSpreadSummary[];

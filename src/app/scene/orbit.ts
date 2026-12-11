@@ -14,13 +14,25 @@
 import * as THREE from 'three';
 import type { CameraPresetId } from './types.ts';
 
-export type PrimaryDownAction = 'item' | 'ghost' | 'orbit';
+export type PrimaryDownAction = 'resize' | 'item' | 'ghost' | 'orbit';
 
 export interface OrbitInteractionHooks {
   readonly onPointerHover: (clientX: number, clientY: number) => void;
   readonly onPrimaryDown: (clientX: number, clientY: number) => PrimaryDownAction;
   readonly onItemDragMove: (clientX: number, clientY: number) => void;
-  readonly onItemDragEnd: (clientX: number, clientY: number, moved: boolean) => void;
+  readonly onItemDragEnd: (
+    clientX: number,
+    clientY: number,
+    moved: boolean,
+    cancelled?: boolean,
+  ) => void;
+  readonly onResizeDragMove?: (clientX: number, clientY: number) => void;
+  readonly onResizeDragEnd?: (
+    clientX: number,
+    clientY: number,
+    moved: boolean,
+    cancelled: boolean,
+  ) => void;
   readonly onGhostCommit: (clientX: number, clientY: number) => void;
   readonly onBackgroundClick: (clientX: number, clientY: number) => void;
   readonly onCameraChange: () => void;
@@ -38,6 +50,7 @@ export interface CameraOrbitSnapshot {
 export interface OrbitController {
   readonly setPreset: (preset: CameraPresetId, immediate?: boolean) => void;
   readonly setUnlockBackOrbit: (unlocked: boolean) => void;
+  readonly cancelActiveDrag: () => boolean;
   readonly getSnapshot: () => CameraOrbitSnapshot;
   readonly restoreSnapshot: (snapshot: CameraOrbitSnapshot) => void;
   readonly step: (nowMs: number) => boolean;
@@ -63,6 +76,7 @@ const TARGET_Y_MIN = 0;
 const TARGET_Y_MAX = 48;
 const PRESET_TRANSITION_MS = 340;
 const DRAG_THRESHOLD_PX = 4.5;
+const RESIZE_DRAG_THRESHOLD_PX = 1.5;
 
 const PRESET_STATES: Readonly<Record<CameraPresetId, CameraSphericalState>> = {
   play: {
@@ -128,7 +142,7 @@ export function createOrbitController(
   let tweenTo: CameraSphericalState | null = null;
 
   const activePointers = new Map<number, PointerEntry>();
-  let mode: 'none' | 'orbit' | 'pan' | 'item' | 'ghost' | 'pinch' = 'none';
+  let mode: 'none' | 'orbit' | 'pan' | 'resize' | 'item' | 'ghost' | 'pinch' = 'none';
   let primaryPointerId: number | null = null;
   let downX = 0;
   let downY = 0;
@@ -138,6 +152,41 @@ export function createOrbitController(
   let lastPinchDist = 0;
   let lastPinchMidX = 0;
   let lastPinchMidY = 0;
+
+  let dragRafId: number | null = null;
+  let pendingDragX = 0;
+  let pendingDragY = 0;
+  let hasPendingDrag = false;
+
+  const cancelPendingDragRaf = (): void => {
+    if (dragRafId !== null) {
+      window.cancelAnimationFrame(dragRafId);
+      dragRafId = null;
+    }
+    hasPendingDrag = false;
+  };
+
+  const flushPendingDragMove = (): void => {
+    dragRafId = null;
+    if (!hasPendingDrag) return;
+    hasPendingDrag = false;
+    const x = pendingDragX;
+    const y = pendingDragY;
+    if (mode === 'resize') {
+      hooks.onResizeDragMove?.(x, y);
+    } else if (mode === 'item') {
+      hooks.onItemDragMove(x, y);
+    }
+  };
+
+  const scheduleDragMove = (clientX: number, clientY: number): void => {
+    pendingDragX = clientX;
+    pendingDragY = clientY;
+    hasPendingDrag = true;
+    if (dragRafId === null) {
+      dragRafId = window.requestAnimationFrame(flushPendingDragMove);
+    }
+  };
 
   const tmpTarget = new THREE.Vector3();
   const tmpRight = new THREE.Vector3();
@@ -215,8 +264,11 @@ export function createOrbitController(
     const p1 = entries[1];
     if (!p0 || !p1) return false;
 
+    cancelPendingDragRaf();
     if (mode === 'item' && movedBeyondThreshold) {
-      hooks.onItemDragEnd(lastX, lastY, true);
+      hooks.onItemDragEnd(lastX, lastY, true, true);
+    } else if (mode === 'resize') {
+      hooks.onResizeDragEnd?.(lastX, lastY, movedBeyondThreshold, true);
     }
     mode = 'pinch';
     cancelTween();
@@ -260,7 +312,10 @@ export function createOrbitController(
     }
 
     const action = hooks.onPrimaryDown(ev.clientX, ev.clientY);
-    if (action === 'ghost') {
+    if (action === 'resize') {
+      cancelTween();
+      mode = 'resize';
+    } else if (action === 'ghost') {
       mode = 'ghost';
     } else if (action === 'item') {
       mode = 'item';
@@ -307,7 +362,8 @@ export function createOrbitController(
     if (ev.pointerId !== primaryPointerId) return;
 
     const totalDist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
-    if (!movedBeyondThreshold && totalDist >= DRAG_THRESHOLD_PX) {
+    const threshold = mode === 'resize' ? RESIZE_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
+    if (!movedBeyondThreshold && totalDist >= threshold) {
       movedBeyondThreshold = true;
     }
 
@@ -316,9 +372,16 @@ export function createOrbitController(
     lastX = ev.clientX;
     lastY = ev.clientY;
 
+    if (mode === 'resize') {
+      if (movedBeyondThreshold) {
+        scheduleDragMove(ev.clientX, ev.clientY);
+      }
+      return;
+    }
+
     if (mode === 'item') {
       if (movedBeyondThreshold) {
-        hooks.onItemDragMove(ev.clientX, ev.clientY);
+        scheduleDragMove(ev.clientX, ev.clientY);
       }
       return;
     }
@@ -360,23 +423,38 @@ export function createOrbitController(
 
     const currentMode = mode;
     const wasMoved = movedBeyondThreshold;
+    const hadPending = hasPendingDrag;
+    cancelPendingDragRaf();
+
+    if (!cancelled && wasMoved && hadPending) {
+      if (currentMode === 'resize') {
+        hooks.onResizeDragMove?.(ev.clientX, ev.clientY);
+      } else if (currentMode === 'item') {
+        hooks.onItemDragMove(ev.clientX, ev.clientY);
+      }
+    }
+
     mode = 'none';
     primaryPointerId = null;
     movedBeyondThreshold = false;
 
     if (cancelled) {
-      if (currentMode === 'item' && wasMoved) {
-        hooks.onItemDragEnd(ev.clientX, ev.clientY, true);
+      if (currentMode === 'resize') {
+        hooks.onResizeDragEnd?.(ev.clientX, ev.clientY, wasMoved, true);
+      } else if (currentMode === 'item') {
+        hooks.onItemDragEnd(ev.clientX, ev.clientY, wasMoved, true);
       }
       return;
     }
 
-    if (currentMode === 'ghost') {
+    if (currentMode === 'resize') {
+      hooks.onResizeDragEnd?.(ev.clientX, ev.clientY, wasMoved, false);
+    } else if (currentMode === 'ghost') {
       if (!wasMoved) {
         hooks.onGhostCommit(ev.clientX, ev.clientY);
       }
     } else if (currentMode === 'item') {
-      hooks.onItemDragEnd(ev.clientX, ev.clientY, wasMoved);
+      hooks.onItemDragEnd(ev.clientX, ev.clientY, wasMoved, false);
     } else if (currentMode === 'orbit' && !wasMoved) {
       hooks.onBackgroundClick(ev.clientX, ev.clientY);
     }
@@ -454,7 +532,38 @@ export function createOrbitController(
     return true;
   };
 
+  const cancelActiveDrag = (): boolean => {
+    if (mode !== 'item' && mode !== 'resize') return false;
+    const currentMode = mode;
+    const wasMoved = movedBeyondThreshold;
+    const pid = primaryPointerId;
+
+    cancelPendingDragRaf();
+    mode = 'none';
+    primaryPointerId = null;
+    movedBeyondThreshold = false;
+    activePointers.clear();
+
+    if (pid !== null) {
+      try {
+        if (domElement.hasPointerCapture(pid)) {
+          domElement.releasePointerCapture(pid);
+        }
+      } catch {
+        // Ignore release errors
+      }
+    }
+
+    if (currentMode === 'resize') {
+      hooks.onResizeDragEnd?.(lastX, lastY, wasMoved, true);
+    } else {
+      hooks.onItemDragEnd(lastX, lastY, wasMoved, true);
+    }
+    return true;
+  };
+
   const dispose = (): void => {
+    cancelPendingDragRaf();
     domElement.removeEventListener('pointerdown', onPointerDown);
     domElement.removeEventListener('pointermove', onPointerMove);
     domElement.removeEventListener('pointerup', onPointerUp);
@@ -475,6 +584,7 @@ export function createOrbitController(
   return {
     setPreset,
     setUnlockBackOrbit,
+    cancelActiveDrag,
     getSnapshot,
     restoreSnapshot,
     step,

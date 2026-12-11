@@ -3,17 +3,34 @@
  * Zero external assets or fonts; 100% offline-first.
  */
 
+import {
+  applyColorShade,
+  BROAD_FILL_AREA_MM2,
+  computeAABB2D,
+  computeHarmonizedStrokeColor,
+  degToRad,
+  normalizeArtOpacity,
+  polygonArea2D,
+  PRINT_SAFE_MIN_L_ACCENT,
+  PRINT_SAFE_MIN_L_FILL,
+  smoothPolygonChaikin,
+  smoothPolylineChaikin,
+} from '../../core/geometry/index.ts';
 import type {
   ArtPrimitive,
   AssemblyGuidePlan,
   BookBudgetSummary,
   CatalogRecipe,
+  ColorRole,
   CompiledScene,
   FlatNetResult,
   FoldorioBookDocument,
   FoldorioDocument,
   LocaleId,
+  Polygon2D,
   PrintBudget,
+  ResizeBoundsResult,
+  Vec2,
   VerificationReport,
 } from '../../core/types.ts';
 import type { SavedLibraryEntry } from '../persistence.ts';
@@ -44,6 +61,7 @@ export interface StudioAppState {
   readonly flatNet: FlatNetResult;
   readonly budget: PrintBudget;
   readonly selection: SelectionState | null;
+  readonly resizeBounds: ResizeBoundsResult | null;
   readonly pendingRecipeId: string | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -82,9 +100,182 @@ export function setTestId(node: HTMLElement, testId: string): void {
   node.setAttribute('data-testid', testId);
 }
 
+let thumbClipSeq = 0;
+
+function buildRiserSilhouettePoly(
+  w: number,
+  h: number,
+  options: {
+    readonly ridgeWidthMm?: number;
+    readonly riserLeftProfile?: readonly Vec2[];
+    readonly riserRightProfile?: readonly Vec2[];
+    readonly ridgeCrestProfile?: readonly Vec2[];
+    readonly offsetX?: number;
+    readonly offsetY?: number;
+  },
+): Vec2[] {
+  const rw = options.ridgeWidthMm ?? w;
+  const inset = (w - rw) * 0.5;
+  const ox = options.offsetX ?? 0;
+  const oy = options.offsetY ?? 0;
+  const crestPts =
+    options.ridgeCrestProfile && options.ridgeCrestProfile.length > 0
+      ? [...options.ridgeCrestProfile].reverse()
+      : [];
+  const raw: Vec2[] = [
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    ...(options.riserRightProfile ?? []),
+    { x: w - inset, y: h },
+    ...crestPts,
+    { x: inset, y: h },
+    ...[...(options.riserLeftProfile ?? [])].reverse(),
+  ];
+  return ox === 0 && oy === 0 ? raw : raw.map((pt) => ({ x: pt.x + ox, y: pt.y + oy }));
+}
+
+function formatSvgPoints(
+  pts: readonly Vec2[],
+  toSvgX: (x: number) => number,
+  toSvgY: (y: number) => number,
+): string {
+  return pts.map((pt) => `${toSvgX(pt.x).toFixed(2)},${toSvgY(pt.y).toFixed(2)}`).join(' ');
+}
+
+function collectArtBoundsPoints(art: readonly ArtPrimitive[], offsetX = 0, offsetY = 0): Vec2[] {
+  const out: Vec2[] = [];
+  for (const prim of art) {
+    if (prim.kind === 'rect') {
+      out.push(
+        { x: prim.x + offsetX, y: prim.y + offsetY },
+        { x: prim.x + prim.w + offsetX, y: prim.y + prim.h + offsetY },
+      );
+    } else if (prim.kind === 'circle') {
+      out.push(
+        { x: prim.cx - prim.r + offsetX, y: prim.cy - prim.r + offsetY },
+        { x: prim.cx + prim.r + offsetX, y: prim.cy + prim.r + offsetY },
+      );
+    } else if (prim.kind === 'arch') {
+      const halfW = prim.w * 0.5;
+      out.push(
+        { x: prim.cx - halfW + offsetX, y: prim.y + offsetY },
+        { x: prim.cx + halfW + offsetX, y: prim.y + prim.h + offsetY },
+      );
+    } else if (prim.kind === 'poly' || prim.kind === 'polyline') {
+      for (const pt of prim.points) {
+        out.push({ x: pt.x + offsetX, y: pt.y + offsetY });
+      }
+    }
+  }
+  return out;
+}
+
+function renderArtPrimitivesSvg(
+  art: readonly ArtPrimitive[],
+  palette: Readonly<Record<ColorRole, string>>,
+  toSvgX: (x: number) => number,
+  toSvgY: (y: number) => number,
+  majorStrokeW: number,
+  detailStrokeW: number,
+  offsetX = 0,
+  offsetY = 0,
+): string {
+  const out: string[] = [];
+
+  for (const prim of art) {
+    const roleColor = palette[prim.role] ?? palette.accent ?? '#888888';
+    const opacity = normalizeArtOpacity(prim.opacity);
+
+    if (prim.kind === 'polyline') {
+      if (prim.points.length < 2) {
+        continue;
+      }
+      const smoothed = prim.smooth ? smoothPolylineChaikin(prim.points) : prim.points;
+      const pts = smoothed
+        .map((pt) => `${toSvgX(pt.x + offsetX).toFixed(2)},${toSvgY(pt.y + offsetY).toFixed(2)}`)
+        .join(' ');
+      const strokeHex = applyColorShade(roleColor, prim.shade, 0);
+      const sw = prim.stroke === 'major' ? majorStrokeW : detailStrokeW;
+      const opAttr = opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
+      out.push(
+        `<polyline points="${pts}" fill="none" stroke="${strokeHex}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${opAttr}/>`,
+      );
+      continue;
+    }
+
+    let areaMm2 = 0;
+    let smoothedPoly: readonly Vec2[] | null = null;
+    if (prim.kind === 'poly') {
+      if (prim.points.length < 3) {
+        continue;
+      }
+      smoothedPoly = prim.smooth ? smoothPolygonChaikin(prim.points) : prim.points;
+      areaMm2 = polygonArea2D(smoothedPoly);
+    } else if (prim.kind === 'rect') {
+      areaMm2 = Math.max(0, prim.w * prim.h);
+    } else if (prim.kind === 'circle') {
+      areaMm2 = Math.PI * prim.r * prim.r;
+    } else if (prim.kind === 'arch') {
+      areaMm2 = Math.max(0, prim.w * prim.h);
+    }
+
+    const isBroadFill =
+      areaMm2 >= BROAD_FILL_AREA_MM2 && (opacity === undefined || opacity >= 0.85);
+    const minL = isBroadFill ? PRINT_SAFE_MIN_L_FILL : PRINT_SAFE_MIN_L_ACCENT;
+    const fillHex = applyColorShade(roleColor, prim.shade, minL);
+    const strokeTier = prim.stroke ?? 'detail';
+
+    let strokeAttr: string;
+    if (strokeTier === 'none') {
+      strokeAttr = 'stroke="none"';
+    } else {
+      const strokeHex = computeHarmonizedStrokeColor(fillHex, strokeTier);
+      const sw = strokeTier === 'major' ? majorStrokeW : detailStrokeW;
+      const strokeOp = opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
+      strokeAttr = `stroke="${strokeHex}" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"${strokeOp}`;
+    }
+    const fillOpAttr = opacity !== undefined ? ` fill-opacity="${opacity}"` : '';
+
+    if (prim.kind === 'rect') {
+      const xSvg = toSvgX(prim.x + offsetX);
+      const ySvg = toSvgY(prim.y + prim.h + offsetY);
+      const rxAttr = prim.rx !== undefined && prim.rx > 0.05 ? ` rx="${prim.rx.toFixed(2)}"` : '';
+      out.push(
+        `<rect x="${xSvg.toFixed(2)}" y="${ySvg.toFixed(2)}" width="${prim.w.toFixed(2)}" height="${prim.h.toFixed(2)}"${rxAttr} fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`,
+      );
+    } else if (prim.kind === 'circle') {
+      const cxSvg = toSvgX(prim.cx + offsetX);
+      const cySvg = toSvgY(prim.cy + offsetY);
+      out.push(
+        `<circle cx="${cxSvg.toFixed(2)}" cy="${cySvg.toFixed(2)}" r="${Math.max(0.1, prim.r).toFixed(2)}" fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`,
+      );
+    } else if (prim.kind === 'poly' && smoothedPoly) {
+      const pts = smoothedPoly
+        .map((pt) => `${toSvgX(pt.x + offsetX).toFixed(2)},${toSvgY(pt.y + offsetY).toFixed(2)}`)
+        .join(' ');
+      out.push(
+        `<polygon points="${pts}" fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`,
+      );
+    } else if (prim.kind === 'arch') {
+      const halfW = Math.max(0.1, prim.w * 0.5);
+      const safeH = Math.max(0.1, prim.h);
+      const ry = Math.min(halfW, safeH);
+      const springY = prim.y + safeH - ry;
+      const xLeft = toSvgX(prim.cx - halfW + offsetX);
+      const xRight = toSvgX(prim.cx + halfW + offsetX);
+      const yBottom = toSvgY(prim.y + offsetY);
+      const ySpring = toSvgY(springY + offsetY);
+      const d = `M ${xLeft.toFixed(2)} ${yBottom.toFixed(2)} L ${xLeft.toFixed(2)} ${ySpring.toFixed(2)} A ${halfW.toFixed(2)} ${ry.toFixed(2)} 0 0 1 ${xRight.toFixed(2)} ${ySpring.toFixed(2)} L ${xRight.toFixed(2)} ${yBottom.toFixed(2)} Z`;
+      out.push(`<path d="${d}" fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`);
+    }
+  }
+
+  return out.join('');
+}
+
 /**
- * Generates a crisp inline SVG story thumbnail directly from a CatalogRecipe's
- * geometry & color palette — zero external images, instant render.
+ * Generates a full-fidelity inline SVG story thumbnail directly from a CatalogRecipe's
+ * silhouette geometry, crests, shaded palette, opacity, and Chaikin curves — zero external images.
  */
 export function renderRecipeThumbnailSvg(recipe: CatalogRecipe): string {
   const p = recipe.defaultPalette;
@@ -96,95 +287,220 @@ export function renderRecipeThumbnailSvg(recipe: CatalogRecipe): string {
     const w = Math.max(16, recipe.nominalSizeMm.widthMm);
     const h = Math.max(16, recipe.nominalSizeMm.heightMm);
 
-    let art: readonly ArtPrimitive[] = [];
-    let bgFill = p.primary;
-    let clipPoly: string | null = null;
+    interface ThumbnailLayer {
+      readonly clipPoly: Polygon2D | null;
+      readonly backdropFill: string;
+      readonly art: readonly ArtPrimitive[];
+      readonly offsetX: number;
+      readonly offsetY: number;
+      readonly tierRole?: 'lower' | 'upper';
+    }
 
-    if (spec.primitive === 'parallel-stage') {
-      art = spec.artByPanel['stage-riser'] ?? [];
-      bgFill = p.primary;
+    const layers: ThumbnailLayer[] = [];
+    const boundsPts: Vec2[] = [];
+
+    if (spec.primitive === 'tiered-stage') {
+      const ratio = Math.max(0.25, Math.min(0.75, spec.lower.heightRatio));
+      const h1 = Math.max(15, Math.min(Math.max(15, h - 14), h * ratio));
+      const h2 = Math.max(14, h - h1);
+      const lowerPoly = buildRiserSilhouettePoly(w, h1, {
+        ridgeWidthMm: spec.lower.ridgeWidthMm,
+        riserLeftProfile: spec.lower.riserLeftProfile,
+        riserRightProfile: spec.lower.riserRightProfile,
+      });
+      const uW = Math.max(12, Math.min(w, spec.upper.widthMm));
+      const maxOffsetX = Math.max(0, (w - uW) * 0.5);
+      const rawOffsetX = spec.upper.offsetXMm ?? 0;
+      const clampedOffsetX = Math.max(-maxOffsetX, Math.min(maxOffsetX, rawOffsetX));
+      const uOffsetX = (w - uW) * 0.5 + clampedOffsetX;
+      const upperPoly = buildRiserSilhouettePoly(uW, h2, {
+        ridgeWidthMm: spec.upper.ridgeWidthMm,
+        riserLeftProfile: spec.upper.riserLeftProfile,
+        riserRightProfile: spec.upper.riserRightProfile,
+        ridgeCrestProfile: spec.upper.ridgeCrestProfile,
+        offsetX: uOffsetX,
+        offsetY: h1,
+      });
+      layers.push({
+        clipPoly: lowerPoly,
+        backdropFill: p.primary,
+        art: spec.lower.artByPanel['stage-riser'] ?? [],
+        offsetX: 0,
+        offsetY: 0,
+        tierRole: 'lower',
+      });
+      layers.push({
+        clipPoly: upperPoly,
+        backdropFill: p.primary,
+        art: spec.upper.artByPanel['stage-riser'] ?? [],
+        offsetX: uOffsetX,
+        offsetY: h1,
+        tierRole: 'upper',
+      });
+      boundsPts.push(...lowerPoly, ...upperPoly);
+    } else if (spec.primitive === 'parallel-stage') {
+      const riserPoly = buildRiserSilhouettePoly(w, h, {
+        ridgeWidthMm: spec.ridgeWidthMm,
+        riserLeftProfile: spec.riserLeftProfile,
+        riserRightProfile: spec.riserRightProfile,
+        ridgeCrestProfile: spec.ridgeCrestProfile,
+      });
+      layers.push({
+        clipPoly: riserPoly,
+        backdropFill: p.primary,
+        art: spec.artByPanel['stage-riser'] ?? [],
+        offsetX: 0,
+        offsetY: 0,
+      });
+      boundsPts.push(...riserPoly);
     } else if (spec.primitive === 'v-fold') {
-      art = spec.artByPanel['v-front-wing'] ?? [];
-      bgFill = p.primary;
+      const betaRad = degToRad(spec.preferredWingAngleDeg ?? 55);
+      const wingLen = Math.max(20, w * 0.5);
+      const ridgeLen = h;
+      const ridgePt: Vec2 = {
+        x: ridgeLen * Math.cos(betaRad),
+        y: ridgeLen * Math.sin(betaRad),
+      };
+      const wingPoly: Vec2[] = [
+        { x: 0, y: 0 },
+        { x: wingLen, y: 0 },
+        ...(spec.frontProfile ?? []),
+        ridgePt,
+      ];
+      layers.push({
+        clipPoly: wingPoly,
+        backdropFill: p.primary,
+        art: spec.artByPanel['v-front-wing'] ?? [],
+        offsetX: 0,
+        offsetY: 0,
+      });
+      boundsPts.push(...wingPoly);
     } else if (spec.primitive === 'cross-bridge') {
-      art = spec.artByPanel['cross-bridge'] ?? [];
-      bgFill = p.primary;
+      const topPts =
+        spec.topProfile && spec.topProfile.length > 0
+          ? [...spec.topProfile].reverse()
+          : [
+              { x: w, y: h },
+              { x: 0, y: h },
+            ];
+      const bridgePoly: Vec2[] = [{ x: 0, y: 0 }, { x: w, y: 0 }, ...topPts];
+      layers.push({
+        clipPoly: bridgePoly,
+        backdropFill: p.primary,
+        art: spec.artByPanel['cross-bridge'] ?? [],
+        offsetX: 0,
+        offsetY: 0,
+      });
+      boundsPts.push(...bridgePoly);
     } else if (spec.primitive === 'standee') {
-      art = spec.frontArt;
-      bgFill = p.primary;
-      if (spec.silhouetteOutline.length >= 3) {
-        clipPoly = spec.silhouetteOutline
-          .map((pt) => `${pt.x.toFixed(1)},${(h - pt.y).toFixed(1)}`)
-          .join(' ');
-      }
+      const standeePoly: Polygon2D =
+        spec.silhouetteOutline.length >= 3
+          ? spec.silhouetteOutline
+          : [
+              { x: 0, y: 0 },
+              { x: w, y: 0 },
+              { x: w, y: h },
+              { x: 0, y: h },
+            ];
+      layers.push({
+        clipPoly: standeePoly,
+        backdropFill: '#faf7f0',
+        art: spec.frontArt,
+        offsetX: 0,
+        offsetY: 0,
+      });
+      boundsPts.push(...standeePoly);
     } else if (spec.primitive === 'decal') {
-      art = spec.art;
-      bgFill = 'none';
-    }
-
-    const pad = Math.max(w, h) * 0.14;
-    const vbX = -pad;
-    const vbY = -pad;
-    const vbW = w + pad * 2;
-    const vbH = h + pad * 2;
-
-    const pieces: string[] = [];
-    if (clipPoly) {
-      pieces.push(
-        `<polygon points="${clipPoly}" fill="${bgFill}" stroke="#25292e" stroke-width="${(vbW * 0.025).toFixed(2)}" stroke-linejoin="round"/>`,
-      );
-    } else if (bgFill !== 'none') {
-      pieces.push(
-        `<rect x="0" y="0" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(Math.min(w, h) * 0.08).toFixed(1)}" fill="${bgFill}" stroke="#25292e" stroke-width="${(vbW * 0.025).toFixed(2)}"/>`,
-      );
-    }
-
-    const strokeW = (vbW * 0.018).toFixed(2);
-    for (const prim of art.slice(0, 18)) {
-      const fill = p[prim.role] ?? p.accent;
-      if (prim.kind === 'rect') {
-        const yFlip = h - prim.y - prim.h;
-        pieces.push(
-          `<rect x="${prim.x.toFixed(1)}" y="${yFlip.toFixed(1)}" width="${prim.w.toFixed(1)}" height="${prim.h.toFixed(1)}" rx="${(prim.rx ?? 0).toFixed(1)}" fill="${fill}" stroke="#25292e" stroke-width="${strokeW}"/>`,
-        );
-      } else if (prim.kind === 'circle') {
-        const cyFlip = h - prim.cy;
-        pieces.push(
-          `<circle cx="${prim.cx.toFixed(1)}" cy="${cyFlip.toFixed(1)}" r="${prim.r.toFixed(1)}" fill="${fill}" stroke="#25292e" stroke-width="${strokeW}"/>`,
-        );
-      } else if (prim.kind === 'poly' && prim.points.length >= 3) {
-        const pts = prim.points
-          .map((pt) => `${pt.x.toFixed(1)},${(h - pt.y).toFixed(1)}`)
-          .join(' ');
-        pieces.push(
-          `<polygon points="${pts}" fill="${fill}" stroke="#25292e" stroke-width="${strokeW}" stroke-linejoin="round"/>`,
-        );
-      } else if (prim.kind === 'arch') {
-        const rx = prim.w / 2;
-        const x0 = prim.cx - rx;
-        const yBottom = h - prim.y;
-        const yTop = h - (prim.y + prim.h);
-        const arcR = Math.min(rx, prim.h * 0.5);
-        const yArc = yTop + arcR;
-        const d = `M ${x0.toFixed(1)} ${yBottom.toFixed(1)} L ${x0.toFixed(1)} ${yArc.toFixed(1)} A ${rx.toFixed(1)} ${arcR.toFixed(1)} 0 0 1 ${(x0 + prim.w).toFixed(1)} ${yArc.toFixed(1)} L ${(x0 + prim.w).toFixed(1)} ${yBottom.toFixed(1)} Z`;
-        pieces.push(`<path d="${d}" fill="${fill}" stroke="#25292e" stroke-width="${strokeW}"/>`);
-      } else if (prim.kind === 'polyline' && prim.points.length >= 2) {
-        const pts = prim.points
-          .map((pt) => `${pt.x.toFixed(1)},${(h - pt.y).toFixed(1)}`)
-          .join(' ');
-        pieces.push(
-          `<polyline points="${pts}" fill="none" stroke="${fill}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"/>`,
-        );
+      layers.push({
+        clipPoly: null,
+        backdropFill: 'none',
+        art: spec.art,
+        offsetX: 0,
+        offsetY: 0,
+      });
+      boundsPts.push(...collectArtBoundsPoints(spec.art));
+      if (boundsPts.length === 0) {
+        boundsPts.push({ x: 0, y: 0 }, { x: w, y: h });
       }
     }
 
-    return `<svg viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" class="f-recipe-thumb" aria-hidden="true">${pieces.join('')}</svg>`;
+    if (boundsPts.length === 0) {
+      boundsPts.push({ x: 0, y: 0 }, { x: w, y: h });
+    }
+
+    const bb = computeAABB2D(boundsPts);
+    const spanX = Math.max(8, bb.maxX - bb.minX);
+    const spanY = Math.max(8, bb.maxY - bb.minY);
+    const pad = Math.max(spanX, spanY) * 0.12;
+    const vbX = bb.minX - pad;
+    const vbY = -pad;
+    const vbW = spanX + pad * 2;
+    const vbH = spanY + pad * 2;
+    const vbMax = Math.max(vbW, vbH);
+
+    const toSvgX = (x: number): number => x;
+    const toSvgY = (y: number): number => bb.maxY - y;
+
+    const outlineStrokeW = vbMax * 0.02;
+    const majorStrokeW = vbMax * 0.0145;
+    const detailStrokeW = vbMax * 0.0085;
+    const outlineColor = '#3b332c';
+
+    const defs: string[] = [];
+    const bodyParts: string[] = [];
+    const safeIdBase = recipe.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    for (let i = 0; i < layers.length; i += 1) {
+      const layer = layers[i]!;
+      const artSvg = renderArtPrimitivesSvg(
+        layer.art,
+        p,
+        toSvgX,
+        toSvgY,
+        majorStrokeW,
+        detailStrokeW,
+        layer.offsetX,
+        layer.offsetY,
+      );
+
+      if (layer.clipPoly && layer.clipPoly.length >= 3) {
+        const clipId = `ftc-${safeIdBase}-${++thumbClipSeq}`;
+        const polyPts = formatSvgPoints(layer.clipPoly, toSvgX, toSvgY);
+        defs.push(`<clipPath id="${clipId}"><polygon points="${polyPts}"/></clipPath>`);
+        const layerParts: string[] = [
+          `<polygon points="${polyPts}" fill="${layer.backdropFill}" stroke="none"/>`,
+        ];
+        if (artSvg) {
+          layerParts.push(`<g clip-path="url(#${clipId})">${artSvg}</g>`);
+        }
+        layerParts.push(
+          `<polygon points="${polyPts}" fill="none" stroke="${outlineColor}" stroke-width="${outlineStrokeW.toFixed(2)}" stroke-linejoin="round"/>`,
+        );
+        if (layer.tierRole) {
+          bodyParts.push(`<g data-tier="${layer.tierRole}">${layerParts.join('')}</g>`);
+        } else {
+          bodyParts.push(...layerParts);
+        }
+      } else {
+        if (layer.backdropFill !== 'none') {
+          bodyParts.push(
+            `<rect x="${toSvgX(0).toFixed(2)}" y="${toSvgY(h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(Math.min(w, h) * 0.06).toFixed(2)}" fill="${layer.backdropFill}" stroke="${outlineColor}" stroke-width="${outlineStrokeW.toFixed(2)}"/>`,
+          );
+        }
+        if (artSvg) {
+          bodyParts.push(artSvg);
+        }
+      }
+    }
+
+    const defsTag = defs.length > 0 ? `<defs>${defs.join('')}</defs>` : '';
+    return `<svg viewBox="${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}" class="f-recipe-thumb" aria-hidden="true">${defsTag}${bodyParts.join('')}</svg>`;
   } catch {
     // Fallback paper craft icon using recipe palette
     return `<svg viewBox="0 0 64 64" class="f-recipe-thumb" aria-hidden="true">
-      <rect x="10" y="14" width="44" height="38" rx="6" fill="${p.primary}" stroke="#25292e" stroke-width="2.5"/>
-      <polygon points="8,24 32,8 56,24" fill="${p.roof}" stroke="#25292e" stroke-width="2.5" stroke-linejoin="round"/>
-      <rect x="25" y="34" width="14" height="18" rx="3" fill="${p.secondary}" stroke="#25292e" stroke-width="2"/>
+      <rect x="10" y="14" width="44" height="38" rx="6" fill="${p.primary}" stroke="#3b332c" stroke-width="2.2"/>
+      <polygon points="8,24 32,8 56,24" fill="${p.roof}" stroke="#3b332c" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="25" y="34" width="14" height="18" rx="3" fill="${p.secondary}" stroke="#3b332c" stroke-width="1.8"/>
     </svg>`;
   }
 }
@@ -216,4 +532,7 @@ export const ICONS = {
   sunset: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="m5.6 6.6 2.1 2.1"/><path d="m18.4 6.6-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="6" y1="19" x2="18" y2="19"/></svg>`,
   moon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.2 8.2 0 1 1 9.8 3.5a6.6 6.6 0 0 0 10.7 10.7Z"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`,
   guide: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 7h6"/><path d="M9 11h4"/></svg>`,
+  chevronDown: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.13l-5.7 3 1.09-6.34-4.61-4.49 6.37-.93L12 2.6z"/></svg>`,
+  grid: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
 } as const;

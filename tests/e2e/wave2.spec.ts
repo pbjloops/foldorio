@@ -468,10 +468,11 @@ test.describe('Foldorio Wave 2 Studio E2E', () => {
     const batchModal = page.getByTestId('batch-modal');
     await expect(batchModal).toBeVisible();
 
-    // Mode 1: Class Copies (4 copies + 1 Teacher Summary = 5 pages)
+    // Mode 1: Class Copies (4 cut-out copies + 0 fold-guides + 1 Teacher Summary = 5 pages)
     await page.getByTestId('batch-class-input').fill('Room 4B');
     await page.getByTestId('batch-teacher-input').fill('Ms. Rivera');
-    await page.getByTestId('batch-copies-input').fill('4');
+    await page.getByTestId('batch-cutout-copies').fill('4');
+    await page.getByTestId('batch-fold-guide-copies').fill('0');
     await expect(page.getByTestId('batch-stats')).toContainText('5');
 
     const [copiesDownload] = await Promise.all([
@@ -493,7 +494,7 @@ test.describe('Foldorio Wave 2 Studio E2E', () => {
       expect(pdfText).toContain('141.7323');
     }
 
-    // Mode 2: Bundle 2 student .foldorio.json files (1 Teacher Summary + 2 student sheets = 3 pages)
+    // Mode 2: Bundle 2 student .foldorio.json files (1 Teacher Summary + 2 fold-guides + 2 student sheets = 5 pages)
     await page.getByTestId('btn-open-batch-modal').click();
     await expect(batchModal).toBeVisible();
     await page.getByTestId('batch-mode-bundle').click();
@@ -512,7 +513,7 @@ test.describe('Foldorio Wave 2 Studio E2E', () => {
     ]);
 
     await expect(page.locator('.f-batch-roster-row')).toHaveCount(2);
-    await expect(page.getByTestId('batch-stats')).toContainText('3');
+    await expect(page.getByTestId('batch-stats')).toContainText('5');
 
     const [bundleDownload] = await Promise.all([
       page.waitForEvent('download'),
@@ -526,7 +527,7 @@ test.describe('Foldorio Wave 2 Studio E2E', () => {
       expect(pdfBytes.byteLength).toBeGreaterThan(3000);
       expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
       expect(pdfText).toContain('%%EOF');
-      expect(pdfText).toContain('/Count 3 >>');
+      expect(pdfText).toContain('/Count 5 >>');
       expect(pdfText).toContain('Teacher Prep Sheet');
       expect(pdfText).toContain('Maya Lin');
       expect(pdfText).toContain('Liam Novak');

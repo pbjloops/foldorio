@@ -1809,22 +1809,25 @@ function buildGlueTabs3D(
   for (const mech of scene.mechanisms) {
     if (mech.kind === 'parallel-stage') {
       const params = computeParallelStageTabParams(mech.widthMm, requestedDepth);
-      const placement: StageTabPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
-      const tabNormal: Vec2 = placement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+      const fallbackPlacement: StageTabPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
+      const frontPlacement: StageTabPlacement = mech.frontTabPlacement ?? fallbackPlacement;
+      const backPlacement: StageTabPlacement = mech.backTabPlacement ?? fallbackPlacement;
+      const frontTabNormal: Vec2 = frontPlacement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+      const backTabNormal: Vec2 = backPlacement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
       const leftX = mech.xCenterMm - mech.widthMm * 0.5;
 
       if (!mech.parentMount) {
         const fTrap = buildTrapezoidTab2D(
           { x: leftX, y: mech.frontOffsetMm },
           { x: 1, y: 0 },
-          tabNormal,
+          frontTabNormal,
           mech.widthMm,
           params,
         );
         const bTrap = buildTrapezoidTab2D(
           { x: leftX, y: mech.backOffsetMm },
           { x: 1, y: 0 },
-          tabNormal,
+          backTabNormal,
           mech.widthMm,
           params,
         );
@@ -1858,14 +1861,14 @@ function buildGlueTabs3D(
             const fTrap = buildTrapezoidTab2D(
               { x: localX, y: mech.frontOffsetMm },
               { x: 1, y: 0 },
-              tabNormal,
+              frontTabNormal,
               mech.widthMm,
               params,
             );
             const bTrap = buildTrapezoidTab2D(
               { x: leftX, y: parentAnchor.mech.backOffsetMm + mech.backOffsetMm },
               { x: 1, y: 0 },
-              tabNormal,
+              backTabNormal,
               mech.widthMm,
               params,
             );
@@ -1893,14 +1896,14 @@ function buildGlueTabs3D(
             const fTrap = buildTrapezoidTab2D(
               { x: leftX, y: parentAnchor.mech.frontOffsetMm + mech.frontOffsetMm },
               { x: 1, y: 0 },
-              tabNormal,
+              frontTabNormal,
               mech.widthMm,
               params,
             );
             const bTrap = buildTrapezoidTab2D(
               { x: localX, y: mech.backOffsetMm },
               { x: 1, y: 0 },
-              tabNormal,
+              backTabNormal,
               mech.widthMm,
               params,
             );

@@ -202,7 +202,12 @@ function mapTabSlotOntoFrame(
     const base = add2(frame.origin, scale2(frame.uHalf, offset));
     slotStart = add2(base, scale2(frame.eX, xL));
     slotEnd = add2(base, scale2(frame.eX, xR));
-    outwardNormal = mech.tabPlacement === 'inward' ? scale2(frame.uHalf, -1) : frame.uHalf;
+    const fallbackPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
+    const sidePlacement =
+      tabIndex === 0
+        ? (mech.frontTabPlacement ?? fallbackPlacement)
+        : (mech.backTabPlacement ?? fallbackPlacement);
+    outwardNormal = sidePlacement === 'inward' ? scale2(frame.uHalf, -1) : frame.uHalf;
   } else if (mech.kind === 'v-fold') {
     const alpha = degToRad(tabIndex === 0 ? mech.frontAngleDeg : mech.backAngleDeg);
     const wingLen = tabIndex === 0 ? mech.frontWingLengthMm : mech.backWingLengthMm;
@@ -333,25 +338,44 @@ function sortMechanismsBackToFront(mechanisms: readonly PopUpMechanism[]): PopUp
     return deps;
   };
 
+  const isTieredUpper = (m: PopUpMechanism): boolean =>
+    m.kind === 'parallel-stage' && m.tierRole === 'upper' && Boolean(m.parentMount);
+
   const depthScore = (m: PopUpMechanism): number => {
     if (m.kind === 'v-fold') return -1000; // Spine-anchored backdrop centerpiece first
-    if (m.kind === 'parallel-stage') return m.frontOffsetMm; // Smaller front offset = closer to spine
+    if (m.kind === 'parallel-stage') {
+      if (isTieredUpper(m) && m.parentMount) {
+        const parent = byId.get(m.parentMount.parentId);
+        if (parent && parent.kind === 'parallel-stage') {
+          return parent.frontOffsetMm + 1e-3;
+        }
+      }
+      return m.frontOffsetMm; // Smaller front offset = closer to spine
+    }
     return m.targetPage === 'back' ? -m.offsetMm : m.offsetMm;
   };
 
   const xScore = (m: PopUpMechanism): number => {
     if (m.kind === 'v-fold') return m.apexXMm;
-    if (m.kind === 'parallel-stage') return m.xCenterMm;
+    if (m.kind === 'parallel-stage') {
+      if (isTieredUpper(m) && m.parentMount) {
+        const parent = byId.get(m.parentMount.parentId);
+        if (parent && parent.kind === 'parallel-stage') {
+          return parent.xCenterMm;
+        }
+      }
+      return m.xCenterMm;
+    }
     return (m.xLeftMm + m.xRightMm) * 0.5;
   };
 
   const compareReady = (a: PopUpMechanism, b: PopUpMechanism): number => {
-    const ma = a.parentMount ? 1 : 0;
-    const mb = b.parentMount ? 1 : 0;
+    const ma = a.parentMount && !isTieredUpper(a) ? 1 : 0;
+    const mb = b.parentMount && !isTieredUpper(b) ? 1 : 0;
     if (ma !== mb) return ma - mb;
     const da = depthScore(a);
     const db = depthScore(b);
-    if (Math.abs(da - db) > 1e-4) return da - db;
+    if (Math.abs(da - db) > 1e-5) return da - db;
     const xa = xScore(a);
     const xb = xScore(b);
     if (Math.abs(xa - xb) > 1e-4) return xa - xb;
@@ -406,6 +430,63 @@ function sortMechanismsBackToFront(mechanisms: readonly PopUpMechanism[]): PopUp
   return ordered;
 }
 
+function assignMechanismPieceCodes(orderedMechs: readonly PopUpMechanism[]): readonly string[] {
+  const ownerCounts = new Map<string, number>();
+  for (const mech of orderedMechs) {
+    const ownerKey =
+      mech.kind === 'parallel-stage' && mech.ownerObjectId ? mech.ownerObjectId : mech.id;
+    ownerCounts.set(ownerKey, (ownerCounts.get(ownerKey) ?? 0) + 1);
+  }
+
+  const ownerGroupIndex = new Map<string, number>();
+  const ownerSeenCount = new Map<string, number>();
+  let nextGroupNum = 1;
+
+  return orderedMechs.map((mech) => {
+    const ownerKey =
+      mech.kind === 'parallel-stage' && mech.ownerObjectId ? mech.ownerObjectId : mech.id;
+    const totalForOwner = ownerCounts.get(ownerKey) ?? 1;
+    if (totalForOwner <= 1) {
+      return `P${nextGroupNum++}`;
+    }
+    let groupNum = ownerGroupIndex.get(ownerKey);
+    if (groupNum === undefined) {
+      groupNum = nextGroupNum++;
+      ownerGroupIndex.set(ownerKey, groupNum);
+    }
+    const subIdx = ownerSeenCount.get(ownerKey) ?? 0;
+    ownerSeenCount.set(ownerKey, subIdx + 1);
+    const suffix =
+      mech.kind === 'parallel-stage' && mech.tierRole === 'lower'
+        ? 'a'
+        : mech.kind === 'parallel-stage' && mech.tierRole === 'upper'
+          ? 'b'
+          : String.fromCharCode(97 + subIdx);
+    return `P${groupNum}${suffix}`;
+  });
+}
+
+function formatMechanismLabelEn(mech: PopUpMechanism): string {
+  if (mech.kind === 'parallel-stage' && mech.tierRole === 'lower') {
+    return `${mech.name} (Lower)`;
+  }
+  if (mech.kind === 'parallel-stage' && mech.tierRole === 'upper') {
+    return `${mech.name} (Upper)`;
+  }
+  return mech.name;
+}
+
+function formatMechanismLabelDe(mech: PopUpMechanism): string {
+  const base = mech.nameDe && mech.nameDe.trim().length > 0 ? mech.nameDe : mech.name;
+  if (mech.kind === 'parallel-stage' && mech.tierRole === 'lower') {
+    return `${base} (Unten)`;
+  }
+  if (mech.kind === 'parallel-stage' && mech.tierRole === 'upper') {
+    return `${base} (Oben)`;
+  }
+  return base;
+}
+
 /**
  * Builds the deterministic back-to-front topological Glue-Order Strip for Sheet 1's 24 mm band:
  * Step 1: Fold Stage Base
@@ -444,8 +525,8 @@ export function buildGlueOrderStrip(
     steps.push({
       stepNumber: stepNumber++,
       objectId: mech.id,
-      labelEn: mech.name,
-      labelDe: mech.nameDe && mech.nameDe.trim().length > 0 ? mech.nameDe : mech.name,
+      labelEn: formatMechanismLabelEn(mech),
+      labelDe: formatMechanismLabelDe(mech),
       tabNumbers,
       kind: 'popup',
     });
@@ -496,13 +577,14 @@ export function unfoldScene(scene: CompiledScene, options?: ExportOptions): Flat
   }
 
   // Pass 1: Build raw + normalized geometry for every pop-up mechanism in topological order
+  const pieceCodes = assignMechanismPieceCodes(orderedMechs);
   const internalPieces: UnfoldedPieceInternal[] = [];
   const normOffsetMap = new Map<string, Vec2>();
   let nextTabNumber = 1;
 
   for (let i = 0; i < orderedMechs.length; i++) {
     const mech = orderedMechs[i]!;
-    const pieceCode = `P${i + 1}`;
+    const pieceCode = pieceCodes[i] ?? `P${i + 1}`;
     const pieceOpts = { locale, bleedMm, pieceCode };
 
     let built: UnfoldedPieceInternal;

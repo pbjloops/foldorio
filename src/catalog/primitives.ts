@@ -470,6 +470,238 @@ export function ovalPolygon(cx: number, cy: number, rx: number, ry: number, step
 }
 
 /**
+ * Builds a regal stepped castle battlement crest along x in [0, widthMm] at y = baseY + delta,
+ * flanked by explicit on-ridge (y = baseY) mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
+ * Strictly scissors-safe (>= 6 mm features, >= 8 mm concave openings, turns < 50°, zero interior cutouts).
+ */
+export function steppedBattlementCrest(
+  widthMm: number,
+  baseY: number,
+  crestHeightMm: number,
+): readonly Vec2[] {
+  const h = round2(Math.max(0, crestHeightMm));
+  const spanInfo = computeSafeCrestSpan(widthMm);
+  if (h < 2.0 || !spanInfo) {
+    return [];
+  }
+  const { left, right, span } = spanInfo;
+
+  // Keep flank slope in (48.6°, 49.6°) when span is tight (W = 23 mm) and <= 49.5° overall so
+  // both Rule 2 (< 50° turn) and Rule 3 (span * sin(slope) >= 6.0 mm) pass with zero warnings.
+  const minSafeBevel = h * 0.865;
+  const maxWidthSafeBevel = span < 9.0 ? h * 0.87 : span * 0.42;
+  const bevel = round2(Math.min(maxWidthSafeBevel, Math.max(minSafeBevel, span * 0.22)));
+
+  return [
+    pt(0, baseY),
+    pt(left, baseY),
+    pt(left + bevel, baseY + h),
+    pt(right - bevel, baseY + h),
+    pt(right, baseY),
+    pt(widthMm, baseY),
+  ];
+}
+
+/**
+ * Builds a swept pagoda roof eave & ridge finial crest along x in [0, widthMm] at y = baseY + delta,
+ * flanked by explicit on-ridge (y = baseY) mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
+ */
+export function pagodaEaveCrest(
+  widthMm: number,
+  baseY: number,
+  crestHeightMm: number,
+): readonly Vec2[] {
+  const h = round2(Math.max(0, crestHeightMm));
+  const spanInfo = computeSafeCrestSpan(widthMm);
+  if (h < 2.0 || !spanInfo) {
+    return [];
+  }
+  const { left, right, span } = spanInfo;
+  const cx = widthMm * 0.5;
+
+  // Wide panels (W >= 34 mm): swept flared pagoda eaves curving smoothly up to a central ridge finial
+  if (span >= 15.0 && Math.hypot(span * 0.5, h) >= 8.2) {
+    const eaveBevel = round2(Math.min(span * 0.36, Math.max(h * 0.72 * 0.94, span * 0.26)));
+    return [
+      pt(0, baseY),
+      pt(left, baseY),
+      pt(left + eaveBevel, baseY + h * 0.72),
+      pt(cx, baseY + h),
+      pt(right - eaveBevel, baseY + h * 0.72),
+      pt(right, baseY),
+      pt(widthMm, baseY),
+    ];
+  }
+
+  // Compact upper-tier pavilions (W 23..33 mm): gently flared pagoda eave roof cap
+  // Keep span * sin(slope) >= 6.05 mm on tight spans (W = 23 mm) while keeping turns < 50°
+  const maxSafeBevel =
+    span < 9.0
+      ? Math.min(span * 0.42, h * 0.87)
+      : Math.min(span * 0.44, Math.max(h * 1.05, span * 0.32));
+  const eaveBevel = round2(Math.max(h * 0.865, maxSafeBevel));
+  return [
+    pt(0, baseY),
+    pt(left, baseY),
+    pt(left + eaveBevel, baseY + h),
+    pt(right - eaveBevel, baseY + h),
+    pt(right, baseY),
+    pt(widthMm, baseY),
+  ];
+}
+
+/**
+ * Builds a tapered architectural bell spire or rocket nosecone crest at y = baseY + delta,
+ * maintaining an apex interior angle well above the R3 scissors-safe threshold and explicit
+ * on-ridge mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
+ */
+export function pointedSpireCrest(
+  widthMm: number,
+  baseY: number,
+  crestHeightMm: number,
+): readonly Vec2[] {
+  const h = round2(Math.max(0, crestHeightMm));
+  const spanInfo = computeSafeCrestSpan(widthMm);
+  if (h < 2.0 || !spanInfo) {
+    return [];
+  }
+  const { left, right, span } = spanInfo;
+  const cx = widthMm * 0.5;
+
+  // Blunt very steep spires slightly so flank slope stays scissors-safe and apex interior angle >> 45°
+  if (h > span * 0.55) {
+    const tipHalf = round2(Math.min(1.5, Math.max(0.8, span * 0.14)));
+    return [
+      pt(0, baseY),
+      pt(left, baseY),
+      pt(cx - tipHalf, baseY + h),
+      pt(cx + tipHalf, baseY + h),
+      pt(right, baseY),
+      pt(widthMm, baseY),
+    ];
+  }
+
+  return [
+    pt(0, baseY),
+    pt(left, baseY),
+    pt(cx, baseY + h),
+    pt(right, baseY),
+    pt(widthMm, baseY),
+  ];
+}
+
+/**
+ * Builds 4-blade storybook windmill sails with wooden spars, lattice cloth panels, cross-battens,
+ * soft cast shadow (stroke:'none' + opacity < 1 for B&W hygiene), and central hub.
+ * All geometry is strictly bounded within `radiusMm` of `(cx, cy)` (zero interior cutouts).
+ */
+export function windmillSailPrimitives(
+  cx: number,
+  cy: number,
+  radiusMm: number,
+  options?: {
+    readonly bladeRole?: ColorRole;
+    readonly hubRole?: ColorRole;
+    readonly latticeRole?: ColorRole;
+    readonly angleOffsetDeg?: number;
+  },
+): ArtPrimitive[] {
+  const r = Math.max(3.0, radiusMm);
+  const bladeRole: ColorRole = options?.bladeRole ?? 'trim';
+  const hubRole: ColorRole = options?.hubRole ?? 'roof';
+  const latticeRole: ColorRole = options?.latticeRole ?? 'secondary';
+  const angleOffsetDeg = options?.angleOffsetDeg ?? 45;
+
+  const out: ArtPrimitive[] = [];
+
+  // Soft cast shadow behind hub (omitted cleanly in B&W coloring mode: stroke:'none' & opacity < 0.999)
+  out.push({
+    kind: 'circle',
+    cx: round2(cx + r * 0.04),
+    cy: round2(cy - r * 0.05),
+    r: round2(Math.max(1.6, r * 0.22)),
+    role: 'secondary',
+    stroke: 'none',
+    bwFill: 'white',
+    shade: -0.22,
+    opacity: 0.24,
+  });
+
+  const innerR = r * 0.24;
+  const outerR = r * 0.93;
+  const innerW = r * 0.18;
+  const outerW = r * 0.25;
+
+  for (let k = 0; k < 4; k += 1) {
+    const rad = ((angleOffsetDeg + k * 90) * Math.PI) / 180;
+    const dx = Math.cos(rad);
+    const dy = Math.sin(rad);
+    // Perpendicular offset for the sail cloth alongside each wooden spar
+    const px = -dy;
+    const py = dx;
+
+    // Sail cloth panel attached along one side of the spar (hypot(0.93, 0.25) = 0.963 < 1.0)
+    const p0 = pt(cx + dx * innerR, cy + dy * innerR);
+    const p1 = pt(cx + dx * outerR, cy + dy * outerR);
+    const p2 = pt(cx + dx * outerR + px * outerW, cy + dy * outerR + py * outerW);
+    const p3 = pt(cx + dx * innerR + px * innerW, cy + dy * innerR + py * innerW);
+
+    out.push({
+      kind: 'poly',
+      points: [p0, p1, p2, p3],
+      role: bladeRole,
+      stroke: 'major',
+      bwFill: 'white',
+    });
+
+    // Cross-batten lattice rungs across each sail panel
+    for (const frac of [0.33, 0.66]) {
+      const rr = innerR + (outerR - innerR) * frac;
+      const rw = innerW + (outerW - innerW) * frac;
+      out.push({
+        kind: 'polyline',
+        points: [
+          pt(cx + dx * rr, cy + dy * rr),
+          pt(cx + dx * rr + px * rw, cy + dy * rr + py * rw),
+        ],
+        role: latticeRole,
+        stroke: 'detail',
+      });
+    }
+
+    // Main timber spar from hub to blade tip
+    out.push({
+      kind: 'polyline',
+      points: [pt(cx, cy), pt(cx + dx * outerR, cy + dy * outerR)],
+      role: hubRole,
+      stroke: 'major',
+    });
+  }
+
+  // Central wooden hub cap + accent center pin
+  out.push({
+    kind: 'circle',
+    cx: round2(cx),
+    cy: round2(cy),
+    r: round2(Math.max(1.3, r * 0.17)),
+    role: hubRole,
+    stroke: 'major',
+    bwFill: 'white',
+  });
+  out.push({
+    kind: 'circle',
+    cx: round2(cx),
+    cy: round2(cy),
+    r: round2(Math.max(0.55, r * 0.07)),
+    role: 'accent',
+    stroke: 'detail',
+    bwFill: 'white',
+  });
+
+  return out;
+}
+
+/**
  * Builds a friendly heraldic shield polygon centered at (cx, cy).
  */
 export function shieldPolygon(cx: number, cy: number, w: number, h: number): Polygon2D {

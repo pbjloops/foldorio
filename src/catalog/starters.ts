@@ -2,7 +2,7 @@
  * Foldorio CC0-1.0 Verified 1-Sheet Starter Scenes
  *
  * All 10 Starter Worlds load on `classroom-1sheet` (180 × 126 mm, school-160, 90°):
- * - 1 stage base + 1 backdrop V-fold + 2 compact parallel-stage props + 2 A-frame standees
+ * - 1 stage base + 1 backdrop centerpiece (2-story tiered-stage or V-fold) + 2 compact parallel-stage props + 2 A-frame standees
  * - 1 stage-parametric 0-cut floor decal + bilingual front-apron SceneCaption
  * - Designed to pack cleanly onto 1 single sheet on BOTH A4 and US Letter (~18–21 min).
  */
@@ -21,7 +21,7 @@ const DEFAULT_STARTER_PRINT: PrintOptions = {
   marginMm: SCISSORS_SAFE_CONSTANTS.DEFAULT_MARGIN_MM,
   includeCalibrationRuler: true,
   includeGlueOrderStrip: true,
-  foldGuideStyle: 'on-piece',
+  foldGuideStyle: 'clean',
   cricutSvgEnabled: false,
   locale: 'en',
 };

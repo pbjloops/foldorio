@@ -195,6 +195,8 @@ test.describe('Foldorio Wave 1 Studio E2E', () => {
 
     // Ensure clean starting history via switching starter world if needed.
     await page.getByTestId('palette-tab-characters').click();
+    // Wave 9 defaults palette scope to "This World"; switch to "All" to pick Woodland Fox on Storybook Castle.
+    await page.getByTestId('theme-scope-all').click();
     const standeeCard = page.getByTestId('recipe-card-woodland-fox-standee');
     await standeeCard.click();
 

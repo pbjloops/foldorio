@@ -1,14 +1,16 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 3: Ocean Island (Schatzinsel)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
 import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
+  brickCourses,
   domeCrest,
   ovalPolygon,
+  pointedSpireCrest,
   pt,
   round2,
   safeCrestHeight,
@@ -98,6 +100,15 @@ const OCEAN_CHEST_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#9ac29a',   // Seaweed tuft
   accent: '#f2d67c',    // Sparkling gold coins
   trim: '#f8f4ec',      // Pearl cream
+};
+
+const OCEAN_HARBOR_BEACON_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#f5f0e6',   // Whitewashed keeper cottage & lighthouse plaster
+  secondary: '#d6c6ae', // Weathered harbor sandstone seawall
+  roof: '#e29480',      // Classic coral lighthouse stripes & cottage roof
+  foliage: '#94bd97',   // Coastal headland grass tuft
+  accent: '#f4d87c',    // Sweeping golden beacon light beams
+  trim: '#faf7f0',      // Crisp seafoam & lantern cream
 };
 
 function buildCoveWingArt(
@@ -221,7 +232,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 2. Striped Lighthouse (Starter Parallel-Stage Prop)
+  // 2. Striped Lighthouse (Starter Tall Mixed-Tab Parallel-Stage Prop)
   {
     id: 'ocean-lighthouse-stage',
     world: 'ocean-island',
@@ -229,83 +240,196 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     primitive: 'parallel-stage',
     allowedZones: ['mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 34, heightMm: 32, depthMm: 14 },
+    nominalSizeMm: { widthMm: 32, heightMm: 36, depthMm: 11 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: OCEAN_LIGHTHOUSE_PALETTE,
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      // R3: lantern dome crest <= 9 mm, leaving >= 5 mm solid deck neck on D=14 mm
-      const crestH = safeCrestHeight(8.5, D);
+      const cx = W * 0.5;
+      const crestH = safeCrestHeight(5.5, D);
       const riserArt: ArtPrimitive[] = [
-        // Classic alternating coral stripes
+        // Coastal headland rock & cliff grass base
         {
-          kind: 'rect',
-          x: 2,
-          y: round2(H * 0.2),
-          w: round2(W - 4),
-          h: round2(H * 0.18),
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.06, W * 0.44, H * 0.06, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Tapered whitewashed lighthouse tower body
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.14, H * 0.05),
+            pt(W * 0.86, H * 0.05),
+            pt(W * 0.76, H * 0.72),
+            pt(W * 0.24, H * 0.72),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Lower coral horizontal stripe matched to tower taper
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.17, H * 0.22),
+            pt(W * 0.83, H * 0.22),
+            pt(W * 0.8, H * 0.38),
+            pt(W * 0.2, H * 0.38),
+          ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
+        // Upper coral horizontal stripe matched to tower taper
         {
-          kind: 'rect',
-          x: 2,
-          y: round2(H * 0.54),
-          w: round2(W - 4),
-          h: round2(H * 0.18),
+          kind: 'poly',
+          points: [
+            pt(W * 0.22, H * 0.52),
+            pt(W * 0.78, H * 0.52),
+            pt(W * 0.76, H * 0.68),
+            pt(W * 0.24, H * 0.68),
+          ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Warm beacon glow halo radiating around lantern room
+        // Subtle cylindrical tower right-side shade
         {
-          kind: 'rect',
-          x: round2(W * 0.12),
-          y: round2(H * 0.72),
-          w: round2(W * 0.76),
-          h: round2(H * 0.26),
-          rx: 3.0,
-          role: 'accent',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.18,
-          opacity: 0.34,
-        },
-        // Glowing lantern room window at top of riser
-        {
-          kind: 'rect',
-          x: round2(W * 0.24),
-          y: round2(H * 0.76),
-          w: round2(W * 0.52),
-          h: round2(H * 0.2),
-          rx: 1.2,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Subtle cylindrical tower side shade
-        {
-          kind: 'rect',
-          x: round2(W - 6.5),
-          y: 1.5,
-          w: 4.5,
-          h: round2(H * 0.72),
+          kind: 'poly',
+          points: [
+            pt(W * 0.64, H * 0.06),
+            pt(W * 0.84, H * 0.06),
+            pt(W * 0.75, H * 0.71),
+            pt(W * 0.6, H * 0.71),
+          ],
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
           shade: -0.18,
           opacity: 0.24,
         },
-        // Cozy arched lighthouse doorway
+        // Cozy arched lighthouse doorway at base
         {
           kind: 'arch',
-          cx: round2(W / 2),
-          y: 0.5,
-          w: round2(W * 0.32),
-          h: round2(H * 0.26),
+          cx: round2(cx),
+          y: round2(H * 0.05),
+          w: round2(W * 0.28),
+          h: round2(H * 0.18),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Mid-tower circular porthole window
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.45),
+          r: round2(Math.min(2.6, W * 0.08)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Ironwork gallery deck & balcony railing
+        {
+          kind: 'rect',
+          x: round2(W * 0.16),
+          y: round2(H * 0.71),
+          w: round2(W * 0.68),
+          h: round2(H * 0.07),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.34, H * 0.71), pt(W * 0.34, H * 0.78)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.5, H * 0.71), pt(W * 0.5, H * 0.78)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.66, H * 0.71), pt(W * 0.66, H * 0.78)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Sweeping golden beacon light beams left & right
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.3, H * 0.84),
+            pt(W * 0.06, H * 0.94),
+            pt(W * 0.06, H * 0.79),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.28,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.7, H * 0.84),
+            pt(W * 0.94, H * 0.94),
+            pt(W * 0.94, H * 0.79),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.28,
+        },
+        // Warm beacon glow halo radiating around lantern room
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.86),
+          r: round2(Math.min(6.4, W * 0.22)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Glowing lantern room glass chamber
+        {
+          kind: 'rect',
+          x: round2(W * 0.28),
+          y: round2(H * 0.78),
+          w: round2(W * 0.44),
+          h: round2(H * 0.16),
+          rx: 1.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Lantern glazing mullions
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.78), pt(cx, H * 0.94)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Coral lantern cupola cap band
+        {
+          kind: 'rect',
+          x: round2(W * 0.24),
+          y: round2(H * 0.93),
+          w: round2(W * 0.52),
+          h: round2(H * 0.06),
+          rx: 0.6,
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -314,9 +438,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const deckArt: ArtPrimitive[] = [
         {
           kind: 'circle',
-          cx: round2(W / 2),
-          cy: round2(D / 2),
-          r: round2(Math.min(5.0, D * 0.36)),
+          cx: round2(cx),
+          cy: round2(D * 0.5),
+          r: round2(Math.min(3.8, D * 0.34)),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
@@ -324,8 +448,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
+        preferredTabPlacement: { front: 'outward', back: 'inward' },
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.7, 6),
+        ridgeCrestProfile: domeCrest(W, H, crestH, 0.44, 5),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -1002,6 +1127,376 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         floorFlapMm: 14,
         frontArt,
         backArt,
+      };
+    },
+  },
+
+  // 10. Harbor Lighthouse Keep (Tall 2-Story Tiered-Stage: Keeper's Cottage + Offset Lighthouse Tower)
+  {
+    id: 'ocean-harbor-beacon',
+    world: 'ocean-island',
+    name: { en: 'Harbor Lighthouse Keep', de: 'Hafen-Leuchtturm' },
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 46, heightMm: 47, depthMm: 20 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: OCEAN_HARBOR_BEACON_PALETTE,
+    buildProfile: (sizeMm) => {
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 20 / 47;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 46;
+      const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
+      const offsetXMm = round2(8 * sx);
+      const d2 = 8.0;
+      const crestH = safeCrestHeight(3.5, d2);
+      const cx2 = w2 * 0.5;
+      const towerBaseX = w1 * 0.5 + offsetXMm;
+
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Weathered sandstone harbor seawall foundation
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: 0.8,
+          w: round2(w1 - 3.0),
+          h: round2(h1 * 0.24),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...brickCourses(2.5, 1.2, w1 - 5.0, Math.max(3.0, h1 * 0.22), 2, 5, 'secondary'),
+        // Keeper's whitewashed harbor cottage on left
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.07),
+          y: round2(h1 * 0.24),
+          w: round2(w1 * 0.48),
+          h: round2(h1 * 0.54),
+          rx: 0.8,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cottage eave cast shadow
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.07),
+          y: round2(h1 * 0.68),
+          w: round2(w1 * 0.48),
+          h: round2(h1 * 0.1),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+        },
+        // Coral pitched cottage roof cap
+        {
+          kind: 'poly',
+          points: [
+            pt(w1 * 0.04, h1 * 0.78),
+            pt(w1 * 0.58, h1 * 0.78),
+            pt(w1 * 0.5, h1 * 0.94),
+            pt(w1 * 0.12, h1 * 0.94),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cozy arched cottage doorway
+        {
+          kind: 'arch',
+          cx: round2(w1 * 0.21),
+          y: round2(h1 * 0.24),
+          w: round2(w1 * 0.14),
+          h: round2(h1 * 0.38),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm glow halo behind keeper cottage window
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.41),
+          cy: round2(h1 * 0.48),
+          r: round2(Math.min(4.0, h1 * 0.2)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Keeper cottage window with mullions
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.34),
+          y: round2(h1 * 0.38),
+          w: round2(w1 * 0.14),
+          h: round2(h1 * 0.22),
+          rx: 0.6,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w1 * 0.41, h1 * 0.38), pt(w1 * 0.41, h1 * 0.6)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Anchored base of striped lighthouse tower aligned under offset upper story
+        {
+          kind: 'rect',
+          x: round2(Math.min(w1 - 4.0, Math.max(w1 * 0.52, towerBaseX - w2 * 0.38))),
+          y: round2(h1 * 0.24),
+          w: round2(Math.min(w2 * 0.76, w1 * 0.4)),
+          h: round2(h1 * 0.7),
+          rx: 0.8,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(Math.min(w1 - 4.0, Math.max(w1 * 0.52, towerBaseX - w2 * 0.38))),
+          y: round2(h1 * 0.52),
+          w: round2(Math.min(w2 * 0.76, w1 * 0.4)),
+          h: round2(h1 * 0.22),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Coastal cliff grass tufts flanking seawall
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.11, h1 * 0.16, w1 * 0.08, h1 * 0.1, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.89, h1 * 0.16, w1 * 0.08, h1 * 0.1, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        ...timberPlanks(2.5, 2.0, w1 - 5.0, Math.max(4.0, d1 - 4.0), 3, 'secondary'),
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.28),
+          cy: round2(d1 * 0.5),
+          r: round2(Math.min(3.4, d1 * 0.2)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperRiserArt: ArtPrimitive[] = [
+        // Tapered whitewashed upper lighthouse shaft
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.14, 0.8),
+            pt(w2 * 0.86, 0.8),
+            pt(w2 * 0.78, h2 * 0.68),
+            pt(w2 * 0.22, h2 * 0.68),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Lower coral stripe band on upper tower
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.16, h2 * 0.14),
+            pt(w2 * 0.84, h2 * 0.14),
+            pt(w2 * 0.81, h2 * 0.32),
+            pt(w2 * 0.19, h2 * 0.32),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Upper coral stripe band on upper tower
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.2, h2 * 0.46),
+            pt(w2 * 0.8, h2 * 0.46),
+            pt(w2 * 0.78, h2 * 0.64),
+            pt(w2 * 0.22, h2 * 0.64),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Subtle cylindrical tower right-edge shading
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.64, 1.0),
+            pt(w2 * 0.84, 1.0),
+            pt(w2 * 0.76, h2 * 0.67),
+            pt(w2 * 0.6, h2 * 0.67),
+          ],
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.24,
+        },
+        // Mid-tower circular porthole
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.39),
+          r: round2(Math.min(2.2, w2 * 0.09)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Gallery balcony deck & rail
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.12),
+          y: round2(h2 * 0.67),
+          w: round2(w2 * 0.76),
+          h: round2(h2 * 0.08),
+          rx: 0.6,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.34, h2 * 0.67), pt(w2 * 0.34, h2 * 0.75)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.66, h2 * 0.67), pt(w2 * 0.66, h2 * 0.75)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Sweeping golden lighthouse light beams left & right
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.26, h2 * 0.83),
+            pt(w2 * 0.04, h2 * 0.94),
+            pt(w2 * 0.04, h2 * 0.76),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.3,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.74, h2 * 0.83),
+            pt(w2 * 0.96, h2 * 0.94),
+            pt(w2 * 0.96, h2 * 0.76),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.3,
+        },
+        // Warm glow halo around beacon lantern
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.83),
+          r: round2(Math.min(4.2, w2 * 0.2, h2 * 0.14)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+        },
+        // Glowing beacon lantern room
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.24),
+          y: round2(h2 * 0.75),
+          w: round2(w2 * 0.52),
+          h: round2(h2 * 0.17),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx2, h2 * 0.75), pt(cx2, h2 * 0.92)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Coral lantern roof cap trim
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.2),
+          y: round2(h2 * 0.91),
+          w: round2(w2 * 0.6),
+          h: round2(h2 * 0.07),
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(d2 * 0.5),
+          r: round2(Math.min(2.8, d2 * 0.35)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
+        },
       };
     },
   },

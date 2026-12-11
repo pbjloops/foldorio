@@ -318,7 +318,8 @@ function packPrint(print: PrintOptions): Record<string, unknown> | undefined {
   }
   if (!print.includeCalibrationRuler) out.cr = 0;
   if (!print.includeGlueOrderStrip) out.gs = 0;
-  if (print.foldGuideStyle !== 'on-piece') out.fg = 1;
+  if (print.foldGuideStyle === 'margin-ticks') out.fg = 1;
+  else if (print.foldGuideStyle === 'clean') out.fg = 2;
   if (print.cricutSvgEnabled) out.cs = 1;
   if (print.locale !== 'en') out.l = 1;
   return Object.keys(out).length > 0 ? out : undefined;
@@ -332,7 +333,12 @@ function unpackPrint(raw: unknown): PrintOptions {
     marginMm: typeof rec.m === 'number' ? rec.m : SCISSORS_SAFE_CONSTANTS.DEFAULT_MARGIN_MM,
     includeCalibrationRuler: rec.cr !== 0,
     includeGlueOrderStrip: rec.gs !== 0,
-    foldGuideStyle: rec.fg === 1 ? 'margin-ticks' : 'on-piece',
+    foldGuideStyle:
+      rec.fg === 2 || rec.fg === 'clean'
+        ? 'clean'
+        : rec.fg === 1 || rec.fg === 'margin-ticks'
+          ? 'margin-ticks'
+          : 'on-piece',
     cricutSvgEnabled: rec.cs === 1,
     locale: rec.l === 1 ? 'de' : 'en',
   };
@@ -392,6 +398,12 @@ function packDocumentToWire(
       };
       if (obj.source === 'custom') o.sr = 1;
       if (Math.abs(obj.scale - 1) > 1e-6) o.sc = roundScale(obj.scale);
+      if (obj.scaleX !== undefined && Math.abs(obj.scaleX - obj.scale) > 1e-4) {
+        o.sx = roundScale(obj.scaleX);
+      }
+      if (obj.scaleY !== undefined && Math.abs(obj.scaleY - obj.scale) > 1e-4) {
+        o.sy = roundScale(obj.scaleY);
+      }
       if (obj.flipX) o.fx = 1;
       const cc = packPalette(obj.customColors);
       if (cc) o.cc = cc;
@@ -551,6 +563,8 @@ function unpackWireToDocument(raw: unknown): {
           xMm: Number(o.x ?? 0),
           depthSlot: unpackDepthSlot(o.d),
           scale: typeof o.sc === 'number' ? o.sc : 1,
+          ...(typeof o.sx === 'number' ? { scaleX: o.sx } : {}),
+          ...(typeof o.sy === 'number' ? { scaleY: o.sy } : {}),
           ...(o.fx === 1 ? { flipX: true } : {}),
           ...(cc ? { customColors: cc } : {}),
           ...(typeof o.pi === 'string' ? { parentObjectId: o.pi } : {}),

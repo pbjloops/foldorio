@@ -178,7 +178,7 @@ test.describe('Foldorio Wave 3 Studio E2E', () => {
       expect(postFoldStats.uniqueSampleColors).toBeGreaterThan(8);
     }
 
-    // Verify World Filter Pills in Buildings & Props tab filter the 54-item catalog cleanly
+    // Verify World Theme Picker in Buildings & Props tab filters the catalog cleanly
     await page.getByTestId('palette-tab-buildings').click();
     for (const filterId of [
       'world-filter-space-station',
@@ -186,9 +186,11 @@ test.describe('Foldorio Wave 3 Studio E2E', () => {
       'world-filter-coral-reef',
       'world-filter-all',
     ] as const) {
-      const pill = page.getByTestId(filterId);
-      await expect(pill).toBeVisible();
-      await pill.click();
+      await page.getByTestId('theme-picker-trigger').click();
+      await expect(page.getByTestId('theme-picker-popover')).toBeVisible();
+      const option = page.getByTestId(filterId);
+      await expect(option).toBeVisible();
+      await option.click();
       await page.waitForTimeout(100);
       const cardCount = await page.locator('[data-testid^="recipe-card-"]').count();
       expect(cardCount, `Expected recipes visible for ${filterId}`).toBeGreaterThan(0);

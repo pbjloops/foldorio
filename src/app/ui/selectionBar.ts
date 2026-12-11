@@ -10,7 +10,8 @@ import type { StudioAppState } from './types.ts';
 
 export interface SelectionBarCallbacks {
   readonly onApplyPalette: (palette: PaletteOverride) => void;
-  readonly onSetScaleTier: (tier: 's' | 'm' | 'l') => void;
+  readonly onStepScale: (deltaRatio: number) => void;
+  readonly onResetScale: () => void;
   readonly onFlip: () => void;
   readonly onDuplicate: () => void;
   readonly onDelete: () => void;
@@ -124,14 +125,29 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   const titleEl = el('div', 'f-sel-title');
   const swatchesRow = el('div', 'f-sel-swatches');
 
-  const scaleGroup = el('div', 'f-sel-group');
-  const btnS = el('button', 'f-sel-btn', { type: 'button', 'data-testid': 'btn-scale-s' });
-  const btnM = el('button', 'f-sel-btn', { type: 'button', 'data-testid': 'btn-scale-m' });
-  const btnL = el('button', 'f-sel-btn', { type: 'button', 'data-testid': 'btn-scale-l' });
-  btnS.addEventListener('click', () => callbacks.onSetScaleTier('s'));
-  btnM.addEventListener('click', () => callbacks.onSetScaleTier('m'));
-  btnL.addEventListener('click', () => callbacks.onSetScaleTier('l'));
-  scaleGroup.append(btnS, btnM, btnL);
+  const scaleGroup = el('div', 'f-sel-group f-scale-stepper', {
+    role: 'group',
+    'aria-label': 'Size',
+  });
+  const btnScaleDown = el('button', 'f-sel-btn f-scale-step-btn', {
+    type: 'button',
+    'data-testid': 'btn-scale-down',
+  });
+  btnScaleDown.textContent = '\u2212';
+  const btnScaleReset = el('button', 'f-sel-btn f-scale-pct-btn', {
+    type: 'button',
+    'data-testid': 'btn-scale-reset',
+  });
+  btnScaleReset.textContent = '100%';
+  const btnScaleUp = el('button', 'f-sel-btn f-scale-step-btn', {
+    type: 'button',
+    'data-testid': 'btn-scale-up',
+  });
+  btnScaleUp.textContent = '+';
+  btnScaleDown.addEventListener('click', () => callbacks.onStepScale(-0.1));
+  btnScaleReset.addEventListener('click', () => callbacks.onResetScale());
+  btnScaleUp.addEventListener('click', () => callbacks.onStepScale(0.1));
+  scaleGroup.append(btnScaleDown, btnScaleReset, btnScaleUp);
 
   const actionsGroup = el('div', 'f-sel-group');
   const btnFlip = el('button', 'f-sel-btn', { type: 'button', 'data-testid': 'btn-flip' });
@@ -252,6 +268,8 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
 
     let recipeId: string | undefined;
     let currentScale = 1;
+    let currentScaleX = 1;
+    let currentScaleY = 1;
     let currentPrimary: string | undefined;
     let canFlip = true;
 
@@ -263,6 +281,8 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
       }
       recipeId = obj.recipeId;
       currentScale = obj.scale;
+      currentScaleX = obj.scaleX ?? obj.scale;
+      currentScaleY = obj.scaleY ?? obj.scale;
       currentPrimary = obj.customColors?.primary;
     } else if (sel.kind === 'standee') {
       const st = state.document.standees.find((s) => s.id === sel.id);
@@ -272,6 +292,8 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
       }
       recipeId = st.recipeId;
       currentScale = st.scale;
+      currentScaleX = st.scale;
+      currentScaleY = st.scale;
       currentPrimary = st.customColors?.primary;
     } else {
       const dec = state.document.decals.find((d) => d.id === sel.id);
@@ -281,6 +303,8 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
       }
       recipeId = dec.recipeId;
       currentScale = dec.scale;
+      currentScaleX = dec.scale;
+      currentScaleY = dec.scale;
       currentPrimary = dec.customColors?.primary;
       canFlip = false;
     }
@@ -301,26 +325,39 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
         : sel.id;
     titleEl.textContent = name;
 
-    const minS = recipe ? recipe.safeScaleRange[0] : 0.85;
-    const maxS = recipe ? recipe.safeScaleRange[1] : 1.15;
-    const midS = 1.0;
+    const bounds =
+      state.resizeBounds && state.resizeBounds.objectId === sel.id ? state.resizeBounds : null;
+    const limits = bounds
+      ? state.craftProOpen
+        ? bounds.pro
+        : bounds.safe
+      : {
+          minScale: recipe ? recipe.safeScaleRange[0] : 0.78,
+          maxScale: recipe ? recipe.safeScaleRange[1] : 1.4,
+        };
+    const effectiveScale = bounds
+      ? (bounds.current.scaleX + bounds.current.scaleY) * 0.5
+      : (currentScaleX + currentScaleY) * 0.5;
+    const isNonUniform = bounds
+      ? Math.abs(bounds.current.scaleX - bounds.current.scaleY) > 0.015
+      : Math.abs(currentScaleX - currentScaleY) > 0.015;
+    const pct = Math.round(effectiveScale * 100);
+    const atMin = effectiveScale <= limits.minScale + 0.005;
+    const atMax = effectiveScale >= limits.maxScale - 0.005;
+    const isDefault = Math.abs(currentScale - 1) < 0.005 && !isNonUniform;
 
-    btnS.textContent = t(loc, 'actionScaleSmall');
-    btnM.textContent = t(loc, 'actionScaleMedium');
-    btnL.textContent = t(loc, 'actionScaleLarge');
+    btnScaleDown.disabled = atMin;
+    btnScaleDown.title = t(loc, 'resizeShrink');
+    btnScaleDown.setAttribute('aria-label', t(loc, 'resizeShrink'));
 
-    const distS = Math.abs(currentScale - minS);
-    const distM = Math.abs(currentScale - midS);
-    const distL = Math.abs(currentScale - maxS);
-    const isS = distS <= distM && distS <= distL;
-    const isM = distM < distS && distM <= distL;
-    const isL = distL < distS && distL < distM;
-    btnS.classList.toggle('is-active', isS);
-    btnM.classList.toggle('is-active', isM);
-    btnL.classList.toggle('is-active', isL);
-    btnS.setAttribute('aria-pressed', String(isS));
-    btnM.setAttribute('aria-pressed', String(isM));
-    btnL.setAttribute('aria-pressed', String(isL));
+    btnScaleReset.textContent = `${pct}%`;
+    btnScaleReset.title = t(loc, 'resizeReset');
+    btnScaleReset.setAttribute('aria-label', `${pct}% — ${t(loc, 'resizeReset')}`);
+    btnScaleReset.classList.toggle('is-default', isDefault);
+
+    btnScaleUp.disabled = atMax;
+    btnScaleUp.title = t(loc, 'resizeGrow');
+    btnScaleUp.setAttribute('aria-label', t(loc, 'resizeGrow'));
 
     swBtns.forEach((btn, idx) => {
       const sw = swatches[idx];

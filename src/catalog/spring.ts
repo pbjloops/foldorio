@@ -9,13 +9,13 @@ import {
   aFrameSilhouette,
   gableHouse,
   ovalPolygon,
+  pagodaEaveCrest,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
   timberPlanks,
-  vFoldWingBowProfile,
   vFoldWingPt,
 } from './primitives.ts';
 
@@ -100,171 +100,397 @@ const SPRING_SHIBA_PALETTE: Readonly<Record<ColorRole, string>> = {
   trim: '#faf4ea',      // Fluffy cream cheeks & belly
 };
 
-function buildPagodaWingArt(
-  wingLen: number,
-  ridgeLen: number,
-  beta: number,
-): ArtPrimitive[] {
-  const lanternPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.22);
-  const petalPtA = vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.72);
-  const petalPtB = vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.64);
-  return [
-    // Upper pagoda spire roof tier near ridge
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.54),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.52),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.8),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.82),
-      ],
-      role: 'roof',
-      stroke: 'major',
-      bwFill: 'white',
-      smooth: true,
-    },
-    // Sunlit upper pagoda roof rim highlight
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.07, 0.66),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.62),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.76),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.07, 0.78),
-      ],
-      role: 'trim',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.38,
-      smooth: true,
-    },
-    // Warm hinoki timber pavilion terrace along lower wing
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.6, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.35),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.37),
-      ],
-      role: 'secondary',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Pagoda eave cast shadow onto timber pavilion wall
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.29),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.5, 0.27),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.35),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.37),
-      ],
-      role: 'secondary',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: -0.22,
-      opacity: 0.28,
-    },
-    // Curved lower pagoda eave canopy
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.09, 0.35),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.33),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.46),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.09, 0.48),
-      ],
-      role: 'roof',
-      stroke: 'major',
-      bwFill: 'white',
-      smooth: true,
-    },
-    // Blooming sakura bush & spring moss along outer garden wing
-    {
-      kind: 'poly',
-      points: [
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.6, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.86, 0.06),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.72, 0.24),
-        vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.22),
-      ],
-      role: 'foliage',
-      stroke: 'major',
-      bwFill: 'white',
-      smooth: true,
-    },
-    // Soft warm glow halo behind hanging pavilion lantern
-    {
-      kind: 'circle',
-      cx: lanternPt.x,
-      cy: lanternPt.y,
-      r: 4.0,
-      role: 'accent',
-      stroke: 'none',
-      bwFill: 'white',
-      shade: 0.18,
-      opacity: 0.34,
-    },
-    // Hanging golden pavilion paper lantern
-    {
-      kind: 'circle',
-      cx: lanternPt.x,
-      cy: lanternPt.y,
-      r: 2.5,
-      role: 'accent',
-      stroke: 'major',
-      bwFill: 'white',
-    },
-    // Drifting sakura blossoms near pagoda summit
-    {
-      kind: 'circle',
-      cx: petalPtA.x,
-      cy: petalPtA.y,
-      r: 2.1,
-      role: 'trim',
-      stroke: 'detail',
-      bwFill: 'white',
-    },
-    {
-      kind: 'circle',
-      cx: petalPtB.x,
-      cy: petalPtB.y,
-      r: 1.6,
-      role: 'trim',
-      stroke: 'detail',
-      bwFill: 'white',
-    },
-  ];
-}
-
 export const SPRING_RECIPES: readonly CatalogRecipe[] = [
-  // 1. Pagoda Pavilion (Starter Centerpiece V-Fold)
+  // 1. Pagoda Pavilion (Starter Centerpiece Tiered-Stage: 2-Story Shoji Pavilion & Spire)
   {
     id: 'spring-pagoda-vfold',
     world: 'spring-garden',
     name: { en: 'Pagoda Pavilion', de: 'Gartenpagode' },
-    primitive: 'v-fold',
-    allowedZones: ['backdrop-spine'],
+    primitive: 'tiered-stage',
+    allowedZones: ['backdrop-spine', 'mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 56, heightMm: 48, depthMm: 24 },
+    nominalSizeMm: { widthMm: 54, heightMm: 46, depthMm: 20 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: SPRING_PAGODA_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.06);
-      const wingArt = buildPagodaWingArt(wingLen, ridgeLen, beta);
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 22 / 46;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 54;
+      const w2 = round2(Math.min(w1, Math.max(14, 28 * sx)));
+      const d2 = 8.0;
+      const crestH = safeCrestHeight(3.5, d2);
+      const cx1 = w1 * 0.5;
+      const cx2 = w2 * 0.5;
+
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Warm hinoki timber veranda base platform
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 0.8,
+          w: round2(w1 - 4.0),
+          h: round2(h1 * 0.16),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Main cedar pavilion hall body
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.08),
+          y: round2(h1 * 0.16),
+          w: round2(w1 * 0.84),
+          h: round2(h1 * 0.64),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Flanking vermilion pavilion corner pillars
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.1),
+          y: round2(h1 * 0.16),
+          w: round2(w1 * 0.07),
+          h: round2(h1 * 0.64),
+          rx: 0.5,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.83),
+          y: round2(h1 * 0.16),
+          w: round2(w1 * 0.07),
+          h: round2(h1 * 0.64),
+          rx: 0.5,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm lantern glow halo behind central shoji doors
+        {
+          kind: 'rect',
+          x: round2(cx1 - w1 * 0.18),
+          y: round2(h1 * 0.18),
+          w: round2(w1 * 0.36),
+          h: round2(h1 * 0.56),
+          rx: 2.0,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Central sliding shoji screen panels
+        {
+          kind: 'rect',
+          x: round2(cx1 - w1 * 0.15),
+          y: round2(h1 * 0.18),
+          w: round2(w1 * 0.3),
+          h: round2(h1 * 0.52),
+          rx: 0.8,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Shoji screen wooden lattice grid
+        {
+          kind: 'polyline',
+          points: [pt(cx1, h1 * 0.18), pt(cx1, h1 * 0.7)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx1 - w1 * 0.15, h1 * 0.36), pt(cx1 + w1 * 0.15, h1 * 0.36)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx1 - w1 * 0.15, h1 * 0.53), pt(cx1 + w1 * 0.15, h1 * 0.53)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Left & right circular garden lattice windows
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.25),
+          cy: round2(h1 * 0.46),
+          r: round2(Math.min(3.0, h1 * 0.14)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(w1 * 0.75),
+          cy: round2(h1 * 0.46),
+          r: round2(Math.min(3.0, h1 * 0.14)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Lower pagoda eave cast shadow onto pavilion wall
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.08),
+          y: round2(h1 * 0.7),
+          w: round2(w1 * 0.84),
+          h: round2(h1 * 0.1),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.28,
+        },
+        // Swept vermilion lower pagoda eave canopy
+        {
+          kind: 'poly',
+          points: [
+            pt(1.5, h1 * 0.82),
+            pt(w1 - 1.5, h1 * 0.82),
+            pt(w1 - 3.5, h1 * 0.96),
+            pt(3.5, h1 * 0.96),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Spring garden moss tufts flanking pavilion base
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.12, h1 * 0.12, w1 * 0.09, h1 * 0.1, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(w1 * 0.88, h1 * 0.12, w1 * 0.09, h1 * 0.1, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        ...timberPlanks(2.0, 2.0, w1 - 4.0, Math.max(4.0, d1 - 4.0), 4, 'secondary'),
+        {
+          kind: 'rect',
+          x: round2(w1 * 0.1),
+          y: round2(d1 * 0.15),
+          w: round2(w1 * 0.8),
+          h: round2(Math.max(4.0, d1 * 0.7)),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperRiserArt: ArtPrimitive[] = [
+        // Upper carved vermilion veranda railing
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: 0.8,
+          w: round2(w2 - 3.0),
+          h: round2(h2 * 0.14),
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Upper hinoki sanctuary story
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.14),
+          y: round2(h2 * 0.14),
+          w: round2(w2 * 0.72),
+          h: round2(h2 * 0.36),
+          rx: 0.6,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm glow halo behind mid-tier sanctuary lantern window
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.32),
+          r: round2(Math.min(4.2, w2 * 0.16)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Glowing mid-tier temple window
+        {
+          kind: 'rect',
+          x: round2(cx2 - w2 * 0.18),
+          y: round2(h2 * 0.2),
+          w: round2(w2 * 0.36),
+          h: round2(h2 * 0.24),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Mid-tier eave shadow
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.14),
+          y: round2(h2 * 0.44),
+          w: round2(w2 * 0.72),
+          h: round2(h2 * 0.06),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+        },
+        // Swept middle pagoda roof tier
+        {
+          kind: 'poly',
+          points: [
+            pt(1.2, h2 * 0.5),
+            pt(w2 - 1.2, h2 * 0.5),
+            pt(w2 * 0.82, h2 * 0.63),
+            pt(w2 * 0.18, h2 * 0.63),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Top shrine chamber beneath spire eaves
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.22),
+          y: round2(h2 * 0.63),
+          w: round2(w2 * 0.56),
+          h: round2(h2 * 0.2),
+          rx: 0.6,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Top hanging golden lantern dot
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(h2 * 0.73),
+          r: round2(Math.min(2.0, w2 * 0.08)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Top swept pagoda roof crown
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, h2 * 0.83),
+            pt(w2 - 1.6, h2 * 0.83),
+            pt(w2 * 0.78, h2 * 0.96),
+            pt(w2 * 0.22, h2 * 0.96),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit roof crown highlight
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.26, h2 * 0.86),
+            pt(w2 * 0.74, h2 * 0.86),
+            pt(w2 * 0.68, h2 * 0.93),
+            pt(w2 * 0.32, h2 * 0.93),
+          ],
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.38,
+          smooth: true,
+        },
+        // Drifting sakura petals
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.16),
+          cy: round2(h2 * 0.74),
+          r: 1.4,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.84),
+          cy: round2(h2 * 0.72),
+          r: 1.4,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 1.4,
+          w: round2(w2 - 4.0),
+          h: round2(Math.max(3.0, d2 - 2.8)),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx2),
+          cy: round2(d2 * 0.5),
+          r: 1.6,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
-        frontProfile: profile,
-        backProfile: profile,
-        artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          ridgeCrestProfile: pagodaEaveCrest(w2, h2, crestH),
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },
@@ -611,103 +837,229 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 4. Arched Garden Gate (Mid-stage / Foreground V-Fold)
+  // 4. Arched Garden Gate (Mid-stage / Foreground Mixed-Tab Parallel-Stage)
   {
     id: 'spring-garden-gate',
     world: 'spring-garden',
     name: { en: 'Arched Garden Gate', de: 'Gartentor' },
-    primitive: 'v-fold',
+    primitive: 'parallel-stage',
     allowedZones: ['mid-stage', 'foreground'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 42, heightMm: 34, depthMm: 20 },
+    nominalSizeMm: { widthMm: 40, heightMm: 34, depthMm: 12 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: SPRING_GATE_PALETTE,
     buildProfile: (sizeMm) => {
-      const beta = 55;
-      const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
-      const ridgeLen = sizeMm.heightMm;
-      const lanternPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.34);
-      const blossomPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.46);
-      const wingArt: ArtPrimitive[] = [
-        // Vermilion gate pillar standing on stone plinth
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const D = sizeMm.depthMm;
+      const cx = W * 0.5;
+      const crestH = safeCrestHeight(5.0, D);
+      const riserArt: ArtPrimitive[] = [
+        // Carved stone pillar plinths at base
         {
-          kind: 'poly',
-          points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.42),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.44),
-          ],
+          kind: 'rect',
+          x: round2(W * 0.13),
+          y: 0.8,
+          w: round2(W * 0.16),
+          h: round2(H * 0.14),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(W * 0.71),
+          y: 0.8,
+          w: round2(W * 0.16),
+          h: round2(H * 0.14),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Twin tall vermilion torii pillars
+        {
+          kind: 'rect',
+          x: round2(W * 0.16),
+          y: round2(H * 0.14),
+          w: round2(W * 0.1),
+          h: round2(H * 0.72),
+          rx: 0.8,
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Upper curved garden gate crossbeam
+        {
+          kind: 'rect',
+          x: round2(W * 0.74),
+          y: round2(H * 0.14),
+          w: round2(W * 0.1),
+          h: round2(H * 0.72),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Lower horizontal tie-beam (nuki)
+        {
+          kind: 'rect',
+          x: round2(W * 0.08),
+          y: round2(H * 0.66),
+          w: round2(W * 0.84),
+          h: round2(H * 0.09),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Soft shadow cast beneath upper lintel beam
+        {
+          kind: 'rect',
+          x: round2(W * 0.1),
+          y: round2(H * 0.77),
+          w: round2(W * 0.8),
+          h: round2(H * 0.06),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+        },
+        // Curved upper vermilion torii crossbeam (kasagi)
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.44),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.4),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.56),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.58),
+            pt(1.5, H * 0.84),
+            pt(W * 0.22, H * 0.81),
+            pt(W * 0.78, H * 0.81),
+            pt(W - 1.5, H * 0.84),
+            pt(W - 2.5, H * 0.96),
+            pt(W * 0.78, H * 0.92),
+            pt(W * 0.22, H * 0.92),
+            pt(2.5, H * 0.96),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Spring vine & garden moss at gate base
+        // Central inscribed gold tablet between double beams
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.08),
+          y: round2(H * 0.72),
+          w: round2(W * 0.16),
+          h: round2(H * 0.12),
+          rx: 0.6,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Hanging lantern cord
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.66), pt(cx, H * 0.56)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Warm glow halo behind hanging garden lantern
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.5),
+          r: round2(Math.min(5.2, W * 0.13)),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        // Hanging golden paper lantern
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.5),
+          r: round2(Math.min(3.4, W * 0.085)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Trailing spring garden moss tufts beside plinths
         {
           kind: 'poly',
-          points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.82, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.62, 0.26),
-          ],
+          points: ovalPolygon(W * 0.12, H * 0.12, W * 0.09, H * 0.08, 10),
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Warm glow halo behind hanging gate lantern
         {
-          kind: 'circle',
-          cx: lanternPt.x,
-          cy: lanternPt.y,
-          r: 3.4,
-          role: 'accent',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.18,
-          opacity: 0.32,
-        },
-        // Hanging golden gate lantern
-        {
-          kind: 'circle',
-          cx: lanternPt.x,
-          cy: lanternPt.y,
-          r: 2.1,
-          role: 'accent',
+          kind: 'poly',
+          points: ovalPolygon(W * 0.88, H * 0.12, W * 0.09, H * 0.08, 10),
+          role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Cherry blossom cluster draped on gate beam
+        // Sakura blossom cluster draped across upper beam
         {
           kind: 'circle',
-          cx: blossomPt.x,
-          cy: blossomPt.y,
+          cx: round2(W * 0.28),
+          cy: round2(H * 0.88),
           r: 2.2,
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.72),
+          cy: round2(H * 0.88),
+          r: 2.2,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.34),
+          cy: round2(H * 0.83),
+          r: 1.5,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const deckArt: ArtPrimitive[] = [
+        ...timberPlanks(2.0, 1.5, W - 4.0, Math.max(4.0, D - 3.0), 3, 'roof'),
+        {
+          kind: 'circle',
+          cx: round2(W * 0.32),
+          cy: round2(D * 0.5),
+          r: 1.8,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.68),
+          cy: round2(D * 0.5),
+          r: 1.8,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
       ];
       return {
-        primitive: 'v-fold',
-        preferredWingAngleDeg: beta,
+        primitive: 'parallel-stage',
+        preferredTabPlacement: { front: 'outward', back: 'inward' },
+        ridgeWidthMm: safeRidgeWidth(W, 1.0),
+        ridgeCrestProfile: pagodaEaveCrest(W, H, crestH),
         artByPanel: {
-          'v-front-wing': wingArt,
-          'v-back-wing': wingArt,
+          'stage-riser': riserArt,
+          'stage-deck': deckArt,
         },
       };
     },

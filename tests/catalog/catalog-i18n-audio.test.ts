@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { renderRecipeThumbnailSvg } from '../../src/app/ui/types.ts';
 import { createPaperSfxEngine } from '../../src/audio/index.ts';
 import {
   ALL_RECIPES,
@@ -70,9 +71,10 @@ const ALL_TEN_WORLDS: readonly Exclude<WorldThemeId, 'custom'>[] = [
   'autumn-meadow',
 ];
 
-const EXPECTED_90_IDS: readonly string[] = [
-  // Castle (9)
+const EXPECTED_95_IDS: readonly string[] = [
+  // Castle (10)
   'castle-keep-vfold',
+  'castle-grand-spire',
   'castle-watchtower',
   'castle-wall-gate',
   'castle-drawbridge',
@@ -91,8 +93,9 @@ const EXPECTED_90_IDS: readonly string[] = [
   'woodland-brook-decal',
   'woodland-fox-standee',
   'woodland-camper-standee',
-  // Ocean (9)
+  // Ocean (10)
   'ocean-cove-vfold',
+  'ocean-harbor-beacon',
   'ocean-lighthouse-stage',
   'ocean-wave-reef',
   'ocean-palm-vfold',
@@ -101,8 +104,9 @@ const EXPECTED_90_IDS: readonly string[] = [
   'ocean-lagoon-decal',
   'ocean-captain-standee',
   'ocean-chest-standee',
-  // Space Station (9)
+  // Space Station (10)
   'space-dome-vfold',
+  'space-launch-tower',
   'space-rocket-stage',
   'space-solar-wing',
   'space-rover-vfold',
@@ -131,8 +135,9 @@ const EXPECTED_90_IDS: readonly string[] = [
   'reef-seabed-decal',
   'reef-turtle-standee',
   'reef-octopus-standee',
-  // Snowy Alpine Village (9)
+  // Snowy Alpine Village (10)
   'winter-chalet-vfold',
+  'winter-clock-tower',
   'winter-lodge-stage',
   'winter-spruce-grove',
   'winter-sled-hill',
@@ -161,8 +166,9 @@ const EXPECTED_90_IDS: readonly string[] = [
   'spring-koi-decal',
   'spring-gardener-standee',
   'spring-shiba-standee',
-  // Autumn Harvest Meadow (9)
+  // Autumn Harvest Meadow (10)
   'autumn-barn-vfold',
+  'autumn-windmill-tower',
   'autumn-cider-stage',
   'autumn-maple-grove',
   'autumn-pumpkin-cart',
@@ -171,6 +177,52 @@ const EXPECTED_90_IDS: readonly string[] = [
   'autumn-haybale-decal',
   'autumn-scarecrow-standee',
   'autumn-hedgehog-standee',
+];
+
+const EXPECTED_WORLD_COUNTS: Readonly<Record<Exclude<WorldThemeId, 'custom'>, number>> = {
+  'storybook-castle': 10,
+  'woodland-camp': 9,
+  'ocean-island': 10,
+  'space-station': 10,
+  'dino-valley': 9,
+  'coral-reef': 9,
+  'winter-village': 10,
+  'arctic-cove': 9,
+  'spring-garden': 9,
+  'autumn-meadow': 10,
+};
+
+const MIGRATED_TIERED_CENTERPIECE_IDS: readonly string[] = [
+  'castle-keep-vfold',
+  'autumn-barn-vfold',
+  'winter-chalet-vfold',
+  'spring-pagoda-vfold',
+  'space-dome-vfold',
+];
+
+const NEW_TIERED_BUILDING_IDS: readonly string[] = [
+  'castle-grand-spire',
+  'autumn-windmill-tower',
+  'ocean-harbor-beacon',
+  'winter-clock-tower',
+  'space-launch-tower',
+];
+
+const ALL_TIERED_STAGE_IDS: readonly string[] = [
+  ...MIGRATED_TIERED_CENTERPIECE_IDS,
+  ...NEW_TIERED_BUILDING_IDS,
+];
+
+const MIGRATED_MIDSTAGE_PARALLEL_IDS: readonly string[] = [
+  'autumn-pumpkin-cart',
+  'spring-garden-gate',
+  'space-rover-vfold',
+];
+
+const UPGRADED_TALL_PARALLEL_IDS: readonly string[] = [
+  'castle-watchtower',
+  'ocean-lighthouse-stage',
+  'space-rocket-stage',
 ];
 
 function hexToCieLightness(hex: string): number {
@@ -232,28 +284,10 @@ function collectArtBounds(art: readonly ArtPrimitive[]): {
 }
 
 function hostVFoldIdForWorld(world: CatalogRecipe['world']): string {
-  switch (world) {
-    case 'storybook-castle':
-      return 'castle-keep-vfold';
-    case 'woodland-camp':
-      return 'woodland-mountain-vfold';
-    case 'ocean-island':
-      return 'ocean-cove-vfold';
-    case 'space-station':
-      return 'space-dome-vfold';
-    case 'dino-valley':
-      return 'dino-volcano-vfold';
-    case 'coral-reef':
-      return 'reef-arch-vfold';
-    case 'winter-village':
-      return 'winter-chalet-vfold';
-    case 'arctic-cove':
-      return 'arctic-glacier-vfold';
-    case 'spring-garden':
-      return 'spring-pagoda-vfold';
-    case 'autumn-meadow':
-      return 'autumn-barn-vfold';
-  }
+  const worldVFold = getRecipesByWorld(world).find(
+    (r) => r.primitive === 'v-fold' && !r.allowedZones.includes('mounted-child'),
+  );
+  return worldVFold?.id ?? 'woodland-mountain-vfold';
 }
 
 function buildTestDocForRecipe(
@@ -307,26 +341,28 @@ function buildTestDocForRecipe(
   return doc;
 }
 
-describe('Foldorio CC0-1.0 Modular Catalog (90 Recipes across 10 Worlds)', () => {
-  it('contains all 90 expected recipes with 9 per world, unique IDs, and WinAnsi EN+DE names', () => {
-    expect(ALL_RECIPES).toHaveLength(90);
-    expect(CASTLE_RECIPES).toHaveLength(9);
+describe('Foldorio CC0-1.0 Modular Catalog (95 Recipes across 10 Worlds)', () => {
+  it('contains all 95 expected recipes across 10 worlds, unique IDs, and WinAnsi EN+DE names', () => {
+    expect(ALL_RECIPES).toHaveLength(95);
+    expect(CASTLE_RECIPES).toHaveLength(10);
     expect(WOODLAND_RECIPES).toHaveLength(9);
-    expect(OCEAN_RECIPES).toHaveLength(9);
-    expect(SPACE_RECIPES).toHaveLength(9);
+    expect(OCEAN_RECIPES).toHaveLength(10);
+    expect(SPACE_RECIPES).toHaveLength(10);
     expect(DINO_RECIPES).toHaveLength(9);
     expect(REEF_RECIPES).toHaveLength(9);
-    expect(WINTER_RECIPES).toHaveLength(9);
+    expect(WINTER_RECIPES).toHaveLength(10);
     expect(ARCTIC_RECIPES).toHaveLength(9);
     expect(SPRING_RECIPES).toHaveLength(9);
-    expect(AUTUMN_RECIPES).toHaveLength(9);
+    expect(AUTUMN_RECIPES).toHaveLength(10);
     expect(Object.keys(CATALOG_BY_ID)).toHaveLength(ALL_RECIPES.length + SURFACE_STAMPS.length);
 
     for (const world of ALL_TEN_WORLDS) {
-      expect(getRecipesByWorld(world)).toHaveLength(9);
+      expect(getRecipesByWorld(world), `World ${world} count`).toHaveLength(
+        EXPECTED_WORLD_COUNTS[world],
+      );
     }
 
-    for (const id of EXPECTED_90_IDS) {
+    for (const id of EXPECTED_95_IDS) {
       const recipe = getRecipeById(id);
       expect(recipe, `Missing recipe ${id}`).toBeDefined();
       expect(recipe?.name.en.trim().length).toBeGreaterThan(0);
@@ -336,7 +372,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (90 Recipes across 10 Worlds)', () =>
     }
   });
 
-  it('uses matte gouache L* >= 55 colors across all 90 recipes and 10 curated palettes', () => {
+  it('uses matte gouache L* >= 55 colors across all 95 recipes and 10 curated palettes', () => {
     expect(CURATED_SWATCH_PALETTES).toHaveLength(10);
     expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('cozy-cocoa-snow');
     expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('polar-aurora');
@@ -383,7 +419,53 @@ describe('Foldorio CC0-1.0 Modular Catalog (90 Recipes across 10 Worlds)', () =>
         });
         expect(spec.primitive).toBe(recipe.primitive);
 
-        if (spec.primitive === 'parallel-stage') {
+        if (spec.primitive === 'tiered-stage') {
+          expect(spec.lower.heightRatio).toBeGreaterThanOrEqual(0.25);
+          expect(spec.lower.heightRatio).toBeLessThanOrEqual(0.75);
+          expect(spec.lower.artByPanel['stage-riser']?.length ?? 0).toBeGreaterThan(0);
+          expect(spec.upper.artByPanel['stage-riser']?.length ?? 0).toBeGreaterThan(0);
+          expect(spec.upper.widthMm).toBeGreaterThanOrEqual(14);
+          expect(spec.upper.widthMm).toBeLessThanOrEqual(sizeMm.widthMm + 0.01);
+          expect(spec.upper.depthMm).toBeGreaterThanOrEqual(6.0);
+          if (scale === 1.0) {
+            expect(spec.upper.widthMm, `${recipe.id} nominal W2 >= 20 mm`).toBeGreaterThanOrEqual(20);
+            expect(
+              spec.upper.depthMm,
+              `${recipe.id} nominal D2 <= D1 - 11.5 mm`,
+            ).toBeLessThanOrEqual(sizeMm.depthMm - 11.5 + 0.01);
+          }
+          if (spec.upper.ridgeCrestProfile && spec.upper.ridgeCrestProfile.length > 0) {
+            const baseY = Math.min(...spec.upper.ridgeCrestProfile.map((pt) => pt.y));
+            let onRidgeBridgeMm = 0;
+            for (let i = 0; i < spec.upper.ridgeCrestProfile.length; i += 1) {
+              const p = spec.upper.ridgeCrestProfile[i]!;
+              expect(p.x).toBeGreaterThanOrEqual(-0.01);
+              expect(p.x).toBeLessThanOrEqual(spec.upper.widthMm + 0.01);
+              expect(p.y - baseY).toBeLessThanOrEqual(
+                Math.min(SCISSORS_SAFE_CONSTANTS.MAX_UNBRACED_CREST_MM, spec.upper.depthMm - 4.0) +
+                  0.05,
+              );
+              const next = spec.upper.ridgeCrestProfile[i + 1];
+              if (
+                next &&
+                Math.abs(p.y - baseY) < 0.05 &&
+                Math.abs(next.y - baseY) < 0.05
+              ) {
+                onRidgeBridgeMm += Math.abs(next.x - p.x);
+              }
+            }
+            expect(
+              onRidgeBridgeMm,
+              `${recipe.id} scale=${scale} upper on-ridge hinge bridge`,
+            ).toBeGreaterThanOrEqual(SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM - 0.01);
+            expect(
+              onRidgeBridgeMm,
+              `${recipe.id} scale=${scale} upper on-ridge hinge ratio`,
+            ).toBeGreaterThanOrEqual(
+              spec.upper.widthMm * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO - 0.05,
+            );
+          }
+        } else if (spec.primitive === 'parallel-stage') {
           expect(spec.artByPanel['stage-riser']?.length ?? 0).toBeGreaterThan(0);
           if (spec.ridgeWidthMm !== undefined) {
             expect(spec.ridgeWidthMm).toBeGreaterThanOrEqual(
@@ -459,7 +541,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (90 Recipes across 10 Worlds)', () =>
     }
   });
 
-  it('passes verifyScene and scissors-safe across S/M/L scales on 160 gsm and 250 gsm for all 90 recipes', () => {
+  it('passes verifyScene, scissors-safe, and 0 interior cutouts on 160 gsm and 250 gsm for all 95 recipes', () => {
     for (const recipe of ALL_RECIPES) {
       const [minScale, maxScale] = recipe.safeScaleRange;
       for (const stock of ['school-160', 'cardstock-250'] as const) {
@@ -473,16 +555,121 @@ describe('Foldorio CC0-1.0 Modular Catalog (90 Recipes across 10 Worlds)', () =>
             report.valid,
             `${recipe.id} (${stock}, scale=${scale}) errors: ${errors.map((e) => e.code).join(', ')}`,
           ).toBe(true);
-          if (stock === 'school-160') {
-            const flat = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
-            const budget = computePrintBudget(compiled, flat, report);
+          expect(errors, `${recipe.id} (${stock}, scale=${scale}) error count`).toHaveLength(0);
+
+          const flat = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+          const budget = computePrintBudget(compiled, flat, report);
+          expect(
+            budget.scissorsSafe,
+            `${recipe.id} (${stock}, scale=${scale}) scissorsSafe`,
+          ).toBe('scissors-safe');
+          for (const piece of flat.pieces) {
             expect(
-              budget.scissorsSafe,
-              `${recipe.id} (scale=${scale}) scissorsSafe`,
-            ).toBe('scissors-safe');
+              piece.cutOutlines.length,
+              `${recipe.id} (${stock}, scale=${scale}) piece ${piece.pieceCode} must have 0 interior cutouts`,
+            ).toBe(1);
           }
         }
       }
+    }
+  });
+
+  it('compiles all 10 tiered-stage buildings (5 migrated + 5 new) as paired lower/upper mechanisms and 6 upgraded props as parallel-stage', () => {
+    for (const id of ALL_TIERED_STAGE_IDS) {
+      const recipe = getRecipeById(id);
+      expect(recipe, `Missing tiered-stage recipe ${id}`).toBeDefined();
+      expect(recipe?.primitive, `${id} should use tiered-stage primitive`).toBe('tiered-stage');
+      if (!recipe) continue;
+
+      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+      expect(doc.objects).toHaveLength(1);
+      const placed = doc.objects[0]!;
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      const ownedMechs = compiled.mechanisms.filter(
+        (m) => m.kind === 'parallel-stage' && m.ownerObjectId === placed.id,
+      );
+      expect(ownedMechs, `${id} must compile into 2 tiered mechanisms`).toHaveLength(2);
+
+      const lower = ownedMechs.find((m) => m.id === placed.id);
+      const upper = ownedMechs.find((m) => m.id === `${placed.id}__upper`);
+      expect(lower, `${id} lower tier mechanism`).toBeDefined();
+      expect(upper, `${id} upper tier mechanism`).toBeDefined();
+      if (lower?.kind === 'parallel-stage' && upper?.kind === 'parallel-stage') {
+        expect(lower.tierRole).toBe('lower');
+        expect(upper.tierRole).toBe('upper');
+        expect(lower.ownerObjectId).toBe(placed.id);
+        expect(upper.ownerObjectId).toBe(placed.id);
+        expect(upper.parentMount).toEqual({
+          parentId: placed.id,
+          surface: 'stage-back-hinge',
+        });
+      }
+    }
+
+    for (const id of [...MIGRATED_MIDSTAGE_PARALLEL_IDS, ...UPGRADED_TALL_PARALLEL_IDS]) {
+      const recipe = getRecipeById(id);
+      expect(recipe, `Missing parallel-stage recipe ${id}`).toBeDefined();
+      expect(recipe?.primitive, `${id} should use parallel-stage primitive`).toBe('parallel-stage');
+      if (!recipe) continue;
+
+      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      expect(compiled.mechanisms).toHaveLength(1);
+      expect(compiled.mechanisms[0]?.kind).toBe('parallel-stage');
+    }
+
+    for (const id of UPGRADED_TALL_PARALLEL_IDS) {
+      const recipe = getRecipeById(id)!;
+      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      const mech = compiled.mechanisms[0];
+      expect(mech?.kind).toBe('parallel-stage');
+      if (mech?.kind === 'parallel-stage') {
+        expect(mech.frontTabPlacement, `${id} frontTabPlacement`).toBe('outward');
+        expect(mech.backTabPlacement, `${id} backTabPlacement`).toBe('inward');
+      }
+    }
+  });
+
+  it('renders full-fidelity 2-story SVG thumbnails for all tiered-stage recipes, honoring offset towers', () => {
+    const parseTierMeanX = (svg: string, tier: 'lower' | 'upper'): number => {
+      const tierMatch = new RegExp(`<g data-tier="${tier}">([\\s\\S]*?)</g>`).exec(svg);
+      expect(tierMatch, `Expected <g data-tier="${tier}"> in thumbnail SVG`).not.toBeNull();
+      const polyMatch = /<polygon points="([^"]+)"/.exec(tierMatch?.[1] ?? '');
+      expect(polyMatch, `Expected silhouette polygon in ${tier} tier`).not.toBeNull();
+      const xs = (polyMatch?.[1] ?? '')
+        .trim()
+        .split(/\s+/)
+        .map((pair) => Number.parseFloat(pair.split(',')[0] ?? 'NaN'))
+        .filter((v) => Number.isFinite(v));
+      expect(xs.length).toBeGreaterThanOrEqual(4);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      return (minX + maxX) * 0.5;
+    };
+
+    for (const id of ALL_TIERED_STAGE_IDS) {
+      const recipe = getRecipeById(id)!;
+      const svg = renderRecipeThumbnailSvg(recipe);
+      expect(svg.startsWith('<svg '), `${id} thumbnail must start with <svg`).toBe(true);
+      expect(svg.endsWith('</svg>'), `${id} thumbnail must end with </svg>`).toBe(true);
+      expect(svg, `${id} thumbnail must not contain NaN`).not.toContain('NaN');
+      expect(svg, `${id} thumbnail must not contain undefined`).not.toContain('undefined');
+      expect(svg, `${id} thumbnail must include lower tier`).toContain('data-tier="lower"');
+      expect(svg, `${id} thumbnail must include upper tier`).toContain('data-tier="upper"');
+      expect((svg.match(/<clipPath /g) ?? []).length, `${id} clipPaths`).toBeGreaterThanOrEqual(2);
+    }
+
+    // Offset tower buildings must visibly shift upper tier to the right of lower center
+    for (const offsetId of ['autumn-barn-vfold', 'ocean-harbor-beacon'] as const) {
+      const recipe = getRecipeById(offsetId)!;
+      const svg = renderRecipeThumbnailSvg(recipe);
+      const lowerCenterX = parseTierMeanX(svg, 'lower');
+      const upperCenterX = parseTierMeanX(svg, 'upper');
+      expect(
+        upperCenterX - lowerCenterX,
+        `${offsetId} upper tower must be offset right of lower tier center`,
+      ).toBeGreaterThanOrEqual(7);
     }
   });
 });
@@ -503,7 +690,7 @@ describe('Foldorio 10 Verified 1-Sheet Starter Scenes', () => {
       expect(hexToCieLightness(scene.stage.backdropColor)).toBeGreaterThanOrEqual(55);
       expect(hexToCieLightness(scene.stage.outerCoverColor)).toBeGreaterThanOrEqual(55);
 
-      // 1 backdrop V-fold + 2 compact parallel-stage props
+      // 1 backdrop centerpiece (tiered-stage or v-fold) + 2 compact props
       expect(scene.objects).toHaveLength(3);
       for (const obj of scene.objects) {
         const recipe = getRecipeById(obj.recipeId);
@@ -607,7 +794,13 @@ describe('Foldorio 10 Verified 1-Sheet Starter Scenes', () => {
         stageHalfDepthMm: 63,
       });
       let used = false;
-      if (spec.primitive === 'parallel-stage') {
+      if (spec.primitive === 'tiered-stage') {
+        used =
+          inspectArt(recipe.id, spec.lower.artByPanel['stage-riser']) ||
+          inspectArt(recipe.id, spec.lower.artByPanel['stage-deck']) ||
+          inspectArt(recipe.id, spec.upper.artByPanel['stage-riser']) ||
+          inspectArt(recipe.id, spec.upper.artByPanel['stage-deck']);
+      } else if (spec.primitive === 'parallel-stage') {
         used =
           inspectArt(recipe.id, spec.artByPanel['stage-riser']) ||
           inspectArt(recipe.id, spec.artByPanel['stage-deck']);

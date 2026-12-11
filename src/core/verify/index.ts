@@ -1077,23 +1077,26 @@ function verifyParallelStageAnalytical(
     });
   }
 
-  // 5. Inward tab spine clearance (R3: >= 3.0 mm target, >= 2.0 mm floor)
-  if (s.tabPlacement === 'inward') {
-    const requestedDepth = Math.max(
-      SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM,
-      scene.paperStock.minTabWidthMm,
-    );
-    const tabParams = computeParallelStageTabParams(s.widthMm, requestedDepth);
-    const minOff = Math.min(s.frontOffsetMm, s.backOffsetMm);
-    const clearance = minOff - tabParams.depthMm;
+  // 5. Independent front/back inward tab spine clearance & tiered-stage deck clearance (R3/R11)
+  const fallbackPlacement = s.tabPlacement === 'inward' ? 'inward' : 'outward';
+  const frontPlacement = s.frontTabPlacement ?? fallbackPlacement;
+  const backPlacement = s.backTabPlacement ?? fallbackPlacement;
+  const requestedDepth = Math.max(
+    SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM,
+    scene.paperStock.minTabWidthMm,
+  );
+  const tabParams = computeParallelStageTabParams(s.widthMm, requestedDepth);
+
+  const checkInwardSide = (side: 'front' | 'back', offsetMm: number): void => {
+    const clearance = offsetMm - tabParams.depthMm;
     if (clearance < SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM - BOUNDS_TOL_MM) {
       diagnostics.push({
         code: 'INWARD_TAB_SPINE_COLLISION',
         severity: 'error',
         objectId: s.id,
         messageKey: 'diag.INWARD_TAB_SPINE_COLLISION',
-        message: `Inward glue tab on "${s.name}" collides with fold crease (${clearance.toFixed(1)} mm < ${SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM} mm floor).`,
-        details: { clearanceMm: Number(clearance.toFixed(2)), tabDepthMm: tabParams.depthMm },
+        message: `Inward ${side} glue tab on "${s.name}" collides with fold crease (${clearance.toFixed(1)} mm < ${SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_SEPARATION_MM} mm floor).`,
+        details: { side, clearanceMm: Number(clearance.toFixed(2)), tabDepthMm: tabParams.depthMm },
       });
     } else if (clearance < SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM - BOUNDS_TOL_MM) {
       diagnostics.push({
@@ -1101,9 +1104,40 @@ function verifyParallelStageAnalytical(
         severity: 'warning',
         objectId: s.id,
         messageKey: 'diag.INWARD_TAB_SPINE_COLLISION',
-        message: `Inward glue tab on "${s.name}" has tight spine clearance (${clearance.toFixed(1)} mm < ${SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM} mm target).`,
-        details: { clearanceMm: Number(clearance.toFixed(2)), tabDepthMm: tabParams.depthMm },
+        message: `Inward ${side} glue tab on "${s.name}" has tight crease clearance (${clearance.toFixed(1)} mm < ${SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM} mm target).`,
+        details: { side, clearanceMm: Number(clearance.toFixed(2)), tabDepthMm: tabParams.depthMm },
       });
+    }
+  };
+
+  if (frontPlacement === 'inward') {
+    checkInwardSide('front', s.frontOffsetMm);
+  }
+  if (backPlacement === 'inward') {
+    checkInwardSide('back', s.backOffsetMm);
+  }
+
+  // Tier 2 front outward tab clearance on Tier 1's deck: D2 + tabDepth <= D1 - 1.5 mm
+  if (s.parentMount?.surface === 'stage-back-hinge' && frontPlacement === 'outward') {
+    const parent = byId.get(s.parentMount.parentId);
+    if (parent && parent.kind === 'parallel-stage') {
+      const deckMarginMm = parent.deckLengthMm - (s.frontOffsetMm + tabParams.depthMm);
+      if (deckMarginMm < 1.5 - BOUNDS_TOL_MM) {
+        diagnostics.push({
+          code: 'TAB_OVERLAP_OR_OOB',
+          severity: 'error',
+          objectId: s.id,
+          otherObjectId: parent.id,
+          messageKey: 'diag.TAB_OVERLAP_OR_OOB',
+          message: `Mounted stage "${s.name}" front outward tab leaves only ${deckMarginMm.toFixed(1)} mm margin on parent deck (requires >= 1.5 mm).`,
+          details: {
+            deckMarginMm: Number(deckMarginMm.toFixed(2)),
+            frontOffsetMm: s.frontOffsetMm,
+            tabDepthMm: tabParams.depthMm,
+            parentDeckLengthMm: parent.deckLengthMm,
+          },
+        });
+      }
     }
   }
 
@@ -2327,11 +2361,19 @@ export function verifyScene(
     }
   }
 
+  const resolveOwnerId = (mechOrObjId: string): string => {
+    const m = byId.get(mechOrObjId);
+    if (m && m.kind === 'parallel-stage' && m.ownerObjectId) {
+      return m.ownerObjectId;
+    }
+    return mechOrObjId;
+  };
+
   const invalidSet = new Set<string>();
   for (const diag of diagnostics) {
     if (diag.severity === 'error') {
-      invalidSet.add(diag.objectId);
-      if (diag.otherObjectId) invalidSet.add(diag.otherObjectId);
+      invalidSet.add(resolveOwnerId(diag.objectId));
+      if (diag.otherObjectId) invalidSet.add(resolveOwnerId(diag.otherObjectId));
     }
   }
 
@@ -2431,10 +2473,17 @@ export function computePrintBudget(
     }
   }
 
+  const ownerByMechId = new Map<string, string>();
+  for (const mech of scene.mechanisms) {
+    if (mech.kind === 'parallel-stage' && mech.ownerObjectId) {
+      ownerByMechId.set(mech.id, mech.ownerObjectId);
+    }
+  }
+
   for (const diag of effectiveReport.diagnostics) {
     if (!SCISSORS_ERROR_CODES.has(diag.code)) continue;
-    offendingSet.add(diag.objectId);
-    if (diag.otherObjectId) offendingSet.add(diag.otherObjectId);
+    offendingSet.add(ownerByMechId.get(diag.objectId) ?? diag.objectId);
+    if (diag.otherObjectId) offendingSet.add(ownerByMechId.get(diag.otherObjectId) ?? diag.otherObjectId);
     if (diag.severity === 'error') {
       scissorsSafe = 'maker-only';
     } else if (scissorsSafe === 'scissors-safe') {

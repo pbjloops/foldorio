@@ -1092,7 +1092,9 @@ export function unfoldParallelStageInternal(
   const H = scene.document.stage.heightMm;
   const bleedMm = options.bleedMm ?? DEFAULT_BLEED_MM;
   const requestedTabDepth = resolveRequestedTabDepth(scene);
-  const isInward = stage.tabPlacement === 'inward';
+  const fallbackPlacement = stage.tabPlacement === 'inward' ? 'inward' : 'outward';
+  const frontIsInward = (stage.frontTabPlacement ?? fallbackPlacement) === 'inward';
+  const backIsInward = (stage.backTabPlacement ?? fallbackPlacement) === 'inward';
 
   const w = stage.widthMm;
   const rw =
@@ -1140,8 +1142,8 @@ export function unfoldParallelStageInternal(
   const backSlotStart: Vec2 = { x: slotLeftX, y: H / 2 - stage.backOffsetMm };
   const backSlotEnd: Vec2 = { x: slotRightX, y: H / 2 - stage.backOffsetMm };
 
-  const frontSlotNormal: Vec2 = { x: 0, y: isInward ? -1 : 1 };
-  const backSlotNormal: Vec2 = { x: 0, y: isInward ? 1 : -1 };
+  const frontSlotNormal: Vec2 = { x: 0, y: frontIsInward ? -1 : 1 };
+  const backSlotNormal: Vec2 = { x: 0, y: backIsInward ? 1 : -1 };
 
   const frontSlot = buildSlotPolygon(
     frontSlotStart,
@@ -1295,7 +1297,8 @@ export function unfoldParallelStageInternal(
     rightDeckCutChain,
   );
 
-  const baseHingeKind: 'mountain' | 'valley' = isInward ? 'mountain' : 'valley';
+  const frontHingeKind: 'mountain' | 'valley' = frontIsInward ? 'mountain' : 'valley';
+  const backHingeKind: 'mountain' | 'valley' = backIsInward ? 'mountain' : 'valley';
 
   const paths: FlatPath2D[] = [
     ...leftCutPolylines.map((pts) => ({ kind: 'cut' as const, points: pts, closed: false })),
@@ -1313,8 +1316,8 @@ export function unfoldParallelStageInternal(
       points: [seg.start, seg.end],
       closed: false,
     })),
-    { kind: baseHingeKind, points: [backLeft, backRight], closed: false },
-    { kind: baseHingeKind, points: [frontLeft, frontRight], closed: false },
+    { kind: backHingeKind, points: [backLeft, backRight], closed: false },
+    { kind: frontHingeKind, points: [frontLeft, frontRight], closed: false },
   ];
 
   let customArtworks: FlatCustomArtwork2D[] | undefined;
@@ -1352,12 +1355,27 @@ export function unfoldParallelStageInternal(
     }
   }
 
+  const baseNameDe =
+    stage.nameDe && stage.nameDe.trim().length > 0 ? stage.nameDe : stage.name;
+  const pieceLabelEn =
+    stage.tierRole === 'lower'
+      ? `${stage.name} (Lower)`
+      : stage.tierRole === 'upper'
+        ? `${stage.name} (Upper)`
+        : stage.name;
+  const pieceLabelDe =
+    stage.tierRole === 'lower'
+      ? `${baseNameDe} (Unten)`
+      : stage.tierRole === 'upper'
+        ? `${baseNameDe} (Oben)`
+        : stage.nameDe;
+
   return normalizePieceToOrigin(
     `piece-${stage.id}`,
     stage.id,
     'popup',
-    stage.name,
-    stage.nameDe,
+    pieceLabelEn,
+    pieceLabelDe,
     options.pieceCode ?? 'P1',
     crestClippedDeckEdge ? [] : [perimeter],
     paths,

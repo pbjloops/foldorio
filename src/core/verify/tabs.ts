@@ -256,20 +256,23 @@ function computeSingleMechanismTabs(
     // Base parallel-stage
     const params = computeParallelStageTabParams(mech.widthMm, requestedDepth);
     const leftX = mech.xCenterMm - mech.widthMm * 0.5;
-    const placement: StageTabPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
-    const normal: Vec2 = placement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+    const fallbackPlacement: StageTabPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
+    const frontPlacement: StageTabPlacement = mech.frontTabPlacement ?? fallbackPlacement;
+    const backPlacement: StageTabPlacement = mech.backTabPlacement ?? fallbackPlacement;
+    const frontNormal: Vec2 = frontPlacement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+    const backNormal: Vec2 = backPlacement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
 
     const fTrap = buildTrapezoidTab2D(
       { x: leftX, y: mech.frontOffsetMm },
       { x: 1, y: 0 },
-      normal,
+      frontNormal,
       mech.widthMm,
       params,
     );
     const bTrap = buildTrapezoidTab2D(
       { x: leftX, y: mech.backOffsetMm },
       { x: 1, y: 0 },
-      normal,
+      backNormal,
       mech.widthMm,
       params,
     );
@@ -283,7 +286,7 @@ function computeSingleMechanismTabs(
         polygon: fTrap.polygon,
         tabDepthMm: params.depthMm,
         hingeLengthMm: mech.widthMm,
-        inwardTowardSpine: placement === 'inward',
+        inwardTowardSpine: frontPlacement === 'inward',
       },
       {
         mechanismId: mech.id,
@@ -293,7 +296,7 @@ function computeSingleMechanismTabs(
         polygon: bTrap.polygon,
         tabDepthMm: params.depthMm,
         hingeLengthMm: mech.widthMm,
-        inwardTowardSpine: placement === 'inward',
+        inwardTowardSpine: backPlacement === 'inward',
       },
     ];
   }
@@ -431,21 +434,24 @@ function computeSingleMechanismTabs(
     const params = computeParallelStageTabParams(mech.widthMm, requestedDepth);
     const leftGlobalX = mech.xCenterMm - mech.widthMm * 0.5;
     const leftLocalX = leftGlobalX - parentLeftX;
-    const placement: StageTabPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
-    const normal: Vec2 = placement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+    const fallbackPlacement: StageTabPlacement = mech.tabPlacement === 'inward' ? 'inward' : 'outward';
+    const frontPlacement: StageTabPlacement = mech.frontTabPlacement ?? fallbackPlacement;
+    const backPlacement: StageTabPlacement = mech.backTabPlacement ?? fallbackPlacement;
+    const frontNormal: Vec2 = frontPlacement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+    const backNormal: Vec2 = backPlacement === 'inward' ? { x: 0, y: -1 } : { x: 0, y: 1 };
 
     if (surface === 'stage-back-hinge') {
       const fTrap = buildTrapezoidTab2D(
         { x: leftLocalX, y: mech.frontOffsetMm },
         { x: 1, y: 0 },
-        normal,
+        frontNormal,
         mech.widthMm,
         params,
       );
       const bTrap = buildTrapezoidTab2D(
         { x: leftGlobalX, y: parent.backOffsetMm + mech.backOffsetMm },
         { x: 1, y: 0 },
-        normal,
+        backNormal,
         mech.widthMm,
         params,
       );
@@ -458,7 +464,7 @@ function computeSingleMechanismTabs(
           polygon: fTrap.polygon,
           tabDepthMm: params.depthMm,
           hingeLengthMm: mech.widthMm,
-          inwardTowardSpine: placement === 'inward',
+          inwardTowardSpine: frontPlacement === 'inward',
         },
         {
           mechanismId: mech.id,
@@ -468,7 +474,7 @@ function computeSingleMechanismTabs(
           polygon: bTrap.polygon,
           tabDepthMm: params.depthMm,
           hingeLengthMm: mech.widthMm,
-          inwardTowardSpine: placement === 'inward',
+          inwardTowardSpine: backPlacement === 'inward',
         },
       ];
     }
@@ -476,14 +482,14 @@ function computeSingleMechanismTabs(
     const fTrap = buildTrapezoidTab2D(
       { x: leftGlobalX, y: parent.frontOffsetMm + mech.frontOffsetMm },
       { x: 1, y: 0 },
-      normal,
+      frontNormal,
       mech.widthMm,
       params,
     );
     const bTrap = buildTrapezoidTab2D(
       { x: leftLocalX, y: mech.backOffsetMm },
       { x: 1, y: 0 },
-      normal,
+      backNormal,
       mech.widthMm,
       params,
     );
@@ -496,7 +502,7 @@ function computeSingleMechanismTabs(
         polygon: fTrap.polygon,
         tabDepthMm: params.depthMm,
         hingeLengthMm: mech.widthMm,
-        inwardTowardSpine: placement === 'inward',
+        inwardTowardSpine: frontPlacement === 'inward',
       },
       {
         mechanismId: mech.id,
@@ -506,7 +512,7 @@ function computeSingleMechanismTabs(
         polygon: bTrap.polygon,
         tabDepthMm: params.depthMm,
         hingeLengthMm: mech.widthMm,
-        inwardTowardSpine: placement === 'inward',
+        inwardTowardSpine: backPlacement === 'inward',
       },
     ];
   }
