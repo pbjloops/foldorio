@@ -31,11 +31,21 @@ import {
   t,
 } from '../../src/i18n/index.ts';
 import {
+  DEFAULT_STANDEE_BACKDROP_HEX,
+  SKIN_CARAMEL,
+  SKIN_CHESTNUT,
+  SKIN_HONEY,
+  SKIN_PEACH,
+  STANDEE_BACKDROP_SWATCHES,
+} from '../../src/catalog/primitives.ts';
+import {
   compileScene,
   computePrintBudget,
   createBlankStageDocument,
+  exportPreviewSvgPages,
   SCISSORS_SAFE_CONSTANTS,
   solveSnapPlacement,
+  solveStagePose,
   unfoldScene,
   verifyScene,
 } from '../../src/core/index.ts';
@@ -861,6 +871,198 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
     }
   });
 
+  it('verifies all 50 standees (R18/R19/R20): grounded shadow backing, zero opaque trim cover, fixedHex human skin across all 10 palettes, and backgroundColor propagation across 3D, Print, and Thumbnails', () => {
+    const allStandees = ALL_RECIPES.filter((r) => r.primitive === 'standee');
+    expect(allStandees).toHaveLength(50);
+
+    // Verify curated backdrop swatches (7 pastels, L* >= 78) and inclusive skin constants (L* >= 58)
+    const skinPalette = [SKIN_PEACH, SKIN_HONEY, SKIN_CARAMEL, SKIN_CHESTNUT] as const;
+    const skinHexSet = new Set(skinPalette.map((h) => h.toLowerCase()));
+    for (const skinHex of skinPalette) {
+      expect(hexToCieLightness(skinHex), `Skin tone ${skinHex} L* >= 58`).toBeGreaterThanOrEqual(58);
+    }
+    expect(STANDEE_BACKDROP_SWATCHES).toHaveLength(7);
+    expect(DEFAULT_STANDEE_BACKDROP_HEX.toLowerCase()).toBe('#faf5e8');
+    for (const sw of STANDEE_BACKDROP_SWATCHES) {
+      expect(sw.hex).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(hexToCieLightness(sw.hex), `Backdrop swatch ${sw.id} (${sw.hex}) L* >= 78`).toBeGreaterThanOrEqual(78);
+      expect(isWinAnsiSafe(sw.labelEn), `Backdrop EN label ${sw.id}`).toBe(true);
+      expect(isWinAnsiSafe(sw.labelDe), `Backdrop DE label ${sw.id}`).toBe(true);
+    }
+
+    const HUMAN_STANDEE_IDS: ReadonlySet<string> = new Set([
+      'castle-knight-standee',
+      'castle-princess-standee',
+      'castle-wizard-standee',
+      'woodland-camper-standee',
+      'ocean-captain-standee',
+      'ocean-sailor-standee',
+      'space-astronaut-standee',
+      'space-commander-standee',
+      'dino-explorer-standee',
+      'reef-diver-standee',
+      'reef-mermaid-standee',
+      'winter-sledder-standee',
+      'winter-skater-standee',
+      'arctic-explorer-standee',
+      'spring-gardener-standee',
+      'autumn-farmer-standee',
+    ]);
+
+    const customBg = '#d8ebf6'; // Sky Mist pastel
+
+    for (const recipe of allStandees) {
+      const spec = recipe.buildProfile(recipe.nominalSizeMm, recipe.defaultPalette, {
+        stageWidthMm: 180,
+        stageHalfDepthMm: 63,
+      });
+      expect(spec.primitive).toBe('standee');
+      if (spec.primitive !== 'standee') continue;
+
+      const backArt = spec.backArt ?? [];
+      expect(spec.frontArt.length, `${recipe.id} rich front art`).toBeGreaterThanOrEqual(12);
+      expect(backArt.length, `${recipe.id} rich back art`).toBeGreaterThanOrEqual(6);
+
+      // Grounded shadow backing on both front and back; zero opaque full-card trim cover blocking backgroundColor
+      const hasGroundedShadow = (art: readonly ArtPrimitive[]): boolean =>
+        art.some(
+          (p) =>
+            p.kind === 'poly' &&
+            p.stroke === 'none' &&
+            p.bwFill === 'white' &&
+            (p.opacity ?? 1) > 0 &&
+            (p.opacity ?? 1) <= 0.45,
+        );
+      expect(hasGroundedShadow(spec.frontArt), `${recipe.id} front grounded shadow backing`).toBe(true);
+      expect(hasGroundedShadow(backArt), `${recipe.id} back grounded shadow backing`).toBe(true);
+
+      const hasOpaqueCover = (art: readonly ArtPrimitive[]): boolean =>
+        art.some((p) => p.kind === 'poly' && p.stroke === 'none' && (p.opacity ?? 1) >= 0.8);
+      expect(hasOpaqueCover(spec.frontArt), `${recipe.id} must not block backgroundColor with opaque trim polygon`).toBe(false);
+      expect(hasOpaqueCover(backArt), `${recipe.id} back must not block backgroundColor with opaque trim polygon`).toBe(false);
+
+      // Human standee skin & face audit (R20)
+      if (HUMAN_STANDEE_IDS.has(recipe.id)) {
+        const skinPrims = spec.frontArt.filter(
+          (p) => p.fixedHex !== undefined && skinHexSet.has(p.fixedHex.toLowerCase()),
+        );
+        expect(
+          skinPrims.length,
+          `${recipe.id} must lock warm natural skin via fixedHex`,
+        ).toBeGreaterThan(0);
+
+        const h = recipe.nominalSizeMm.heightMm;
+        const foliageFacePrims = spec.frontArt.filter(
+          (p) =>
+            p.kind === 'circle' &&
+            p.role === 'foliage' &&
+            !p.fixedHex &&
+            p.cy >= h * 0.55 &&
+            p.r >= 2.2,
+        );
+        expect(
+          foliageFacePrims,
+          `${recipe.id} must NEVER map a human face to landscape role:'foliage'`,
+        ).toEqual([]);
+
+        // Verify natural warm skin persists across ALL 10 curated outfit swatch palettes
+        const expectedSkinHex = skinPrims[0]!.fixedHex!.toLowerCase();
+        const baseDoc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+        for (const sw of CURATED_SWATCH_PALETTES) {
+          const recoloredDoc: FoldorioDocument = {
+            ...baseDoc,
+            standees: baseDoc.standees.map((st) => ({
+              ...st,
+              customColors: sw.colors,
+            })),
+          };
+          const compiledSw = compileScene(recoloredDoc, CATALOG_BY_ID);
+          const frontDecalColors = new Set(
+            (compiledSw.standees[0]?.frontDecals ?? []).map((d) => d.fill.toLowerCase()),
+          );
+          expect(
+            frontDecalColors.has(expectedSkinHex),
+            `${recipe.id} must keep fixedHex skin (${expectedSkinHex}) under palette ${sw.id}`,
+          ).toBe(true);
+        }
+      }
+
+      // Clean backgroundColor propagation across 3D, Print (Color & B&W), and Thumbnails (R18)
+      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+      const coloredDoc: FoldorioDocument = {
+        ...doc,
+        standees: doc.standees.map((st) => ({
+          ...st,
+          backgroundColor: customBg,
+        })),
+      };
+      const compiledColored = compileScene(coloredDoc, CATALOG_BY_ID);
+      expect(compiledColored.standees[0]?.backgroundColor?.toLowerCase()).toBe(customBg);
+
+      // 1) 3D kinematics panels
+      const solved = solveStagePose(compiledColored, 90);
+      expect(solved.standees).toHaveLength(1);
+      const solvedSt = solved.standees[0]!;
+      expect(solvedSt.frontPanel.color.toLowerCase(), `${recipe.id} 3D frontPanel.color`).toBe(customBg);
+      expect(solvedSt.backPanel.color.toLowerCase(), `${recipe.id} 3D backPanel.color`).toBe(customBg);
+      expect(solvedSt.basePanel.color.toLowerCase(), `${recipe.id} 3D basePanel.color`).toBe(customBg);
+
+      // 2) Print unfold & Color vs B&W Coloring-Page SVG
+      const flatColor = unfoldScene(compiledColored, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+      const standeePiece = flatColor.pieces.find((p) => p.kind === 'standee');
+      expect(standeePiece, `${recipe.id} unfolded standee piece`).toBeDefined();
+      const standeePanelFills = (standeePiece?.fillPolygons ?? [])
+        .filter((fp) => fp.layer === 'panel')
+        .map((fp) => fp.fill.toLowerCase());
+      expect(
+        standeePanelFills.filter((c) => c === customBg).length,
+        `${recipe.id} unfolded front+back panel fills must use backgroundColor`,
+      ).toBeGreaterThanOrEqual(2);
+
+      // 3) Thumbnails (Color propagates backgroundColor; Coloring-Page forces #FFFFFF)
+      const colorThumb = renderRecipeThumbnailSvg(recipe, { backgroundColor: customBg });
+      expect(colorThumb.toLowerCase(), `${recipe.id} Color thumbnail propagates backgroundColor`).toContain(customBg);
+      const bwThumb = renderRecipeThumbnailSvg(recipe, {
+        colorMode: 'coloring-page',
+        backgroundColor: customBg,
+      });
+      expect(bwThumb.toLowerCase(), `${recipe.id} B&W thumbnail omits pastel backgroundColor`).not.toContain(customBg);
+      expect(bwThumb.toUpperCase(), `${recipe.id} B&W thumbnail uses #FFFFFF`).toContain('#FFFFFF');
+    }
+
+    // Spot-check Color vs B&W Print SVG export for standee backgroundColor propagation
+    const princessRecipe = getRecipeById('castle-princess-standee')!;
+    const princessDoc = buildTestDocForRecipe(princessRecipe, 'school-160', 1.0);
+    const tintedPrincessDoc: FoldorioDocument = {
+      ...princessDoc,
+      standees: princessDoc.standees.map((st) => ({ ...st, backgroundColor: '#e5ddf4' })),
+    };
+    const compiledPrincess = compileScene(tintedPrincessDoc, CATALOG_BY_ID);
+    const flatPrincessColor = unfoldScene(compiledPrincess, {
+      pageSize: 'A4',
+      colorMode: 'color',
+      locale: 'en',
+    });
+    const svgPrincessColor = exportPreviewSvgPages(compiledPrincess, flatPrincessColor, {
+      pageSize: 'A4',
+      colorMode: 'color',
+      locale: 'en',
+    });
+    expect(svgPrincessColor[0]?.svg.toLowerCase()).toContain('#e5ddf4');
+
+    const flatPrincessBw = unfoldScene(compiledPrincess, {
+      pageSize: 'A4',
+      colorMode: 'coloring-page',
+      locale: 'en',
+    });
+    const svgPrincessBw = exportPreviewSvgPages(compiledPrincess, flatPrincessBw, {
+      pageSize: 'A4',
+      colorMode: 'coloring-page',
+      locale: 'en',
+    });
+    expect(svgPrincessBw[0]?.svg.toLowerCase()).not.toContain('#e5ddf4');
+  });
+
   it('enforces B&W Coloring-Page art hygiene across all 125 recipes (no opaque stroke:none blobs; glows/shadows/cheeks/halos keep opacity < 0.999)', () => {
     const assertPanelHygiene = (
       recipeId: string,
@@ -1274,6 +1476,16 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     expect(t('de', 'winterSectionBadge')).toBe('Winter-Spezial');
     expect(t('de', 'bookModeBadge')).toBe('Pop-up-Buch');
     expect(t('de', 'bookSpreadLabel')).toContain('Doppelseite');
+
+    // v1.1.01 Fold-Guide, Standee Backdrop & Title Plate copy (R15/R16/R17/R18)
+    expect(t('en', 'printToggleFoldGuideTitle')).toBe('Fold-Guide');
+    expect(t('en', 'printPreviewTabFoldGuide')).toBe('Fold-Guide');
+    expect(t('de', 'printToggleFoldGuideTitle')).toBe('Faltanleitung');
+    expect(t('de', 'printPreviewTabFoldGuide')).toBe('Faltanleitung');
+    expect(t('en', 'standeeBackdropLabel')).toBe('Backdrop');
+    expect(t('de', 'standeeBackdropLabel')).toBe('Hintergrund');
+    expect(t('en', 'captionAddPlateTitle')).toBe('Add Title Plate');
+    expect(t('de', 'captionAddPlateTitle')).toBe('Titelschild hinzufügen');
 
     expect(getMessages('en')).toBe(EN_MESSAGES);
     expect(getMessages('de')).toBe(DE_MESSAGES);

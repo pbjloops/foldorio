@@ -91,13 +91,13 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
     await page.goto('/', { waitUntil: 'networkidle' });
     await waitForStageReady(page);
 
-    // 1. Top Bar Play-Mode Budget Pill stays per-student Cut-Out count + Popover shows shared B&W Fold-Guide note
+    // 1. Top Bar Play-Mode Budget Pill stays per-student Cut-Out count + Popover shows shared Fold-Guide note
     const budgetPill = page.getByTestId('budget-pill');
     await expect(budgetPill).toContainText(/1\s+Sheet/i);
     await budgetPill.click();
     const foldGuideNote = page.getByTestId('budget-fold-guide-note');
     await expect(foldGuideNote).toBeVisible();
-    await expect(foldGuideNote).toContainText('+ 1 shared B&W Fold-Guide');
+    await expect(foldGuideNote).toContainText('+ 1 shared Fold-Guide');
     await budgetPill.click();
 
     // 2. Open Print Sheet tab
@@ -130,20 +130,15 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
       .evaluate((svg) => {
         const mountainPaths = svg.querySelectorAll('#score-mountain path').length;
         const valleyPaths = svg.querySelectorAll('#score-valley path').length;
-        const tabHinges = Array.from(svg.querySelectorAll('[data-kind="tab-hinge"]')).map((el) => ({
-          stroke: el.getAttribute('stroke'),
-          strokeWidth: el.getAttribute('stroke-width'),
-        }));
+        const tabHinges = svg.querySelectorAll('[data-kind="tab-hinge"]').length;
+        const guides = svg.querySelectorAll('[data-kind="guide"]').length;
         const text = svg.textContent ?? '';
-        return { mountainPaths, valleyPaths, tabHinges, text };
+        return { mountainPaths, valleyPaths, tabHinges, guides, text };
       });
     expect(colorCutoutAudit.mountainPaths, 'Clean Color Cut-Out must have 0 mountain fold lines over artwork').toBe(0);
     expect(colorCutoutAudit.valleyPaths, 'Clean Color Cut-Out must have 0 valley fold lines over artwork').toBe(0);
-    expect(colorCutoutAudit.tabHinges.length, 'Clean Color Cut-Out must retain subtle tab-boundary hinge lines').toBeGreaterThan(0);
-    for (const hinge of colorCutoutAudit.tabHinges) {
-      expect(hinge.stroke?.toLowerCase()).toBe('#666666');
-      expect(Number(hinge.strokeWidth)).toBeCloseTo(0.22, 2);
-    }
+    expect(colorCutoutAudit.tabHinges, 'R15: Clean Color Cut-Out must have 0 tab-hinge lines').toBe(0);
+    expect(colorCutoutAudit.guides, 'R15: Clean Color Cut-Out must have 0 guide lines').toBe(0);
     expect(colorCutoutAudit.text).toContain('Fold lines -> See Fold-Guide Sheet');
 
     // Screenshot (1a): Clean Cut-Out SVG preview in Color mode
@@ -168,7 +163,7 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
       });
     expect(bwCutoutAudit.mountainPaths, 'Clean B&W Cut-Out must have 0 mountain fold lines over artwork').toBe(0);
     expect(bwCutoutAudit.valleyPaths, 'Clean B&W Cut-Out must have 0 valley fold lines over artwork').toBe(0);
-    expect(bwCutoutAudit.tabHingeCount).toBeGreaterThan(0);
+    expect(bwCutoutAudit.tabHingeCount, 'R15: Clean B&W Cut-Out must have 0 tab-hinge lines').toBe(0);
     expect(bwCutoutAudit.text).toContain('Fold lines -> See Fold-Guide Sheet');
 
     // Screenshot (1b): Clean Cut-Out SVG preview in B&W Coloring-Page mode
@@ -217,19 +212,21 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
         };
       });
     expect(foldGuideAudit.sheetKind).toBe('fold-guide');
-    expect(foldGuideAudit.hasBaseHero).toBe(true);
+    expect(foldGuideAudit.hasBaseHero, 'R16: Fold-Guide omits Hero BASE diagram').toBe(false);
     expect(foldGuideAudit.mountainCreases).toBeGreaterThan(0);
     expect(foldGuideAudit.valleyCreases).toBeGreaterThan(0);
     expect(foldGuideAudit.upArrows).toBeGreaterThan(0);
     expect(foldGuideAudit.downArrows).toBeGreaterThan(0);
     expect(foldGuideAudit.text).toContain('DO NOT CUT');
-    expect(foldGuideAudit.text).toContain('BASE');
     expect(foldGuideAudit.text).toMatch(/Mountain|Valley/i);
     expect(foldGuideAudit.text).toMatch(/1\./);
+    const saturatedColors = Array.from(
+      new Set(foldGuideAudit.colors.filter(isSaturatedHex).map((c) => c.toUpperCase())),
+    ).sort();
     expect(
-      foldGuideAudit.colors.filter(isSaturatedHex),
-      'Fold-Guide SVG must be pure monochrome B&W with zero saturated color hexes',
-    ).toEqual([]);
+      saturatedColors,
+      'R16: Fold-Guide SVG must use ONLY low-ink #C83E2B Mountain & #1D5FA7 Valley colors over B&W pieces',
+    ).toEqual(['#1D5FA7', '#C83E2B']);
 
     // Screenshot (2): Compact B&W Fold-Guide SVG preview
     await page.screenshot({
@@ -307,7 +304,7 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
     await chkFoldGuide.check();
     await expect(previewContainer).toHaveAttribute('data-print-selection', 'fold-guide-only');
     await expect(btnDownloadPdf).toBeEnabled();
-    await expect(btnDownloadPdf).toContainText('Download B&W Fold-Guide PDF');
+    await expect(btnDownloadPdf).toContainText('Download Fold-Guide PDF');
 
     // Re-enable Cut-Outs (back to combined)
     await chkCutouts.check();
@@ -507,7 +504,7 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
     // Top Bar Popover in DE
     await page.getByTestId('budget-pill').click();
     await expect(page.getByTestId('budget-fold-guide-note')).toContainText(
-      '+ 1 gemeinsame S/W Faltanleitung',
+      '+ 1 gemeinsame Faltanleitung',
     );
     await page.getByTestId('budget-pill').click();
 
@@ -517,7 +514,7 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
       'Ausschneidebögen (1:1)',
     );
     await expect(page.getByTestId('print-preview-tab-fold-guide')).toContainText(
-      'S/W Faltanleitung (1 Blatt)',
+      'Faltanleitung (1 Blatt)',
     );
 
     const deCutoutText = await page
@@ -551,7 +548,7 @@ test.describe('Foldorio Wave 11 — Clean Cut-Out Sheets, Compact B&W Fold-Guide
     );
     await page.getByTestId('batch-mode-bundle').click();
     await expect(batchModal).toContainText(
-      'Je 1 S/W Faltanleitung pro Schüler-Welt beilegen',
+      'Je 1 Faltanleitung pro Schüler-Welt beilegen',
     );
 
     assertCleanRuntime(tracker);

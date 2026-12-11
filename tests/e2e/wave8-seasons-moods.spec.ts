@@ -508,7 +508,6 @@ test.describe('Foldorio Wave 8 — Seasonal Worlds, Stage Lighting Moods & 1.0 A
       ['tab-print', 'Print Sheet Tab'],
       ['btn-share-world', 'Share World Button'],
       ['btn-fold-test', 'Fold Test Button'],
-      ['btn-build-guide', 'Build Guide Button'],
       ['palette-tab-worlds', 'Worlds Palette Tab'],
       ['palette-tab-buildings', 'Buildings Palette Tab'],
       ['palette-tab-characters', 'Characters Palette Tab'],

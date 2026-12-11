@@ -560,7 +560,7 @@ test.describe('Foldorio Wave 9 — 60fps Studio UX, Continuous Resize, 1-Click P
     expect(stats.uniqueSampleColors).toBeGreaterThan(8);
   });
 
-  test('R9 & Bug B4: 1-Click 3D Plaque (populated & empty placeholder) opens Decor & Title at top, focuses/selects titleInput, and syncs German edits', async ({
+  test('R9/R17 & Bug B4: Free Title Plate button sits at top of Decor & Title, opens Selection Pill focusing/selecting titleInput, and syncs German edits', async ({
     page,
   }) => {
     const canvas = await waitForStageReady(page);
@@ -570,31 +570,38 @@ test.describe('Foldorio Wave 9 — 60fps Studio UX, Continuous Resize, 1-Click P
       throw new Error('Stage canvas bounding box missing');
     }
 
-    const stageDims = await page.evaluate(() => {
-      const doc = window.__FOLDORIO_DEBUG__?.getDocument();
-      return {
-        widthMm: doc?.stage.widthMm ?? 180,
-        heightMm: doc?.stage.heightMm ?? 126,
-      };
-    });
-    const halfD = stageDims.heightMm / 2;
-    const plaqueCenter = projectStagePointToViewport(canvasBox, 0, 0.5, halfD - 10);
+    // 1. Starters launch clean without a forced default caption (R17)
+    const initialCaption = await page.evaluate(() => window.__FOLDORIO_DEBUG__?.getDocument().caption);
+    expect(initialCaption).toBeUndefined();
 
-    // 1. Start on Worlds tab (NOT Decor & Title), click the populated 3D plaque on the canvas
-    await page.getByTestId('palette-tab-worlds').click();
-    await page.mouse.click(plaqueCenter.x, plaqueCenter.y);
+    // Open Decor & Title and confirm Title Plate card sits at the TOP strictly above stamps-section
+    await page.getByTestId('palette-tab-decor').click();
+    const titlePlateSection = page.getByTestId('title-plate-section');
+    const addTitlePlateBtn = page.getByTestId('btn-add-title-plate');
+    const stampsSection = page.getByTestId('stamps-section');
+    await expect(titlePlateSection).toBeVisible();
+    await expect(addTitlePlateBtn).toBeVisible();
 
-    const captionEditor = page.locator('.f-caption-editor');
+    const plateCardBox = await titlePlateSection.boundingBox();
+    const stampsBox = await stampsSection.boundingBox();
+    expect(plateCardBox).not.toBeNull();
+    expect(stampsBox).not.toBeNull();
+    if (plateCardBox && stampsBox) {
+      expect(
+        plateCardBox.y,
+        `Expected title-plate-section (y=${plateCardBox.y}) above stamps-section (y=${stampsBox.y})`,
+      ).toBeLessThan(stampsBox.y);
+    }
+
+    // 2. Click "+ Add Title Plate" -> places free plate on stage, opens Selection Pill, focuses & selects titleInput
+    await addTitlePlateBtn.click();
+    const selectionPill = page.getByTestId('selection-pill');
     const titleInput = page.getByTestId('caption-title-input');
     const authorInput = page.getByTestId('caption-author-input');
-    const stampsSection = page.getByTestId('stamps-section');
-
-    // Switched to Decor & Title tab and caption editor is visible
-    await expect(page.getByTestId('palette-tab-decor')).toHaveAttribute('aria-selected', 'true');
-    await expect(captionEditor).toBeVisible();
+    await expect(selectionPill).toBeVisible();
+    await expect(page.getByTestId('caption-selection-controls')).toBeVisible();
     await expect(titleInput).toBeFocused();
 
-    // Verify titleInput text is selected for instant overwrite
     const selectionState = await titleInput.evaluate((el) => {
       const input = el as HTMLInputElement;
       return {
@@ -607,35 +614,13 @@ test.describe('Foldorio Wave 9 — 60fps Studio UX, Continuous Resize, 1-Click P
     expect(selectionState.selectionStart).toBe(0);
     expect(selectionState.selectionEnd).toBe(selectionState.value.length);
 
-    // Verify .f-caption-editor sits at the TOP of Decor & Title (strictly above stamps-section)
-    const captionBox = await captionEditor.boundingBox();
-    const stampsBox = await stampsSection.boundingBox();
-    expect(captionBox).not.toBeNull();
-    expect(stampsBox).not.toBeNull();
-    if (captionBox && stampsBox) {
-      expect(
-        captionBox.y,
-        `Expected .f-caption-editor (y=${captionBox.y}) above stamps-section (y=${stampsBox.y})`,
-      ).toBeLessThan(stampsBox.y);
-    }
-
-    // 2. Clear title & author -> empty non-printing placeholder ghost on 3D front apron is still 1-click editable
-    await titleInput.fill('');
-    await authorInput.fill('');
-
+    // 3. Delete plate -> removes doc.caption cleanly (zero empty placeholder ghost left behind)
+    await page.getByTestId('btn-delete').click();
     const clearedCaption = await page.evaluate(() => window.__FOLDORIO_DEBUG__?.getDocument().caption);
     expect(clearedCaption).toBeUndefined();
+    await expect(selectionPill).toBeHidden();
 
-    // Switch away from Decor & Title, then click the empty 3D plaque placeholder spot
-    await page.getByTestId('palette-tab-worlds').click();
-    await expect(captionEditor).toBeHidden();
-
-    await page.mouse.click(plaqueCenter.x, plaqueCenter.y);
-    await expect(page.getByTestId('palette-tab-decor')).toHaveAttribute('aria-selected', 'true');
-    await expect(captionEditor).toBeVisible();
-    await expect(titleInput).toBeFocused();
-
-    // 3. Bug B4: Switch to Storybook Castle starter (has titleDe/authorDe), switch locale to DE, and verify German edits persist
+    // 4. Bug B4: Switch to Storybook Castle starter, switch locale to DE, place Title Plate & verify German edits persist
     await page.getByTestId('palette-tab-worlds').click();
     await page.getByTestId('world-card-storybook-castle').click();
 
@@ -646,11 +631,10 @@ test.describe('Foldorio Wave 9 — 60fps Studio UX, Continuous Resize, 1-Click P
     }
     await expect(tabBuild).toContainText(/Welt bauen/i);
 
-    // Click 3D plaque in German locale
-    await page.mouse.click(plaqueCenter.x, plaqueCenter.y);
+    await page.getByTestId('palette-tab-decor').click();
+    await addTitlePlateBtn.click();
     await expect(titleInput).toBeVisible();
     await expect(titleInput).toBeFocused();
-    await expect(titleInput).toHaveValue('Märchenburg');
 
     // Edit German title & author
     await titleInput.fill('Meine Ritterburg');
@@ -661,10 +645,24 @@ test.describe('Foldorio Wave 9 — 60fps Studio UX, Continuous Resize, 1-Click P
     expect(germanCaption?.titleDe ?? germanCaption?.title).toBe('Meine Ritterburg');
     expect(germanCaption?.authorDe ?? germanCaption?.author).toBe('Klasse 3b');
 
-    // Re-sync UI by toggling palette tab away and back — edited German title must NOT be masked by starter titleDe!
+    // Re-sync UI by switching palette tabs & re-selecting the plate via btn-add-title-plate
     await page.getByTestId('palette-tab-worlds').click();
     await page.getByTestId('palette-tab-decor').click();
+    await addTitlePlateBtn.click();
     await expect(titleInput).toHaveValue('Meine Ritterburg');
     await expect(authorInput).toHaveValue('Klasse 3b');
+
+    // Also verify clicking the 3D plate on the canvas selects it cleanly
+    const stageDims = await page.evaluate(() => {
+      const doc = window.__FOLDORIO_DEBUG__?.getDocument();
+      return {
+        xMm: doc?.caption?.xMm ?? 0,
+        yMm: doc?.caption?.yMm ?? 48,
+      };
+    });
+    const plaqueCenter = projectStagePointToViewport(canvasBox, stageDims.xMm, 0.5, stageDims.yMm);
+    await page.mouse.click(plaqueCenter.x, plaqueCenter.y);
+    await expect(selectionPill).toBeVisible();
+    await expect(titleInput).toHaveValue('Meine Ritterburg');
   });
 });

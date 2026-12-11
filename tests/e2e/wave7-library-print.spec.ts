@@ -84,6 +84,7 @@ test.describe('Foldorio Wave 7 — Offline "My Saved Worlds" Gallery & Print She
     // 1. Customize a world: pick Woodland Camp & add a custom book-report title plaque
     await page.getByTestId('world-card-woodland-camp').click();
     await page.getByTestId('palette-tab-decor').click();
+    await page.getByTestId('btn-add-title-plate').click();
     await page.getByTestId('caption-title-input').fill('Forest Quest');
     await page.getByTestId('palette-tab-worlds').click();
 
