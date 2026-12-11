@@ -734,7 +734,6 @@ function solveParallelStageInternal(
 
   const riserLeftPts = mapProfileVertices(fL, frame.eX, riserEY, stage.riserLeftProfile);
   const riserRightPts = mapProfileVertices(fL, frame.eX, riserEY, stage.riserRightProfile);
-  const ridgeCrestPts = mapProfileVertices(fL, frame.eX, riserEY, stage.ridgeCrestProfile);
   const deckLeftPts = mapProfileVertices(bL, frame.eX, deckEY, stage.deckLeftProfile);
   const deckRightPts = mapProfileVertices(bL, frame.eX, deckEY, stage.deckRightProfile);
 
@@ -743,7 +742,6 @@ function solveParallelStageInternal(
     fR,
     ...riserRightPts,
     aR,
-    ...[...ridgeCrestPts].reverse(),
     aL,
     ...[...riserLeftPts].reverse(),
   ]);
@@ -768,10 +766,7 @@ function solveParallelStageInternal(
   if (!skipVisuals && stage.customAssetId) {
     const asset = customAssets?.[stage.customAssetId];
     if (asset) {
-      const totalH =
-        stage.ridgeCrestProfile && stage.ridgeCrestProfile.length > 0
-          ? Math.max(safeLr, ...stage.ridgeCrestProfile.map((p) => p.y))
-          : safeLr;
+      const totalH = safeLr;
       const lift = vec3Scale(riserNormal, DECAL_NORMAL_OFFSET_MM);
       const quad: readonly [Vec3, Vec3, Vec3, Vec3] = [
         vec3Add(fL, lift),

@@ -10,17 +10,15 @@ import {
   brickCourses,
   bridgeRailingCrest,
   characterFacePrimitives,
-  gableHouse,
   mapleLeafPrimitives,
   ovalPolygon,
-  pointedSpireCrest,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
-  scallopWave,
   SKIN_CARAMEL,
   standeeStickerBacking,
+  taperedDeckPolygon,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingPt,
   windmillSailPrimitives,
@@ -175,7 +173,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
       const offsetXMm = round2(12 * sx);
       const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
-      const crestH = safeCrestHeight(3.0, d2);
+      const barnUpperProfile = taperedShoulderProfile(w2, h2, 0.74, 0.74);
 
       // Lower story: Red Gambrel Barn (54 × 22 × 20 nominal)
       const doorX = round2(w1 * 0.14);
@@ -395,12 +393,8 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
 
       const upperDeckArt: ArtPrimitive[] = [
         {
-          kind: 'rect',
-          x: 1.8,
-          y: 1.4,
-          w: round2(w2 - 3.6),
-          h: round2(Math.max(3.2, d2 - 2.8)),
-          rx: 1.0,
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, barnUpperProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
@@ -421,8 +415,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...barnUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -447,7 +440,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
         // Awning cast shadow onto cider stall timber
         {
@@ -578,7 +570,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: gableHouse(W, H, crestH, 10),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -602,7 +593,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const mapleProfile = taperedShoulderProfile(W, H, 0.76, 0.74);
       const s = Math.min(W / 42, H / 30);
 
       const riserArt: ArtPrimitive[] = [
@@ -815,8 +806,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
+        ...mapleProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -840,7 +830,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(5.2, D);
       const wheelR = round2(Math.min(4.6, H * 0.17, W * 0.12));
       const wheelY = round2(wheelR + 1.1);
       const wheelL = round2(W * 0.27);
@@ -1068,7 +1057,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -2389,7 +2377,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 42;
       const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
       const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
-      const crestH = safeCrestHeight(3.5, d2);
+      const millUpperProfile = taperedShoulderProfile(w2, h2, 0.74, 0.74);
 
       // Lower story: Stone Miller's Base (42 × 22 × 20 nominal)
       const lowerRiserArt: ArtPrimitive[] = [
@@ -2614,12 +2602,8 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
 
       const upperDeckArt: ArtPrimitive[] = [
         {
-          kind: 'rect',
-          x: 1.8,
-          y: 1.4,
-          w: round2(w2 - 3.6),
-          h: round2(Math.max(3.2, d2 - 2.8)),
-          rx: 1.0,
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, millUpperProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
@@ -2640,8 +2624,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm: 0,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...millUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

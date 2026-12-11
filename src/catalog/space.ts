@@ -9,19 +9,15 @@ import {
   aFrameSilhouette,
   bridgeRailingCrest,
   characterFacePrimitives,
-  crenellatedTop,
-  domeCrest,
   ovalPolygon,
-  pointedSpireCrest,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
   SKIN_CARAMEL,
   SKIN_PEACH,
   standeeStickerBacking,
   starPolygon,
-  steppedBattlementCrest,
+  taperedShoulderProfile,
   vFoldWingPt,
 } from './primitives.ts';
 
@@ -164,7 +160,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 54;
       const w2 = round2(Math.min(w1, Math.max(14, 28 * sx)));
       const d2 = 8.0;
-      const crestH = safeCrestHeight(3.5, d2);
       const cx1 = w1 * 0.5;
       const cx2 = w2 * 0.5;
 
@@ -457,7 +452,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: steppedBattlementCrest(w2, h2, crestH),
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -482,7 +476,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(6.0, D);
+      const rocketProfile = taperedShoulderProfile(W, H, 0.76, 0.8);
       const cx = W * 0.56;
       const riserArt: ArtPrimitive[] = [
         // Launch gantry steel base platform
@@ -656,8 +650,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         preferredTabPlacement: { front: 'outward', back: 'inward' },
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: pointedSpireCrest(W, H, crestH),
+        ...rocketProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -681,7 +674,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(7.5, D);
       const riserArt: ArtPrimitive[] = [
         // Left solar cell wing frame
         {
@@ -798,7 +790,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: crenellatedTop(W, H, crestH, 3),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -823,7 +814,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
       const cx = W * 0.5;
-      const crestH = safeCrestHeight(6.0, D);
       const wheelRadius = round2(Math.min(2.1, W * 0.048));
       const wheelSpacing = W * 0.095;
       const wheelY = round2(H * 0.18);
@@ -991,7 +981,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.44, 5),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -2609,7 +2598,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 46;
       const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
       const d2 = 8.0;
-      const crestH = safeCrestHeight(3.5, d2);
+      const launchUpperProfile = taperedShoulderProfile(w2, h2, 0.72, 0.72);
       const cx1 = w1 * 0.5;
       const cx2 = w2 * 0.5;
 
@@ -2905,8 +2894,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm: 0,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...launchUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

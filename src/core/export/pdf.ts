@@ -895,7 +895,7 @@ export function renderSheetContentStream(
       }
     }
 
-    // 6. Outer cut outlines (0.50 mm solid) + open die-cut ridge-crest slits
+    // 6. Outer cut outlines (0.50 mm solid, single outer loop, zero interior slits)
     s.setStrokeStyle('cut', colorMode);
     if (piece.cutOutlines.length > 0) {
       for (const outline of piece.cutOutlines) {
@@ -903,14 +903,6 @@ export function renderSheetContentStream(
           outline.map((pt) => mapPt(pt, placement)),
           true,
         );
-      }
-      for (const path of piece.paths) {
-        if (path.kind === 'cut' && path.label === 'ridge-crest-cut') {
-          s.polyline(
-            path.points.map((pt) => mapPt(pt, placement)),
-            false,
-          );
-        }
       }
     } else {
       for (const path of piece.paths) {

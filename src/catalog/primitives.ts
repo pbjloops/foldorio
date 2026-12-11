@@ -4,9 +4,8 @@
  * Pure panel-local geometry & ArtPrimitive builders enforcing R3 physical craft standards:
  * - Minimum exterior feature width >= 6.0 mm (nominally >= 7.2 mm for S-scale safety)
  * - Minimum concave notch opening >= 8.0 mm & >= 60 deg
- * - Ridge crest bridge >= 14.0 mm & >= 50% width
- * - Unbraced crest height <= min(22.0 mm, deckLengthMm - 4.0 mm)
- * - Zero interior cutouts (all windows/arches/doors are printed ArtPrimitives)
+ * - Continuous mountain ridge hinge >= 14.0 mm & >= 50% width
+ * - Strict zero interior cutouts (single closed outer cut loop; all windows/arches/doors are printed ArtPrimitives)
  * - Closed-base A-frame standee silhouettes with >= 12.0 mm top mountain bridge
  */
 
@@ -18,15 +17,6 @@ export function round2(v: number): number {
 
 export function pt(x: number, y: number): Vec2 {
   return { x: round2(x), y: round2(y) };
-}
-
-/**
- * Clamps a crest height so it strictly honors R3:
- * unbraced crest <= min(22 mm, deckLengthMm - 4.0 mm), leaving a safe margin.
- */
-export function safeCrestHeight(desiredMm: number, deckLengthMm: number): number {
-  const maxAllowed = Math.max(0, Math.min(20.0, deckLengthMm - 4.5));
-  return round2(Math.max(0, Math.min(desiredMm, maxAllowed)));
 }
 
 /**
@@ -91,214 +81,64 @@ export function vFoldWingBowProfile(
   ];
 }
 
-/**
- * Computes a centered crest span [left, right] along [0, widthMm] that strictly
- * preserves R3 on-ridge mountain hinge bridges (>= 14 mm and >= 50% of widthMm,
- * with >= 6 mm shoulders on each side).
- * Returns null if the panel is too narrow to host a safe die-cut crest.
- */
-function computeSafeCrestSpan(widthMm: number): { left: number; right: number; span: number } | null {
-  const maxSpan = Math.min(widthMm * 0.44, widthMm - 15.0);
-  if (maxSpan < 8.0) {
-    return null;
-  }
-  const span = round2(maxSpan);
-  const left = round2((widthMm - span) / 2);
-  const right = round2(left + span);
-  return { left, right, span };
+export interface TaperedStageProfile {
+  readonly ridgeWidthMm: number;
+  readonly riserLeftProfile?: readonly Vec2[];
+  readonly riserRightProfile?: readonly Vec2[];
 }
 
 /**
- * Builds a scissors-safe crenellated central turret crest along x in [0, widthMm] at y = baseY + delta,
- * flanked by explicit on-ridge (y = baseY) mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
+ * Builds a 100% outer-edge scissors-safe tapered silhouette for a parallel-stage riser:
+ * vertical outer walls up to `shoulderYRatio * heightMm`, then gentle diagonal eaves
+ * tapering inward to `safeRidgeWidth(widthMm, ridgeRatio)` at `y = heightMm`.
+ * Strictly convex on the riser, zero interior slits, intact solid tapered deck.
  */
-export function crenellatedTop(
+export function taperedShoulderProfile(
   widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-  _merlonCount = 3,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
+  heightMm: number,
+  ridgeRatio = 0.72,
+  shoulderYRatio = 0.7,
+): TaperedStageProfile {
+  const rw = safeRidgeWidth(widthMm, ridgeRatio);
+  const inset = (widthMm - rw) * 0.5;
+  if (inset < 0.75 || heightMm < 12) {
+    return { ridgeWidthMm: round2(widthMm) };
   }
-
-  const { left, right, span } = spanInfo;
-  const topY = round2(baseY + h);
-  const bevel = round2(Math.min(2.0, span * 0.12));
-
-  // Centered crowned battlement merlon with gentle 60°+ beveled shoulders
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + bevel, topY),
-    pt(right - bevel, topY),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
+  const minEaveDrop = Math.max(5.0, inset * 1.25);
+  const shoulderY = round2(
+    Math.max(4.0, Math.min(heightMm - minEaveDrop, heightMm * shoulderYRatio)),
+  );
+  if (shoulderY <= 4.1) {
+    return { ridgeWidthMm: rw };
+  }
+  return {
+    ridgeWidthMm: rw,
+    riserLeftProfile: [pt(0, shoulderY)],
+    riserRightProfile: [pt(widthMm, shoulderY)],
+  };
 }
 
 /**
- * Builds a gentle peaked gable or roof crest along x in [0, widthMm] at y = baseY + delta,
- * flanked by explicit on-ridge (y = baseY) mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
+ * Builds an inset trapezoid polygon matching a tapered parallel-stage deck panel
+ * (`(0,0)-(W,0)-(W-inset,D)-(inset,D)`), keeping deck artwork cleanly inside the cut edge.
  */
-export function gableHouse(
+export function taperedDeckPolygon(
   widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-  crownWidthMm = 8,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  const crown = Math.min(span * 0.58, Math.max(6.2, crownWidthMm));
-  const cx = widthMm / 2;
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(cx - crown / 2, baseY + h),
-    pt(cx + crown / 2, baseY + h),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
-}
-
-/**
- * Builds a gentle rounded dome crest (e.g. lighthouse lantern dome or watchtower turret)
- * at y = baseY + delta, flanked by explicit on-ridge (y = baseY) hinge shoulders.
- */
-export function domeCrest(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-  _spanRatio = 0.44,
-  segments = 5,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  const pts: Vec2[] = [pt(0, baseY), pt(left, baseY)];
-  for (let i = 1; i < segments; i += 1) {
-    const t = i / segments;
-    const angle = Math.PI * (1 - t);
-    const x = left + span * (0.5 + 0.5 * Math.cos(angle));
-    const y = baseY + h * Math.sin(angle);
-    pts.push(pt(x, y));
-  }
-  pts.push(pt(right, baseY), pt(widthMm, baseY));
-  return pts;
-}
-
-/**
- * Builds a rolling wave swell crest along x in [0, widthMm] at y = baseY + delta,
- * flanked by explicit on-ridge (y = baseY) hinge shoulders totaling >= 56% width & >= 15 mm.
- */
-export function scallopWave(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-  _waveCount = 2,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + span * 0.24, baseY + h * 0.8),
-    pt(left + span * 0.56, baseY + h),
-    pt(left + span * 0.84, baseY + h * 0.72),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
-}
-
-/**
- * Builds a layered conifer canopy peak crest at y = baseY + delta,
- * flanked by explicit on-ridge (y = baseY) hinge shoulders totaling >= 56% width & >= 15 mm.
- */
-export function layeredConifer(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + span * 0.22, baseY + h * 0.72),
-    pt(left + span * 0.36, baseY + h),
-    pt(left + span * 0.64, baseY + h),
-    pt(left + span * 0.78, baseY + h * 0.72),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
-}
-
-/**
- * Builds a soft palm crown crest at y = baseY + delta with explicit on-ridge hinge shoulders.
- */
-export function palmCrown(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + span * 0.2, baseY + h * 0.78),
-    pt(left + span * 0.5, baseY + h),
-    pt(left + span * 0.8, baseY + h * 0.78),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
-}
-
-/**
- * Builds a gentle banner/arch top profile along x in [0, widthMm] at y = baseY + delta,
- * flanked by explicit on-ridge hinge shoulders.
- */
-export function bannerRibbon(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 1.5 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + span * 0.25, baseY + h * 0.85),
-    pt(left + span * 0.5, baseY + h),
-    pt(left + span * 0.75, baseY + h * 0.85),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
+  depthMm: number,
+  ridgeWidthMm: number,
+  marginX = 1.8,
+  marginY = 1.4,
+): Polygon2D {
+  const inset = Math.max(0, (widthMm - ridgeWidthMm) * 0.5);
+  const y0 = round2(Math.min(depthMm * 0.25, marginY));
+  const y1 = round2(Math.max(y0 + 1.0, depthMm - marginY));
+  const t0 = depthMm > 1e-6 ? y0 / depthMm : 0;
+  const t1 = depthMm > 1e-6 ? y1 / depthMm : 1;
+  const left0 = round2(inset * t0 + marginX);
+  const right0 = round2(widthMm - inset * t0 - marginX);
+  const left1 = round2(inset * t1 + marginX);
+  const right1 = round2(widthMm - inset * t1 - marginX);
+  return [pt(left0, y0), pt(right0, y0), pt(right1, y1), pt(left1, y1)];
 }
 
 /**
@@ -467,127 +307,6 @@ export function ovalPolygon(cx: number, cy: number, rx: number, ry: number, step
     pts.push(pt(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry));
   }
   return pts;
-}
-
-/**
- * Builds a regal stepped castle battlement crest along x in [0, widthMm] at y = baseY + delta,
- * flanked by explicit on-ridge (y = baseY) mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
- * Strictly scissors-safe (>= 6 mm features, >= 8 mm concave openings, turns < 50°, zero interior cutouts).
- */
-export function steppedBattlementCrest(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-
-  // Keep flank slope in (48.6°, 49.6°) when span is tight (W = 23 mm) and <= 49.5° overall so
-  // both Rule 2 (< 50° turn) and Rule 3 (span * sin(slope) >= 6.0 mm) pass with zero warnings.
-  const minSafeBevel = h * 0.865;
-  const maxWidthSafeBevel = span < 9.0 ? h * 0.87 : span * 0.42;
-  const bevel = round2(Math.min(maxWidthSafeBevel, Math.max(minSafeBevel, span * 0.22)));
-
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + bevel, baseY + h),
-    pt(right - bevel, baseY + h),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
-}
-
-/**
- * Builds a swept pagoda roof eave & ridge finial crest along x in [0, widthMm] at y = baseY + delta,
- * flanked by explicit on-ridge (y = baseY) mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
- */
-export function pagodaEaveCrest(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  const cx = widthMm * 0.5;
-
-  // Wide panels (W >= 34 mm): swept flared pagoda eaves curving smoothly up to a central ridge finial
-  if (span >= 15.0 && Math.hypot(span * 0.5, h) >= 8.2) {
-    const eaveBevel = round2(Math.min(span * 0.36, Math.max(h * 0.72 * 0.94, span * 0.26)));
-    return [
-      pt(0, baseY),
-      pt(left, baseY),
-      pt(left + eaveBevel, baseY + h * 0.72),
-      pt(cx, baseY + h),
-      pt(right - eaveBevel, baseY + h * 0.72),
-      pt(right, baseY),
-      pt(widthMm, baseY),
-    ];
-  }
-
-  // Compact upper-tier pavilions (W 23..33 mm): gently flared pagoda eave roof cap
-  // Keep span * sin(slope) >= 6.05 mm on tight spans (W = 23 mm) while keeping turns < 50°
-  const maxSafeBevel =
-    span < 9.0
-      ? Math.min(span * 0.42, h * 0.87)
-      : Math.min(span * 0.44, Math.max(h * 1.05, span * 0.32));
-  const eaveBevel = round2(Math.max(h * 0.865, maxSafeBevel));
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + eaveBevel, baseY + h),
-    pt(right - eaveBevel, baseY + h),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
-}
-
-/**
- * Builds a tapered architectural bell spire or rocket nosecone crest at y = baseY + delta,
- * maintaining an apex interior angle well above the R3 scissors-safe threshold and explicit
- * on-ridge mountain-fold hinge shoulders totaling >= 56% width & >= 15 mm.
- */
-export function pointedSpireCrest(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-  const cx = widthMm * 0.5;
-
-  // Blunt very steep spires slightly so flank slope stays scissors-safe and apex interior angle >> 45°
-  if (h > span * 0.55) {
-    const tipHalf = round2(Math.min(1.5, Math.max(0.8, span * 0.14)));
-    return [
-      pt(0, baseY),
-      pt(left, baseY),
-      pt(cx - tipHalf, baseY + h),
-      pt(cx + tipHalf, baseY + h),
-      pt(right, baseY),
-      pt(widthMm, baseY),
-    ];
-  }
-
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(cx, baseY + h),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
 }
 
 /**
@@ -1502,88 +1221,6 @@ export function kelpFrondRibbon(
   }
 
   return out;
-}
-
-/**
- * Builds an undulating R3-safe kelp-wave ridge crest profile along `x in [0, widthMm]` at `y = baseY + delta`,
- * strictly honoring `computeSafeCrestSpan` (>= 14 mm & >= 50% on-ridge mountain hinge bridge,
- * >= 6 mm exterior features, >= 8 mm & >= 60 deg concave notches).
- */
-export function kelpWaveCrest(
-  widthMm: number,
-  baseY: number,
-  crestHeightMm: number,
-): readonly Vec2[] {
-  const h = round2(Math.max(0, crestHeightMm));
-  const spanInfo = computeSafeCrestSpan(widthMm);
-  if (h < 2.0 || !spanInfo) {
-    return [];
-  }
-  const { left, right, span } = spanInfo;
-
-  // Wide panels (W >= 36 mm -> span >= 15.8 mm): undulating twin-swell kelp crest with a broad
-  // scissors-safe valley (mouth >= 8.5 mm, valley turn < 42 deg, peak interior angles >= 94 deg).
-  if (span >= 15.8) {
-    const x1 = left + span * 0.22;
-    const xMid = left + span * 0.49;
-    const x2 = left + span * 0.76;
-    const h1 = h * 0.84;
-    const dx1 = xMid - x1;
-    const dx2 = x2 - xMid;
-    const slopeLeft = Math.atan2(h1, x1 - left);
-    const slopeRight = Math.atan2(h, right - x2);
-    const maxTanLeft = Math.min(0.24, Math.tan(Math.max(0.05, (86 * Math.PI) / 180 - slopeLeft)));
-    const maxTanRight = Math.min(0.46, Math.tan(Math.max(0.05, (86 * Math.PI) / 180 - slopeRight)));
-    const hTrough = Math.max(h * 0.68, h1 - dx1 * maxTanLeft, h - dx2 * maxTanRight);
-
-    return [
-      pt(0, baseY),
-      pt(left, baseY),
-      pt(x1, baseY + h1),
-      pt(xMid, baseY + hTrough),
-      pt(x2, baseY + h),
-      pt(right, baseY),
-      pt(widthMm, baseY),
-    ];
-  }
-
-  // Tall narrow panels (h >= span * 0.575): single kelp-tip crest where flank slopes >= 49 deg,
-  // flank lengths >= 6.1 mm, apex interior angle > 42 deg, and cross-width >= 6.04 mm even at W = 23 mm.
-  if (h >= span * 0.575) {
-    return [
-      pt(0, baseY),
-      pt(left, baseY),
-      pt(left + span * 0.5, baseY + h),
-      pt(right, baseY),
-      pt(widthMm, baseY),
-    ];
-  }
-
-  // Compact panels (span 8.0..15.79 mm): keep flank slopes strictly below 50 deg (no Rule 2
-  // micro-edge warning) while keeping span * sin(slope) >= 6.04 mm (Rule 3).
-  if (span < 10.5) {
-    const bevel = round2(Math.min(span * 0.48, h * 0.865));
-    return [
-      pt(0, baseY),
-      pt(left, baseY),
-      pt(left + bevel, baseY + h),
-      pt(right - bevel, baseY + h),
-      pt(right, baseY),
-      pt(widthMm, baseY),
-    ];
-  }
-
-  const hLeft = round2(h * 0.9);
-  const bevelL = round2(Math.min(span * 0.42, hLeft * 0.88));
-  const bevelR = round2(Math.min(span * 0.42, h * 0.92));
-  return [
-    pt(0, baseY),
-    pt(left, baseY),
-    pt(left + bevelL, baseY + hLeft),
-    pt(right - bevelR, baseY + h),
-    pt(right, baseY),
-    pt(widthMm, baseY),
-  ];
 }
 
 export interface LayeredCloudOptions {

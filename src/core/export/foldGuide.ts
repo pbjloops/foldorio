@@ -806,7 +806,7 @@ function drawPdfPieceCard(
     }
   }
 
-  // 5. Crisp solid outer cut outlines + ridge-crest slits
+  // 5. Crisp solid outer cut outlines (zero interior slits)
   s.setStrokeRgb(0, 0, 0, 0.4 * MM_TO_PT, []);
   if (piece.cutOutlines.length > 0) {
     for (const outline of piece.cutOutlines) {
@@ -814,14 +814,6 @@ function drawPdfPieceCard(
         outline.map((pt) => sheetToPdfPoint(mapPiecePtToCard(pt, card), pageH)),
         true,
       );
-    }
-    for (const path of piece.paths) {
-      if (path.kind === 'cut' && path.label === 'ridge-crest-cut') {
-        s.polyline(
-          path.points.map((pt) => sheetToPdfPoint(mapPiecePtToCard(pt, card), pageH)),
-          false,
-        );
-      }
     }
   } else {
     for (const path of piece.paths) {
@@ -1491,7 +1483,7 @@ function renderSvgPieceCard(
     }
   }
 
-  // 5. Crisp solid outer cut outlines + ridge-crest slits
+  // 5. Crisp solid outer cut outlines (zero interior slits)
   if (piece.cutOutlines.length > 0) {
     for (const outline of piece.cutOutlines) {
       const d = pointsToSvgPath(
@@ -1502,19 +1494,6 @@ function renderSvgPieceCard(
         out.push(
           `    <path d="${d}" fill="none" stroke="#000000" stroke-width="0.4" stroke-linejoin="round" />`,
         );
-      }
-    }
-    for (const path of piece.paths) {
-      if (path.kind === 'cut' && path.label === 'ridge-crest-cut') {
-        const d = pointsToSvgPath(
-          path.points.map((pt) => mapPiecePtToCard(pt, card)),
-          false,
-        );
-        if (d) {
-          out.push(
-            `    <path d="${d}" fill="none" stroke="#000000" stroke-width="0.4" stroke-linecap="round" />`,
-          );
-        }
       }
     }
   } else {

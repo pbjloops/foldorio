@@ -196,7 +196,7 @@ function buildReadmeText(
     '',
     'Cricut Design Space / Silhouette Studio import guide (96 DPI, exact px dimensions):',
     '- Group #artwork: Matte color fills with 1.5 mm outer bleed or B&W coloring outlines.',
-    '- Group #cut: Continuous cut perimeters & die-cut ridge-crest slits (assign Cut).',
+    '- Group #cut: Continuous outer cut perimeters with zero interior slits (assign Cut).',
     '- Group #score-mountain: Solid un-dashed mountain score lines (assign Score).',
     '- Group #score-valley: Solid un-dashed valley score lines (assign Score).',
     '- Group #annotations: 45 deg glue-tab hatching, circled numbers & 50 mm calibration ruler (do not cut).',

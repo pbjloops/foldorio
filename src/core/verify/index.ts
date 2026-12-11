@@ -35,7 +35,6 @@ import {
   buildVFoldWingPolygon2D,
   checkInwardStageTabClearance,
   clamp,
-  computeAABB2D,
   computeAABB3D,
   computeParallelStageTabParams,
   convexPolygonsOverlap2D,
@@ -87,9 +86,6 @@ const RIDGE_ON_LINE_TOL_MM = 0.25;
 const DUAL_STAGE_OFFSET_TOL_MM = 0.5;
 const TAB_STAGE_EDGE_MARGIN_MM = 1.0;
 const TAB_OVERLAP_TOL_MM = 0.25;
-const RIDGE_CREST_SIDE_SLIVER_MIN_MM = 1.5;
-const RIDGE_CREST_EDGE_FLUSH_TOL_MM = 0.15;
-const RIDGE_CREST_OUTSIDE_TOL_MM = 0.2;
 
 const COARSE_ANGLES_DEG: readonly number[] = [
   0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 135, 140, 150, 160, 170, 180,
@@ -108,15 +104,6 @@ function getHostPanelRole(surface: ParentMountSurface): PanelRole {
   }
 }
 
-function minDistanceToPolyline2D(pt: Vec2, chain: readonly Vec2[]): number {
-  let minD = Infinity;
-  for (let i = 0; i + 1 < chain.length; i++) {
-    const d = distPointToSegment2D(pt, chain[i]!, chain[i + 1]!);
-    if (d < minD) minD = d;
-  }
-  return minD;
-}
-
 function minDistanceToPolygonBoundary2D(pt: Vec2, poly: Polygon2D): number {
   let minD = Infinity;
   for (let i = 0; i < poly.length; i++) {
@@ -126,257 +113,29 @@ function minDistanceToPolygonBoundary2D(pt: Vec2, poly: Polygon2D): number {
   return minD;
 }
 
-function measureRidgeCrestBridgesMm(stage: ParallelStageMechanism): {
-  readonly totalBridgeMm: number;
-  readonly maxSingleBridgeMm: number;
-} {
-  const w = stage.widthMm;
-  const rw = stage.ridgeWidthMm ?? w;
-  if (!stage.ridgeCrestProfile || stage.ridgeCrestProfile.length === 0) {
-    return { totalBridgeMm: rw, maxSingleBridgeMm: rw };
-  }
-
-  const inset = (w - rw) * 0.5;
-  const xMin = inset;
-  const xMax = w - inset;
-  const Lr = stage.riserLengthMm;
-
-  const polyline: Vec2[] = [{ x: xMin, y: Lr }, ...stage.ridgeCrestProfile, { x: xMax, y: Lr }];
-
-  const intervals: [number, number][] = [];
-  for (let i = 0; i < polyline.length - 1; i++) {
-    const a = polyline[i]!;
-    const b = polyline[i + 1]!;
-    if (Math.abs(a.y - Lr) <= RIDGE_ON_LINE_TOL_MM && Math.abs(b.y - Lr) <= RIDGE_ON_LINE_TOL_MM) {
-      const lo = Math.max(xMin, Math.min(a.x, b.x));
-      const hi = Math.min(xMax, Math.max(a.x, b.x));
-      if (hi > lo + 1e-6) {
-        intervals.push([lo, hi]);
+/**
+ * Returns true if a flat piece contains any interior cut geometry (multiple closed cut loops,
+ * missing outer loop, or an open cut segment lying strictly inside the outer cut perimeter).
+ */
+export function hasInteriorCutPath(piece: {
+  readonly cutOutlines: readonly Polygon2D[];
+  readonly paths: readonly { readonly kind: string; readonly points: readonly Vec2[] }[];
+}): boolean {
+  if (piece.cutOutlines.length !== 1) return true;
+  const outer = piece.cutOutlines[0]!;
+  if (outer.length < 3) return true;
+  for (const path of piece.paths) {
+    if (path.kind !== 'cut' && path.kind !== 'tab-cut') continue;
+    for (let i = 0; i + 1 < path.points.length; i++) {
+      const a = path.points[i]!;
+      const b = path.points[i + 1]!;
+      const mid: Vec2 = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+      if (pointInPolygon2D(mid, outer, -0.35) && minDistanceToPolygonBoundary2D(mid, outer) > 0.35) {
+        return true;
       }
     }
   }
-
-  if (intervals.length === 0) {
-    return { totalBridgeMm: 0, maxSingleBridgeMm: 0 };
-  }
-  intervals.sort((a, b) => a[0] - b[0]);
-
-  let totalBridgeMm = 0;
-  let maxSingleBridgeMm = 0;
-  let curLo = intervals[0]![0];
-  let curHi = intervals[0]![1];
-  for (let i = 1; i < intervals.length; i++) {
-    const [lo, hi] = intervals[i]!;
-    if (lo <= curHi + 1e-3) {
-      curHi = Math.max(curHi, hi);
-    } else {
-      const span = curHi - curLo;
-      totalBridgeMm += span;
-      if (span > maxSingleBridgeMm) maxSingleBridgeMm = span;
-      curLo = lo;
-      curHi = hi;
-    }
-  }
-  const lastSpan = curHi - curLo;
-  totalBridgeMm += lastSpan;
-  if (lastSpan > maxSingleBridgeMm) maxSingleBridgeMm = lastSpan;
-  return { totalBridgeMm, maxSingleBridgeMm };
-}
-
-interface RidgeCrestDeckIntegrity {
-  readonly maxOutsideDeckMm: number;
-  readonly connectedRidgeMm: number;
-  readonly maxConnectedBridgeMm: number;
-  readonly minDeckNeckWidthMm: number;
-  readonly minSideSliverMm: number;
-  readonly valid: boolean;
-}
-
-function inspectRidgeCrestDeckIntegrity(stage: ParallelStageMechanism): RidgeCrestDeckIntegrity {
-  const w = stage.widthMm;
-  const rw = stage.ridgeWidthMm ?? w;
-  const Lr = stage.riserLengthMm;
-  const Ld = stage.deckLengthMm;
-
-  if (!stage.ridgeCrestProfile || stage.ridgeCrestProfile.length === 0 || w <= 0 || Ld <= 0 || Lr <= 0) {
-    return {
-      maxOutsideDeckMm: 0,
-      connectedRidgeMm: rw,
-      maxConnectedBridgeMm: rw,
-      minDeckNeckWidthMm: Math.min(w, rw),
-      minSideSliverMm: Infinity,
-      valid: true,
-    };
-  }
-
-  const inset = (w - rw) * 0.5;
-  const totalLen = Lr + Ld;
-  const deckStripPoly = buildStagePanelPolygon2D(stage, 'deck', false);
-  const riserStripPoly: Vec2[] = buildStagePanelPolygon2D(stage, 'riser', true).map((p) => ({
-    x: p.x,
-    y: totalLen - p.y,
-  }));
-
-  const ridgeLeft: Vec2 = { x: inset, y: Ld };
-  const ridgeRight: Vec2 = { x: w - inset, y: Ld };
-  const crestStripPts: Vec2[] = stage.ridgeCrestProfile.map((p) => ({
-    x: p.x,
-    y: totalLen - p.y,
-  }));
-  const crestChain: Vec2[] = [ridgeLeft, ...crestStripPts, ridgeRight];
-  const leftDeckChain: Vec2[] = [{ x: 0, y: 0 }, ...(stage.deckLeftProfile ?? []), ridgeLeft];
-  const rightDeckChain: Vec2[] = [{ x: w, y: 0 }, ...(stage.deckRightProfile ?? []), ridgeRight];
-
-  let maxOutsideDeckMm = 0;
-  for (let i = 0; i + 1 < crestChain.length; i++) {
-    const a = crestChain[i]!;
-    const b = crestChain[i + 1]!;
-    if (a.y >= Ld - RIDGE_ON_LINE_TOL_MM && b.y >= Ld - RIDGE_ON_LINE_TOL_MM) continue;
-    for (let s = 0; s <= 4; s++) {
-      const t = s / 4;
-      const pt: Vec2 = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      if (pt.y >= Ld - RIDGE_ON_LINE_TOL_MM) continue;
-      if (!pointInPolygon2D(pt, deckStripPoly, 0.05)) {
-        const d = minDistanceToPolygonBoundary2D(pt, deckStripPoly);
-        if (d > maxOutsideDeckMm) maxOutsideDeckMm = d;
-      }
-    }
-  }
-
-  let minSideSliverMm = Infinity;
-  for (let i = 1; i < crestChain.length - 1; i++) {
-    const pt = crestChain[i]!;
-    if (pt.y >= Ld - RIDGE_ON_LINE_TOL_MM) continue;
-    const prev = crestChain[i - 1]!;
-    const next = crestChain[i + 1]!;
-    const risesFromRidge =
-      Math.abs(prev.y - Ld) <= RIDGE_ON_LINE_TOL_MM ||
-      Math.abs(next.y - Ld) <= RIDGE_ON_LINE_TOL_MM;
-    if (!risesFromRidge) continue;
-    const dEdge = Math.min(
-      minDistanceToPolyline2D(pt, leftDeckChain),
-      minDistanceToPolyline2D(pt, rightDeckChain),
-    );
-    if (dEdge > RIDGE_CREST_EDGE_FLUSH_TOL_MM && dEdge < minSideSliverMm) {
-      minSideSliverMm = dEdge;
-    }
-  }
-
-  const deckBounds = computeAABB2D(deckStripPoly);
-  const deckSpanX = Math.max(1, deckBounds.maxX - deckBounds.minX);
-  const step = Math.min(1.0, Math.max(0.5, Math.min(deckSpanX, Ld) / 24));
-  const nx = Math.max(3, Math.ceil(deckSpanX / step) + 1);
-  const ny = Math.max(3, Math.ceil(Ld / step) + 1);
-  const solid = new Uint8Array(nx * ny);
-
-  for (let iy = 0; iy < ny; iy++) {
-    const y = iy * step;
-    for (let ix = 0; ix < nx; ix++) {
-      const p: Vec2 = { x: deckBounds.minX + ix * step, y };
-      if (pointInPolygon2D(p, deckStripPoly, 0) && !pointInPolygon2D(p, riserStripPoly, 0)) {
-        solid[iy * nx + ix] = 1;
-      }
-    }
-  }
-
-  const visited = new Uint8Array(nx * ny);
-  const queue = new Int32Array(nx * ny);
-  let qHead = 0;
-  let qTail = 0;
-  const startRow = Math.min(ny - 1, 1);
-  for (let ix = 0; ix < nx; ix++) {
-    const idx = startRow * nx + ix;
-    if (solid[idx]) {
-      visited[idx] = 1;
-      queue[qTail++] = idx;
-    }
-  }
-
-  while (qHead < qTail) {
-    const cur = queue[qHead++]!;
-    const cx = cur % nx;
-    const cy = (cur - cx) / nx;
-    if (cx > 0 && solid[cur - 1] && !visited[cur - 1]) {
-      visited[cur - 1] = 1;
-      queue[qTail++] = cur - 1;
-    }
-    if (cx + 1 < nx && solid[cur + 1] && !visited[cur + 1]) {
-      visited[cur + 1] = 1;
-      queue[qTail++] = cur + 1;
-    }
-    if (cy > 0 && solid[cur - nx] && !visited[cur - nx]) {
-      visited[cur - nx] = 1;
-      queue[qTail++] = cur - nx;
-    }
-    if (cy + 1 < ny && solid[cur + nx] && !visited[cur + nx]) {
-      visited[cur + nx] = 1;
-      queue[qTail++] = cur + nx;
-    }
-  }
-
-  const ridgeRow = Math.max(
-    startRow,
-    Math.min(ny - 1, Math.floor((Ld - Math.max(0.35, step * 0.75)) / step)),
-  );
-  let totalRidgeCells = 0;
-  let connectedRidgeCells = 0;
-  let curBridgeRun = 0;
-  let maxBridgeCells = 0;
-  for (let ix = 0; ix < nx; ix++) {
-    const idx = ridgeRow * nx + ix;
-    if (solid[idx]) {
-      totalRidgeCells++;
-      if (visited[idx]) {
-        connectedRidgeCells++;
-        curBridgeRun++;
-        if (curBridgeRun > maxBridgeCells) maxBridgeCells = curBridgeRun;
-      } else {
-        curBridgeRun = 0;
-      }
-    } else {
-      curBridgeRun = 0;
-    }
-  }
-
-  let minDeckNeckWidthMm = Infinity;
-  for (let iy = startRow; iy <= ridgeRow; iy++) {
-    let run = 0;
-    let maxRun = 0;
-    const rowOff = iy * nx;
-    for (let ix = 0; ix < nx; ix++) {
-      if (visited[rowOff + ix]) {
-        run++;
-        if (run > maxRun) maxRun = run;
-      } else {
-        run = 0;
-      }
-    }
-    const rowMm = maxRun * step;
-    if (rowMm < minDeckNeckWidthMm) minDeckNeckWidthMm = rowMm;
-  }
-  if (!Number.isFinite(minDeckNeckWidthMm)) minDeckNeckWidthMm = 0;
-
-  const connectedRidgeMm = connectedRidgeCells * step;
-  const totalRidgeSolidMm = totalRidgeCells * step;
-  const maxConnectedBridgeMm = maxBridgeCells * step;
-
-  const ridgeConnected =
-    totalRidgeSolidMm > 0 &&
-    connectedRidgeMm >= totalRidgeSolidMm * 0.85 &&
-    connectedRidgeMm >=
-      SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_RIDGE_CREST_BRIDGE_MM - Math.max(0.75, step * 1.5);
-  const neckOk = minDeckNeckWidthMm >= SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_FEATURE_WIDTH_MM - step;
-  const insideOk = maxOutsideDeckMm <= RIDGE_CREST_OUTSIDE_TOL_MM;
-  const sliverOk = minSideSliverMm >= RIDGE_CREST_SIDE_SLIVER_MIN_MM;
-
-  return {
-    maxOutsideDeckMm,
-    connectedRidgeMm,
-    maxConnectedBridgeMm,
-    minDeckNeckWidthMm,
-    minSideSliverMm,
-    valid: insideOk && ridgeConnected && neckOk && sliverOk,
-  };
+  return false;
 }
 
 function verifyCutPolygonScissorsSafety(
@@ -803,7 +562,7 @@ function verifyVFoldAnalytical(
         x: v.apexXMm - pMinX + s * hostedLen * Math.cos(hostedAngle),
         y: hostedLen * Math.sin(hostedAngle),
       };
-      const parentPoly = buildStagePanelPolygon2D(parent, isBack ? 'deck' : 'riser', false);
+      const parentPoly = buildStagePanelPolygon2D(parent, isBack ? 'deck' : 'riser');
       if (!pointInPolygon2D(localTip, parentPoly, PARENT_PANEL_TOL_MM)) {
         diagnostics.push({
           code: 'PAGE_OVERHANG',
@@ -1037,7 +796,7 @@ function verifyParallelStageAnalytical(
       }
       const isBack = s.parentMount.surface === 'stage-back-hinge';
       const parentPanelOffset = isBack ? s.frontOffsetMm : s.backOffsetMm;
-      const parentPanelPoly = buildStagePanelPolygon2D(parent, isBack ? 'deck' : 'riser', false);
+      const parentPanelPoly = buildStagePanelPolygon2D(parent, isBack ? 'deck' : 'riser');
       const localHingeL = { x: leftEdge - pMinX, y: parentPanelOffset };
       const localHingeR = { x: rightEdge - pMinX, y: parentPanelOffset };
       if (
@@ -1144,98 +903,41 @@ function verifyParallelStageAnalytical(
     }
   }
 
-  // 6. Die-cut ridge crest bridge & max unbraced height (R3)
-  if (s.ridgeCrestProfile && s.ridgeCrestProfile.length > 0) {
-    const { totalBridgeMm, maxSingleBridgeMm } = measureRidgeCrestBridgesMm(s);
-    const dipsBelowRidge = s.ridgeCrestProfile.some(
-      (pt) => pt.y < s.riserLengthMm - RIDGE_ON_LINE_TOL_MM,
-    );
-    const minRatioBridge = ridgeW * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO;
-    const hardFloorBridge = Math.min(
-      ridgeW,
-      Math.max(SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_RIDGE_CREST_BRIDGE_MM, minRatioBridge * 0.8),
-    );
-    const safeBridge = Math.min(
-      ridgeW,
-      Math.max(SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM, minRatioBridge),
-    );
-
-    if (
-      dipsBelowRidge ||
-      totalBridgeMm < hardFloorBridge - BOUNDS_TOL_MM ||
-      maxSingleBridgeMm < SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_FEATURE_WIDTH_MM - BOUNDS_TOL_MM
-    ) {
-      diagnostics.push({
-        code: 'RIDGE_CREST_BRIDGE_TOO_NARROW',
-        severity: 'error',
-        objectId: s.id,
-        messageKey: 'diag.RIDGE_CREST_BRIDGE_TOO_NARROW',
-        message: `Ridge crest on "${s.name}" leaves only ${totalBridgeMm.toFixed(1)} mm total ridge bridge (< ${hardFloorBridge.toFixed(1)} mm floor).`,
-        details: { totalBridgeMm, maxSingleBridgeMm, minRequiredMm: hardFloorBridge },
-      });
-    } else if (totalBridgeMm < safeBridge - BOUNDS_TOL_MM) {
-      diagnostics.push({
-        code: 'RIDGE_CREST_BRIDGE_TOO_NARROW',
-        severity: 'warning',
-        objectId: s.id,
-        messageKey: 'diag.RIDGE_CREST_BRIDGE_TOO_NARROW',
-        message: `Ridge crest on "${s.name}" leaves ${totalBridgeMm.toFixed(1)} mm ridge bridge (< ${safeBridge.toFixed(1)} mm target).`,
-        details: { totalBridgeMm, maxSingleBridgeMm, minRequiredMm: safeBridge },
-      });
-    }
-
-    const maxCrestY = Math.max(...s.ridgeCrestProfile.map((pt) => pt.y));
-    const crestHeightMm = maxCrestY - s.riserLengthMm;
-    const hardMaxCrestMm = Math.min(
-      SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_UNBRACED_CREST_MM,
-      s.deckLengthMm - 2.5,
-    );
-    const safeMaxCrestMm = Math.min(
-      SCISSORS_SAFE_CONSTANTS.MAX_UNBRACED_CREST_MM,
-      s.deckLengthMm - 4.0,
-    );
-    if (crestHeightMm > hardMaxCrestMm + BOUNDS_TOL_MM) {
-      diagnostics.push({
-        code: 'RIDGE_CREST_TOO_TALL',
-        severity: 'error',
-        objectId: s.id,
-        messageKey: 'diag.RIDGE_CREST_TOO_TALL',
-        message: `Unbraced ridge crest on "${s.name}" (${crestHeightMm.toFixed(1)} mm) exceeds maximum ${hardMaxCrestMm.toFixed(1)} mm.`,
-        details: { crestHeightMm: Number(crestHeightMm.toFixed(2)), maxAllowedMm: hardMaxCrestMm },
-      });
-    } else if (crestHeightMm > safeMaxCrestMm + BOUNDS_TOL_MM) {
-      diagnostics.push({
-        code: 'RIDGE_CREST_TOO_TALL',
-        severity: 'warning',
-        objectId: s.id,
-        messageKey: 'diag.RIDGE_CREST_TOO_TALL',
-        message: `Unbraced ridge crest on "${s.name}" (${crestHeightMm.toFixed(1)} mm) exceeds scissors-safe ${safeMaxCrestMm.toFixed(1)} mm.`,
-        details: { crestHeightMm: Number(crestHeightMm.toFixed(2)), maxAllowedMm: safeMaxCrestMm },
-      });
-    }
-
-    const integrity = inspectRidgeCrestDeckIntegrity(s);
-    if (!integrity.valid) {
-      diagnostics.push({
-        code: 'RIDGE_CREST_BRIDGE_TOO_NARROW',
-        severity: 'error',
-        objectId: s.id,
-        messageKey: 'diag.RIDGE_CREST_BRIDGE_TOO_NARROW',
-        message: `Die-cut ridge crest on "${s.name}" compromises unfolded deck integrity.`,
-        details: {
-          maxOutsideDeckMm: Number(integrity.maxOutsideDeckMm.toFixed(2)),
-          connectedRidgeMm: Number(integrity.connectedRidgeMm.toFixed(2)),
-          minDeckNeckWidthMm: Number(integrity.minDeckNeckWidthMm.toFixed(2)),
-        },
-      });
-    }
+  // 6. Continuous mountain ridge hinge width (R3 scissors-safe tapered silhouettes, zero interior slits)
+  const minRatioBridge = s.widthMm * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO;
+  const hardFloorBridge = Math.min(
+    s.widthMm,
+    Math.max(SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_RIDGE_CREST_BRIDGE_MM, minRatioBridge * 0.8),
+  );
+  const safeBridge = Math.min(
+    s.widthMm,
+    Math.max(SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM, minRatioBridge),
+  );
+  if (ridgeW < hardFloorBridge - BOUNDS_TOL_MM) {
+    diagnostics.push({
+      code: 'RIDGE_CREST_BRIDGE_TOO_NARROW',
+      severity: 'error',
+      objectId: s.id,
+      messageKey: 'diag.RIDGE_CREST_BRIDGE_TOO_NARROW',
+      message: `Ridge hinge on "${s.name}" is only ${ridgeW.toFixed(1)} mm wide (< ${hardFloorBridge.toFixed(1)} mm floor).`,
+      details: { totalBridgeMm: ridgeW, minRequiredMm: hardFloorBridge },
+    });
+  } else if (ridgeW < safeBridge - BOUNDS_TOL_MM) {
+    diagnostics.push({
+      code: 'RIDGE_CREST_BRIDGE_TOO_NARROW',
+      severity: 'warning',
+      objectId: s.id,
+      messageKey: 'diag.RIDGE_CREST_BRIDGE_TOO_NARROW',
+      message: `Ridge hinge on "${s.name}" is ${ridgeW.toFixed(1)} mm wide (< ${safeBridge.toFixed(1)} mm target).`,
+      details: { totalBridgeMm: ridgeW, minRequiredMm: safeBridge },
+    });
   }
 
   // 7. Side-profile panel self-overlap + R3 scissors safety
-  const riserPoly = buildStagePanelPolygon2D(s, 'riser', true);
-  const deckPoly = buildStagePanelPolygon2D(s, 'deck', false);
+  const riserPoly = buildStagePanelPolygon2D(s, 'riser');
+  const deckPoly = buildStagePanelPolygon2D(s, 'deck');
   const totalStripLen = s.riserLengthMm + s.deckLengthMm;
-  const riserBaseStripPoly: Vec2[] = buildStagePanelPolygon2D(s, 'riser', false).map((p) => ({
+  const riserBaseStripPoly: Vec2[] = riserPoly.map((p) => ({
     x: p.x,
     y: totalStripLen - p.y,
   }));
@@ -1263,6 +965,34 @@ function verifyParallelStageAnalytical(
 
   verifyCutPolygonScissorsSafety(riserPoly, s.id, `Parallel stage "${s.name}"`, 'stage-riser', diagnostics);
   verifyCutPolygonScissorsSafety(deckPoly, s.id, `Parallel stage "${s.name}"`, 'stage-deck', diagnostics);
+  if (
+    ridgeW < s.widthMm - 1e-3 ||
+    (s.riserLeftProfile?.length ?? 0) > 0 ||
+    (s.riserRightProfile?.length ?? 0) > 0 ||
+    (s.deckLeftProfile?.length ?? 0) > 0 ||
+    (s.deckRightProfile?.length ?? 0) > 0
+  ) {
+    const inset = (s.widthMm - ridgeW) * 0.5;
+    const combinedStripPoly: Vec2[] = [
+      { x: 0, y: 0 },
+      { x: s.widthMm, y: 0 },
+      ...(s.deckRightProfile ?? []),
+      { x: s.widthMm - inset, y: s.deckLengthMm },
+      ...(s.riserRightProfile ?? []).slice().reverse().map((p) => ({ x: p.x, y: totalStripLen - p.y })),
+      { x: s.widthMm, y: totalStripLen },
+      { x: 0, y: totalStripLen },
+      ...(s.riserLeftProfile ?? []).map((p) => ({ x: p.x, y: totalStripLen - p.y })),
+      { x: inset, y: s.deckLengthMm },
+      ...(s.deckLeftProfile ?? []).slice().reverse(),
+    ];
+    verifyCutPolygonScissorsSafety(
+      combinedStripPoly,
+      s.id,
+      `Parallel stage "${s.name}"`,
+      'stage-strip',
+      diagnostics,
+    );
+  }
 
   // 8. Decals
   verifyDecalsInsideHost(
@@ -1464,9 +1194,9 @@ function verifyTabFootprints(
 
     let poly: Polygon2D | undefined;
     if (panelRole === 'stage-deck' && parent.kind === 'parallel-stage') {
-      poly = buildStagePanelPolygon2D(parent, 'deck', false);
+      poly = buildStagePanelPolygon2D(parent, 'deck');
     } else if (panelRole === 'stage-riser' && parent.kind === 'parallel-stage') {
-      poly = buildStagePanelPolygon2D(parent, 'riser', false);
+      poly = buildStagePanelPolygon2D(parent, 'riser');
     } else if (panelRole === 'v-front-wing' && parent.kind === 'v-fold') {
       poly = buildVFoldWingPolygon2D(parent, 'front');
     } else if (panelRole === 'v-back-wing' && parent.kind === 'v-fold') {
@@ -1801,11 +1531,7 @@ function estimateOwnRadiusMm(mech: PopUpMechanism): number {
     return Math.max(mech.ridgeLengthMm, mech.frontWingLengthMm, mech.backWingLengthMm);
   }
   if (mech.kind === 'parallel-stage') {
-    const crestMax =
-      mech.ridgeCrestProfile && mech.ridgeCrestProfile.length > 0
-        ? Math.max(...mech.ridgeCrestProfile.map((p) => p.y))
-        : mech.riserLengthMm;
-    return Math.max(crestMax, mech.deckLengthMm);
+    return Math.max(mech.riserLengthMm, mech.deckLengthMm);
   }
   return mech.topProfile && mech.topProfile.length > 0
     ? Math.max(mech.heightMm, ...mech.topProfile.map((p) => p.y))
@@ -2354,7 +2080,6 @@ const SCISSORS_ERROR_CODES = new Set<VerificationDiagnostic['code']>([
   'CONCAVE_NOTCH_TOO_NARROW',
   'TAB_TOO_SMALL',
   'RIDGE_CREST_BRIDGE_TOO_NARROW',
-  'RIDGE_CREST_TOO_TALL',
   'INWARD_TAB_SPINE_COLLISION',
   'TAB_OVERLAP_OR_OOB',
   'INVALID_PARENT_MOUNT',
@@ -2382,7 +2107,7 @@ export function computePrintBudget(
 
   for (const piece of flatNet.pieces) {
     totalTabsFromPieces += piece.glueTabs.length;
-    if (piece.cutOutlines.length > 1) {
+    if (hasInteriorCutPath(piece)) {
       hasInteriorCutout = true;
       offendingSet.add(piece.objectId);
     }

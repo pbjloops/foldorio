@@ -202,9 +202,6 @@ export const SCISSORS_SAFE_CONSTANTS = {
   RIDGE_CREST_BRIDGE_MIN_MM: 14.0,
   RIDGE_CREST_BRIDGE_RATIO: 0.5,
   HARD_FLOOR_RIDGE_CREST_BRIDGE_MM: 12.0,
-  MAX_UNBRACED_CREST_MM: 22.0,
-  TRICKY_UNBRACED_CREST_MM: 28.0,
-  HARD_FLOOR_UNBRACED_CREST_MM: 30.0,
   INTER_PIECE_GAP_MM: 8.0,
   BLEED_MM: 1.5,
   DEFAULT_MARGIN_MM: 10.0,
@@ -526,7 +523,6 @@ export interface TieredStageProfileSpec {
     readonly ridgeWidthMm?: number;
     readonly riserLeftProfile?: readonly Vec2[];
     readonly riserRightProfile?: readonly Vec2[];
-    readonly ridgeCrestProfile?: readonly Vec2[];
     readonly deckLeftProfile?: readonly Vec2[];
     readonly deckRightProfile?: readonly Vec2[];
     readonly artByPanel: {
@@ -546,7 +542,6 @@ export type RecipeProfileSpec =
       };
       readonly riserLeftProfile?: readonly Vec2[];
       readonly riserRightProfile?: readonly Vec2[];
-      readonly ridgeCrestProfile?: readonly Vec2[];
       readonly deckLeftProfile?: readonly Vec2[];
       readonly deckRightProfile?: readonly Vec2[];
       readonly artByPanel: {
@@ -708,7 +703,6 @@ export interface ParallelStageMechanism {
   readonly riserRightProfile?: readonly Vec2[];
   readonly deckLeftProfile?: readonly Vec2[];
   readonly deckRightProfile?: readonly Vec2[];
-  readonly ridgeCrestProfile?: readonly Vec2[];
   readonly decals?: readonly PanelDecal[];
   readonly customAssetId?: string;
   readonly flipX?: boolean;
@@ -1092,7 +1086,6 @@ export type DiagnosticCode =
   | 'DECAL_OUT_OF_BOUNDS'
   | 'INWARD_TAB_SPINE_COLLISION'
   | 'RIDGE_CREST_BRIDGE_TOO_NARROW'
-  | 'RIDGE_CREST_TOO_TALL'
   | 'STANDEE_OUT_OF_BOUNDS'
   | 'STANDEE_COLLISION'
   | 'CAPTION_OUT_OF_BOUNDS'

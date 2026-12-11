@@ -11,17 +11,14 @@ import {
   characterFacePrimitives,
   fishPrimitives,
   kelpFrondRibbon,
-  kelpWaveCrest,
   ovalPolygon,
   pt,
   round2,
-  safeCrestHeight,
-  safeRidgeWidth,
-  scallopWave,
   SKIN_CARAMEL,
   SKIN_HONEY,
   standeeStickerBacking,
   starPolygon,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -367,7 +364,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
+      const kelpProfile = taperedShoulderProfile(W, H, 0.78, 0.76);
       const clampX: readonly [number, number] = [1.4, round2(W - 1.4)];
       const clampY: readonly [number, number] = [1.2, round2(H - 1.0)];
 
@@ -613,8 +610,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: kelpWaveCrest(W, H, crestH),
+        ...kelpProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -638,7 +634,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const moundProfile = taperedShoulderProfile(W, H, 0.76, 0.74);
       const anemX = W * 0.28;
       const anemBaseY = H * 0.24;
 
@@ -914,8 +910,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
+        ...moundProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,

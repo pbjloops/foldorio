@@ -10,16 +10,14 @@ import {
   brickCourses,
   bridgeRailingCrest,
   characterFacePrimitives,
-  domeCrest,
-  kelpWaveCrest,
   ovalPolygon,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
   SKIN_CHESTNUT,
   standeeStickerBacking,
   starPolygon,
+  taperedShoulderProfile,
   vFoldWingBowProfile,
   vFoldWingPt,
 } from './primitives.ts';
@@ -273,12 +271,13 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
+      const iglooProfile = taperedShoulderProfile(W, H, 0.7, 0.58);
+      const iglooInset = (W - iglooProfile.ridgeWidthMm) * 0.5;
       const riserArt: ArtPrimitive[] = [
         // Sunlit frost dome highlight along upper igloo
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.84, W * 0.32, H * 0.09, 12),
+          points: ovalPolygon(W * 0.5, H * 0.84, Math.min(W * 0.28, iglooProfile.ridgeWidthMm * 0.36), H * 0.08, 12),
           role: 'trim',
           stroke: 'none',
           bwFill: 'white',
@@ -286,8 +285,9 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           opacity: 0.42,
           smooth: true,
         },
-        // Packed snow-block courses across igloo dome
-        ...brickCourses(1.5, 2, W - 3, H - 4, 5, 5, 'secondary'),
+        // Packed snow-block courses across lower igloo wall + tapered upper dome courses
+        ...brickCourses(1.5, 2, W - 3, H * 0.54, 3, 5, 'secondary'),
+        ...brickCourses(iglooInset + 1.4, H * 0.58, W - 2 * (iglooInset + 1.4), H * 0.36, 2, 3, 'secondary'),
         // Outer snow-block doorway tunnel arch
         {
           kind: 'arch',
@@ -343,8 +343,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.72, 6),
+        ...iglooProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -368,7 +367,6 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(7.5, D);
       const riserArt: ArtPrimitive[] = [
         // Deep icy polar sea reflection band beneath ice floe (B&W-safe)
         {
@@ -591,7 +589,6 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: kelpWaveCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,

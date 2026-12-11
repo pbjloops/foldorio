@@ -506,20 +506,12 @@ function renderSheetSvg(
       }
     }
 
-    // 6. Outer cut outlines + open die-cut ridge-crest slits -> #cut
+    // 6. Outer cut outlines (single closed outer loop, zero interior slits) -> #cut
     if (piece.cutOutlines.length > 0) {
       for (const outline of piece.cutOutlines) {
         const d = pointsToSvgPath(outline.map(mapPt), true, scale);
         if (d) {
           cutEls.push(`    <path d="${d}" />`);
-        }
-      }
-      for (const path of piece.paths) {
-        if (path.kind === 'cut' && path.label === 'ridge-crest-cut') {
-          const d = pointsToSvgPath(path.points.map(mapPt), false, scale);
-          if (d) {
-            cutEls.push(`    <path d="${d}" data-kind="ridge-crest-cut" />`);
-          }
         }
       }
     } else {

@@ -23,6 +23,7 @@ import {
   unfoldScene,
 } from '../../src/core/unfold/index.ts';
 import { compileScene } from '../../src/core/snap/index.ts';
+import { hasInteriorCutPath } from '../../src/core/verify/index.ts';
 import { computePrintBudget, verifyScene } from '../../src/core/verify/index.ts';
 import {
   exportCricutSvgPages,
@@ -76,18 +77,13 @@ function makeStarterScene(options?: {
     tabPlacement: 'inward',
     xCenterMm: -44,
     widthMm: 34,
+    ridgeWidthMm: 24,
     frontOffsetMm: 14,
     backOffsetMm: 32,
     riserLengthMm: 32,
     deckLengthMm: 14,
-    ridgeCrestProfile: [
-      { x: 0, y: 32 },
-      { x: 8, y: 32 },
-      { x: 12, y: 40 },
-      { x: 22, y: 40 },
-      { x: 26, y: 32 },
-      { x: 34, y: 32 },
-    ],
+    riserLeftProfile: [{ x: 0, y: 22 }],
+    riserRightProfile: [{ x: 34, y: 22 }],
     decals: [
       {
         id: 'tower-door',
@@ -400,7 +396,7 @@ describe('R2/R3 Unfold Geometry (A-Frame Standees, Ridge Crests, Cross-Bridges, 
     expect(panelFills.some((f) => (f.bleedPoints?.length ?? 0) >= 3)).toBe(true);
   });
 
-  it('unfolds parallel-stage ridgeCrestProfile into open ridge-crest-cut slits and split mountain bridges + 1.5 mm bleed', () => {
+  it('unfolds tapered parallel-stage with single closed outer perimeter, zero interior slits, continuous mountain ridge + 1.5 mm bleed', () => {
     const scene = makeStarterScene();
     const flat = unfoldScene(scene, { pageSize: 'A4' });
     const tower = flat.pieces.find((p) => p.objectId === 'obj-tower')!;
@@ -408,12 +404,13 @@ describe('R2/R3 Unfold Geometry (A-Frame Standees, Ridge Crests, Cross-Bridges, 
     expect(tower.widthMm).toBeCloseTo(34, 2);
     expect(tower.heightMm).toBeCloseTo(66, 2); // 10 + 14 + 32 + 10
 
-    const crestCuts = tower.paths.filter((p) => p.kind === 'cut' && p.label === 'ridge-crest-cut');
-    expect(crestCuts.length).toBeGreaterThanOrEqual(1);
+    // Strictly 1 closed outer cut perimeter and 0 interior slits
+    expect(tower.cutOutlines).toHaveLength(1);
+    expect(hasInteriorCutPath(tower)).toBe(false);
 
-    // Inward tabs fold with mountain hinges + ridge has 2 split mountain bridge segments -> 4 mountain paths
+    // Inward tabs fold with mountain hinges + 1 continuous mountain ridge -> 3 mountain paths
     const mountainPaths = tower.paths.filter((p) => p.kind === 'mountain');
-    expect(mountainPaths.length).toBeGreaterThanOrEqual(4);
+    expect(mountainPaths).toHaveLength(3);
 
     // Panel fills carry outer-cut bleedPoints
     const panelFills = tower.fillPolygons.filter((f) => f.layer === 'panel');
@@ -422,6 +419,23 @@ describe('R2/R3 Unfold Geometry (A-Frame Standees, Ridge Crests, Cross-Bridges, 
       expect(pf.bleedPoints).toBeDefined();
       expect(pf.bleedPoints!.length).toBeGreaterThanOrEqual(3);
     }
+
+    // Regression: hasInteriorCutPath flags any piece with an open interior slit path
+    const tampered = {
+      ...tower,
+      paths: [
+        ...tower.paths,
+        {
+          kind: 'cut' as const,
+          points: [
+            { x: 10, y: 20 },
+            { x: 24, y: 20 },
+          ],
+          closed: false,
+        },
+      ],
+    };
+    expect(hasInteriorCutPath(tampered)).toBe(true);
   });
 
   it('unfolds dual-stage cross-bridges with side tabs targeting host stage pieces and orders glue strip topologically', () => {

@@ -10,15 +10,13 @@ import {
   bridgeRailingCrest,
   characterFacePrimitives,
   coniferTreePrimitives,
-  gableHouse,
-  layeredConifer,
   ovalPolygon,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
   SKIN_HONEY,
   standeeStickerBacking,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -239,7 +237,6 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
         // Roof overhang cast shadow along upper cabin wall
         {
@@ -312,7 +309,6 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: gableHouse(W, H, crestH, 10),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -336,7 +332,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const pineProfile = taperedShoulderProfile(W, H, 0.72, 0.68);
       const riserArt: ArtPrimitive[] = [
         // Soft sunlit mossy forest floor wash (omitted cleanly in B&W Coloring-Page)
         {
@@ -517,8 +513,7 @@ export const WOODLAND_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: layeredConifer(W, H, crestH),
+        ...pineProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,

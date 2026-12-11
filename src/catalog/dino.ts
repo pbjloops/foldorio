@@ -9,16 +9,13 @@ import {
   aFrameSilhouette,
   bridgeRailingCrest,
   characterFacePrimitives,
-  domeCrest,
   layeredCloudPrimitives,
   ovalPolygon,
-  palmCrown,
   pt,
   round2,
-  safeCrestHeight,
-  safeRidgeWidth,
   SKIN_HONEY,
   standeeStickerBacking,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -421,7 +418,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
+      const fernProfile = taperedShoulderProfile(W, H, 0.76, 0.74);
       const bounds = { minX: 1.4, maxX: round2(W - 1.4), minY: 1.0, maxY: round2(H - 1.0) };
 
       const riserArt: ArtPrimitive[] = [
@@ -617,8 +614,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: palmCrown(W, H, crestH),
+        ...fernProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -642,7 +638,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const rockProfile = taperedShoulderProfile(W, H, 0.76, 0.76);
       const riserArt: ArtPrimitive[] = [
         // Sandstone canyon strata
         {
@@ -719,8 +715,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.72, 6),
+        ...rockProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,

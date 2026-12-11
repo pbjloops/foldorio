@@ -343,24 +343,10 @@ function expandArtList(
   return out;
 }
 
-function measureCrestHeadroomMm(
-  ridgeCrestProfile: readonly Vec2[] | undefined,
-  riserLengthMm: number,
-): number {
-  if (!ridgeCrestProfile || ridgeCrestProfile.length === 0) return 0;
-  let maxDelta = 0;
-  for (const pt of ridgeCrestProfile) {
-    const delta = pt.y - riserLengthMm;
-    if (delta > maxDelta) maxDelta = delta;
-  }
-  return maxDelta;
-}
-
 function resolveParallelStageDepthMm(
   obj: PlacedObject,
   nominalDepthMm: number,
   heightMm: number,
-  crestHeadroomMm: number,
   halfDepthMm: number,
   edgeMarginMm: number,
   thicknessMm: number,
@@ -368,7 +354,7 @@ function resolveParallelStageDepthMm(
   const minDepth = Math.min(nominalDepthMm, 13.5);
   const maxSafeDepth = Math.max(
     minDepth,
-    halfDepthMm - edgeMarginMm - thicknessMm - heightMm - crestHeadroomMm - 0.1,
+    halfDepthMm - edgeMarginMm - thicknessMm - heightMm - 0.1,
   );
   if (typeof obj.depthSlot === 'number' && Number.isFinite(obj.depthSlot) && obj.depthSlot > 0) {
     return roundMm(Math.min(obj.depthSlot, maxSafeDepth));
@@ -559,14 +545,12 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
     if (profile.primitive === 'parallel-stage') {
       const widthMm = roundMm(ov?.widthMm ?? baseSize.widthMm);
       let riserLengthMm = roundMm(ov?.riserLengthMm ?? baseSize.heightMm);
-      const initialCrestH = measureCrestHeadroomMm(profile.ridgeCrestProfile, baseSize.heightMm);
       const defaultDeckMm =
         ov?.deckLengthMm ??
         resolveParallelStageDepthMm(
           obj,
           baseSize.depthMm,
           riserLengthMm,
-          initialCrestH,
           halfDepth,
           edgeMargin,
           t,
@@ -587,7 +571,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       }
 
       // In Play Mode (no explicit Craft Pro geometry overrides), guarantee 0° closed reach
-      // including die-cut ridgeCrestProfile stays inside stage bounds on both 160 & 250 gsm.
+      // stays inside stage bounds on both 160 & 250 gsm.
       const hasExplicitStageDims =
         ov?.riserLengthMm !== undefined ||
         ov?.deckLengthMm !== undefined ||
@@ -595,8 +579,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ov?.backOffsetMm !== undefined;
       if (!hasExplicitStageDims && obj.zone !== 'mounted-child') {
         const zLimit = halfDepth - edgeMargin - t - 0.15;
-        const actualCrestH = measureCrestHeadroomMm(stageProf.ridgeCrestProfile, riserLengthMm);
-        const overflow = deckLengthMm + riserLengthMm + actualCrestH - zLimit;
+        const overflow = deckLengthMm + riserLengthMm - zLimit;
         if (overflow > 0) {
           // Prefer keeping deck >= 13.5 mm (for >= 3 mm inward tab clearance) and trimming riser slightly
           const minDeck = Math.min(deckLengthMm, 13.5);
@@ -667,9 +650,6 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       const deckRight = obj.flipX
         ? flipPointsX(stageProf.deckLeftProfile, widthMm)
         : stageProf.deckRightProfile;
-      const ridgeCrest = obj.flipX
-        ? flipPointsX(stageProf.ridgeCrestProfile, widthMm)?.reverse()
-        : stageProf.ridgeCrestProfile;
 
       const decals: PanelDecal[] = [
         ...expandArtList(stageProf.artByPanel['stage-riser'], `${obj.id}-riser`, 'stage-riser', palette, flipW),
@@ -707,7 +687,6 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ...(riserRight ? { riserRightProfile: riserRight } : {}),
         ...(deckLeft ? { deckLeftProfile: deckLeft } : {}),
         ...(deckRight ? { deckRightProfile: deckRight } : {}),
-        ...(ridgeCrest ? { ridgeCrestProfile: ridgeCrest } : {}),
         ...(decals.length > 0 ? { decals } : {}),
         ...(customAsset ? { customAssetId: customAsset.id } : {}),
         ...(obj.flipX ? { flipX: true } : {}),
@@ -738,8 +717,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         const w2 = roundMm(clamp(prof.upper.widthMm, 12, w1));
         const d2Max = Math.max(6.0, d1 - tabDepth - 1.5);
         const d2 = roundMm(clamp(prof.upper.depthMm, 6.0, d2Max));
-        const crestH2 = measureCrestHeadroomMm(prof.upper.ridgeCrestProfile, h2);
-        return { h1, h2, w2, d2, crestH2 };
+        return { h1, h2, w2, d2 };
       };
 
       if (Math.abs(lowerDepthMm - baseSize.depthMm) > 0.1) {
@@ -764,7 +742,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ov?.backOffsetMm !== undefined;
       if (!hasExplicitDims) {
         const zLimit2T = halfDepth - edgeMargin - 2 * t - 0.15;
-        const reach0 = Math.max(lowerDepthMm + dims.h1, dims.h1 + dims.h2 + dims.d2 + dims.crestH2);
+        const reach0 = Math.max(lowerDepthMm + dims.h1, dims.h1 + dims.h2 + dims.d2);
         const overflow = reach0 - zLimit2T;
         if (overflow > 0) {
           totalHeightMm = roundMm(Math.max(29, totalHeightMm - overflow));
@@ -896,9 +874,6 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       const upperDeckRight = obj.flipX
         ? flipPointsX(tieredProf.upper.deckLeftProfile, w2)
         : tieredProf.upper.deckRightProfile;
-      const upperRidgeCrest = obj.flipX
-        ? flipPointsX(tieredProf.upper.ridgeCrestProfile, w2)?.reverse()
-        : tieredProf.upper.ridgeCrestProfile;
 
       const upperDecals: PanelDecal[] = [
         ...expandArtList(
@@ -944,7 +919,6 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ...(upperRiserRight ? { riserRightProfile: upperRiserRight } : {}),
         ...(upperDeckLeft ? { deckLeftProfile: upperDeckLeft } : {}),
         ...(upperDeckRight ? { deckRightProfile: upperDeckRight } : {}),
-        ...(upperRidgeCrest ? { ridgeCrestProfile: upperRidgeCrest } : {}),
         ...(upperDecals.length > 0 ? { decals: upperDecals } : {}),
         ...(obj.flipX ? { flipX: true } : {}),
       };
@@ -2024,19 +1998,7 @@ export function snapSafeCraftProOverrides(
     const nomD = recipe.nominalSizeMm.depthMm * targetObj.scale;
     const maxW = Math.max(20, (halfW - margin - Math.abs(targetObj.xMm)) * 2);
     const desiredW = roundMm(clamp(ov.widthMm ?? nomW, 20, maxW));
-
-    // Estimate ridge crest height headroom if recipe uses a ridgeCrestProfile
-    const sampleProf = recipe.buildProfile(
-      { widthMm: desiredW, heightMm: nomH, depthMm: nomD },
-      recipe.defaultPalette,
-    );
-    const crestHeadroom =
-      sampleProf.primitive === 'parallel-stage' &&
-      sampleProf.ridgeCrestProfile &&
-      sampleProf.ridgeCrestProfile.length > 0
-        ? Math.max(0, ...sampleProf.ridgeCrestProfile.map((p) => p.y - nomH)) + 1.0
-        : 0;
-    const effectiveReachZ = Math.max(24, maxReachZ - crestHeadroom);
+    const effectiveReachZ = Math.max(24, maxReachZ);
 
     const buildStageDoc = (wTry: number, rTry: number, dTry: number): FoldorioDocument => {
       const f = dTry;
@@ -2340,7 +2302,6 @@ export function createDragSession(
         lockedXRange = [roundMm(-xLim), roundMm(xLim)];
 
         // Precompute legal depth slots ('far', 'mid', 'near', plus current custom slot if numeric)
-        const crestH = measureCrestHeadroomMm(targetMech.ridgeCrestProfile, targetMech.riserLengthMm);
         const tabDepth = Math.max(SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM, paperStock.minTabWidthMm);
         const effDepthScale =
           targetObj.scaleX === undefined && targetObj.scaleY === undefined
@@ -2362,7 +2323,6 @@ export function createDragSession(
             { ...targetObj, depthSlot: slot },
             nomD,
             targetMech.riserLengthMm,
-            crestH,
             stageHalfDepthMm,
             edgeMarginMm,
             thicknessMm,
@@ -2375,7 +2335,7 @@ export function createDragSession(
             depthSlot: slot,
             zMm: zVal,
             minZ: roundMm(isInward ? Math.max(0, zVal - tabDepth) : zVal),
-            maxZ: roundMm(Math.max(zVal + targetMech.riserLengthMm + crestH, isInward ? zVal : zVal + tabDepth)),
+            maxZ: roundMm(Math.max(zVal + targetMech.riserLengthMm, isInward ? zVal : zVal + tabDepth)),
           });
         }
         depthTiers = tiers;
@@ -2897,13 +2857,9 @@ export function computeSafeResizeBounds(
         recipe.defaultPalette,
         stageContext,
       );
-      const crestH =
-        sampleProf.primitive === 'parallel-stage'
-          ? measureCrestHeadroomMm(sampleProf.ridgeCrestProfile, curH)
-          : 0;
       const curD = roundMm(
         ov?.deckLengthMm ??
-          resolveParallelStageDepthMm(obj, rawCurD, curH, crestH, halfDepth, edgeMargin, t),
+          resolveParallelStageDepthMm(obj, rawCurD, curH, halfDepth, edgeMargin, t),
       );
 
       // Min width / height
@@ -3037,16 +2993,16 @@ export function computeSafeResizeBounds(
       const outwardTabCap = backForcedOutward
         ? halfDepth - 1.0 - SCISSORS_SAFE_CONSTANTS.GLUE_TAB_DEPTH_MM - parentBackOffset
         : Infinity;
-      const maxHFoldSafe = Math.min(zLimitSafe - parentBackOffset - effDeckForReach - crestH, outwardTabCap);
-      const maxHFoldPro = Math.min(zLimitPro - parentBackOffset - effDeckForReach - crestH, outwardTabCap);
+      const maxHFoldSafe = Math.min(zLimitSafe - parentBackOffset - effDeckForReach, outwardTabCap);
+      const maxHFoldPro = Math.min(zLimitPro - parentBackOffset - effDeckForReach, outwardTabCap);
       const sHFoldSafe = Math.max(0, maxHFoldSafe) / nomH;
       const sHFoldPro = Math.max(0, maxHFoldPro) / nomH;
 
       // Uniform max scale allows deck to stay >= minDepthFloor (compileScene trims D toward 13.5 safely)
       const sUniformFoldSafe =
-        Math.max(0, Math.min(zLimitSafe - parentBackOffset - minDepthFloor - crestH, outwardTabCap)) / nomH;
+        Math.max(0, Math.min(zLimitSafe - parentBackOffset - minDepthFloor, outwardTabCap)) / nomH;
       const sUniformFoldPro =
-        Math.max(0, Math.min(zLimitPro - parentBackOffset - minDepthFloor - crestH, outwardTabCap)) / nomH;
+        Math.max(0, Math.min(zLimitPro - parentBackOffset - minDepthFloor, outwardTabCap)) / nomH;
 
       const sHAspectMax = curScaleX / ASPECT_MIN_RATIO;
       const rawMaxScaleYSafe = Math.min(SCHEMA_MAX_SCALE, sHFoldSafe, sHAspectMax);
@@ -3140,11 +3096,6 @@ export function computeSafeResizeBounds(
         recipe.defaultPalette,
         stageContext,
       );
-      const curProf = recipe.buildProfile(
-        { widthMm: curW, heightMm: curH, depthMm: curD },
-        recipe.defaultPalette,
-        stageContext,
-      );
 
       const ratio =
         nomProf.primitive === 'tiered-stage' ? clamp(nomProf.lower.heightRatio, 0.25, 0.75) : 0.48;
@@ -3158,12 +3109,6 @@ export function computeSafeResizeBounds(
         nomProf.primitive === 'tiered-stage'
           ? clamp(nomProf.upper.depthMm, 6.0, Math.max(6.0, curD - tabDepth - 1.5))
           : 8.0;
-      const curH1 = clamp(curH * ratio, 15, Math.max(15, curH - 14));
-      const curH2 = Math.max(14, curH - curH1);
-      const crestH2 =
-        curProf.primitive === 'tiered-stage'
-          ? measureCrestHeadroomMm(curProf.upper.ridgeCrestProfile, curH2)
-          : 0;
 
       // Min width: W1 >= 20 (Play) / 12 (Pro) AND W2 >= 20 (Play) / 14 (Pro)
       const sW1TabSafe = SCISSORS_SAFE_CONSTANTS.GLUE_TAB_HINGE_MIN_MM / nomW;
@@ -3267,15 +3212,15 @@ export function computeSafeResizeBounds(
       );
 
       // 2-tier 0° flat reach with explicit 2*t paper stack clearance:
-      // max(D1 + H1, H1 + H2 + D2 + C2) <= halfDepth - edgeMargin - 2*t
+      // max(D1 + H1, H1 + H2 + D2) <= halfDepth - edgeMargin - 2*t
       const zLimit2TSafe = Math.max(20, halfDepth - edgeMargin - 2 * t - Z_LIMIT_SAFETY_PAD_MM);
       const zLimit2TPro = Math.max(20, halfDepth - edgeMargin - 2 * t - 0.05);
       const maxHTotalSafe = Math.min(
-        zLimit2TSafe - nomD2 - crestH2,
+        zLimit2TSafe - nomD2,
         (zLimit2TSafe - curD) / ratio,
       );
       const maxHTotalPro = Math.min(
-        zLimit2TPro - nomD2 - crestH2,
+        zLimit2TPro - nomD2,
         (zLimit2TPro - curD) / ratio,
       );
       const sHFoldSafe = Math.max(0, maxHTotalSafe) / nomH;

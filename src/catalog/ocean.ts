@@ -10,20 +10,17 @@ import {
   brickCourses,
   bridgeRailingCrest,
   characterFacePrimitives,
-  domeCrest,
   fishPrimitives,
-  kelpWaveCrest,
   layeredCloudPrimitives,
   ovalPolygon,
-  pointedSpireCrest,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
   SKIN_CARAMEL,
   SKIN_CHESTNUT,
   standeeStickerBacking,
   starPolygon,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -283,7 +280,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
       const cx = W * 0.5;
-      const crestH = safeCrestHeight(5.5, D);
+      const lighthouseProfile = taperedShoulderProfile(W, H, 0.72, 0.74);
+      const lhInset = (W - lighthouseProfile.ridgeWidthMm) * 0.5;
+      const beamOuterX = round2(Math.max(W * 0.06, lhInset + 0.9));
       const riserArt: ArtPrimitive[] = [
         // Coastal headland rock & cliff grass base
         {
@@ -399,13 +398,13 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'detail',
         },
-        // Sweeping golden beacon light beams left & right
+        // Sweeping golden beacon light beams left & right (bounded cleanly inside tapered cupola)
         {
           kind: 'poly',
           points: [
             pt(W * 0.3, H * 0.84),
-            pt(W * 0.06, H * 0.94),
-            pt(W * 0.06, H * 0.79),
+            pt(beamOuterX, H * 0.93),
+            pt(Math.max(W * 0.06, lhInset * 0.35 + 0.8), H * 0.79),
           ],
           role: 'accent',
           stroke: 'none',
@@ -417,8 +416,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           kind: 'poly',
           points: [
             pt(W * 0.7, H * 0.84),
-            pt(W * 0.94, H * 0.94),
-            pt(W * 0.94, H * 0.79),
+            pt(W - beamOuterX, H * 0.93),
+            pt(W - Math.max(W * 0.06, lhInset * 0.35 + 0.8), H * 0.79),
           ],
           role: 'accent',
           stroke: 'none',
@@ -431,7 +430,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.86),
-          r: round2(Math.min(6.4, W * 0.22)),
+          r: round2(Math.min(4.5, W * 0.22, H * 0.125)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -484,8 +483,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         preferredTabPlacement: { front: 'outward', back: 'inward' },
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.44, 5),
+        ...lighthouseProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -509,7 +507,6 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
       const riserArt: ArtPrimitive[] = [
         // Sunlit coastal wave highlight wash (omitted cleanly in B&W)
         {
@@ -718,7 +715,6 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: kelpWaveCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -2267,7 +2263,10 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
       const offsetXMm = round2(8 * sx);
       const d2 = 8.0;
-      const crestH = safeCrestHeight(3.5, d2);
+      const beaconUpperProfile = taperedShoulderProfile(w2, h2, 0.74, 0.74);
+      const beaconInset = (w2 - beaconUpperProfile.ridgeWidthMm) * 0.5;
+      const beaconBeamTopX = round2(Math.max(w2 * 0.04, beaconInset + 0.8));
+      const beaconBeamLowX = round2(Math.max(w2 * 0.04, beaconInset * 0.3 + 0.7));
       const cx2 = w2 * 0.5;
       const towerBaseX = w1 * 0.5 + offsetXMm;
 
@@ -2507,13 +2506,13 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'detail',
         },
-        // Sweeping golden lighthouse light beams left & right
+        // Sweeping golden lighthouse light beams left & right (bounded cleanly inside tapered cupola)
         {
           kind: 'poly',
           points: [
             pt(w2 * 0.26, h2 * 0.83),
-            pt(w2 * 0.04, h2 * 0.94),
-            pt(w2 * 0.04, h2 * 0.76),
+            pt(beaconBeamTopX, h2 * 0.93),
+            pt(beaconBeamLowX, h2 * 0.76),
           ],
           role: 'accent',
           stroke: 'none',
@@ -2525,8 +2524,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           kind: 'poly',
           points: [
             pt(w2 * 0.74, h2 * 0.83),
-            pt(w2 * 0.96, h2 * 0.94),
-            pt(w2 * 0.96, h2 * 0.76),
+            pt(w2 - beaconBeamTopX, h2 * 0.93),
+            pt(w2 - beaconBeamLowX, h2 * 0.76),
           ],
           role: 'accent',
           stroke: 'none',
@@ -2604,8 +2603,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...beaconUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

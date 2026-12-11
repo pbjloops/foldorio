@@ -34,7 +34,6 @@ import {
 const SQRT3 = Math.sqrt(3);
 const TAN_BEVEL = Math.tan(degToRad(SCISSORS_SAFE_CONSTANTS.TAB_BEVEL_DEG));
 const DEFAULT_BLEED_MM = SCISSORS_SAFE_CONSTANTS.BLEED_MM;
-const RIDGE_ON_LINE_TOL_MM = 0.25;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure 2D Geometry Utilities (Self-contained for pure-core unfold)
@@ -123,27 +122,6 @@ function deduplicateOpenPolyline(pts: readonly Vec2[], eps = 1e-4): Vec2[] {
     }
   }
   return out;
-}
-
-function distPointToSegment2D(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq <= 1e-12) return dist2(p, a);
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
-function pointInPolygonLocal(p: Vec2, poly: Polygon2D): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i]!;
-    const b = poly[j]!;
-    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
-      inside = !inside;
-    }
-  }
-  return inside;
 }
 
 function intersectLines2D(p1: Vec2, d1: Vec2, p2: Vec2, d2: Vec2): Vec2 | null {
@@ -863,18 +841,12 @@ export function unfoldVFoldInternal(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. Parallel-Stage Unfolder (with Die-Cut Ridge Crests & Inward/Outward Tabs)
+// 2. Parallel-Stage Unfolder (Strictly Outer-Edge Scissors-Safe, Zero Interior Cuts)
 // ─────────────────────────────────────────────────────────────────────────────
-
-interface RidgeCrestPartition {
-  readonly mountainSegments: readonly Segment2D[];
-  readonly crestCutPolylines: readonly (readonly Vec2[])[];
-}
 
 function buildStagePanelPolyLocal(
   stage: ParallelStageMechanism,
   panel: 'riser' | 'deck',
-  includeRidgeCrest: boolean,
 ): Vec2[] {
   const w = stage.widthMm;
   const rw =
@@ -888,198 +860,14 @@ function buildStagePanelPolyLocal(
   const leftProfile = panel === 'riser' ? stage.riserLeftProfile : stage.deckLeftProfile;
   const rightProfile = panel === 'riser' ? stage.riserRightProfile : stage.deckRightProfile;
 
-  const crestPts =
-    panel === 'riser' &&
-    includeRidgeCrest &&
-    stage.ridgeCrestProfile &&
-    stage.ridgeCrestProfile.length > 0
-      ? [...stage.ridgeCrestProfile].reverse()
-      : [];
-
   return [
     { x: 0, y: 0 },
     { x: w, y: 0 },
     ...(rightProfile ?? []),
     { x: w - inset, y: len },
-    ...crestPts,
     { x: inset, y: len },
     ...[...(leftProfile ?? [])].reverse(),
   ];
-}
-
-function clipPolylineOutsidePolygon2D(chain: readonly Vec2[], maskPoly: Polygon2D): Vec2[][] {
-  if (chain.length < 2 || maskPoly.length < 3) {
-    return chain.length >= 2 ? [[...chain]] : [];
-  }
-
-  const isStrictlyInside = (p: Vec2): boolean => {
-    for (let i = 0; i < maskPoly.length; i++) {
-      const a = maskPoly[i]!;
-      const b = maskPoly[(i + 1) % maskPoly.length]!;
-      if (distPointToSegment2D(p, a, b) <= 0.05) return false;
-    }
-    return pointInPolygonLocal(p, maskPoly);
-  };
-
-  const out: Vec2[][] = [];
-  let active: Vec2[] = [];
-  const flush = (): void => {
-    if (active.length >= 2) out.push(active);
-    active = [];
-  };
-
-  for (let i = 0; i + 1 < chain.length; i++) {
-    const a = chain[i]!;
-    const b = chain[i + 1]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    if (Math.hypot(dx, dy) <= 1e-6) continue;
-
-    const ts: number[] = [0, 1];
-    for (let j = 0; j < maskPoly.length; j++) {
-      const c = maskPoly[j]!;
-      const d = maskPoly[(j + 1) % maskPoly.length]!;
-      const ex = d.x - c.x;
-      const ey = d.y - c.y;
-      const denom = dx * ey - dy * ex;
-      if (Math.abs(denom) <= 1e-9) continue;
-      const t = ((c.x - a.x) * ey - (c.y - a.y) * ex) / denom;
-      const u = ((c.x - a.x) * dy - (c.y - a.y) * dx) / denom;
-      if (t > 1e-5 && t < 1 - 1e-5 && u >= -1e-5 && u <= 1 + 1e-5) {
-        ts.push(t);
-      }
-    }
-    ts.sort((p, q) => p - q);
-
-    const uniqueTs: number[] = [];
-    for (const t of ts) {
-      if (uniqueTs.length === 0 || t - uniqueTs[uniqueTs.length - 1]! > 1e-4) {
-        uniqueTs.push(t);
-      }
-    }
-
-    for (let k = 0; k + 1 < uniqueTs.length; k++) {
-      const t0 = uniqueTs[k]!;
-      const t1 = uniqueTs[k + 1]!;
-      const tm = (t0 + t1) * 0.5;
-      const p0: Vec2 = { x: a.x + dx * t0, y: a.y + dy * t0 };
-      const p1: Vec2 = { x: a.x + dx * t1, y: a.y + dy * t1 };
-      const pm: Vec2 = { x: a.x + dx * tm, y: a.y + dy * tm };
-      if (!isStrictlyInside(pm)) {
-        if (active.length === 0) {
-          active.push(p0, p1);
-        } else if (dist2(active[active.length - 1]!, p0) <= 1e-3) {
-          active.push(p1);
-        } else {
-          flush();
-          active.push(p0, p1);
-        }
-      } else {
-        flush();
-      }
-    }
-  }
-  flush();
-  return out;
-}
-
-function segmentLiesOnPolyline2D(
-  a: Vec2,
-  b: Vec2,
-  chain: readonly Vec2[],
-  tolMm = 0.12,
-): boolean {
-  const mid = midpoint2(a, b);
-  for (let i = 0; i + 1 < chain.length; i++) {
-    const c = chain[i]!;
-    const d = chain[i + 1]!;
-    if (
-      distPointToSegment2D(a, c, d) <= tolMm &&
-      distPointToSegment2D(b, c, d) <= tolMm &&
-      distPointToSegment2D(mid, c, d) <= tolMm
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function polylineChainLength(chains: readonly (readonly Vec2[])[]): number {
-  let sum = 0;
-  for (const chain of chains) {
-    for (let i = 0; i + 1 < chain.length; i++) {
-      sum += dist2(chain[i]!, chain[i + 1]!);
-    }
-  }
-  return sum;
-}
-
-function partitionRidgeCrestChain(
-  ridgeLeft: Vec2,
-  ridgeRight: Vec2,
-  crestStripPts: readonly Vec2[],
-  deckLen: number,
-  leftDeckCutChain: readonly Vec2[],
-  rightDeckCutChain: readonly Vec2[],
-): RidgeCrestPartition {
-  if (crestStripPts.length === 0) {
-    return {
-      mountainSegments: [{ start: ridgeLeft, end: ridgeRight }],
-      crestCutPolylines: [],
-    };
-  }
-
-  const chain = deduplicateOpenPolyline([ridgeLeft, ...crestStripPts, ridgeRight]);
-  const mountainSegments: Segment2D[] = [];
-  const crestCutPolylines: Vec2[][] = [];
-  let activeCrest: Vec2[] = [];
-
-  const flushCrest = (): void => {
-    if (activeCrest.length >= 2) {
-      crestCutPolylines.push(activeCrest);
-    }
-    activeCrest = [];
-  };
-
-  for (let i = 0; i + 1 < chain.length; i++) {
-    const a = chain[i]!;
-    const b = chain[i + 1]!;
-    if (dist2(a, b) <= 1e-4) continue;
-
-    const aOnRidge = Math.abs(a.y - deckLen) <= RIDGE_ON_LINE_TOL_MM;
-    const bOnRidge = Math.abs(b.y - deckLen) <= RIDGE_ON_LINE_TOL_MM;
-
-    if (aOnRidge && bOnRidge) {
-      flushCrest();
-      const prev = mountainSegments[mountainSegments.length - 1];
-      if (prev && dist2(prev.end, a) <= 1e-3) {
-        mountainSegments[mountainSegments.length - 1] = { start: prev.start, end: b };
-      } else {
-        mountainSegments.push({ start: a, end: b });
-      }
-      continue;
-    }
-
-    if (
-      segmentLiesOnPolyline2D(a, b, leftDeckCutChain) ||
-      segmentLiesOnPolyline2D(a, b, rightDeckCutChain)
-    ) {
-      flushCrest();
-      continue;
-    }
-
-    if (activeCrest.length === 0) {
-      activeCrest.push(a, b);
-    } else if (dist2(activeCrest[activeCrest.length - 1]!, a) <= 1e-3) {
-      activeCrest.push(b);
-    } else {
-      flushCrest();
-      activeCrest.push(a, b);
-    }
-  }
-  flushCrest();
-
-  return { mountainSegments, crestCutPolylines };
 }
 
 export function unfoldParallelStageInternal(
@@ -1123,10 +911,6 @@ export function unfoldParallelStageInternal(
     y: totalStripLen - p.y,
   }));
   const riserRightPts: Vec2[] = (stage.riserRightProfile ?? []).map((p) => ({
-    x: p.x,
-    y: totalStripLen - p.y,
-  }));
-  const crestStripPts: Vec2[] = (stage.ridgeCrestProfile ?? []).map((p) => ({
     x: p.x,
     y: totalStripLen - p.y,
   }));
@@ -1189,7 +973,7 @@ export function unfoldParallelStageInternal(
     },
   ];
 
-  const deckPoly: Vec2[] = buildStagePanelPolyLocal(stage, 'deck', false);
+  const deckPoly: Vec2[] = buildStagePanelPolyLocal(stage, 'deck');
   const deckFlags: boolean[] = [
     false, // back hinge
     ...Array.from({ length: deckRightPts.length + 1 }, () => true),
@@ -1197,14 +981,14 @@ export function unfoldParallelStageInternal(
     ...Array.from({ length: deckLeftPts.length + 1 }, () => true),
   ];
 
-  const riserPoly: Vec2[] = buildStagePanelPolyLocal(stage, 'riser', true).map((p) => ({
+  const riserPoly: Vec2[] = buildStagePanelPolyLocal(stage, 'riser').map((p) => ({
     x: p.x,
     y: totalStripLen - p.y,
   }));
   const riserFlags: boolean[] = [
     false, // front hinge
     ...Array.from({ length: riserRightPts.length + 1 }, () => true),
-    ...Array.from({ length: crestStripPts.length + 1 }, () => false),
+    false, // mountain ridge
     ...Array.from({ length: riserLeftPts.length + 1 }, () => true),
   ];
 
@@ -1255,27 +1039,8 @@ export function unfoldParallelStageInternal(
   const rightDeckCutChain: Vec2[] = [backRight, ...deckRightPts, ridgeRight];
   const rightRiserCutChain: Vec2[] = [ridgeRight, ...revRiserRight, frontRight];
 
-  const clippedLeftDeck: Vec2[][] =
-    crestStripPts.length > 0
-      ? clipPolylineOutsidePolygon2D(leftDeckCutChain, riserPoly)
-      : [leftDeckCutChain];
-  const clippedRightDeck: Vec2[][] =
-    crestStripPts.length > 0
-      ? clipPolylineOutsidePolygon2D(rightDeckCutChain, riserPoly)
-      : [rightDeckCutChain];
-  const crestClippedDeckEdge =
-    crestStripPts.length > 0 &&
-    (polylineChainLength(clippedLeftDeck) < polylineChainLength([leftDeckCutChain]) - 0.15 ||
-      polylineChainLength(clippedRightDeck) < polylineChainLength([rightDeckCutChain]) - 0.15);
-
-  const leftCutPolylines: Vec2[][] =
-    crestStripPts.length > 0
-      ? [...clippedLeftDeck, leftRiserCutChain]
-      : [[...leftDeckCutChain, ...leftRiserCutChain.slice(1)]];
-  const rightCutPolylines: Vec2[][] =
-    crestStripPts.length > 0
-      ? [...clippedRightDeck, rightRiserCutChain]
-      : [[...rightDeckCutChain, ...rightRiserCutChain.slice(1)]];
+  const leftCutPolyline: Vec2[] = [...leftDeckCutChain, ...leftRiserCutChain.slice(1)];
+  const rightCutPolyline: Vec2[] = [...rightDeckCutChain, ...rightRiserCutChain.slice(1)];
 
   const perimeter: Vec2[] = deduplicatePolygon2D([
     ...backTabGeom.outerCutPoints,
@@ -1288,34 +1053,15 @@ export function unfoldParallelStageInternal(
     ...revDeckLeft,
   ]);
 
-  const ridgePartition = partitionRidgeCrestChain(
-    ridgeLeft,
-    ridgeRight,
-    crestStripPts,
-    deckLen,
-    leftDeckCutChain,
-    rightDeckCutChain,
-  );
-
   const frontHingeKind: 'mountain' | 'valley' = frontIsInward ? 'mountain' : 'valley';
   const backHingeKind: 'mountain' | 'valley' = backIsInward ? 'mountain' : 'valley';
 
   const paths: FlatPath2D[] = [
-    ...leftCutPolylines.map((pts) => ({ kind: 'cut' as const, points: pts, closed: false })),
-    ...rightCutPolylines.map((pts) => ({ kind: 'cut' as const, points: pts, closed: false })),
-    ...ridgePartition.crestCutPolylines.map((pts) => ({
-      kind: 'cut' as const,
-      points: pts,
-      closed: false,
-      label: 'ridge-crest-cut',
-    })),
+    { kind: 'cut', points: leftCutPolyline, closed: false },
+    { kind: 'cut', points: rightCutPolyline, closed: false },
     { kind: 'tab-cut', points: backTabGeom.outerCutPoints, closed: false },
     { kind: 'tab-cut', points: frontTabGeom.outerCutPoints, closed: false },
-    ...ridgePartition.mountainSegments.map((seg) => ({
-      kind: 'mountain' as const,
-      points: [seg.start, seg.end],
-      closed: false,
-    })),
+    { kind: 'mountain', points: [ridgeLeft, ridgeRight], closed: false },
     { kind: backHingeKind, points: [backLeft, backRight], closed: false },
     { kind: frontHingeKind, points: [frontLeft, frontRight], closed: false },
   ];
@@ -1324,10 +1070,6 @@ export function unfoldParallelStageInternal(
   if (stage.customAssetId) {
     const asset = scene.customAssets?.[stage.customAssetId];
     if (asset) {
-      const totalRiserH =
-        stage.ridgeCrestProfile && stage.ridgeCrestProfile.length > 0
-          ? Math.max(riserLen, ...stage.ridgeCrestProfile.map((p) => p.y))
-          : riserLen;
       customArtworks = [
         {
           assetId: asset.id,
@@ -1336,7 +1078,7 @@ export function unfoldParallelStageInternal(
           heightMm: asset.heightMm,
           rectMm: {
             minX: 0,
-            minY: totalStripLen - totalRiserH,
+            minY: totalStripLen - riserLen,
             maxX: w,
             maxY: totalStripLen,
           },
@@ -1377,7 +1119,7 @@ export function unfoldParallelStageInternal(
     pieceLabelEn,
     pieceLabelDe,
     options.pieceCode ?? 'P1',
-    crestClippedDeckEdge ? [] : [perimeter],
+    [perimeter],
     paths,
     glueTabs,
     fillPolygons,

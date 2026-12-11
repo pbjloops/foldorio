@@ -43,6 +43,7 @@ import {
   computePrintBudget,
   createBlankStageDocument,
   exportPreviewSvgPages,
+  hasInteriorCutPath,
   SCISSORS_SAFE_CONSTANTS,
   solveSnapPlacement,
   solveStagePose,
@@ -558,36 +559,11 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
               `${recipe.id} nominal D2 <= D1 - 11.5 mm`,
             ).toBeLessThanOrEqual(sizeMm.depthMm - 11.5 + 0.01);
           }
-          if (spec.upper.ridgeCrestProfile && spec.upper.ridgeCrestProfile.length > 0) {
-            const baseY = Math.min(...spec.upper.ridgeCrestProfile.map((pt) => pt.y));
-            let onRidgeBridgeMm = 0;
-            for (let i = 0; i < spec.upper.ridgeCrestProfile.length; i += 1) {
-              const p = spec.upper.ridgeCrestProfile[i]!;
-              expect(p.x).toBeGreaterThanOrEqual(-0.01);
-              expect(p.x).toBeLessThanOrEqual(spec.upper.widthMm + 0.01);
-              expect(p.y - baseY).toBeLessThanOrEqual(
-                Math.min(SCISSORS_SAFE_CONSTANTS.MAX_UNBRACED_CREST_MM, spec.upper.depthMm - 4.0) +
-                  0.05,
-              );
-              const next = spec.upper.ridgeCrestProfile[i + 1];
-              if (
-                next &&
-                Math.abs(p.y - baseY) < 0.05 &&
-                Math.abs(next.y - baseY) < 0.05
-              ) {
-                onRidgeBridgeMm += Math.abs(next.x - p.x);
-              }
-            }
-            expect(
-              onRidgeBridgeMm,
-              `${recipe.id} scale=${scale} upper on-ridge hinge bridge`,
-            ).toBeGreaterThanOrEqual(SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM - 0.01);
-            expect(
-              onRidgeBridgeMm,
-              `${recipe.id} scale=${scale} upper on-ridge hinge ratio`,
-            ).toBeGreaterThanOrEqual(
-              spec.upper.widthMm * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO - 0.05,
+          if (spec.upper.ridgeWidthMm !== undefined) {
+            expect(spec.upper.ridgeWidthMm).toBeGreaterThanOrEqual(
+              SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM,
             );
+            expect(spec.upper.ridgeWidthMm).toBeGreaterThanOrEqual(spec.upper.widthMm * 0.5 - 0.01);
           }
         } else if (spec.primitive === 'parallel-stage') {
           expect(spec.artByPanel['stage-riser']?.length ?? 0).toBeGreaterThan(0);
@@ -596,37 +572,6 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
               SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM,
             );
             expect(spec.ridgeWidthMm).toBeGreaterThanOrEqual(sizeMm.widthMm * 0.5 - 0.01);
-          }
-          if (spec.ridgeCrestProfile && spec.ridgeCrestProfile.length > 0) {
-            let onRidgeBridgeMm = 0;
-            for (let i = 0; i < spec.ridgeCrestProfile.length; i += 1) {
-              const p = spec.ridgeCrestProfile[i]!;
-              expect(p.x).toBeGreaterThanOrEqual(0);
-              expect(p.x).toBeLessThanOrEqual(sizeMm.widthMm + 0.01);
-              expect(p.y).toBeGreaterThanOrEqual(sizeMm.heightMm - 0.01);
-              expect(p.y - sizeMm.heightMm).toBeLessThanOrEqual(
-                Math.min(SCISSORS_SAFE_CONSTANTS.MAX_UNBRACED_CREST_MM, sizeMm.depthMm - 4.0) +
-                  0.01,
-              );
-              const next = spec.ridgeCrestProfile[i + 1];
-              if (
-                next &&
-                Math.abs(p.y - sizeMm.heightMm) < 0.05 &&
-                Math.abs(next.y - sizeMm.heightMm) < 0.05
-              ) {
-                onRidgeBridgeMm += Math.abs(next.x - p.x);
-              }
-            }
-            expect(
-              onRidgeBridgeMm,
-              `${recipe.id} scale=${scale} on-ridge hinge bridge`,
-            ).toBeGreaterThanOrEqual(SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_MIN_MM);
-            expect(
-              onRidgeBridgeMm,
-              `${recipe.id} scale=${scale} on-ridge hinge ratio`,
-            ).toBeGreaterThanOrEqual(
-              sizeMm.widthMm * SCISSORS_SAFE_CONSTANTS.RIDGE_CREST_BRIDGE_RATIO - 0.01,
-            );
           }
         } else if (spec.primitive === 'v-fold') {
           expect(spec.artByPanel['v-front-wing']?.length ?? 0).toBeGreaterThan(0);
@@ -794,6 +739,28 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
         upperCenterX - lowerCenterX,
         `${offsetId} upper tower must be offset right of lower tier center`,
       ).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('guarantees zero interior cuts and single closed outer cut perimeter on EVERY catalog recipe and starter world', () => {
+    for (const starter of STARTER_SCENES) {
+      const compiled = compileScene(starter, CATALOG_BY_ID);
+      const flat = unfoldScene(compiled, { pageSize: 'A4' });
+      for (const piece of flat.pieces) {
+        expect(piece.cutOutlines, `${starter.id} -> ${piece.id} cutOutlines`).toHaveLength(1);
+        expect(hasInteriorCutPath(piece), `${starter.id} -> ${piece.id} must have zero interior cuts`).toBe(false);
+      }
+    }
+
+    for (const recipe of ALL_RECIPES) {
+      if (recipe.primitive === 'decal') continue;
+      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      const flat = unfoldScene(compiled, { pageSize: 'A4' });
+      for (const piece of flat.pieces) {
+        expect(piece.cutOutlines, `${recipe.id} -> ${piece.id} cutOutlines`).toHaveLength(1);
+        expect(hasInteriorCutPath(piece), `${recipe.id} -> ${piece.id} must have zero interior cuts`).toBe(false);
+      }
     }
   });
 

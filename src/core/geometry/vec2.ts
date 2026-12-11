@@ -803,12 +803,11 @@ export function buildTrapezoidTab2D(
 
 /**
  * Builds the exact 2D polygon of a parallel stage's riser or deck panel in panel-local mm coords
- * (`x in [0..widthMm]`, `y in [0..lengthMm]` plus optional `ridgeCrestProfile` above `riserLengthMm`).
+ * (`x in [0..widthMm]`, `y in [0..lengthMm]`, strictly outer-edge shaped with zero interior cutouts).
  */
 export function buildStagePanelPolygon2D(
   stage: ParallelStageMechanism,
   panel: 'riser' | 'deck',
-  includeRidgeCrest = true,
 ): Polygon2D {
   const w = stage.widthMm;
   const rw = stage.ridgeWidthMm ?? w;
@@ -817,20 +816,11 @@ export function buildStagePanelPolygon2D(
   const leftProfile = panel === 'riser' ? stage.riserLeftProfile : stage.deckLeftProfile;
   const rightProfile = panel === 'riser' ? stage.riserRightProfile : stage.deckRightProfile;
 
-  const crestPts =
-    panel === 'riser' &&
-    includeRidgeCrest &&
-    stage.ridgeCrestProfile &&
-    stage.ridgeCrestProfile.length > 0
-      ? [...stage.ridgeCrestProfile].reverse()
-      : [];
-
   return [
     { x: 0, y: 0 },
     { x: w, y: 0 },
     ...(rightProfile ?? []),
     { x: w - inset, y: len },
-    ...crestPts,
     { x: inset, y: len },
     ...[...(leftProfile ?? [])].reverse(),
   ];

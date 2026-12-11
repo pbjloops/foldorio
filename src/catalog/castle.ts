@@ -11,14 +11,11 @@ import {
   brickCourses,
   bridgeRailingCrest,
   characterFacePrimitives,
-  crenellatedTop,
   crescentMoonPolygon,
   layeredCloudPrimitives,
   ovalPolygon,
-  pointedSpireCrest,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
   shieldPolygon,
   SKIN_CARAMEL,
@@ -26,7 +23,8 @@ import {
   SKIN_PEACH,
   standeeStickerBacking,
   starPolygon,
-  steppedBattlementCrest,
+  taperedDeckPolygon,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingPt,
 } from './primitives.ts';
@@ -134,7 +132,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 54;
       const w2 = round2(Math.min(w1, Math.max(14, 28 * sx)));
       const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
-      const crestH = safeCrestHeight(3.5, d2);
 
       // Lower story: Fortified Gatehouse (54 × 23 × 20 nominal)
       const lowerRiserArt: ArtPrimitive[] = [
@@ -464,7 +461,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: steppedBattlementCrest(w2, h2, crestH),
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -489,7 +485,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(5.5, D);
       const riserArt: ArtPrimitive[] = [
         // Roof overhang cast shadow beneath turret cornice
         {
@@ -610,7 +605,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         primitive: 'parallel-stage',
         preferredTabPlacement: { front: 'outward', back: 'inward' },
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: steppedBattlementCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -634,7 +628,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(7.5, D);
       const riserArt: ArtPrimitive[] = [
         // Soft shadow under battlement parapet
         {
@@ -712,7 +705,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: crenellatedTop(W, H, crestH, 3),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -2155,7 +2147,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 44;
       const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
       const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
-      const crestH = safeCrestHeight(3.5, d2);
+      const spireProfile = taperedShoulderProfile(w2, h2, 0.64, 0.72);
 
       // Lower story: Vaulted Gate Hall (44 × 22 × 20 nominal)
       const lowerRiserArt: ArtPrimitive[] = [
@@ -2401,12 +2393,8 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
 
       const upperDeckArt: ArtPrimitive[] = [
         {
-          kind: 'rect',
-          x: 1.8,
-          y: 1.4,
-          w: round2(w2 - 3.6),
-          h: round2(Math.max(3.2, d2 - 2.8)),
-          rx: 1.0,
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, spireProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
@@ -2427,8 +2415,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm: 0,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...spireProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

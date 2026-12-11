@@ -50,17 +50,9 @@ export const TEST_STAGE_RECIPE: CatalogRecipe = {
     const w = sizeMm.widthMm;
     const h = sizeMm.heightMm;
     const d = sizeMm.depthMm;
-    const crestH = Math.min(8, Math.max(4, d - 5));
-    const bridgeHalf = Math.max(8, w * 0.28);
     const mid = w * 0.5;
     return {
       primitive: 'parallel-stage',
-      ridgeCrestProfile: [
-        { x: mid - bridgeHalf * 0.4, y: h },
-        { x: mid - bridgeHalf * 0.4, y: h + crestH },
-        { x: mid + bridgeHalf * 0.4, y: h + crestH },
-        { x: mid + bridgeHalf * 0.4, y: h },
-      ],
       artByPanel: {
         'stage-riser': [
           { kind: 'arch', cx: mid, y: 2, w: 10, h: 14, role: 'trim', stroke: 'major' },

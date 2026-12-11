@@ -28,12 +28,10 @@ import {
 import {
   archWindow,
   brickCourses,
-  pagodaEaveCrest,
-  pointedSpireCrest,
   pt,
   round2,
-  safeCrestHeight,
-  steppedBattlementCrest,
+  taperedDeckPolygon,
+  taperedShoulderProfile,
   windmillSailPrimitives,
 } from '../../src/catalog/primitives.ts';
 import { TEST_CATALOG, TEST_PALETTE, TEST_STAGE_RECIPE } from './fixtures.ts';
@@ -56,7 +54,6 @@ const TEST_TIERED_KEEP_RECIPE: CatalogRecipe = {
     const h2 = round2(Math.max(14, hTotal - h1));
     const w2 = round2(Math.min(w1, Math.max(14, w1 * (28 / 54))));
     const d2 = 8.0;
-    const crestH = safeCrestHeight(3.5, d2);
     return {
       primitive: 'tiered-stage',
       lower: {
@@ -75,7 +72,6 @@ const TEST_TIERED_KEEP_RECIPE: CatalogRecipe = {
         widthMm: w2,
         offsetXMm: 0,
         depthMm: d2,
-        ridgeCrestProfile: steppedBattlementCrest(w2, h2, crestH),
         artByPanel: {
           'stage-riser': [
             ...brickCourses(1.5, 1.5, w2 - 3, h2 - 3, 3, 3, 'secondary'),
@@ -110,7 +106,7 @@ const TEST_OFFSET_BARN_RECIPE: CatalogRecipe = {
     const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
     const offsetXMm = round2(12 * sx);
     const d2 = 8.0;
-    const crestH = safeCrestHeight(3.0, d2);
+    const upperProfile = taperedShoulderProfile(w2, h2, 0.74, 0.74);
     const sailR = round2(Math.min(w2 * 0.4, h2 * 0.38));
     return {
       primitive: 'tiered-stage',
@@ -129,14 +125,14 @@ const TEST_OFFSET_BARN_RECIPE: CatalogRecipe = {
         widthMm: w2,
         offsetXMm,
         depthMm: d2,
-        ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+        ...upperProfile,
         artByPanel: {
           'stage-riser': [
-            { kind: 'rect', x: 1.5, y: 1.5, w: w2 - 3, h: h2 - 3, role: 'primary', stroke: 'major', bwFill: 'white' },
+            { kind: 'rect', x: 1.5, y: 1.5, w: w2 - 3, h: h2 * 0.7, role: 'primary', stroke: 'major', bwFill: 'white' },
             ...windmillSailPrimitives(w2 * 0.5, h2 * 0.52, sailR),
           ],
           'stage-deck': [
-            { kind: 'rect', x: 2, y: 1.5, w: w2 - 4, h: d2 - 3, role: 'roof', stroke: 'detail', bwFill: 'white' },
+            { kind: 'poly', points: taperedDeckPolygon(w2, d2, upperProfile.ridgeWidthMm, 2, 1.5), role: 'roof', stroke: 'detail', bwFill: 'white' },
           ],
         },
       },
@@ -157,11 +153,9 @@ const TEST_MIXED_TAB_WATCHTOWER_RECIPE: CatalogRecipe = {
     const w = sizeMm.widthMm;
     const h = sizeMm.heightMm;
     const d = sizeMm.depthMm;
-    const crestH = safeCrestHeight(5.5, d);
     return {
       primitive: 'parallel-stage',
       preferredTabPlacement: { front: 'outward', back: 'inward' },
-      ridgeCrestProfile: steppedBattlementCrest(w, h, crestH),
       artByPanel: {
         'stage-riser': [
           ...brickCourses(2, 2, w - 4, h - 4, 4, 3, 'secondary'),
@@ -267,8 +261,15 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
         const uf = upperPose.creases.find((cr) => cr.id === `${upper.id}-front-hinge`)!;
         const ua = upperPose.creases.find((cr) => cr.id === `${upper.id}-apex-ridge`)!;
         const ub = upperPose.creases.find((cr) => cr.id === `${upper.id}-back-hinge`)!;
-        expect(vec3Distance(uf.start, ua.start)).toBeCloseTo(upper.riserLengthMm, 3);
-        expect(vec3Distance(ub.start, ua.start)).toBeCloseTo(upper.deckLengthMm, 3);
+        const upperInset = (upper.widthMm - (upper.ridgeWidthMm ?? upper.widthMm)) * 0.5;
+        expect(vec3Distance(uf.start, ua.start)).toBeCloseTo(
+          Math.hypot(upper.riserLengthMm, upperInset),
+          3,
+        );
+        expect(vec3Distance(ub.start, ua.start)).toBeCloseTo(
+          Math.hypot(upper.deckLengthMm, upperInset),
+          3,
+        );
       }
 
       // 0° flat reach strictly inside halfDepth - edgeMargin - 2*t
@@ -279,11 +280,11 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
         expect(mPose.boundingBox.minZ, `${c.label} 0° minZ`).toBeGreaterThanOrEqual(-1e-3);
       }
 
-      // 90° standing height ~49.5..50.5 mm
+      // 90° standing height ~47.0..48.0 mm (flat-ridge 2-tier total height + paper thickness)
       const pose90 = solveStagePose(compiled, 90);
       const upperPose90 = pose90.mechanisms.find((m) => m.mechanismId === upper.id)!;
-      expect(upperPose90.boundingBox.maxY).toBeGreaterThanOrEqual(49.5);
-      expect(upperPose90.boundingBox.maxY).toBeLessThanOrEqual(51.5);
+      expect(upperPose90.boundingBox.maxY).toBeGreaterThanOrEqual(46.8);
+      expect(upperPose90.boundingBox.maxY).toBeLessThanOrEqual(48.0);
 
       // 180° open flat closure
       const pose180 = solveStagePose(compiled, 180);
@@ -318,7 +319,6 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
               riserLengthMm: 28.5,
               frontOffsetMm: 8.0,
               deckLengthMm: 8.0,
-              ridgeCrestProfile: undefined,
               decals: undefined,
             }
           : m,
@@ -352,7 +352,6 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
               ...m,
               backOffsetMm: 12.5,
               riserLengthMm: 12.5,
-              ridgeCrestProfile: undefined,
               decals: undefined,
             }
           : m,
@@ -375,7 +374,6 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
               ...m,
               backOffsetMm: 11.5,
               riserLengthMm: 11.5,
-              ridgeCrestProfile: undefined,
               decals: undefined,
             }
           : m,
@@ -393,7 +391,7 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
           return { ...m, frontOffsetMm: 19, deckLengthMm: 19, decals: undefined };
         }
         if (m.id === 'keep-tiered-1__upper' && m.kind === 'parallel-stage') {
-          return { ...m, frontOffsetMm: 8.2, deckLengthMm: 8.2, ridgeCrestProfile: undefined, decals: undefined };
+          return { ...m, frontOffsetMm: 8.2, deckLengthMm: 8.2, decals: undefined };
         }
         return m;
       }),
@@ -676,62 +674,76 @@ describe('Wave 10 Stage 1: tiered-stage kinematics, 2*t clearance & mixed-tab pa
     expect(verifyScene(compileScene(snappedDoc, TIERED_CATALOG)).valid).toBe(true);
   });
 
-  it('validates all 4 new primitives.ts helpers (steppedBattlementCrest, pagodaEaveCrest, pointedSpireCrest, windmillSailPrimitives)', () => {
-    const crestBuilders = [
-      { name: 'steppedBattlementCrest', fn: steppedBattlementCrest },
-      { name: 'pagodaEaveCrest', fn: pagodaEaveCrest },
-      { name: 'pointedSpireCrest', fn: pointedSpireCrest },
-    ] as const;
-
-    for (const { name, fn } of crestBuilders) {
-      for (const [w, d, hCrest] of [
-        [23, 8, 3.5],
-        [24, 8, 3.5],
-        [28, 8, 3.5],
-        [32, 11, 5.5],
-        [44, 14, 6.0],
-      ] as const) {
-        const crestPts = fn(w, 24, hCrest);
-        expect(crestPts.length, `${name}(${w})`).toBeGreaterThanOrEqual(5);
-
-        const recipe: CatalogRecipe = {
-          id: `test-${name}-${w}`,
-          world: 'storybook-castle',
-          name: { en: name, de: name },
-          primitive: 'parallel-stage',
-          allowedZones: ['mid-stage'],
-          nominalSizeMm: { widthMm: w, heightMm: 24, depthMm: d },
-          safeScaleRange: [0.85, 1.2],
-          defaultPalette: TEST_PALETTE,
-          buildProfile: (sz) => ({
+  it('validates outer-edge taperedShoulderProfile, taperedDeckPolygon, and windmillSailPrimitives helpers', () => {
+    for (const [w, d, ratio, shoulder] of [
+      [23, 8, 0.72, 0.72],
+      [24, 8, 0.68, 0.72],
+      [28, 8, 0.7, 0.74],
+      [32, 11, 0.68, 0.72],
+      [44, 14, 0.74, 0.72],
+    ] as const) {
+      const recipe: CatalogRecipe = {
+        id: `test-tapered-${w}`,
+        world: 'storybook-castle',
+        name: { en: 'Tapered Stage', de: 'Verjüngte Bühne' },
+        primitive: 'parallel-stage',
+        allowedZones: ['mid-stage'],
+        nominalSizeMm: { widthMm: w, heightMm: 24, depthMm: d },
+        safeScaleRange: [0.85, 1.2],
+        defaultPalette: TEST_PALETTE,
+        buildProfile: (sz) => {
+          const prof = taperedShoulderProfile(sz.widthMm, sz.heightMm, ratio, shoulder);
+          return {
             primitive: 'parallel-stage',
             preferredTabPlacement: { front: d >= 13.8 ? 'inward' : 'outward', back: 'inward' },
-            ridgeCrestProfile: fn(sz.widthMm, sz.heightMm, safeCrestHeight(hCrest, sz.depthMm)),
+            ...prof,
             artByPanel: {
-              'stage-riser': [{ kind: 'rect', x: 2, y: 2, w: sz.widthMm - 4, h: sz.heightMm - 4, role: 'primary', stroke: 'detail', bwFill: 'white' }],
+              'stage-riser': [
+                {
+                  kind: 'rect',
+                  x: 2,
+                  y: 2,
+                  w: sz.widthMm - 4,
+                  h: sz.heightMm * (shoulder - 0.04),
+                  role: 'primary',
+                  stroke: 'detail',
+                  bwFill: 'white',
+                },
+              ],
+              'stage-deck': [
+                {
+                  kind: 'poly',
+                  points: taperedDeckPolygon(sz.widthMm, sz.depthMm, prof.ridgeWidthMm, 1.8, 1.4),
+                  role: 'roof',
+                  stroke: 'detail',
+                  bwFill: 'white',
+                },
+              ],
             },
-          }),
-        };
+          };
+        },
+      };
 
-        const base = createBlankStageDocument({ paperStockId: 'cardstock-250' });
-        const doc: FoldorioDocument = {
-          ...base,
-          objects: [{ id: 'p1', source: 'catalog', recipeId: recipe.id, zone: 'mid-stage', xMm: 0, depthSlot: 'mid', scale: 1 }],
-        };
-        const compiled = compileScene(doc, { [recipe.id]: recipe });
-        const rep = verifyScene(compiled);
-        expect(
-          rep.valid,
-          `${name}(${w},${d},${hCrest}) errors: ${rep.diagnostics.map((dg) => dg.message).join('; ')}`,
-        ).toBe(true);
-        expect(
-          rep.diagnostics.filter((dg) => dg.severity === 'warning'),
-          `${name}(${w},${d},${hCrest}) warnings: ${rep.diagnostics.map((dg) => dg.message).join('; ')}`,
-        ).toHaveLength(0);
+      const base = createBlankStageDocument({ paperStockId: 'cardstock-250' });
+      const doc: FoldorioDocument = {
+        ...base,
+        objects: [{ id: 'p1', source: 'catalog', recipeId: recipe.id, zone: 'mid-stage', xMm: 0, depthSlot: 'mid', scale: 1 }],
+      };
+      const compiled = compileScene(doc, { [recipe.id]: recipe });
+      const rep = verifyScene(compiled);
+      expect(
+        rep.valid,
+        `tapered(${w},${d},${ratio}) errors: ${rep.diagnostics.map((dg) => dg.message).join('; ')}`,
+      ).toBe(true);
+      expect(
+        rep.diagnostics.filter((dg) => dg.severity === 'warning'),
+        `tapered(${w},${d},${ratio}) warnings: ${rep.diagnostics.map((dg) => dg.message).join('; ')}`,
+      ).toHaveLength(0);
+
+      const flat = unfoldScene(compiled, { pageSize: 'A4' });
+      for (const piece of flat.pieces) {
+        expect(piece.cutOutlines).toHaveLength(1);
       }
-
-      // Narrow panel (< 23 mm) gracefully returns [] rather than creating unsafe narrow bridge
-      expect(fn(18, 20, 3.5)).toEqual([]);
     }
 
     // Validate windmillSailPrimitives B&W hygiene & strict bounding radius

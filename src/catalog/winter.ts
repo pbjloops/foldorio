@@ -11,19 +11,17 @@ import {
   bridgeRailingCrest,
   characterFacePrimitives,
   coniferTreePrimitives,
-  gableHouse,
   layeredCloudPrimitives,
-  layeredConifer,
   ovalPolygon,
-  pointedSpireCrest,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
   SKIN_HONEY,
   SKIN_PEACH,
   standeeStickerBacking,
   starPolygon,
+  taperedDeckPolygon,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingPt,
 } from './primitives.ts';
@@ -207,7 +205,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 54;
       const w2 = round2(Math.min(w1, Math.max(14, 30 * sx)));
       const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
-      const crestH = safeCrestHeight(3.5, d2);
+      const chaletUpperProfile = taperedShoulderProfile(w2, h2, 0.72, 0.72);
 
       // Lower story: Stone & Timber Alpine Lodge (54 × 22 × 20 nominal)
       const lowerRiserArt: ArtPrimitive[] = [
@@ -511,12 +509,8 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
 
       const upperDeckArt: ArtPrimitive[] = [
         {
-          kind: 'rect',
-          x: 1.8,
-          y: 1.4,
-          w: round2(w2 - 3.6),
-          h: round2(Math.max(3.2, d2 - 2.8)),
-          rx: 1.0,
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, chaletUpperProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
@@ -537,8 +531,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm: 0,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...chaletUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -563,7 +556,6 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
         // Roof eave cast shadow onto lodge timber logs
         {
@@ -665,7 +657,6 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: gableHouse(W, H, crestH, 10),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -689,7 +680,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const spruceProfile = taperedShoulderProfile(W, H, 0.72, 0.68);
       const riserArt: ArtPrimitive[] = [
         // Soft frosted blue snow-bank shadow wash along grove base (omitted in B&W Coloring-Page)
         {
@@ -862,8 +853,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: layeredConifer(W, H, crestH),
+        ...spruceProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -2364,7 +2354,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 42;
       const w2 = round2(Math.min(w1, Math.max(14, 24 * sx)));
       const d2 = round2(Math.max(6.0, Math.min(8.0, d1 - 11.5)));
-      const crestH = safeCrestHeight(3.5, d2);
+      const clockUpperProfile = taperedShoulderProfile(w2, h2, 0.68, 0.72);
 
       // Lower story: Timber Village Hall (42 × 22 × 20 nominal)
       const lowerRiserArt: ArtPrimitive[] = [
@@ -2660,12 +2650,8 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
 
       const upperDeckArt: ArtPrimitive[] = [
         {
-          kind: 'rect',
-          x: 1.8,
-          y: 1.4,
-          w: round2(w2 - 3.6),
-          h: round2(Math.max(3.2, d2 - 2.8)),
-          rx: 1.0,
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, clockUpperProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
@@ -2686,8 +2672,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm: 0,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pointedSpireCrest(w2, h2, crestH),
+          ...clockUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

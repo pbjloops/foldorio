@@ -106,7 +106,6 @@ function buildRiserSilhouettePoly(
     readonly ridgeWidthMm?: number;
     readonly riserLeftProfile?: readonly Vec2[];
     readonly riserRightProfile?: readonly Vec2[];
-    readonly ridgeCrestProfile?: readonly Vec2[];
     readonly offsetX?: number;
     readonly offsetY?: number;
   },
@@ -115,16 +114,11 @@ function buildRiserSilhouettePoly(
   const inset = (w - rw) * 0.5;
   const ox = options.offsetX ?? 0;
   const oy = options.offsetY ?? 0;
-  const crestPts =
-    options.ridgeCrestProfile && options.ridgeCrestProfile.length > 0
-      ? [...options.ridgeCrestProfile].reverse()
-      : [];
   const raw: Vec2[] = [
     { x: 0, y: 0 },
     { x: w, y: 0 },
     ...(options.riserRightProfile ?? []),
     { x: w - inset, y: h },
-    ...crestPts,
     { x: inset, y: h },
     ...[...(options.riserLeftProfile ?? [])].reverse(),
   ];
@@ -336,7 +330,6 @@ export function renderRecipeThumbnailSvg(
         ridgeWidthMm: spec.upper.ridgeWidthMm,
         riserLeftProfile: spec.upper.riserLeftProfile,
         riserRightProfile: spec.upper.riserRightProfile,
-        ridgeCrestProfile: spec.upper.ridgeCrestProfile,
         offsetX: uOffsetX,
         offsetY: h1,
       });
@@ -362,7 +355,6 @@ export function renderRecipeThumbnailSvg(
         ridgeWidthMm: spec.ridgeWidthMm,
         riserLeftProfile: spec.riserLeftProfile,
         riserRightProfile: spec.riserRightProfile,
-        ridgeCrestProfile: spec.ridgeCrestProfile,
       });
       layers.push({
         clipPoly: riserPoly,

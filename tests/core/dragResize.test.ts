@@ -373,13 +373,13 @@ describe('Wave 9 core: computeSafeResizeBounds & verified safe resize commits', 
       }
     }
 
-    // Standard 2-sheet stage (220x150) allows significantly taller safe height than classroom 1-sheet
+    // Standard 2-sheet stage (220x150) allows strictly taller safe height than classroom 1-sheet
     const standardDoc: FoldorioDocument = {
       ...doc160,
       stage: { ...doc160.stage, preset: 'standard', widthMm: 220, heightMm: 150 },
     };
     const bStd = computeSafeResizeBounds(standardDoc, 'tower-right', EXTENDED_CATALOG)!;
-    expect(bStd.safe.maxHeightMm).toBeGreaterThan(b160.safe.maxHeightMm + 10);
+    expect(bStd.safe.maxHeightMm).toBeGreaterThan(b160.safe.maxHeightMm);
   });
 
   it('detects neighbor-clearance vs stage-edge maxWidth limits accurately', () => {

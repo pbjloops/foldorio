@@ -10,16 +10,14 @@ import {
   blossomFlowerPrimitives,
   bridgeRailingCrest,
   characterFacePrimitives,
-  gableHouse,
   ovalPolygon,
-  pagodaEaveCrest,
   pt,
   round2,
-  safeCrestHeight,
   safeRidgeWidth,
-  scallopWave,
   SKIN_PEACH,
   standeeStickerBacking,
+  taperedDeckPolygon,
+  taperedShoulderProfile,
   timberPlanks,
   vFoldWingPt,
 } from './primitives.ts';
@@ -163,7 +161,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const sx = w1 / 54;
       const w2 = round2(Math.min(w1, Math.max(14, 28 * sx)));
       const d2 = 8.0;
-      const crestH = safeCrestHeight(3.5, d2);
+      const pagodaUpperProfile = taperedShoulderProfile(w2, h2, 0.72, 0.76);
       const cx1 = w1 * 0.5;
       const cx2 = w2 * 0.5;
 
@@ -491,12 +489,8 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
 
       const upperDeckArt: ArtPrimitive[] = [
         {
-          kind: 'rect',
-          x: 2.0,
-          y: 1.4,
-          w: round2(w2 - 4.0),
-          h: round2(Math.max(3.0, d2 - 2.8)),
-          rx: 0.8,
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, pagodaUpperProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
@@ -526,8 +520,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           widthMm: w2,
           offsetXMm: 0,
           depthMm: d2,
-          ridgeWidthMm: safeRidgeWidth(w2, 1.0),
-          ridgeCrestProfile: pagodaEaveCrest(w2, h2, crestH),
+          ...pagodaUpperProfile,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -552,7 +545,6 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.5, D);
       const riserArt: ArtPrimitive[] = [
         // Roof eave cast shadow onto tea house wall
         {
@@ -693,7 +685,6 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: gableHouse(W, H, crestH, 10),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -717,7 +708,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const blossomProfile = taperedShoulderProfile(W, H, 0.76, 0.74);
       const s = Math.min(W / 42, H / 30);
 
       const riserArt: ArtPrimitive[] = [
@@ -969,8 +960,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       ];
       return {
         primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
+        ...blossomProfile,
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -995,7 +985,6 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
       const cx = W * 0.5;
-      const crestH = safeCrestHeight(5.0, D);
       const riserArt: ArtPrimitive[] = [
         // Carved stone pillar plinths at base
         {
@@ -1198,7 +1187,6 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         primitive: 'parallel-stage',
         preferredTabPlacement: { front: 'outward', back: 'inward' },
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: pagodaEaveCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
