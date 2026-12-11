@@ -10,10 +10,12 @@ import type {
   PageSheetLayout,
   Polygon2D,
   PrintColorMode,
+  QrCodeMatrix,
   Segment2D,
   SheetPlacement,
   Vec2,
 } from '../types.ts';
+import { generateQrMatrix } from '../share/qr.ts';
 import {
   CAPTION_MAX_FONT_SIZE_PT,
   CAPTION_MIN_FONT_SIZE_PT,
@@ -830,4 +832,113 @@ export function formatPieceCodeCaption(piece: FlatPiece2D, locale: LocaleId): st
     20,
   );
   return sanitizeWinAnsi(`${piece.pieceCode} · ${name}`, 26);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Static Print Attribution QR & Human-Readable Footer (`https://pbjloops.org/f`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const PRINT_ATTRIBUTION_URL = 'https://pbjloops.org/f';
+export const PRINT_ATTRIBUTION_LABEL = 'pbjloops.org/f';
+
+export interface QrHorizontalRun {
+  readonly row: number;
+  readonly col: number;
+  readonly len: number;
+}
+
+let cachedAttributionQr: { readonly matrix: QrCodeMatrix; readonly runs: readonly QrHorizontalRun[] } | null =
+  null;
+
+export function getPrintAttributionQr(): {
+  readonly matrix: QrCodeMatrix;
+  readonly runs: readonly QrHorizontalRun[];
+} {
+  if (!cachedAttributionQr) {
+    const matrix = generateQrMatrix(PRINT_ATTRIBUTION_URL, 'M');
+    const runs: QrHorizontalRun[] = [];
+    const n = matrix.size;
+    for (let r = 0; r < n; r++) {
+      let c = 0;
+      while (c < n) {
+        if (!matrix.modules[r * n + c]) {
+          c++;
+          continue;
+        }
+        const start = c;
+        while (c < n && matrix.modules[r * n + c]) {
+          c++;
+        }
+        runs.push({ row: r, col: start, len: c - start });
+      }
+    }
+    cachedAttributionQr = { matrix, runs };
+  }
+  return cachedAttributionQr;
+}
+
+function fmtAttrSvg(v: number): string {
+  const r = Math.round(v * 1000) / 1000;
+  return String(Object.is(r, -0) ? 0 : r);
+}
+
+/**
+ * Renders a subtle vector QR code (`https://pbjloops.org/f`) + human-readable `pbjloops.org/f`
+ * label into an SVG `<g id="annotations">` array. Zero external resources.
+ * - `stacked`: QR centered above `pbjloops.org/f` inside `[rightXMm - boxWidthMm, rightXMm]`
+ * - `inline`: `pbjloops.org/f` to the left of the compact QR, right-aligned to `rightXMm`
+ */
+export function renderSvgAttributionFooter(
+  out: string[],
+  rightXMm: number,
+  topYMm: number,
+  qrSizeMm: number,
+  scale: number,
+  colorMode: PrintColorMode,
+  layout: 'stacked' | 'inline' = 'stacked',
+  boxWidthMm = 14.5,
+): void {
+  const { matrix, runs } = getPrintAttributionQr();
+  const s = (mm: number): string => fmtAttrSvg(mm * scale);
+  const quiet = 1;
+  const totalModules = matrix.size + quiet * 2;
+  const modMm = qrSizeMm / totalModules;
+
+  const qrXMm =
+    layout === 'stacked'
+      ? rightXMm - boxWidthMm * 0.5 - qrSizeMm * 0.5
+      : rightXMm - qrSizeMm;
+  const qrYMm = topYMm;
+  const darkHex = colorMode === 'coloring-page' ? '#1A1A1A' : '#25292E';
+  const labelHex = colorMode === 'coloring-page' ? '#333333' : '#525252';
+
+  const parts: string[] = [];
+  for (const run of runs) {
+    const rx = qrXMm + (run.col + quiet) * modMm;
+    const ry = qrYMm + (run.row + quiet) * modMm;
+    const rw = run.len * modMm;
+    parts.push(`M${s(rx)} ${s(ry)}h${s(rw)}v${s(modMm)}h${s(-rw)}z`);
+  }
+
+  out.push(`    <g class="foldorio-print-attribution" data-attribution-url="${PRINT_ATTRIBUTION_URL}">`);
+  out.push(
+    `      <rect x="${s(qrXMm)}" y="${s(qrYMm)}" width="${s(qrSizeMm)}" height="${s(qrSizeMm)}" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="${s(0.14)}" />`,
+  );
+  if (parts.length > 0) {
+    out.push(`      <path d="${parts.join('')}" fill="${darkHex}" stroke="none" />`);
+  }
+  if (layout === 'stacked') {
+    const cx = rightXMm - boxWidthMm * 0.5;
+    const ty = qrYMm + qrSizeMm + 2.3;
+    out.push(
+      `      <text x="${s(cx)}" y="${s(ty)}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${s(4.3 / MM_TO_PT)}" fill="${labelHex}">${PRINT_ATTRIBUTION_LABEL}</text>`,
+    );
+  } else {
+    const tx = qrXMm - 1.4;
+    const ty = qrYMm + qrSizeMm * 0.5 + 0.7;
+    out.push(
+      `      <text x="${s(tx)}" y="${s(ty)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${s(4.6 / MM_TO_PT)}" fill="${labelHex}">${PRINT_ATTRIBUTION_LABEL}</text>`,
+    );
+  }
+  out.push(`    </g>`);
 }

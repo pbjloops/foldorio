@@ -38,6 +38,7 @@ import {
   getExportCopy,
   getLineStyle,
   parseHexRgb,
+  renderSvgAttributionFooter,
   resolveArtStroke,
   resolveCaptionColors,
   resolveCaptionFontSizes,
@@ -219,6 +220,7 @@ function renderSheetSvg(
   includeCalibrationRuler: boolean,
   includeGlueOrderStrip: boolean,
   mode: 'preview' | 'cricut',
+  includeAttributionFooter = true,
 ): string {
   const isCricut = mode === 'cricut';
   const scale = isCricut ? MM_TO_PX_96 : 1;
@@ -576,11 +578,13 @@ function renderSheetSvg(
   );
 
   if (isSheetOne && includeGlueOrderStrip) {
+    const attrBoxW = includeAttributionFooter ? 14.5 : 0;
+    const attrGap = includeAttributionFooter ? 2.0 : 0;
     const col1W = Math.max(54, usableW * 0.32);
     const col2X = textLeftMm + col1W + 3.0;
     const col2W = usableW * 0.25;
     const col3X = col2X + col2W + 3.0;
-    const col3W = Math.max(40, textRightMm - col3X);
+    const col3W = Math.max(32, textRightMm - attrBoxW - attrGap - col3X);
 
     const titleFontPt = fitTextFontSizePt(title, 7.5, col1W, 5.5);
     annotationEls.push(
@@ -678,21 +682,47 @@ function renderSheetSvg(
         `    <text x="${s(col3X)}" y="${s(stripTopMm + 7.6 + i * 3.5)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(wrapped.fontSizePt / MM_TO_PT)}" fill="#383838">${escapeXml(wrapped.lines[i]!)}</text>`,
       );
     }
+    if (includeAttributionFooter) {
+      renderSvgAttributionFooter(
+        annotationEls,
+        textRightMm,
+        stripTopMm + 2.2,
+        8.6,
+        scale,
+        colorMode,
+        'stacked',
+        attrBoxW,
+      );
+    }
   } else {
     // Sheet 2+ 14 mm Footer
+    const attrBoxW = includeAttributionFooter ? 14.5 : 0;
+    const footerTextRightMm = textRightMm - (includeAttributionFooter ? attrBoxW + 2.0 : 0);
     const row1Y = stripTopMm + 3.8;
     annotationEls.push(
       `    <text x="${s(textLeftMm)}" y="${s(row1Y)}" font-family="Helvetica, Arial, sans-serif" font-size="${s(6.4 / MM_TO_PT)}" font-weight="bold" fill="#1A1E22">${escapeXml(`${title} · ${paperText} · ${modeTag}`)}</text>`,
     );
     annotationEls.push(
-      `    <text x="${s(textRightMm)}" y="${s(row1Y)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${s(6.0 / MM_TO_PT)}" fill="#525252">${escapeXml(copy.pageLabel(sheet.pageIndex + 1, totalPages))}</text>`,
+      `    <text x="${s(footerTextRightMm)}" y="${s(row1Y)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${s(6.0 / MM_TO_PT)}" fill="#525252">${escapeXml(copy.pageLabel(sheet.pageIndex + 1, totalPages))}</text>`,
     );
     if (includeCalibrationRuler) {
       renderSvgCalibrationRuler(annotationEls, textLeftMm, stripTopMm + 10.2, copy.rulerNote, scale);
     }
     if (isCleanFoldStyle) {
       annotationEls.push(
-        `    <text x="${s(textRightMm)}" y="${s(stripTopMm + 10.2)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.0 / MM_TO_PT)}" font-weight="bold" fill="#3D3D3D">${escapeXml(copy.cleanFoldGuideNote)}</text>`,
+        `    <text x="${s(footerTextRightMm)}" y="${s(stripTopMm + 10.2)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${s(5.0 / MM_TO_PT)}" font-weight="bold" fill="#3D3D3D">${escapeXml(copy.cleanFoldGuideNote)}</text>`,
+      );
+    }
+    if (includeAttributionFooter) {
+      renderSvgAttributionFooter(
+        annotationEls,
+        textRightMm,
+        stripTopMm + 1.6,
+        7.8,
+        scale,
+        colorMode,
+        'stacked',
+        attrBoxW,
       );
     }
   }
@@ -795,6 +825,8 @@ export function exportPreviewSvgPages(
     options?.includeCalibrationRuler ?? printOpts.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options?.includeGlueOrderStrip ?? printOpts.includeGlueOrderStrip ?? true;
+  const includeAttributionFooter =
+    options?.includeAttributionFooter ?? printOpts.includeAttributionFooter ?? true;
 
   const sheets = resolveSheets(scene, flatNet, options);
   const slug = sanitizeSlug(scene.document.id);
@@ -813,6 +845,7 @@ export function exportPreviewSvgPages(
       includeCalibrationRuler,
       includeGlueOrderStrip,
       'preview',
+      includeAttributionFooter,
     ),
     widthMm: sheet.pageWidthMm,
     heightMm: sheet.pageHeightMm,
@@ -836,6 +869,8 @@ export function exportCricutSvgPages(
     options?.includeCalibrationRuler ?? printOpts.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options?.includeGlueOrderStrip ?? printOpts.includeGlueOrderStrip ?? true;
+  const includeAttributionFooter =
+    options?.includeAttributionFooter ?? printOpts.includeAttributionFooter ?? true;
 
   const sheets = resolveSheets(scene, flatNet, options);
   const slug = sanitizeSlug(scene.document.id);
@@ -854,6 +889,7 @@ export function exportCricutSvgPages(
       includeCalibrationRuler,
       includeGlueOrderStrip,
       'cricut',
+      includeAttributionFooter,
     ),
     widthMm: sheet.pageWidthMm,
     heightMm: sheet.pageHeightMm,

@@ -87,6 +87,7 @@ import {
   downloadBookJson,
   downloadDocumentJson,
   downloadTextFile,
+  downloadWorkspaceBackup,
   downscaleDataUrlToJpeg,
   duplicateLibraryEntry,
   listLibraryEntries,
@@ -95,6 +96,7 @@ import {
   loadSavedDocument,
   loadSavedLocale,
   loadSavedMuted,
+  mergeWorkspaceBackupIntoLibrary,
   parseLibraryEntryPayload,
   readAndParseAnyFile,
   renameLibraryEntry,
@@ -177,6 +179,7 @@ function getExportOptions(doc: FoldorioDocument, locale: LocaleId): ExportOption
     marginMm: doc.print.marginMm,
     includeCalibrationRuler: doc.print.includeCalibrationRuler,
     includeGlueOrderStrip: doc.print.includeGlueOrderStrip,
+    includeAttributionFooter: doc.print.includeAttributionFooter ?? true,
     foldGuideStyle: doc.print.foldGuideStyle,
     locale,
   };
@@ -2055,6 +2058,19 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     fileInput.click();
   }
 
+  function handleExportWorkspaceBackup(): void {
+    audio.playButtonClick();
+    const activeDoc = history.current();
+    const activeBook = book;
+    const spreadIdx = activeSpreadIndex;
+    void downloadWorkspaceBackup(activeDoc, activeBook, spreadIdx).then(({ libraryCount }) => {
+      selectionBar.showToast(
+        t(locale, 'backupExportedToast').replace('{count}', String(libraryCount)),
+        { tone: 'info' },
+      );
+    });
+  }
+
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (!file) {
@@ -2064,9 +2080,46 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       if (!result.ok) {
         audio.playBumpWarning();
         selectionBar.showToast(
-          result.isBookFile ? t(locale, 'bookImportError') : t(locale, 'fileImportError'),
+          result.isBackupFile
+            ? t(locale, 'backupImportError')
+            : result.isBookFile
+              ? t(locale, 'bookImportError')
+              : t(locale, 'fileImportError'),
           { tone: 'error' },
         );
+        return;
+      }
+      if (result.kind === 'backup') {
+        void mergeWorkspaceBackupIntoLibrary(result.backup).then((merged) => {
+          savedLibrary = merged.entries;
+          if (merged.activeBook && merged.activeBook.spreads.length >= BOOK_MIN_SPREADS) {
+            loadBookIntoStudio(merged.activeBook, merged.activeSpreadIndex ?? 0);
+          } else if (merged.activeDocument) {
+            if (book) {
+              book = null;
+              activeSpreadIndex = 0;
+              bookBudget = null;
+              spreadHistories.clear();
+              clearBookFromStorage();
+              stage3D.setBookContext?.(null);
+            }
+            selection = null;
+            clearPendingPlacement();
+            angleDeg = merged.activeDocument.defaultAngleDeg ?? 90;
+            resetAmbienceForWorld(merged.activeDocument.worldThemeId);
+            commitDocument(merged.activeDocument, { checkBudgetToasts: false });
+          } else {
+            refreshAllUI();
+          }
+          audio.playSnapPlace();
+          selectionBar.showToast(
+            t(locale, 'backupImportedToast').replace(
+              '{count}',
+              String(merged.importedLibraryCount),
+            ),
+            { tone: 'info' },
+          );
+        });
         return;
       }
       if (result.kind === 'book') {
@@ -2492,6 +2545,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onDeleteLibraryEntry(entryId: string) {
       void handleDeleteLibraryEntry(entryId);
     },
+    onExportBackup: handleExportWorkspaceBackup,
+    onImportBackup: handleOpenJson,
   });
 
   const foldBar = createFoldBar({
@@ -2594,6 +2649,20 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         ...doc,
         stage: { ...doc.stage, paperStockId },
       });
+    },
+    onToggleAttributionFooter(enabled: boolean) {
+      audio.playButtonClick();
+      if (book) {
+        applyBookPrintPatch({ includeAttributionFooter: enabled });
+      }
+      const doc = history.current();
+      commitDocument(
+        {
+          ...doc,
+          print: { ...doc.print, includeAttributionFooter: enabled },
+        },
+        { checkBudgetToasts: false },
+      );
     },
     onDownloadPdf(sheetSelection: PrintSheetSelection) {
       const currentCompiled = compiled;

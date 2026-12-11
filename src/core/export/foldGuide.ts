@@ -33,6 +33,7 @@ import {
   PdfImageRegistry,
   PdfStreamBuilder,
   assemblePdfDocument,
+  drawPdfAttributionFooter,
   drawReferencePreviewCard,
   drawVectorHatchedPolygon,
   fmtPt,
@@ -58,6 +59,7 @@ import {
   getExportCopy,
   getFoldGuideCopy,
   parseHexRgb,
+  renderSvgAttributionFooter,
   resolveSceneTitle,
   sanitizeWinAnsi,
 } from './shared.ts';
@@ -106,6 +108,7 @@ export interface FoldGuideInternalOptions {
   readonly locale?: LocaleId;
   readonly previewImageDataUrl?: string;
   readonly headerTag?: string;
+  readonly includeAttributionFooter?: boolean;
 }
 
 function fmtSvg(value: number): string {
@@ -842,6 +845,7 @@ function renderFoldGuidePagePdfStream(
   imageRegistry: PdfImageRegistry,
   previewImageDataUrl?: string,
   headerTag?: string,
+  includeAttributionFooter = true,
 ): PdfPageSpec {
   const s = new PdfStreamBuilder();
   const usedXObjects = new Set<string>();
@@ -1155,6 +1159,18 @@ function renderFoldGuidePagePdfStream(
   s.setFillRgb(0.38, 0.38, 0.38);
   s.text(footPt.x, footPt.y, `Foldorio · ${copy.doNotCutBanner}`, 5.5, false, 'left');
 
+  if (includeAttributionFooter) {
+    drawPdfAttributionFooter(
+      s,
+      pageW - PAGE_MARGIN_MM,
+      pageH - 9.0,
+      6.4,
+      pageH,
+      'coloring-page',
+      'inline',
+    );
+  }
+
   return {
     widthMm: pageW,
     heightMm: pageH,
@@ -1176,6 +1192,8 @@ export function renderFoldGuidePdfPages(
   const printOpts = scene.document.print;
   const pageSize: PageSizeId = options?.pageSize ?? printOpts.pageSize ?? 'A4';
   const locale: LocaleId = options?.locale ?? printOpts.locale ?? 'en';
+  const includeAttributionFooter =
+    options?.includeAttributionFooter ?? printOpts.includeAttributionFooter ?? true;
   const { pages } = planFoldGuidePages(scene, flatNet, pageSize);
 
   return pages.map((page) =>
@@ -1186,6 +1204,7 @@ export function renderFoldGuidePdfPages(
       imageRegistry,
       options?.previewImageDataUrl,
       options?.headerTag,
+      includeAttributionFooter,
     ),
   );
 }
@@ -1204,6 +1223,7 @@ export function exportFoldGuidePdf(
     pageSize: options?.pageSize,
     locale: options?.locale,
     previewImageDataUrl: options?.previewImageDataUrl,
+    includeAttributionFooter: options?.includeAttributionFooter,
   });
 
   const copies = Math.max(1, Math.min(30, Math.round(options?.foldGuideCopies ?? 1)));
@@ -1528,6 +1548,7 @@ function renderFoldGuidePageSvg(
   page: FoldGuidePagePlan,
   locale: LocaleId,
   previewImageDataUrl?: string,
+  includeAttributionFooter = true,
 ): string {
   const pageW = page.pageWidthMm;
   const pageH = page.pageHeightMm;
@@ -1749,6 +1770,17 @@ function renderFoldGuidePageSvg(
   out.push(
     `  <text x="${fmtSvg(PAGE_MARGIN_MM)}" y="${fmtSvg(pageH - 6.5)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(5.5 / MM_TO_PT)}" fill="#616161">${escapeXml(`Foldorio · ${copy.doNotCutBanner}`)}</text>`,
   );
+  if (includeAttributionFooter) {
+    renderSvgAttributionFooter(
+      out,
+      pageW - PAGE_MARGIN_MM,
+      pageH - 9.0,
+      6.4,
+      1,
+      'coloring-page',
+      'inline',
+    );
+  }
 
   const finalLines: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -1773,13 +1805,21 @@ export function exportFoldGuideSvgPages(
   const printOpts = scene.document.print;
   const pageSize: PageSizeId = options?.pageSize ?? printOpts.pageSize ?? 'A4';
   const locale: LocaleId = options?.locale ?? printOpts.locale ?? 'en';
+  const includeAttributionFooter =
+    options?.includeAttributionFooter ?? printOpts.includeAttributionFooter ?? true;
   const { pages } = planFoldGuidePages(scene, flatNet, pageSize);
   const slug = sanitizeSlug(scene.document.id);
 
   return pages.map((page, idx) => ({
     pageIndex: page.pageIndex,
     filename: `${slug}-fold-guide-${idx + 1}.svg`,
-    svg: renderFoldGuidePageSvg(scene, page, locale, options?.previewImageDataUrl),
+    svg: renderFoldGuidePageSvg(
+      scene,
+      page,
+      locale,
+      options?.previewImageDataUrl,
+      includeAttributionFooter,
+    ),
     widthMm: page.pageWidthMm,
     heightMm: page.pageHeightMm,
   }));

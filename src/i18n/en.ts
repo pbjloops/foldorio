@@ -397,4 +397,11 @@ export const EN_MESSAGES: I18nDictionary = {
   pwaUpdateReadyMsg: 'A new version of Foldorio is ready.',
   pwaUpdateRefreshBtn: 'Update',
   btnClose: 'Close',
+  backupExportBtn: 'Export Backup (.json)',
+  backupImportBtn: 'Import Backup (.json)',
+  backupExportedToast: 'Backup downloaded ({count} saved worlds + active project).',
+  backupImportedToast: 'Backup imported ({count} saved worlds restored).',
+  backupImportError: 'Could not read that backup file. Please choose a Foldorio backup (.json).',
+  printAttributionToggle: 'Include pbjloops.org/f QR footer',
+  printAttributionHint: 'Subtle attribution QR & link in sheet footer',
 };

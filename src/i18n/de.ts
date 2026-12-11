@@ -400,4 +400,11 @@ export const DE_MESSAGES: I18nDictionary = {
   pwaUpdateReadyMsg: 'Eine neue Foldorio-Version ist bereit.',
   pwaUpdateRefreshBtn: 'Aktualisieren',
   btnClose: 'Schließen',
+  backupExportBtn: 'Backup sichern (.json)',
+  backupImportBtn: 'Backup laden (.json)',
+  backupExportedToast: 'Backup gespeichert ({count} Welten + aktuelles Projekt).',
+  backupImportedToast: 'Backup geladen ({count} Welten wiederhergestellt).',
+  backupImportError: 'Backup-Datei konnte nicht gelesen werden. Bitte eine Foldorio-Backup-Datei (.json) wählen.',
+  printAttributionToggle: 'pbjloops.org/f-QR-Fußzeile drucken',
+  printAttributionHint: 'Dezenter QR-Code & Link in der Fußzeile',
 };

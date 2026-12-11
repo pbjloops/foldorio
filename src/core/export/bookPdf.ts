@@ -31,6 +31,7 @@ import {
   PdfStreamBuilder,
   assemblePdfDocument,
   drawCalibrationRuler,
+  drawPdfAttributionFooter,
   drawReferencePreviewCard,
   drawVectorHatchedPolygon,
   renderSheetContentStream,
@@ -168,6 +169,7 @@ function buildBookCoverSheetStream(
     readonly totalPages: number;
     readonly includeCalibrationRuler: boolean;
     readonly previewImageDataUrl?: string;
+    readonly includeAttributionFooter: boolean;
   },
   imageRegistry: PdfImageRegistry = new PdfImageRegistry(),
 ): { readonly streamBytes: Uint8Array; readonly xObjectNames: readonly string[] } {
@@ -701,9 +703,22 @@ function buildBookCoverSheetStream(
   s.setFillRgb(0.16, 0.16, 0.16);
   s.text(sheetToPdfPoint({ x: glueX + 9.5, y: legY }, pageH).x, sheetToPdfPoint({ x: glueX + 9.5, y: legY }, pageH).y - 1.6, exportCopy.legendGlue, 5.4, false, 'left');
 
-  const brandPt = sheetToPdfPoint({ x: pageW - textInset, y: footerTopY + 11.6 }, pageH);
-  s.setFillRgb(0.34, 0.34, 0.34);
-  s.text(brandPt.x, brandPt.y, copy.footerBrand, 5.6, false, 'right');
+  if (options.includeAttributionFooter) {
+    drawPdfAttributionFooter(
+      s,
+      pageW - textInset,
+      footerTopY + 3.2,
+      8.0,
+      pageH,
+      options.colorMode,
+      'stacked',
+      14.5,
+    );
+  } else {
+    const brandPt = sheetToPdfPoint({ x: pageW - textInset, y: footerTopY + 11.6 }, pageH);
+    s.setFillRgb(0.34, 0.34, 0.34);
+    s.text(brandPt.x, brandPt.y, copy.footerBrand, 5.6, false, 'right');
+  }
 
   return {
     streamBytes: s.toBytes(),
@@ -740,6 +755,8 @@ export function exportBookPdf(
     options.includeCalibrationRuler ?? book.print.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options.includeGlueOrderStrip ?? book.print.includeGlueOrderStrip ?? true;
+  const includeAttributionFooter =
+    options.includeAttributionFooter ?? book.print.includeAttributionFooter ?? true;
   const includeCoverSheet = options.includeCoverSheet !== false;
   const includeFoldGuide = Boolean(options.includeFoldGuide);
 
@@ -815,6 +832,8 @@ export function exportBookPdf(
         imageRegistry,
         spreadTag,
         extGStateRegistry,
+        undefined,
+        includeAttributionFooter,
       );
       spreadPages.push({
         widthMm: sheet.pageWidthMm,
@@ -830,6 +849,7 @@ export function exportBookPdf(
         pageSize,
         locale,
         headerTag: spreadTag,
+        includeAttributionFooter,
       });
       for (const gp of spreadGuidePages) {
         foldGuidePages.push(gp);
@@ -853,6 +873,7 @@ export function exportBookPdf(
         totalPages,
         includeCalibrationRuler,
         previewImageDataUrl: options.previewImageDataUrl,
+        includeAttributionFooter,
       },
       imageRegistry,
     );

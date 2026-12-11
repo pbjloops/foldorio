@@ -50,6 +50,7 @@ export interface PrintViewCallbacks {
   readonly onSetColorMode: (mode: PrintColorMode) => void;
   readonly onSetPageSize: (size: PageSizeId) => void;
   readonly onSetPaperStock: (stock: PaperStockId) => void;
+  readonly onToggleAttributionFooter?: (enabled: boolean) => void;
   readonly onDownloadPdf: (selection: PrintSheetSelection) => void;
   readonly onDownloadBookPdf: (includeCoverSheet: boolean, includeFoldGuide: boolean) => void;
   readonly onPrintNow: (selection: PrintSheetSelection) => void;
@@ -275,7 +276,23 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     role: 'status',
   });
 
-  sheetsSection.append(sheetsHeading, cutoutsRow, foldGuideRow, noSheetsHint);
+  // Subtle static QR + pbjloops.org/f attribution footer toggle
+  const attrRow = el('label', 'f-pro-toggle-row f-print-attr-row');
+  const attrCheckbox = el('input', 'f-pro-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'print-toggle-attribution',
+  });
+  const attrTextWrap = el('span', 'f-print-sheet-toggle-text');
+  const attrTitle = el('strong', 'f-print-sheet-title');
+  const attrHint = el('span', 'f-print-sheet-hint');
+  attrTextWrap.append(attrTitle, attrHint);
+  attrRow.append(attrCheckbox, attrTextWrap);
+  attrCheckbox.addEventListener('change', () => {
+    callbacks.onToggleAttributionFooter?.(attrCheckbox.checked);
+  });
+
+  sheetsSection.append(sheetsHeading, cutoutsRow, foldGuideRow, attrRow, noSheetsHint);
 
   // Budget & Desk Tools Checklist
   const toolsSection = el('div', 'f-print-section f-print-tools-card');
@@ -593,6 +610,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       doc.print.pageSize,
       doc.print.marginMm,
       doc.print.foldGuideStyle,
+      doc.print.includeAttributionFooter ?? true,
       doc.stage.paperStockId,
       doc.stage.widthMm,
       doc.stage.heightMm,
@@ -621,6 +639,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       marginMm: doc.print.marginMm,
       includeCalibrationRuler: doc.print.includeCalibrationRuler,
       includeGlueOrderStrip: doc.print.includeGlueOrderStrip,
+      includeAttributionFooter: doc.print.includeAttributionFooter ?? true,
       foldGuideStyle: doc.print.foldGuideStyle,
       locale,
       ...(state.printPreviewDataUrl ? { previewImageDataUrl: state.printPreviewDataUrl } : {}),
@@ -825,6 +844,9 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     btn250.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'cardstock-250'));
 
     // Independent sheet toggle rows & dynamic primary actions
+    attrCheckbox.checked = doc.print.includeAttributionFooter ?? true;
+    attrTitle.textContent = t(loc, 'printAttributionToggle');
+    attrHint.textContent = t(loc, 'printAttributionHint');
     syncSelectionControls(state);
 
     // Budget summary & tools

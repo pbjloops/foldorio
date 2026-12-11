@@ -3997,3 +3997,29 @@ button:disabled {
 .f-install-footer {
   justify-content: space-between;
 }
+
+/* 1-Click Workspace Backup Row & Print Attribution Toggle */
+
+.f-backup-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.f-backup-btn {
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f-print-attr-row {
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: var(--f-radius-sm);
+  border: 1px dashed var(--f-birch-deep);
+  background: var(--f-surface-alt);
+}

@@ -49,6 +49,8 @@ export interface PaletteCallbacks {
   readonly onRenameLibraryEntry: (entryId: string, nextTitle: string) => void;
   readonly onDuplicateLibraryEntry: (entryId: string) => void;
   readonly onDeleteLibraryEntry: (entryId: string) => void;
+  readonly onExportBackup?: () => void;
+  readonly onImportBackup?: () => void;
 }
 
 export interface PaletteComponent {
@@ -436,11 +438,24 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const savedWorldsStrip = el('div', 'f-saved-worlds-strip hidden', {
     role: 'list',
   });
+  const backupRow = el('div', 'f-backup-row');
+  const btnExportBackup = el('button', 'f-btn f-btn-outline f-backup-btn', {
+    type: 'button',
+    'data-testid': 'btn-backup-export',
+  });
+  const btnImportBackup = el('button', 'f-btn f-btn-outline f-backup-btn', {
+    type: 'button',
+    'data-testid': 'btn-backup-import',
+  });
+  btnExportBackup.addEventListener('click', () => callbacks.onExportBackup?.());
+  btnImportBackup.addEventListener('click', () => callbacks.onImportBackup?.());
+  backupRow.append(btnExportBackup, btnImportBackup);
   savedWorldsSection.append(
     savedWorldsHeader,
     btnSaveLibrary,
     savedWorldsEmpty,
     savedWorldsStrip,
+    backupRow,
   );
 
   const worldGrid = el('div', 'f-world-grid');
@@ -870,6 +885,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       .replace('{count}', String(entries.length))
       .replace('{max}', String(LIBRARY_MAX_ENTRIES));
     btnSaveLibrary.innerHTML = `${ICONS.save}<span>${t(loc, 'librarySaveBtn')}</span>`;
+    btnExportBackup.textContent = t(loc, 'backupExportBtn');
+    btnImportBackup.textContent = t(loc, 'backupImportBtn');
     savedWorldsEmpty.textContent = t(loc, 'libraryEmptyHint');
 
     const sig = `${loc}|${renamingEntryId ?? ''}|${entries

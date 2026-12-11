@@ -153,6 +153,9 @@ export function validateBookSchema(
   if (book.schemaVersion !== FOLDORIO_SCHEMA_VERSION) {
     errors.push(`schemaVersion must be ${FOLDORIO_SCHEMA_VERSION}`);
   }
+  if (book.version !== undefined && book.version !== FOLDORIO_SCHEMA_VERSION) {
+    errors.push(`version must be ${FOLDORIO_SCHEMA_VERSION}`);
+  }
   if (book.kind !== 'book') {
     errors.push('kind must be "book"');
   }
@@ -264,7 +267,17 @@ export function validateBookSchema(
  * Deterministic canonical JSON serialization for `.foldorio-book.json`.
  */
 export function serializeBookDocument(book: FoldorioBookDocument): string {
-  const canonical = canonicalizeValue(book);
+  const versioned: FoldorioBookDocument = {
+    ...book,
+    version: FOLDORIO_SCHEMA_VERSION,
+    schemaVersion: FOLDORIO_SCHEMA_VERSION,
+    spreads: book.spreads.map((sp) => ({
+      ...sp,
+      version: FOLDORIO_SCHEMA_VERSION,
+      schemaVersion: FOLDORIO_SCHEMA_VERSION,
+    })),
+  };
+  const canonical = canonicalizeValue(versioned);
   return JSON.stringify(canonical, null, 2);
 }
 
@@ -284,7 +297,15 @@ export function parseBookDocument(json: string): FoldorioBookDocument {
   if (!check.valid) {
     throw new Error(`Invalid FoldorioBookDocument schema:\n- ${check.errors.join('\n- ')}`);
   }
-  return parsed as FoldorioBookDocument;
+  const validBook = parsed as FoldorioBookDocument;
+  return {
+    ...validBook,
+    version: FOLDORIO_SCHEMA_VERSION,
+    spreads: validBook.spreads.map((sp) => ({
+      ...sp,
+      version: FOLDORIO_SCHEMA_VERSION,
+    })),
+  };
 }
 
 /**

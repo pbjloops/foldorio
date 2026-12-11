@@ -120,6 +120,7 @@ export function createBlankStageDocument(options?: {
   const locale = options?.locale ?? 'en';
 
   return {
+    version: FOLDORIO_SCHEMA_VERSION,
     schemaVersion: FOLDORIO_SCHEMA_VERSION,
     id: 'blank-stage',
     title: options?.title ?? 'My Pop-Up World',
@@ -248,6 +249,12 @@ export function validatePrintOptions(
   if (typeof pr.locale !== 'string' || !VALID_LOCALES.has(pr.locale as LocaleId)) {
     errors.push(`${path}.locale must be "en" or "de"`);
   }
+  if (
+    pr.includeAttributionFooter !== undefined &&
+    typeof pr.includeAttributionFooter !== 'boolean'
+  ) {
+    errors.push(`${path}.includeAttributionFooter must be a boolean`);
+  }
 }
 
 export function validateDocumentSchema(
@@ -261,6 +268,9 @@ export function validateDocumentSchema(
 
   if (doc.schemaVersion !== FOLDORIO_SCHEMA_VERSION) {
     errors.push(`schemaVersion must be ${FOLDORIO_SCHEMA_VERSION}`);
+  }
+  if (doc.version !== undefined && doc.version !== FOLDORIO_SCHEMA_VERSION) {
+    errors.push(`version must be ${FOLDORIO_SCHEMA_VERSION}`);
   }
   if (!isNonEmptyString(doc.id)) {
     errors.push('id must be a non-empty string');
@@ -742,7 +752,12 @@ export function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: 
  * rounds exact-mm numbers to `0.01 mm` and angle numbers to `0.1 deg`.
  */
 export function serializeDocument(doc: FoldorioDocument): string {
-  const canonical = canonicalizeValue(doc);
+  const versioned: FoldorioDocument = {
+    ...doc,
+    version: FOLDORIO_SCHEMA_VERSION,
+    schemaVersion: FOLDORIO_SCHEMA_VERSION,
+  };
+  const canonical = canonicalizeValue(versioned);
   return JSON.stringify(canonical, null, 2);
 }
 
@@ -762,5 +777,8 @@ export function parseDocument(json: string): FoldorioDocument {
   if (!check.valid) {
     throw new Error(`Invalid FoldorioDocument schema:\n- ${check.errors.join('\n- ')}`);
   }
-  return parsed as FoldorioDocument;
+  return {
+    ...(parsed as FoldorioDocument),
+    version: FOLDORIO_SCHEMA_VERSION,
+  };
 }

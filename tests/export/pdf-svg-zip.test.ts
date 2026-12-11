@@ -364,4 +364,43 @@ describe('Preview SVG & 96-DPI Cricut SVG + PKZIP Export', () => {
     expect(decoded).toContain('data-dpi="96"');
     expect(decoded).toContain('Foldorio - 96-DPI Cricut');
   });
+
+  it('renders subtle static QR + pbjloops.org/f attribution footer on PDF and SVG when enabled and omits it when disabled', () => {
+    const scene = makeGermanTestScene();
+    const flat = unfoldScene(scene, { pageSize: 'A4', locale: 'en' });
+
+    const pdfWith = decodeLatin1(
+      exportPrintablePdf(scene, flat, {
+        pageSize: 'A4',
+        locale: 'en',
+        includeAttributionFooter: true,
+      }),
+    );
+    expect(pdfWith).toContain('pbjloops.org/f');
+    expect(pdfWith).toContain('% Print attribution QR (pbjloops.org/f)');
+
+    const pdfWithout = decodeLatin1(
+      exportPrintablePdf(scene, flat, {
+        pageSize: 'A4',
+        locale: 'en',
+        includeAttributionFooter: false,
+      }),
+    );
+    expect(pdfWithout).not.toContain('pbjloops.org/f');
+
+    const svgWith = exportPreviewSvgPages(scene, flat, {
+      pageSize: 'A4',
+      locale: 'en',
+      includeAttributionFooter: true,
+    })[0]!.svg;
+    expect(svgWith).toContain('data-attribution-url="https://pbjloops.org/f"');
+    expect(svgWith).toContain('pbjloops.org/f');
+
+    const svgWithout = exportPreviewSvgPages(scene, flat, {
+      pageSize: 'A4',
+      locale: 'en',
+      includeAttributionFooter: false,
+    })[0]!.svg;
+    expect(svgWithout).not.toContain('pbjloops.org/f');
+  });
 });

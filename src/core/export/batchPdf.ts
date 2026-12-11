@@ -471,6 +471,8 @@ export function exportClassroomBatchPdf(
     options.includeCalibrationRuler ?? firstDoc.print.includeCalibrationRuler ?? true;
   const includeGlueOrderStrip =
     options.includeGlueOrderStrip ?? firstDoc.print.includeGlueOrderStrip ?? true;
+  const includeAttributionFooter =
+    options.includeAttributionFooter ?? firstDoc.print.includeAttributionFooter ?? true;
   const includeSummary = options.includeTeacherSummarySheet !== false;
   const isSingleEntryMode = cappedEntries.length === 1;
   const clampCount = (v: number): number => Math.max(0, Math.min(30, Math.round(v)));
@@ -575,6 +577,7 @@ export function exportClassroomBatchPdf(
         locale,
         previewImageDataUrl: isSingleEntryMode ? options.previewImageDataUrl : undefined,
         headerTag: isSingleEntryMode ? undefined : studentName,
+        includeAttributionFooter,
       });
       for (let g = 0; g < entryFoldGuideCopies; g++) {
         for (const page of renderedGuidePages) {
@@ -600,6 +603,7 @@ export function exportClassroomBatchPdf(
           studentName,
           extGStateRegistry,
           isSingleEntryMode && sheet.pageIndex === 0 ? options.previewImageDataUrl : undefined,
+          includeAttributionFooter,
         );
         return {
           widthMm: sheet.pageWidthMm,

@@ -331,6 +331,8 @@ export interface PrintOptions {
   readonly foldGuideStyle: FoldGuideStyle;
   readonly cricutSvgEnabled: boolean;
   readonly locale: LocaleId;
+  /** Default true: renders subtle static QR + pbjloops.org/f attribution footer on exported sheets. */
+  readonly includeAttributionFooter?: boolean;
 }
 
 export type CustomAssetKind = 'drawing' | 'image';
@@ -400,6 +402,8 @@ export interface CustomAssetValidationResult {
 }
 
 export interface FoldorioDocument {
+  /** Explicit long-term file format version (`version: 1`). Always emitted on save. */
+  readonly version?: typeof FOLDORIO_SCHEMA_VERSION;
   readonly schemaVersion: typeof FOLDORIO_SCHEMA_VERSION;
   readonly id: string;
   readonly title: string;
@@ -1286,6 +1290,8 @@ export interface ExportOptions {
   readonly cutoutCopies?: number;
   /** Number of B&W Fold-Guide sheet copies to emit (0..30; default 1 when Fold-Guide is selected). */
   readonly foldGuideCopies?: number;
+  /** Default true: includes subtle static QR + pbjloops.org/f attribution footer on exported sheets. */
+  readonly includeAttributionFooter?: boolean;
 }
 
 export interface SvgSheetPage {
@@ -1330,6 +1336,8 @@ export interface ClassroomBatchOptions {
   readonly includeFoldGuidePerEntry?: boolean;
   /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) for Fold-Guide & Sheet 1. */
   readonly previewImageDataUrl?: string;
+  /** Default true: includes subtle static QR + pbjloops.org/f attribution footer on exported sheets. */
+  readonly includeAttributionFooter?: boolean;
 }
 
 export interface ClassroomBatchSummaryRow {
@@ -1363,6 +1371,8 @@ export interface ClassroomBatchResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface FoldorioBookDocument {
+  /** Explicit long-term file format version (`version: 1`). Always emitted on save. */
+  readonly version?: typeof FOLDORIO_SCHEMA_VERSION;
   readonly schemaVersion: typeof FOLDORIO_SCHEMA_VERSION;
   readonly kind: 'book';
   readonly id: string;
@@ -1390,6 +1400,8 @@ export interface BookExportOptions {
   readonly includeFoldGuide?: boolean;
   /** Optional 3D finished-world reference snapshot (JPEG/PNG data URL) embedded on the Cover sheet. */
   readonly previewImageDataUrl?: string;
+  /** Default true: includes subtle static QR + pbjloops.org/f attribution footer on exported sheets. */
+  readonly includeAttributionFooter?: boolean;
 }
 
 export interface BookSpreadSummary {

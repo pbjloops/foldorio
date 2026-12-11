@@ -6,6 +6,7 @@
 
 import { parseBookDocument, serializeBookDocument } from '../core/book/index.ts';
 import { parseDocument, serializeDocument } from '../core/model/index.ts';
+import { FOLDORIO_SCHEMA_VERSION } from '../core/types.ts';
 import type { FoldorioBookDocument, FoldorioDocument, LocaleId } from '../core/types.ts';
 
 const STORAGE_KEYS = {
@@ -214,7 +215,8 @@ export type DocumentImportResult =
 export type FileImportResult =
   | { readonly ok: true; readonly kind: 'document'; readonly document: FoldorioDocument }
   | { readonly ok: true; readonly kind: 'book'; readonly book: FoldorioBookDocument }
-  | { readonly ok: false; readonly isBookFile: boolean; readonly error: string };
+  | { readonly ok: true; readonly kind: 'backup'; readonly backup: FoldorioWorkspaceBackup }
+  | { readonly ok: false; readonly isBookFile: boolean; readonly isBackupFile?: boolean; readonly error: string };
 
 export async function readAndParseDocumentFile(file: File): Promise<DocumentImportResult> {
   try {
@@ -236,6 +238,14 @@ export async function readAndParseAnyFile(file: File): Promise<FileImportResult>
     if (
       parsed &&
       typeof parsed === 'object' &&
+      (parsed as Record<string, unknown>).kind === FOLDORIO_BACKUP_KIND
+    ) {
+      const backup = parseWorkspaceBackup(text);
+      return { ok: true, kind: 'backup', backup };
+    }
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
       (parsed as Record<string, unknown>).kind === 'book'
     ) {
       isBookFile = true;
@@ -250,8 +260,209 @@ export async function readAndParseAnyFile(file: File): Promise<FileImportResult>
     return { ok: true, kind: 'document', document };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Invalid JSON file';
-    return { ok: false, isBookFile, error: message };
+    const isBackupFile = lowerName.includes('backup');
+    return { ok: false, isBookFile, isBackupFile, error: message };
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Versioned 1-Click Workspace Backup Export / Import (`version: 1`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const FOLDORIO_BACKUP_VERSION = FOLDORIO_SCHEMA_VERSION;
+export const FOLDORIO_BACKUP_KIND = 'foldorio-backup' as const;
+
+export interface FoldorioWorkspaceBackup {
+  readonly version: typeof FOLDORIO_BACKUP_VERSION;
+  readonly kind: typeof FOLDORIO_BACKUP_KIND;
+  readonly app: 'foldorio';
+  readonly exportedAt: string;
+  readonly activeDocument?: FoldorioDocument;
+  readonly activeBook?: FoldorioBookDocument;
+  readonly activeSpreadIndex?: number;
+  readonly library: readonly SavedLibraryEntry[];
+}
+
+export interface WorkspaceBackupImportResult {
+  readonly ok: boolean;
+  readonly importedLibraryCount: number;
+  readonly entries: readonly SavedLibraryEntry[];
+  readonly activeDocument?: FoldorioDocument;
+  readonly activeBook?: FoldorioBookDocument;
+  readonly activeSpreadIndex?: number;
+  readonly error?: string;
+}
+
+export function serializeWorkspaceBackup(input: {
+  readonly activeDocument?: FoldorioDocument | null;
+  readonly activeBook?: FoldorioBookDocument | null;
+  readonly activeSpreadIndex?: number;
+  readonly library: readonly SavedLibraryEntry[];
+  readonly exportedAt?: string;
+}): string {
+  const payload: FoldorioWorkspaceBackup = {
+    version: FOLDORIO_BACKUP_VERSION,
+    kind: FOLDORIO_BACKUP_KIND,
+    app: 'foldorio',
+    exportedAt: input.exportedAt ?? new Date().toISOString(),
+    ...(input.activeDocument
+      ? {
+          activeDocument: {
+            ...input.activeDocument,
+            version: FOLDORIO_SCHEMA_VERSION,
+            schemaVersion: FOLDORIO_SCHEMA_VERSION,
+          },
+        }
+      : {}),
+    ...(input.activeBook
+      ? {
+          activeBook: {
+            ...input.activeBook,
+            version: FOLDORIO_SCHEMA_VERSION,
+            schemaVersion: FOLDORIO_SCHEMA_VERSION,
+          },
+        }
+      : {}),
+    ...(input.activeBook && input.activeSpreadIndex !== undefined
+      ? { activeSpreadIndex: Math.max(0, Math.floor(input.activeSpreadIndex)) }
+      : {}),
+    library: input.library,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseWorkspaceBackup(json: string): FoldorioWorkspaceBackup {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch (err) {
+    throw new Error(`Invalid backup JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Backup root must be a JSON object');
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (obj.kind !== FOLDORIO_BACKUP_KIND) {
+    throw new Error(`Invalid backup kind: expected "${FOLDORIO_BACKUP_KIND}"`);
+  }
+  if (obj.version !== FOLDORIO_BACKUP_VERSION) {
+    throw new Error(`Unsupported backup version: expected ${FOLDORIO_BACKUP_VERSION}`);
+  }
+
+  let activeDocument: FoldorioDocument | undefined;
+  if (obj.activeDocument !== undefined) {
+    activeDocument = parseDocument(JSON.stringify(obj.activeDocument));
+  }
+
+  let activeBook: FoldorioBookDocument | undefined;
+  if (obj.activeBook !== undefined) {
+    activeBook = parseBookDocument(JSON.stringify(obj.activeBook));
+  }
+
+  const activeSpreadIndex =
+    typeof obj.activeSpreadIndex === 'number' && Number.isFinite(obj.activeSpreadIndex)
+      ? Math.max(0, Math.floor(obj.activeSpreadIndex))
+      : undefined;
+
+  if (!Array.isArray(obj.library)) {
+    throw new Error('Backup library must be an array');
+  }
+
+  const validEntries: SavedLibraryEntry[] = [];
+  for (const rawEntry of obj.library) {
+    const norm = normalizeEntry(rawEntry);
+    if (!norm) continue;
+    // Validate inner world/book payload strictly
+    if (norm.kind === 'book') {
+      const validBook = parseBookDocument(norm.payloadJson);
+      validEntries.push({
+        ...norm,
+        payloadJson: serializeBookDocument(validBook),
+      });
+    } else {
+      const validDoc = parseDocument(norm.payloadJson);
+      validEntries.push({
+        ...norm,
+        payloadJson: serializeDocument(validDoc),
+      });
+    }
+  }
+
+  return {
+    version: FOLDORIO_BACKUP_VERSION,
+    kind: FOLDORIO_BACKUP_KIND,
+    app: 'foldorio',
+    exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
+    ...(activeDocument ? { activeDocument } : {}),
+    ...(activeBook ? { activeBook } : {}),
+    ...(activeSpreadIndex !== undefined ? { activeSpreadIndex } : {}),
+    library: sortAndCapEntries(validEntries),
+  };
+}
+
+export async function downloadWorkspaceBackup(
+  activeDocument: FoldorioDocument,
+  activeBook: FoldorioBookDocument | null,
+  activeSpreadIndex: number,
+): Promise<{ readonly filename: string; readonly libraryCount: number }> {
+  const library = await listLibraryEntries();
+  const json = serializeWorkspaceBackup({
+    activeDocument,
+    activeBook,
+    activeSpreadIndex,
+    library,
+  });
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const filename = `foldorio-backup-${dateStamp}.json`;
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  triggerBlobDownload(blob, filename);
+  return { filename, libraryCount: library.length };
+}
+
+export async function mergeWorkspaceBackupIntoLibrary(
+  backup: FoldorioWorkspaceBackup,
+): Promise<WorkspaceBackupImportResult> {
+  const existing = await listLibraryEntries();
+  const byId = new Map<string, SavedLibraryEntry>();
+  for (const item of existing) {
+    byId.set(item.id, item);
+  }
+  for (const item of backup.library) {
+    byId.set(item.id, item);
+  }
+  const merged = sortAndCapEntries(Array.from(byId.values()));
+
+  const db = await openLibraryDb();
+  if (db) {
+    const ok = await replaceAllInIdb(db, merged);
+    if (ok) {
+      safeRemoveItem(STORAGE_KEYS.libraryFallback);
+      memoryFallbackEntries = merged;
+      return {
+        ok: true,
+        importedLibraryCount: backup.library.length,
+        entries: merged,
+        ...(backup.activeDocument ? { activeDocument: backup.activeDocument } : {}),
+        ...(backup.activeBook ? { activeBook: backup.activeBook } : {}),
+        ...(backup.activeSpreadIndex !== undefined
+          ? { activeSpreadIndex: backup.activeSpreadIndex }
+          : {}),
+      };
+    }
+    disableLibraryIdb();
+  }
+
+  const lsRes = writeLibraryToLocalStorage(merged);
+  return {
+    ok: lsRes.ok,
+    importedLibraryCount: backup.library.length,
+    entries: lsRes.entries,
+    ...(backup.activeDocument ? { activeDocument: backup.activeDocument } : {}),
+    ...(backup.activeBook ? { activeBook: backup.activeBook } : {}),
+    ...(backup.activeSpreadIndex !== undefined
+      ? { activeSpreadIndex: backup.activeSpreadIndex }
+      : {}),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

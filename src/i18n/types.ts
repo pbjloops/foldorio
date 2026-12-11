@@ -398,6 +398,13 @@ export interface I18nDictionary {
   readonly pwaUpdateReadyMsg: string;
   readonly pwaUpdateRefreshBtn: string;
   readonly btnClose: string;
+  readonly backupExportBtn: string;
+  readonly backupImportBtn: string;
+  readonly backupExportedToast: string;
+  readonly backupImportedToast: string;
+  readonly backupImportError: string;
+  readonly printAttributionToggle: string;
+  readonly printAttributionHint: string;
 }
 
 export type I18nKey = keyof I18nDictionary;
