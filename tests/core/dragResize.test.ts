@@ -208,7 +208,7 @@ describe('Wave 9 core: 60fps drag session & previewDrag', () => {
     expect(verifyScene(compileScene(committed, EXTENDED_CATALOG)).valid).toBe(true);
   });
 
-  it('handles standee drag, tab & sibling standee collision, and floor/backdrop decal drag', () => {
+  it('handles free standee floor drag (never blocked by glue tabs or siblings) and floor/backdrop decal drag', () => {
     const base = createSamplePlaysetDocument();
     const doc: FoldorioDocument = {
       ...base,
@@ -237,14 +237,17 @@ describe('Wave 9 core: 60fps drag session & previewDrag', () => {
     const stDoc = applyDragPreviewToDocument(doc, 'knight-1', stValid);
     expect(verifyScene(compileScene(stDoc, EXTENDED_CATALOG)).valid).toBe(true);
 
-    // Colliding with knight-2 at (40, 36)
-    const stBlockedSibling = previewDrag(stSession!, { x: 38, z: 36 });
-    expect(stBlockedSibling.valid).toBe(false);
-    expect(stBlockedSibling.reason).toBe('STANDEE_COLLISION');
+    // Standing right beside knight-2 at (40, 36) is freely allowed for loose standees
+    const stNearSibling = previewDrag(stSession!, { x: 38, z: 36 });
+    expect(stNearSibling.valid).toBe(true);
+    const stNearSiblingDoc = applyDragPreviewToDocument(doc, 'knight-1', stNearSibling);
+    expect(verifyScene(compileScene(stNearSiblingDoc, EXTENDED_CATALOG)).valid).toBe(true);
 
-    // Colliding with tower-left front tab near (-58, 12)
-    const stBlockedTab = previewDrag(stSession!, { x: -58, z: 12 });
-    expect(stBlockedTab.valid).toBe(false);
+    // Standing over tower-left front glue tab near (-58, 12) is freely allowed (standees don't fold in the inlay)
+    const stOverTab = previewDrag(stSession!, { x: -58, z: 12 });
+    expect(stOverTab.valid).toBe(true);
+    const stOverTabDoc = applyDragPreviewToDocument(doc, 'knight-1', stOverTab);
+    expect(verifyScene(compileScene(stOverTabDoc, EXTENDED_CATALOG)).valid).toBe(true);
 
     // Floor decal drag
     const floorDecalSession = createDragSession(doc, 'moat-1', EXTENDED_CATALOG);

@@ -51,7 +51,6 @@ import {
   polygonPerimeter2D,
   polygonsOverlap2D,
   radToDeg,
-  rotate2,
   stripCollinearPolygon2D,
   unionAABB3D,
   vec3Dot,
@@ -1611,28 +1610,6 @@ function verifyTabFootprints(
   return bySurface;
 }
 
-function buildStandeeFloorFootprint(
-  x: number,
-  z: number,
-  widthMm: number,
-  floorFlapMm: number,
-  yawDeg: number,
-): Polygon2D {
-  const hw = widthMm * 0.5;
-  const hd = floorFlapMm * 0.5;
-  const rad = degToRad(-yawDeg);
-  const corners: Vec2[] = [
-    { x: -hw, y: -hd },
-    { x: hw, y: -hd },
-    { x: hw, y: hd },
-    { x: -hw, y: hd },
-  ];
-  return corners.map((c) => {
-    const r = rotate2(c, rad);
-    return { x: x + r.x, y: z + r.y };
-  });
-}
-
 function verifyStandeesAndCaption(
   scene: CompiledScene,
   tabsBySurface: ReadonlyMap<string, readonly HostedTabFootprint[]>,
@@ -1641,11 +1618,12 @@ function verifyStandeesAndCaption(
   const stage = scene.document.stage;
   const halfW = stage.widthMm * 0.5;
   const halfH = stage.heightMm * 0.5;
-  const margin = stage.edgeMarginMm;
 
   const frontTabs = tabsBySurface.get('stage-base::front') ?? [];
-  const standeeFootprints: { readonly id: string; readonly poly: Polygon2D }[] = [];
 
+  // Loose freestanding A-frame standees are never glued to the stage base and glide off
+  // to the front craft tray when folding — they may stand anywhere on the stage floor
+  // (including over flat glued pop-up tabs or right beside other characters) without error.
   for (const st of scene.standees) {
     if (st.topBridgeWidthMm < SCISSORS_SAFE_CONSTANTS.STANDEE_MIN_TOP_BRIDGE_MM - BOUNDS_TOL_MM) {
       diagnostics.push({
@@ -1665,63 +1643,19 @@ function verifyStandeesAndCaption(
       diagnostics,
     );
 
-    const fp = buildStandeeFloorFootprint(
-      st.stagePosMm.x,
-      st.stagePosMm.z,
-      st.widthMm,
-      st.floorFlapMm,
-      st.yawDeg,
-    );
-    standeeFootprints.push({ id: st.id, poly: fp });
-
-    const oob = fp.some(
-      (pt) =>
-        pt.x < -halfW + margin - BOUNDS_TOL_MM ||
-        pt.x > halfW - margin + BOUNDS_TOL_MM ||
-        pt.y < margin - BOUNDS_TOL_MM ||
-        pt.y > halfH - margin + BOUNDS_TOL_MM,
-    );
+    const oob =
+      st.stagePosMm.x < -halfW - BOUNDS_TOL_MM ||
+      st.stagePosMm.x > halfW + BOUNDS_TOL_MM ||
+      st.stagePosMm.z < -BOUNDS_TOL_MM ||
+      st.stagePosMm.z > halfH + BOUNDS_TOL_MM;
     if (oob) {
       diagnostics.push({
         code: 'STANDEE_OUT_OF_BOUNDS',
         severity: 'error',
         objectId: st.id,
         messageKey: 'diag.STANDEE_OUT_OF_BOUNDS',
-        message: `Standee "${st.name}" footprint extends outside the stage floor.`,
+        message: `Standee "${st.name}" position lies outside the stage floor.`,
       });
-    }
-
-    // Check against front base glue tabs
-    for (const tab of frontTabs) {
-      if (polygonsOverlap2D(fp, tab.polygon, 0)) {
-        diagnostics.push({
-          code: 'STANDEE_COLLISION',
-          severity: 'error',
-          objectId: st.id,
-          otherObjectId: tab.mechanismId,
-          messageKey: 'diag.STANDEE_COLLISION',
-          message: `Standee "${st.name}" overlaps glue zone of "${tab.mechanismId}".`,
-        });
-        break;
-      }
-    }
-  }
-
-  // Pairwise standee collision
-  for (let i = 0; i < standeeFootprints.length; i++) {
-    const a = standeeFootprints[i]!;
-    for (let j = i + 1; j < standeeFootprints.length; j++) {
-      const b = standeeFootprints[j]!;
-      if (polygonsOverlap2D(a.poly, b.poly, 0)) {
-        diagnostics.push({
-          code: 'STANDEE_COLLISION',
-          severity: 'error',
-          objectId: a.id,
-          otherObjectId: b.id,
-          messageKey: 'diag.STANDEE_COLLISION',
-          message: `Standees "${a.id}" and "${b.id}" overlap on the stage floor.`,
-        });
-      }
     }
   }
 

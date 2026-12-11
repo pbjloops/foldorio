@@ -123,17 +123,26 @@ describe('core/verify', () => {
     expect(rCol.valid).toBe(false);
     expect(rCol.diagnostics.some((d) => d.code === 'TAB_OVERLAP_OR_OOB')).toBe(true);
 
-    // 4. Standee overlapping another standee
-    const badStandees = {
+    // 4. Loose standees are free to stand over front glue tabs or next to another standee without error
+    const freeStandees = {
       ...doc,
       standees: [
-        doc.standees[0]!,
-        { ...doc.standees[1]!, stagePosMm: { x: -38, z: 36 } },
+        { ...doc.standees[0]!, stagePosMm: { x: -58, z: 12 } }, // over tower-left front glue tab
+        { ...doc.standees[1]!, stagePosMm: { x: -56, z: 14 } }, // right beside standee 0
       ],
     };
-    const rSt = verifyScene(compileScene(badStandees, TEST_CATALOG));
-    expect(rSt.valid).toBe(false);
-    expect(rSt.diagnostics.some((d) => d.code === 'STANDEE_COLLISION')).toBe(true);
+    const rSt = verifyScene(compileScene(freeStandees, TEST_CATALOG));
+    expect(rSt.valid).toBe(true);
+    expect(rSt.diagnostics.some((d) => d.code === 'STANDEE_COLLISION')).toBe(false);
+
+    // 5. Standee placed completely off the stage floor is flagged STANDEE_OUT_OF_BOUNDS
+    const oobStandee = {
+      ...doc,
+      standees: [{ ...doc.standees[0]!, stagePosMm: { x: 0, z: 140 } }],
+    };
+    const rOob = verifyScene(compileScene(oobStandee, TEST_CATALOG));
+    expect(rOob.valid).toBe(false);
+    expect(rOob.diagnostics.some((d) => d.code === 'STANDEE_OUT_OF_BOUNDS')).toBe(true);
   });
 
   it('computes exact R5 PrintBudget with polygon-derived concave notches and coloring-page note', () => {

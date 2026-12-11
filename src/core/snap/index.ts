@@ -73,7 +73,6 @@ interface CachedBaseSnapData {
   readonly sig: string;
   readonly compiled: CompiledScene;
   readonly tabs: readonly HostedTabFootprint[];
-  readonly frontTabs: readonly HostedTabFootprint[];
   readonly posesByAngle: readonly (readonly MechanismPose3D[])[];
   readonly triIndicesByPanelId: ReadonlyMap<string, readonly number[]>;
 }
@@ -171,7 +170,6 @@ function getCachedBaseSnapData(
 
   const compiled = compileScene(baseDoc, catalog);
   const tabs = computeMechanismTabFootprints(compiled);
-  const frontTabs = tabs.filter((t) => t.hostPieceId === 'stage-base' && t.hostPage === 'front');
   const posesByAngle = FAST_SNAP_ANGLES_DEG.map((ang) =>
     compiled.mechanisms.map((m) => solveSingleMechanismForVerify(m, compiled, ang)),
   );
@@ -190,7 +188,6 @@ function getCachedBaseSnapData(
     sig,
     compiled,
     tabs,
-    frontTabs,
     posesByAngle,
     triIndicesByPanelId,
   };
@@ -1296,17 +1293,18 @@ function shiftTabFootprintX(tab: HostedTabFootprint, dxMm: number): HostedTabFoo
   };
 }
 
+const STANDEE_FLOOR_INSET_MM = 1.5;
+
 function evaluateStandeePlacement(
   baseDoc: FoldorioDocument,
   candidateStandee: StandeeCharacter,
   catalog: CatalogMap,
   precompiledBase?: CompiledScene,
-  precomputedFrontTabs?: readonly HostedTabFootprint[],
 ): { readonly valid: boolean; readonly reason?: string } {
   const stage = baseDoc.stage;
   const halfW = stage.widthMm * 0.5;
   const halfH = stage.heightMm * 0.5;
-  const margin = stage.edgeMarginMm;
+  const inset = STANDEE_FLOOR_INSET_MM;
   const customAssets = buildCustomAssetsMap(baseDoc);
   const resolved = resolveRecipeForItem(
     candidateStandee.recipeId,
@@ -1340,26 +1338,18 @@ function evaluateStandeePlacement(
   if (
     fp.some(
       (pt) =>
-        pt.x < -halfW + margin ||
-        pt.x > halfW - margin ||
-        pt.y < margin ||
-        pt.y > halfH - margin,
+        pt.x < -halfW + inset ||
+        pt.x > halfW - inset ||
+        pt.y < inset ||
+        pt.y > halfH - inset,
     )
   ) {
     return { valid: false, reason: 'STANDEE_OUT_OF_BOUNDS' };
   }
 
+  // Softly prefer unstacked floor spots when auto-spawning a new standee
+  // (loose standees never collide with pop-up front glue tabs).
   const compiled = precompiledBase ?? compileScene(baseDoc, catalog);
-  const frontTabs =
-    precomputedFrontTabs ??
-    computeMechanismTabFootprints(compiled).filter(
-      (t) => t.hostPieceId === 'stage-base' && t.hostPage === 'front',
-    );
-  for (const tab of frontTabs) {
-    if (polygonsOverlap2D(fp, tab.polygon, SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM)) {
-      return { valid: false, reason: 'STANDEE_COLLISION' };
-    }
-  }
   for (const other of compiled.standees) {
     if (other.id === candidateStandee.id) continue;
     const ow = other.widthMm * 0.5;
@@ -1408,21 +1398,7 @@ export function listSnapZones(
     const zs = [roundMm(Math.min(halfH - 16, 40)), roundMm(Math.min(halfH - 26, 28))];
     for (const z of zs) {
       for (const x of uniqueXs) {
-        const st: StandeeCharacter = {
-          id: makeTempId('st'),
-          source: itemSource,
-          recipeId: recipe.id,
-          baseKind: 'a-frame',
-          stagePosMm: { x, z },
-          yawDeg: 0,
-          scale: 1,
-        };
-        const res = evaluateStandeePlacement(doc, st, effectiveCatalog);
-        candidates.push(
-          buildPreviewCandidate('floor-standee', x, z, sizeMm, res.valid, {
-            ...(res.reason ? { reason: res.reason } : {}),
-          }),
-        );
+        candidates.push(buildPreviewCandidate('floor-standee', x, z, sizeMm, true));
       }
     }
     return candidates;
@@ -1596,37 +1572,57 @@ export function solveSnapPlacement(
     };
   }
 
-  // 2. Floor standees (closed-base A-frame)
+  // 2. Floor standees (loose freestanding A-frame — free placement anywhere on the stage floor)
   if (recipe.primitive === 'standee') {
     const existingStandee = excludeId ? doc.standees.find((s) => s.id === excludeId) : undefined;
     const yawDeg = existingStandee?.yawDeg ?? 0;
     const newId = excludeId ?? `${recipe.id}-${doc.standees.length + 1}`;
     const flap = Math.max(SCISSORS_SAFE_CONSTANTS.STANDEE_FLOOR_FLAP_MM, sizeMm.depthMm);
-    const xLim = Math.max(0, halfW - edgeMargin - sizeMm.widthMm * 0.5);
-    const zMin = edgeMargin + flap * 0.5;
-    const zMax = Math.max(zMin, halfH - edgeMargin - flap * 0.5);
+    const absCos = Math.abs(Math.cos(degToRad(yawDeg)));
+    const absSin = Math.abs(Math.sin(degToRad(yawDeg)));
+    const hw = (sizeMm.widthMm * absCos + flap * absSin) * 0.5;
+    const hd = (sizeMm.widthMm * absSin + flap * absCos) * 0.5;
+    const inset = STANDEE_FLOOR_INSET_MM;
+    const xLim = Math.max(0, halfW - inset - hw);
+    const zMin = inset + hd;
+    const zMax = Math.max(zMin, halfH - inset - hd);
     const clampedX = roundMm(clamp(targetMm.x, -xLim, xLim));
     const clampedZ = roundMm(clamp(targetMm.z, zMin, zMax));
+
+    const makeStandeeAt = (x: number, z: number): StandeeCharacter => ({
+      id: newId,
+      source: itemSource,
+      recipeId: recipe.id,
+      baseKind: 'a-frame',
+      stagePosMm: { x: roundMm(x), z: roundMm(z) },
+      yawDeg,
+      scale,
+    });
+
+    // Moving an existing standee always places directly where the user drops it
+    if (excludeId) {
+      const moved = makeStandeeAt(clampedX, clampedZ);
+      const snapped =
+        Math.abs(moved.stagePosMm.x - targetMm.x) > 0.5 ||
+        Math.abs(moved.stagePosMm.z - targetMm.z) > 0.5;
+      return {
+        valid: true,
+        snapped,
+        zone: 'floor-standee',
+        candidate: buildPreviewCandidate('floor-standee', moved.stagePosMm.x, moved.stagePosMm.z, sizeMm, true),
+        standee: moved,
+      };
+    }
+
+    // When spawning a new standee, softly avoid stacking identically on top of another standee
     const baseSnap = getCachedBaseSnapData(doc, excludeId, baseDoc, effectiveCatalog);
     const baseCompiled = baseSnap.compiled;
-    const baseFrontTabs = baseSnap.frontTabs;
-
-    const tryStandee = (x: number, z: number): StandeeCharacter | null => {
-      const st: StandeeCharacter = {
-        id: newId,
-        source: itemSource,
-        recipeId: recipe.id,
-        baseKind: 'a-frame',
-        stagePosMm: { x: roundMm(x), z: roundMm(z) },
-        yawDeg,
-        scale,
-      };
-      return evaluateStandeePlacement(baseDoc, st, effectiveCatalog, baseCompiled, baseFrontTabs).valid
-        ? st
-        : null;
+    const tryUnstacked = (x: number, z: number): StandeeCharacter | null => {
+      const st = makeStandeeAt(x, z);
+      return evaluateStandeePlacement(baseDoc, st, effectiveCatalog, baseCompiled).valid ? st : null;
     };
 
-    const exact = tryStandee(clampedX, clampedZ);
+    const exact = tryUnstacked(clampedX, clampedZ);
     if (exact) {
       const snapped =
         Math.abs(exact.stagePosMm.x - targetMm.x) > 0.5 ||
@@ -1640,7 +1636,6 @@ export function solveSnapPlacement(
       };
     }
 
-    // Deterministic spiral search in 4 mm rings
     for (let ring = 1; ring <= 14; ring++) {
       const r = ring * 4;
       const offsets: readonly [number, number][] = [
@@ -1656,7 +1651,7 @@ export function solveSnapPlacement(
       for (const [dx, dz] of offsets) {
         const cx = clamp(clampedX + dx, -xLim, xLim);
         const cz = clamp(clampedZ + dz, zMin, zMax);
-        const found = tryStandee(cx, cz);
+        const found = tryUnstacked(cx, cz);
         if (found) {
           return {
             valid: true,
@@ -1669,15 +1664,14 @@ export function solveSnapPlacement(
       }
     }
 
-    const failCand = buildPreviewCandidate('floor-standee', clampedX, clampedZ, sizeMm, false, {
-      reason: 'NO_VALID_STANDEE_SLOT',
-    });
+    // Even on a crowded stage, loose standees can always stand anywhere on the floor
+    const fallback = makeStandeeAt(clampedX, clampedZ);
     return {
-      valid: false,
+      valid: true,
       snapped: false,
       zone: 'floor-standee',
-      candidate: failCand,
-      reason: 'NO_VALID_STANDEE_SLOT',
+      candidate: buildPreviewCandidate('floor-standee', fallback.stagePosMm.x, fallback.stagePosMm.z, sizeMm, true),
+      standee: fallback,
     };
   }
 
@@ -2479,44 +2473,10 @@ export function createDragSession(
     const footprintWidthMm = roundMm(rawW * absCos + rawFlap * absSin);
     const footprintDepthMm = roundMm(rawW * absSin + rawFlap * absCos);
 
-    const compiled = compileScene(doc, catalog);
-    const frontTabs = computeMechanismTabFootprints(compiled).filter(
-      (tb) => tb.hostPieceId === 'stage-base' && tb.hostPage === 'front',
-    );
-    const siblingIntervals: {
-      readonly id: string;
-      readonly minX: number;
-      readonly maxX: number;
-      readonly minZ: number;
-      readonly maxZ: number;
-    }[] = [];
-
-    for (const tab of frontTabs) {
-      const b = computeTabListBounds([tab]);
-      if (b) {
-        siblingIntervals.push({ id: `tab:${tab.mechanismId}`, ...b });
-      }
-    }
-    for (const other of compiled.standees) {
-      if (other.id === targetId) continue;
-      const oCos = Math.abs(Math.cos(degToRad(other.yawDeg)));
-      const oSin = Math.abs(Math.sin(degToRad(other.yawDeg)));
-      const oHW = (other.widthMm * oCos + other.floorFlapMm * oSin) * 0.5;
-      const oHD = (other.widthMm * oSin + other.floorFlapMm * oCos) * 0.5;
-      // Standee-to-standee requires 4.0 mm separation (tabClearanceMm is 3.0 -> +1.0 mm pad)
-      const extraPad = 1.0;
-      siblingIntervals.push({
-        id: other.id,
-        minX: roundMm(other.stagePosMm.x - oHW - extraPad),
-        maxX: roundMm(other.stagePosMm.x + oHW + extraPad),
-        minZ: roundMm(other.stagePosMm.z - oHD - extraPad),
-        maxZ: roundMm(other.stagePosMm.z + oHD + extraPad),
-      });
-    }
-
     const initialXMm = roundMm(targetStandee.stagePosMm.x);
     const initialZMm = roundMm(targetStandee.stagePosMm.z);
 
+    // Loose freestanding standees are never blocked by pop-up glue tabs or other standees
     return {
       targetId,
       kind: 'standee',
@@ -2529,9 +2489,9 @@ export function createDragSession(
       zone: 'floor-standee',
       stageWidthMm,
       stageHalfDepthMm,
-      edgeMarginMm,
+      edgeMarginMm: STANDEE_FLOOR_INSET_MM,
       thicknessMm,
-      siblingIntervals,
+      siblingIntervals: [],
       primitive: 'standee',
       tabClearanceMm,
       openAngleDeg: doc.defaultAngleDeg,
@@ -2737,45 +2697,26 @@ export function previewDrag(
     };
   }
 
-  // 2. Floor standees
+  // 2. Floor standees (loose freestanding figures — free to stand anywhere on the stage floor)
   if (session.kind === 'standee') {
     const hw = session.footprintWidthMm * 0.5;
     const hd = session.footprintDepthMm * 0.5;
-    const xLim = Math.max(0, halfW - margin - hw);
-    const zMin = margin + hd;
-    const zMax = Math.max(zMin, halfDepth - margin - hd);
+    const inset = STANDEE_FLOOR_INSET_MM;
+    const xLim = Math.max(0, halfW - inset - hw);
+    const zMin = inset + hd;
+    const zMax = Math.max(zMin, halfDepth - inset - hd);
 
     const xMm = roundMm(clamp(rx, -xLim, xLim));
     const zMm = roundMm(clamp(rz, zMin, zMax));
     const snapped = Math.abs(xMm - rx) > 0.05 || Math.abs(zMm - rz) > 0.05;
 
-    const candMinX = xMm - hw;
-    const candMaxX = xMm + hw;
-    const candMinZ = zMm - hd;
-    const candMaxZ = zMm + hd;
-
-    let blocked = false;
-    for (let i = 0; i < session.siblingIntervals.length; i++) {
-      const sib = session.siblingIntervals[i]!;
-      if (
-        candMinX < sib.maxX + sep - 1e-4 &&
-        candMaxX > sib.minX - sep + 1e-4 &&
-        candMinZ < sib.maxZ + sep - 1e-4 &&
-        candMaxZ > sib.minZ - sep + 1e-4
-      ) {
-        blocked = true;
-        break;
-      }
-    }
-
     return {
-      valid: !blocked,
+      valid: true,
       snapped,
       xMm,
       zMm,
       zone: 'floor-standee',
       deltaWorldMm: vec3(roundMm(xMm - session.initialXMm), 0, roundMm(zMm - session.initialZMm)),
-      ...(blocked ? { reason: 'STANDEE_COLLISION' } : {}),
     };
   }
 
@@ -3851,101 +3792,16 @@ export function computeSafeResizeBounds(
     );
     const minScalePro = PRO_MIN_SCALE_FLOOR;
 
-    // Closed-form stage floor margin cap accounting for standee yawDeg
-    const absCos = Math.abs(Math.cos(degToRad(standee.yawDeg)));
-    const absSin = Math.abs(Math.sin(degToRad(standee.yawDeg)));
-    const availX = Math.max(0, halfW - edgeMargin - Math.abs(standee.stagePosMm.x));
-    const availZ = Math.max(
-      0,
-      Math.min(standee.stagePosMm.z - edgeMargin, halfDepth - edgeMargin - standee.stagePosMm.z),
-    );
-    // Solve (nomW * s * absCos + nomD * s * absSin) / 2 <= availX and similar for Z
-    const rateX = (nomW * absCos + nomD * absSin) * 0.5;
-    const rateZ = (nomW * absSin + nomD * absCos) * 0.5;
-    // Also check when floorFlap is floored at 14 mm (for s < 1)
+    // Loose freestanding standees are never constrained by pop-up glue tabs or sibling standees
     const minFlap = SCISSORS_SAFE_CONSTANTS.STANDEE_FLOOR_FLAP_MM;
-    const sStageX = Math.min(
-      rateX > 1e-4 ? availX / rateX : Infinity,
-      nomW * absCos > 1e-4 ? Math.max(0, (availX - minFlap * 0.5 * absSin) / (nomW * 0.5 * absCos)) : Infinity,
-    );
-    const sStageZ = Math.min(
-      rateZ > 1e-4 ? availZ / rateZ : Infinity,
-      nomW * absSin > 1e-4 ? Math.max(0, (availZ - minFlap * 0.5 * absCos) / (nomW * 0.5 * absSin)) : Infinity,
-    );
-    const sStage = Math.min(sStageX, sStageZ);
-
-    // Fast neighbor standee clearance cap (4.0 mm) + base front tab clearance (3.0 mm)
-    let sNeighborSafe = Infinity;
-    let sNeighborPro = Infinity;
-    for (const other of doc.standees) {
-      if (other.id === standee.id) continue;
-      const oRes = resolveRecipeForItem(other.recipeId, other.source, catalog, customAssets);
-      if (!oRes) continue;
-      const oW = oRes.recipe.nominalSizeMm.widthMm * other.scale;
-      const oD = Math.max(minFlap, oRes.recipe.nominalSizeMm.depthMm * other.scale);
-      const oCos = Math.abs(Math.cos(degToRad(other.yawDeg)));
-      const oSin = Math.abs(Math.sin(degToRad(other.yawDeg)));
-      const oHW = (oW * oCos + oD * oSin) * 0.5;
-      const oHD = (oW * oSin + oD * oCos) * 0.5;
-      const dx = Math.abs(standee.stagePosMm.x - other.stagePosMm.x);
-      const dz = Math.abs(standee.stagePosMm.z - other.stagePosMm.z);
-      // Only constrain along the dominant separating axis
-      if (dz < oHD + rateZ * 1.4 + 4.0 && dx > oHW) {
-        const sX = rateX > 1e-4 ? Math.max(0, (dx - oHW - 4.0) / rateX) : Infinity;
-        const sXPro = rateX > 1e-4 ? Math.max(0, (dx - oHW - 2.0) / rateX) : Infinity;
-        sNeighborSafe = Math.min(sNeighborSafe, sX);
-        sNeighborPro = Math.min(sNeighborPro, sXPro);
-      } else if (dx < oHW + rateX * 1.4 + 4.0 && dz > oHD) {
-        const sZ = rateZ > 1e-4 ? Math.max(0, (dz - oHD - 4.0) / rateZ) : Infinity;
-        const sZPro = rateZ > 1e-4 ? Math.max(0, (dz - oHD - 2.0) / rateZ) : Infinity;
-        sNeighborSafe = Math.min(sNeighborSafe, sZ);
-        sNeighborPro = Math.min(sNeighborPro, sZPro);
-      }
-    }
-
-    for (const o of doc.objects) {
-      if (o.zone === 'mounted-child') continue;
-      const sibX = estimateSiblingObjectXBounds(o, catalog, customAssets);
-      if (!sibX) continue;
-      const oRes = resolveRecipeForItem(o.recipeId, o.source, catalog, customAssets);
-      if (!oRes) continue;
-      // Front tab Z max of base object
-      const frontTabMaxZ =
-        oRes.recipe.primitive === 'parallel-stage' || oRes.recipe.primitive === 'tiered-stage'
-          ? o.mechanismOverrides?.frontOffsetMm ??
-            Math.max(
-              Math.min(oRes.recipe.nominalSizeMm.depthMm, oRes.recipe.primitive === 'tiered-stage' ? 19.5 : 13.5),
-              oRes.recipe.nominalSizeMm.depthMm * o.scale,
-            )
-          : Math.max(20, oRes.recipe.nominalSizeMm.widthMm * (o.scaleX ?? o.scale) * 0.5) *
-            Math.sin(degToRad(o.mechanismOverrides?.frontAngleDeg ?? 45));
-      // If standee X overlaps object X (with current/expanded footprint), constrain standee Z expansion toward tab
-      if (
-        standee.stagePosMm.x + rateX * 1.4 + 3.0 > sibX.minX &&
-        standee.stagePosMm.x - rateX * 1.4 - 3.0 < sibX.maxX &&
-        standee.stagePosMm.z > frontTabMaxZ
-      ) {
-        const gapZ = standee.stagePosMm.z - frontTabMaxZ;
-        if (rateZ > 1e-4) {
-          sNeighborSafe = Math.min(sNeighborSafe, Math.max(0, (gapZ - 3.0) / rateZ));
-          sNeighborPro = Math.min(sNeighborPro, Math.max(0, (gapZ - 2.0) / rateZ));
-        }
-      }
-    }
-
     const maxScaleSafe = floorScale3(
-      clamp(Math.min(PLAY_STANDEE_MAX_SCALE, sStage, sNeighborSafe), minScaleSafe, PLAY_STANDEE_MAX_SCALE),
+      clamp(PLAY_STANDEE_MAX_SCALE, minScaleSafe, PLAY_STANDEE_MAX_SCALE),
     );
     const maxScalePro = floorScale3(
-      clamp(Math.min(PRO_STANDEE_MAX_SCALE, sStage, sNeighborPro), minScalePro, PRO_STANDEE_MAX_SCALE),
+      clamp(PRO_STANDEE_MAX_SCALE, minScalePro, PRO_STANDEE_MAX_SCALE),
     );
 
-    const maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] =
-      sNeighborSafe < sStage - 1e-4 && sNeighborSafe < PLAY_STANDEE_MAX_SCALE - 1e-4
-        ? 'neighbor-clearance'
-        : sStage < PLAY_STANDEE_MAX_SCALE - 1e-4
-          ? 'stage-edge'
-          : 'recipe-max';
+    const maxWidthReason: ResizeBoundsResult['limitReasons']['maxWidth'] = 'recipe-max';
 
     return {
       objectId: targetId,
@@ -3980,12 +3836,12 @@ export function computeSafeResizeBounds(
         minScaleY: minScalePro,
         maxScaleY: maxScalePro,
         minWidthMm: roundMm(nomW * minScalePro),
-        maxWidthMm: roundMm(nomW * maxScalePro),
+        maxWidthMm: roundMm(nomH * maxScalePro),
         minHeightMm: roundMm(nomH * minScalePro),
         maxHeightMm: roundMm(nomH * maxScalePro),
       },
       limitReasons: {
-        maxHeight: sStageZ < PLAY_STANDEE_MAX_SCALE - 1e-4 ? 'stage-height' : 'recipe-max',
+        maxHeight: 'recipe-max',
         maxWidth: maxWidthReason,
         minSize: PLAY_STANDEE_MIN_SCALE > recipeMin + 1e-4 ? 'scissors-safe-feature' : 'recipe-min',
       },
