@@ -200,6 +200,10 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
             .replace('{sheets}', String(state.bookBudget.totalSheets))
             .replace('{minutes}', String(state.bookBudget.totalMinutes))}</div>`
         : '';
+    const hasFoldGuidePieces = state.flatNet.pieces.some((p) => p.kind !== 'stage-base');
+    const foldGuideNoteLine = hasFoldGuidePieces
+      ? `<div class="f-pop-note f-pop-fold-guide-note" data-testid="budget-fold-guide-note">${t(loc, 'budgetFoldGuideNote')}</div>`
+      : '';
     const hasIssues = !state.report.valid || b.offendingObjectIds.length > 0;
     budgetPopover.innerHTML = `
       <div class="f-pop-title">${t(loc, 'budgetPopoverTitle')}</div>
@@ -212,7 +216,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
         <strong>${b.glueTabCount}</strong>
       </div>
       <div class="f-pop-badge" data-band="${worstBand}">${safetyText}</div>
-      <div class="f-pop-note f-pop-fold-guide-note" data-testid="budget-fold-guide-note">${t(loc, 'budgetFoldGuideNote')}</div>
+      ${foldGuideNoteLine}
       ${bookSummaryLine}
       ${coloringLine}
     `;

@@ -13,7 +13,6 @@ import type { StudioAppState } from './types.ts';
 export interface FoldBarCallbacks {
   readonly onAngleChange: (angleDeg: number, fromScrub: boolean) => void;
   readonly onRunFoldTest: () => void;
-  readonly onOpenBuildGuide: () => void;
   readonly onDismissNudge: () => void;
   readonly onSelectCamera: (preset: CameraPresetId) => void;
   readonly onCycleStageMood: () => void;
@@ -124,16 +123,7 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     callbacks.onRunFoldTest();
   });
 
-  const btnBuildGuide = el('button', 'f-btn f-btn-guide f-fold-guide-btn', {
-    type: 'button',
-    'data-testid': 'btn-build-guide',
-  });
-  btnBuildGuide.addEventListener('click', () => {
-    callbacks.onDismissNudge();
-    callbacks.onOpenBuildGuide();
-  });
-
-  sliderRow.append(slider, readout, btnFoldTest, btnBuildGuide);
+  sliderRow.append(slider, readout, btnFoldTest);
 
   // Camera & ambience chips
   const camRow = el('div', 'f-cam-chips', { role: 'group' });
@@ -176,8 +166,7 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
 
   function update(state: StudioAppState): void {
     const loc = state.locale;
-    root.classList.toggle('hidden', state.buildGuideActive);
-    nudge.classList.toggle('hidden', !state.foldNudgeVisible || state.buildGuideActive);
+    nudge.classList.toggle('hidden', !state.foldNudgeVisible);
     nudgeText.textContent = t(loc, 'foldNudgeHint');
 
     const rounded = Math.round(state.angleDeg);
@@ -201,11 +190,6 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
     btnFoldTest.innerHTML = `${ICONS.play}<span>${t(loc, 'foldTestAction')}</span>`;
     btnFoldTest.classList.toggle('is-running', state.foldTestRunning);
     btnFoldTest.setAttribute('aria-pressed', String(state.foldTestRunning));
-
-    const guideLabel = t(loc, 'btnBuildGuide');
-    btnBuildGuide.innerHTML = `${ICONS.guide}<span>${guideLabel}</span>`;
-    btnBuildGuide.title = guideLabel;
-    btnBuildGuide.setAttribute('aria-label', guideLabel);
 
     camPlay.textContent = t(loc, 'cameraPlayView');
     camTop.textContent = t(loc, 'cameraTopView');

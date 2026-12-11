@@ -16,9 +16,9 @@ import {
   smoothPolygonChaikin,
   smoothPolylineChaikin,
 } from '../../core/geometry/index.ts';
+import { DEFAULT_STANDEE_BACKGROUND_COLOR } from '../../core/types.ts';
 import type {
   ArtPrimitive,
-  AssemblyGuidePlan,
   BookBudgetSummary,
   CatalogRecipe,
   ColorRole,
@@ -29,6 +29,7 @@ import type {
   LocaleId,
   Polygon2D,
   PrintBudget,
+  PrintColorMode,
   ResizeBoundsResult,
   Vec2,
   VerificationReport,
@@ -40,7 +41,7 @@ export type StudioTab = 'build' | 'print';
 export type PaletteTab = 'worlds' | 'buildings' | 'characters' | 'decor';
 
 export interface SelectionState {
-  readonly kind: 'object' | 'standee' | 'decal';
+  readonly kind: 'object' | 'standee' | 'decal' | 'caption';
   readonly id: string;
 }
 
@@ -71,10 +72,6 @@ export interface StudioAppState {
   readonly bookBudget: BookBudgetSummary | null;
   readonly snowfallEnabled: boolean;
   readonly stageMood: StageMoodId;
-  readonly buildGuideActive: boolean;
-  readonly buildGuideStepIndex: number;
-  readonly buildGuidePlan: AssemblyGuidePlan;
-  readonly guideFoldAnimating: boolean;
   readonly savedLibrary: readonly SavedLibraryEntry[];
   readonly printPreviewDataUrl: string | null;
 }
@@ -179,11 +176,13 @@ function renderArtPrimitivesSvg(
   detailStrokeW: number,
   offsetX = 0,
   offsetY = 0,
+  colorMode: PrintColorMode = 'color',
 ): string {
   const out: string[] = [];
+  const isBw = colorMode === 'coloring-page';
 
   for (const prim of art) {
-    const roleColor = palette[prim.role] ?? palette.accent ?? '#888888';
+    const roleColor = prim.fixedHex ?? palette[prim.role] ?? palette.accent ?? '#888888';
     const opacity = normalizeArtOpacity(prim.opacity);
 
     if (prim.kind === 'polyline') {
@@ -194,12 +193,22 @@ function renderArtPrimitivesSvg(
       const pts = smoothed
         .map((pt) => `${toSvgX(pt.x + offsetX).toFixed(2)},${toSvgY(pt.y + offsetY).toFixed(2)}`)
         .join(' ');
-      const strokeHex = applyColorShade(roleColor, prim.shade, 0);
+      const strokeHex = isBw ? '#222222' : applyColorShade(roleColor, prim.shade, 0);
       const sw = prim.stroke === 'major' ? majorStrokeW : detailStrokeW;
-      const opAttr = opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
+      const opAttr = !isBw && opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
       out.push(
         `<polyline points="${pts}" fill="none" stroke="${strokeHex}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${opAttr}/>`,
       );
+      continue;
+    }
+
+    if (
+      isBw &&
+      prim.stroke === 'none' &&
+      opacity !== undefined &&
+      opacity < 0.999 &&
+      prim.bwFill !== 'light-hatch'
+    ) {
       continue;
     }
 
@@ -222,19 +231,19 @@ function renderArtPrimitivesSvg(
     const isBroadFill =
       areaMm2 >= BROAD_FILL_AREA_MM2 && (opacity === undefined || opacity >= 0.85);
     const minL = isBroadFill ? PRINT_SAFE_MIN_L_FILL : PRINT_SAFE_MIN_L_ACCENT;
-    const fillHex = applyColorShade(roleColor, prim.shade, minL);
+    const fillHex = isBw ? '#FFFFFF' : applyColorShade(roleColor, prim.shade, minL);
     const strokeTier = prim.stroke ?? 'detail';
 
     let strokeAttr: string;
     if (strokeTier === 'none') {
       strokeAttr = 'stroke="none"';
     } else {
-      const strokeHex = computeHarmonizedStrokeColor(fillHex, strokeTier);
+      const strokeHex = isBw ? '#222222' : computeHarmonizedStrokeColor(fillHex, strokeTier);
       const sw = strokeTier === 'major' ? majorStrokeW : detailStrokeW;
-      const strokeOp = opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
+      const strokeOp = !isBw && opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
       strokeAttr = `stroke="${strokeHex}" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"${strokeOp}`;
     }
-    const fillOpAttr = opacity !== undefined ? ` fill-opacity="${opacity}"` : '';
+    const fillOpAttr = !isBw && opacity !== undefined ? ` fill-opacity="${opacity}"` : '';
 
     if (prim.kind === 'rect') {
       const xSvg = toSvgX(prim.x + offsetX);
@@ -273,12 +282,22 @@ function renderArtPrimitivesSvg(
   return out.join('');
 }
 
+export interface RecipeThumbnailOptions {
+  readonly backgroundColor?: string;
+  readonly colorMode?: PrintColorMode;
+}
+
 /**
  * Generates a full-fidelity inline SVG story thumbnail directly from a CatalogRecipe's
  * silhouette geometry, crests, shaded palette, opacity, and Chaikin curves — zero external images.
  */
-export function renderRecipeThumbnailSvg(recipe: CatalogRecipe): string {
+export function renderRecipeThumbnailSvg(
+  recipe: CatalogRecipe,
+  options?: RecipeThumbnailOptions,
+): string {
   const p = recipe.defaultPalette;
+  const colorMode: PrintColorMode = options?.colorMode ?? 'color';
+  const isBw = colorMode === 'coloring-page';
   try {
     const spec = recipe.buildProfile(recipe.nominalSizeMm, p, {
       stageWidthMm: 180,
@@ -402,9 +421,12 @@ export function renderRecipeThumbnailSvg(recipe: CatalogRecipe): string {
               { x: w, y: h },
               { x: 0, y: h },
             ];
+      const standeeBackdrop = isBw
+        ? '#FFFFFF'
+        : options?.backgroundColor || DEFAULT_STANDEE_BACKGROUND_COLOR;
       layers.push({
         clipPoly: standeePoly,
-        backdropFill: '#faf7f0',
+        backdropFill: standeeBackdrop,
         art: spec.frontArt,
         offsetX: 0,
         offsetY: 0,
@@ -461,14 +483,17 @@ export function renderRecipeThumbnailSvg(recipe: CatalogRecipe): string {
         detailStrokeW,
         layer.offsetX,
         layer.offsetY,
+        colorMode,
       );
+      const resolvedBackdrop =
+        layer.backdropFill === 'none' ? 'none' : isBw ? '#FFFFFF' : layer.backdropFill;
 
       if (layer.clipPoly && layer.clipPoly.length >= 3) {
         const clipId = `ftc-${safeIdBase}-${++thumbClipSeq}`;
         const polyPts = formatSvgPoints(layer.clipPoly, toSvgX, toSvgY);
         defs.push(`<clipPath id="${clipId}"><polygon points="${polyPts}"/></clipPath>`);
         const layerParts: string[] = [
-          `<polygon points="${polyPts}" fill="${layer.backdropFill}" stroke="none"/>`,
+          `<polygon points="${polyPts}" fill="${resolvedBackdrop}" stroke="none"/>`,
         ];
         if (artSvg) {
           layerParts.push(`<g clip-path="url(#${clipId})">${artSvg}</g>`);
@@ -482,9 +507,9 @@ export function renderRecipeThumbnailSvg(recipe: CatalogRecipe): string {
           bodyParts.push(...layerParts);
         }
       } else {
-        if (layer.backdropFill !== 'none') {
+        if (resolvedBackdrop !== 'none') {
           bodyParts.push(
-            `<rect x="${toSvgX(0).toFixed(2)}" y="${toSvgY(h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(Math.min(w, h) * 0.06).toFixed(2)}" fill="${layer.backdropFill}" stroke="${outlineColor}" stroke-width="${outlineStrokeW.toFixed(2)}"/>`,
+            `<rect x="${toSvgX(0).toFixed(2)}" y="${toSvgY(h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(Math.min(w, h) * 0.06).toFixed(2)}" fill="${resolvedBackdrop}" stroke="${outlineColor}" stroke-width="${outlineStrokeW.toFixed(2)}"/>`,
           );
         }
         if (artSvg) {
@@ -531,7 +556,6 @@ export const ICONS = {
   sun: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7.1" y2="7.1"/><line x1="16.9" y1="16.9" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="16.9" y2="7.1"/><line x1="7.1" y1="16.9" x2="5.3" y2="18.7"/></svg>`,
   sunset: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="m5.6 6.6 2.1 2.1"/><path d="m18.4 6.6-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="6" y1="19" x2="18" y2="19"/></svg>`,
   moon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.2 8.2 0 1 1 9.8 3.5a6.6 6.6 0 0 0 10.7 10.7Z"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`,
-  guide: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 7h6"/><path d="M9 11h4"/></svg>`,
   chevronDown: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`,
   star: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.13l-5.7 3 1.09-6.34-4.61-4.49 6.37-.93L12 2.6z"/></svg>`,
   grid: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,

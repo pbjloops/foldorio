@@ -6,7 +6,7 @@
  * - Pop-up panels (v-fold, parallel-stage, stage-crest, cross-bridge) grouped in persistent
  *   `itemGroupsById` keyed by `ownerObjectId ?? mechanismId` (zero rebuild on select/drag/resize)
  * - Closed-base A-frame standees gliding smoothly to the front craft tray as trayProgress -> 1
- * - Always-clickable bilingual 3D SceneCaption plaque + non-printing empty ghost placeholder (R9)
+ * - Free-placed, selectable, draggable, resizable bilingual 3D SceneCaption plaque (R17)
  * - 60fps live drag transform (`y + 0.8 mm` lift, floating decal quad) & live resize scale
  *   with 140 ms ease-out spring-back on cancel/invalid drop (R7, R8)
  * - Sage (#2e8b6f) selection highlight, pulsing coral (#df5545) collision halo + ±2 mm wobble,
@@ -14,6 +14,7 @@
  */
 
 import * as THREE from 'three';
+import { SCENE_CAPTION_TARGET_ID } from '../../core/types.ts';
 import type {
   CompiledScene,
   PrintColorMode,
@@ -32,7 +33,7 @@ import {
   type PanelProjectionBasis,
   type StageTextureCache,
 } from './textures.ts';
-import type { StageAssemblyGuideState, StageSelectionHit } from './types.ts';
+import type { StageSelectionHit } from './types.ts';
 
 interface ItemGroupEntry {
   readonly id: string;
@@ -41,13 +42,23 @@ interface ItemGroupEntry {
   readonly pivot: THREE.Vector3;
   readonly localBounds: THREE.Box3;
   readonly frontMaterials: THREE.MeshStandardMaterial[];
-  readonly guideFrontMaterials: THREE.MeshStandardMaterial[];
   readonly selectionOutlines: THREE.LineLoop[];
   readonly selectionOutlineMat: THREE.LineBasicMaterial;
   readonly invalidOutlineMaterials: THREE.LineBasicMaterial[];
-  readonly guideOutlineMaterials: THREE.LineBasicMaterial[];
-  readonly isGuideActive: boolean;
-  readonly isGhosted: boolean;
+}
+
+interface CaptionVisualState {
+  readonly group: THREE.Group;
+  readonly mesh: THREE.Mesh;
+  readonly outline: THREE.LineLoop;
+  readonly placement: 'front-apron' | 'backdrop-header';
+  readonly restCenterWorld: THREE.Vector3;
+  readonly restQuat: THREE.Quaternion;
+  readonly restUAxis: Vec3;
+  readonly restVAxis: Vec3;
+  readonly restNormal: Vec3;
+  readonly widthMm: number;
+  readonly heightMm: number;
 }
 
 interface LiveDragTransform {
@@ -100,8 +111,14 @@ export interface ItemWorldBoundsInfo {
   readonly max: Vec3;
   readonly center: Vec3;
   readonly baseAnchor: Vec3;
-  readonly kind: 'object' | 'standee' | 'decal';
+  readonly kind: 'object' | 'standee' | 'decal' | 'caption';
   readonly decalTarget?: 'stage-floor' | 'stage-backdrop';
+  readonly captionPlacement?: 'front-apron' | 'backdrop-header';
+  readonly uAxis?: Vec3;
+  readonly vAxis?: Vec3;
+  readonly normal?: Vec3;
+  readonly widthMm?: number;
+  readonly heightMm?: number;
 }
 
 export interface DetailedPickResult {
@@ -119,7 +136,6 @@ export interface StageMeshBuilder {
     locale: 'en' | 'de',
     selectedId: string | null,
     invalidIds: ReadonlySet<string>,
-    guideState?: StageAssemblyGuideState | null,
   ) => void;
   readonly setSelectedId: (id: string | null) => void;
   readonly setCaptionHovered: (hovered: boolean) => void;
@@ -128,6 +144,13 @@ export interface StageMeshBuilder {
     id: string,
     deltaWorldMm: Vec3,
     liftYmm: number,
+  ) => void;
+  readonly setLiveCaptionDragPose: (
+    centerWorldMm: Vec3,
+    uAxis: Vec3,
+    vAxis: Vec3,
+    normal: Vec3,
+    liftMm?: number,
   ) => void;
   readonly clearLiveDragTransform: (
     id: string,
@@ -160,9 +183,6 @@ const PAPER_BACK_COLOR = '#f7f2e6';
 const BASE_EDGE_COLOR = '#e8dfd0';
 const PULSE_DURATION_MS = 180;
 const SPRING_BACK_DURATION_MS = 140;
-
-const CAPTION_PLACEHOLDER_REST_OPACITY = 0.34;
-const CAPTION_PLACEHOLDER_HOVER_OPACITY = 0.85;
 
 function easeOutCubic(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
@@ -544,14 +564,56 @@ function buildQuadGeometryFromCorners(
   return { geometry, outlineGeometry, widthMm, heightMm };
 }
 
-function buildCaptionQuadGeometry(caption: SolvedCaption3D): {
+function buildCaptionLocalQuad(caption: SolvedCaption3D): {
   readonly geometry: THREE.BufferGeometry;
   readonly outlineGeometry: THREE.BufferGeometry;
   readonly widthMm: number;
   readonly heightMm: number;
+  readonly centerWorld: THREE.Vector3;
+  readonly quat: THREE.Quaternion;
+  readonly uAxis: Vec3;
+  readonly vAxis: Vec3;
+  readonly normal: Vec3;
 } {
   const [bl, br, tr, tl] = caption.quad;
-  return buildQuadGeometryFromCorners(bl, br, tr, tl, caption.normal, 0.1);
+  const uRaw = new THREE.Vector3(br.x - bl.x, br.y - bl.y, br.z - bl.z);
+  const vRaw = new THREE.Vector3(tl.x - bl.x, tl.y - bl.y, tl.z - bl.z);
+  const widthMm = Math.max(uRaw.length(), 1);
+  const heightMm = Math.max(vRaw.length(), 1);
+  const uVec = uRaw.clone().normalize();
+  const vVec = vRaw.clone().normalize();
+  const nVec = new THREE.Vector3(caption.normal.x, caption.normal.y, caption.normal.z).normalize();
+
+  const centerWorld = new THREE.Vector3(
+    (bl.x + br.x + tr.x + tl.x) * 0.25,
+    (bl.y + br.y + tr.y + tl.y) * 0.25,
+    (bl.z + br.z + tr.z + tl.z) * 0.25,
+  );
+  const basisMat = new THREE.Matrix4().makeBasis(uVec, vVec, nVec);
+  const quat = new THREE.Quaternion().setFromRotationMatrix(basisMat);
+
+  const hw = widthMm * 0.5;
+  const hh = heightMm * 0.5;
+  const { geometry, outlineGeometry } = buildQuadGeometryFromCorners(
+    { x: -hw, y: -hh, z: 0 },
+    { x: hw, y: -hh, z: 0 },
+    { x: hw, y: hh, z: 0 },
+    { x: -hw, y: hh, z: 0 },
+    { x: 0, y: 0, z: 1 },
+    0.1,
+  );
+
+  return {
+    geometry,
+    outlineGeometry,
+    widthMm,
+    heightMm,
+    centerWorld,
+    quat,
+    uAxis: { x: uVec.x, y: uVec.y, z: uVec.z },
+    vAxis: { x: vVec.x, y: vVec.y, z: vVec.z },
+    normal: { x: nVec.x, y: nVec.y, z: nVec.z },
+  };
 }
 
 interface BasePanelHitMeta {
@@ -581,18 +643,19 @@ export function createStageMeshBuilder(
   let currentSelectedId: string | null = null;
   let currentAngleDeg = 90;
   let activeInvalidIds: ReadonlySet<string> = new Set();
-  let activeGuideState: StageAssemblyGuideState | null = null;
 
   let decalSelectionLoop: THREE.LineLoop | null = null;
   let decalSelectionGeo: THREE.BufferGeometry | null = null;
   let decalSelectionMat: THREE.LineBasicMaterial | null = null;
 
-  let captionMeshRef: THREE.Mesh | null = null;
-  let captionOutlineRef: THREE.LineLoop | null = null;
-  let captionPlaceholderMesh: THREE.Mesh | null = null;
-  let captionPlaceholderMat: THREE.MeshBasicMaterial | null = null;
+  let captionState: CaptionVisualState | null = null;
   let captionHovered = false;
+  let captionLiveDragActive = false;
   let cleanCaptureMode = false;
+  const tmpCapBasisMat = new THREE.Matrix4();
+  const tmpCapU = new THREE.Vector3();
+  const tmpCapV = new THREE.Vector3();
+  const tmpCapN = new THREE.Vector3();
 
   let liveDrag: LiveDragTransform | null = null;
   let liveResize: LiveResizeTransform | null = null;
@@ -656,10 +719,8 @@ export function createStageMeshBuilder(
     itemGroupsById.clear();
     mechToOwnerId.clear();
     basePanelMeta.clear();
-    captionMeshRef = null;
-    captionOutlineRef = null;
-    captionPlaceholderMesh = null;
-    captionPlaceholderMat = null;
+    captionState = null;
+    captionLiveDragActive = false;
     liveDrag = null;
     liveResize = null;
     dragSpringBacks.clear();
@@ -667,24 +728,16 @@ export function createStageMeshBuilder(
   };
 
   const applyItemVisualHighlight = (entry: ItemGroupEntry): void => {
-    const isSelected = !activeGuideState && currentSelectedId === entry.id;
-    const isInvalid = !entry.isGhosted && activeInvalidIds.has(entry.id);
-    const useSageEmissive = !entry.isGhosted && !isInvalid && (isSelected || entry.isGuideActive);
+    const isSelected = currentSelectedId === entry.id;
+    const isInvalid = activeInvalidIds.has(entry.id);
+    const useSageEmissive = !isInvalid && isSelected;
 
-    const emissiveHex = entry.isGhosted
-      ? '#000000'
-      : isInvalid
-        ? INVALID_CORAL
-        : useSageEmissive
-          ? SELECTION_SAGE
-          : '#000000';
-    const emissiveIntensity = entry.isGhosted
-      ? 0.0
-      : isInvalid
-        ? 0.18
-        : useSageEmissive
-          ? 0.12
-          : 0.0;
+    const emissiveHex = isInvalid
+      ? INVALID_CORAL
+      : useSageEmissive
+        ? SELECTION_SAGE
+        : '#000000';
+    const emissiveIntensity = isInvalid ? 0.18 : useSageEmissive ? 0.12 : 0.0;
 
     for (let i = 0; i < entry.frontMaterials.length; i += 1) {
       const mat = entry.frontMaterials[i];
@@ -693,8 +746,7 @@ export function createStageMeshBuilder(
       mat.emissiveIntensity = emissiveIntensity;
     }
 
-    const showSelectionOutline =
-      isSelected && !isInvalid && !entry.isGuideActive && !entry.isGhosted && currentAngleDeg > 3;
+    const showSelectionOutline = isSelected && !isInvalid && currentAngleDeg > 3;
     for (let i = 0; i < entry.selectionOutlines.length; i += 1) {
       const loop = entry.selectionOutlines[i];
       if (loop) loop.visible = showSelectionOutline;
@@ -703,7 +755,8 @@ export function createStageMeshBuilder(
 
   const rebuildDecalSelectionFrame = (): void => {
     disposeDecalSelectionLoop();
-    if (activeGuideState || !currentSelectedId || currentAngleDeg <= 3) return;
+    if (!currentSelectedId || currentAngleDeg <= 3) return;
+    if (currentSelectedId === SCENE_CAPTION_TARGET_ID) return;
     if (itemEntriesById.has(currentSelectedId)) return;
 
     for (const meta of basePanelMeta.values()) {
@@ -746,20 +799,14 @@ export function createStageMeshBuilder(
       const nextEntry = itemEntriesById.get(resolvedId);
       if (nextEntry) applyItemVisualHighlight(nextEntry);
     }
+    applyCaptionHoverVisuals();
     rebuildDecalSelectionFrame();
   };
 
   const applyCaptionHoverVisuals = (): void => {
-    if (captionOutlineRef) {
-      captionOutlineRef.visible = captionHovered && !cleanCaptureMode && !activeGuideState;
-    }
-    if (captionPlaceholderMat) {
-      captionPlaceholderMat.opacity = captionHovered
-        ? CAPTION_PLACEHOLDER_HOVER_OPACITY
-        : CAPTION_PLACEHOLDER_REST_OPACITY;
-    }
-    if (captionPlaceholderMesh) {
-      captionPlaceholderMesh.visible = !cleanCaptureMode && !activeGuideState;
+    if (captionState) {
+      const isSelected = currentSelectedId === SCENE_CAPTION_TARGET_ID;
+      captionState.outline.visible = (captionHovered || isSelected) && !cleanCaptureMode;
     }
   };
 
@@ -771,12 +818,7 @@ export function createStageMeshBuilder(
 
   const setCleanCaptureMode = (clean: boolean): void => {
     cleanCaptureMode = clean;
-    if (captionPlaceholderMesh) {
-      captionPlaceholderMesh.visible = !clean && !activeGuideState;
-    }
-    if (captionOutlineRef) {
-      captionOutlineRef.visible = !clean && captionHovered && !activeGuideState;
-    }
+    applyCaptionHoverVisuals();
     if (decalSelectionLoop) {
       decalSelectionLoop.visible = !clean;
     }
@@ -935,7 +977,41 @@ export function createStageMeshBuilder(
       } else {
         floatingDecal.group.scale.set(1, 1, 1);
       }
+      return;
     }
+
+    if (captionState && id === SCENE_CAPTION_TARGET_ID) {
+      if (!captionLiveDragActive) {
+        captionState.group.position.copy(captionState.restCenterWorld);
+        captionState.group.quaternion.copy(captionState.restQuat);
+      }
+      if (liveResize && liveResize.id === SCENE_CAPTION_TARGET_ID) {
+        captionState.group.scale.set(liveResize.sx, liveResize.sy, 1);
+      } else {
+        captionState.group.scale.set(1, 1, 1);
+      }
+    }
+  };
+
+  const setLiveCaptionDragPose = (
+    centerWorldMm: Vec3,
+    uAxis: Vec3,
+    vAxis: Vec3,
+    normal: Vec3,
+    liftMm = 0.8,
+  ): void => {
+    if (!captionState) return;
+    captionLiveDragActive = true;
+    tmpCapU.set(uAxis.x, uAxis.y, uAxis.z).normalize();
+    tmpCapV.set(vAxis.x, vAxis.y, vAxis.z).normalize();
+    tmpCapN.set(normal.x, normal.y, normal.z).normalize();
+    tmpCapBasisMat.makeBasis(tmpCapU, tmpCapV, tmpCapN);
+    captionState.group.quaternion.setFromRotationMatrix(tmpCapBasisMat);
+    captionState.group.position.set(
+      centerWorldMm.x + tmpCapN.x * liftMm,
+      centerWorldMm.y + tmpCapN.y * liftMm,
+      centerWorldMm.z + tmpCapN.z * liftMm,
+    );
   };
 
   const setLiveDragTransform = (
@@ -944,6 +1020,16 @@ export function createStageMeshBuilder(
     liftYmm: number,
   ): void => {
     const ownerId = resolveOwnerId(id);
+    if (ownerId === SCENE_CAPTION_TARGET_ID && captionState) {
+      captionLiveDragActive = true;
+      const n = captionState.restNormal;
+      captionState.group.position.set(
+        captionState.restCenterWorld.x + deltaWorldMm.x + n.x * liftYmm,
+        captionState.restCenterWorld.y + deltaWorldMm.y + n.y * liftYmm,
+        captionState.restCenterWorld.z + deltaWorldMm.z + n.z * liftYmm,
+      );
+      return;
+    }
     dragSpringBacks.delete(ownerId);
     const isItemGroup = itemEntriesById.has(ownerId);
     if (!isItemGroup) {
@@ -975,6 +1061,12 @@ export function createStageMeshBuilder(
     reducedMotion = false,
   ): void => {
     const ownerId = resolveOwnerId(id);
+    if (ownerId === SCENE_CAPTION_TARGET_ID && captionState) {
+      captionLiveDragActive = false;
+      captionState.group.position.copy(captionState.restCenterWorld);
+      captionState.group.quaternion.copy(captionState.restQuat);
+      return;
+    }
     const active = liveDrag && liveDrag.id === ownerId ? liveDrag : null;
     if (active) {
       liveDrag = null;
@@ -1015,6 +1107,17 @@ export function createStageMeshBuilder(
   ): void => {
     const ownerId = resolveOwnerId(id);
     resizeSpringBacks.delete(ownerId);
+    if (ownerId === SCENE_CAPTION_TARGET_ID && captionState) {
+      liveResize = {
+        id: SCENE_CAPTION_TARGET_ID,
+        sx: scaleXRatio,
+        sy: scaleYRatio,
+        sz: 1,
+        pivotWorld: captionState.restCenterWorld.clone(),
+      };
+      applyItemLiveTransformNow(SCENE_CAPTION_TARGET_ID);
+      return;
+    }
     const entry = itemEntriesById.get(ownerId);
     if (entry) {
       const pivotWorld = pivotWorldMm
@@ -1092,6 +1195,53 @@ export function createStageMeshBuilder(
 
   const getItemWorldBounds = (id: string): ItemWorldBoundsInfo | null => {
     const ownerId = resolveOwnerId(id);
+    if (ownerId === SCENE_CAPTION_TARGET_ID && captionState) {
+      const sx =
+        liveResize && liveResize.id === SCENE_CAPTION_TARGET_ID ? liveResize.sx : 1;
+      const sy =
+        liveResize && liveResize.id === SCENE_CAPTION_TARGET_ID ? liveResize.sy : 1;
+      const w = captionState.widthMm * sx;
+      const h = captionState.heightMm * sy;
+      const hw = w * 0.5;
+      const hh = h * 0.5;
+      const c = captionState.group.position;
+      const u = captionState.restUAxis;
+      const v = captionState.restVAxis;
+      const corners = [
+        { x: c.x - u.x * hw - v.x * hh, y: c.y - u.y * hw - v.y * hh, z: c.z - u.z * hw - v.z * hh },
+        { x: c.x + u.x * hw - v.x * hh, y: c.y + u.y * hw - v.y * hh, z: c.z + u.z * hw - v.z * hh },
+        { x: c.x + u.x * hw + v.x * hh, y: c.y + u.y * hw + v.y * hh, z: c.z + u.z * hw + v.z * hh },
+        { x: c.x - u.x * hw + v.x * hh, y: c.y - u.y * hw + v.y * hh, z: c.z - u.z * hw + v.z * hh },
+      ];
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (const pt of corners) {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+        if (pt.z < minZ) minZ = pt.z;
+        if (pt.z > maxZ) maxZ = pt.z;
+      }
+      return {
+        min: { x: minX, y: minY, z: minZ },
+        max: { x: maxX, y: maxY, z: maxZ },
+        center: { x: c.x, y: c.y, z: c.z },
+        baseAnchor: { x: c.x, y: c.y, z: c.z },
+        kind: 'caption',
+        captionPlacement: captionState.placement,
+        uAxis: captionState.restUAxis,
+        vAxis: captionState.restVAxis,
+        normal: captionState.restNormal,
+        widthMm: w,
+        heightMm: h,
+      };
+    }
+
     const entry = itemEntriesById.get(ownerId);
     if (entry && !entry.localBounds.isEmpty()) {
       const gx = entry.group.position.x;
@@ -1176,14 +1326,6 @@ export function createStageMeshBuilder(
     return null;
   };
 
-  interface PanelGuideRenderOptions {
-    readonly isGuideActive?: boolean;
-    readonly isGhosted?: boolean;
-    readonly isStageBaseFocus?: boolean;
-    readonly outGuideFrontMats?: THREE.MeshStandardMaterial[];
-    readonly outGuideLineMats?: THREE.LineBasicMaterial[];
-  }
-
   const addPanelToGroup = (
     targetGroup: THREE.Group,
     panel: SolvedPanel3D,
@@ -1198,13 +1340,8 @@ export function createStageMeshBuilder(
     outSelectionLoops?: THREE.LineLoop[],
     selectionOutlineMat?: THREE.LineBasicMaterial,
     outInvalidLineMats?: THREE.LineBasicMaterial[],
-    guideOpts?: PanelGuideRenderOptions,
   ): void => {
     if (panel.vertices.length < 3) return;
-
-    const isGuideActive = Boolean(guideOpts?.isGuideActive);
-    const isGhosted = Boolean(guideOpts?.isGhosted);
-    const isStageBaseFocus = Boolean(guideOpts?.isStageBaseFocus);
 
     const shiftedVertices: Vec3[] =
       pivotOffset.lengthSq() > 0
@@ -1248,21 +1385,13 @@ export function createStageMeshBuilder(
           }
         : basis;
 
-    const useSageEmissive = !isGhosted && !isInvalid && (isSelected || isGuideActive);
-    const frontEmissiveHex = isGhosted
-      ? '#000000'
-      : isInvalid
-        ? INVALID_CORAL
-        : useSageEmissive
-          ? SELECTION_SAGE
-          : '#000000';
-    const frontEmissiveIntensity = isGhosted
-      ? 0.0
-      : isInvalid
-        ? 0.18
-        : useSageEmissive
-          ? 0.12
-          : 0.0;
+    const useSageEmissive = !isInvalid && isSelected;
+    const frontEmissiveHex = isInvalid
+      ? INVALID_CORAL
+      : useSageEmissive
+        ? SELECTION_SAGE
+        : '#000000';
+    const frontEmissiveIntensity = isInvalid ? 0.18 : useSageEmissive ? 0.12 : 0.0;
 
     const frontGeo = trackGeo(
       buildPlanarFaceGeometry(shiftedVertices, shiftedBasis, triangles, frontOffsetMm, false),
@@ -1277,35 +1406,20 @@ export function createStageMeshBuilder(
         side: THREE.FrontSide,
         emissive: new THREE.Color(frontEmissiveHex),
         emissiveIntensity: frontEmissiveIntensity,
-        ...(isGhosted
-          ? {
-              transparent: true,
-              opacity: 0.14,
-              depthWrite: false,
-            }
-          : {}),
       }),
     );
 
     const frontMesh = new THREE.Mesh(frontGeo, frontMat);
-    frontMesh.castShadow = !isBase && !isGhosted;
-    frontMesh.receiveShadow = !isGhosted;
-    if (isGhosted) {
-      frontMesh.renderOrder = 3;
-    }
+    frontMesh.castShadow = !isBase;
+    frontMesh.receiveShadow = true;
     frontMesh.userData.stageHit = hit;
     targetGroup.add(frontMesh);
-    if (!isGhosted) {
-      outFrontMats?.push(frontMat);
-    }
-    if (isGuideActive) {
-      guideOpts?.outGuideFrontMats?.push(frontMat);
-    }
+    outFrontMats?.push(frontMat);
 
     if (isBase) {
       baseMeshes.push(frontMesh);
       basePanelMeta.set(panel.id, { panel, basis });
-    } else if (!isGhosted) {
+    } else {
       interactiveMeshes.push(frontMesh);
     }
 
@@ -1329,13 +1443,6 @@ export function createStageMeshBuilder(
             side: THREE.FrontSide,
             emissive: new THREE.Color(frontEmissiveHex),
             emissiveIntensity: frontEmissiveIntensity,
-            ...(isGhosted
-              ? {
-                  transparent: true,
-                  opacity: 0.14,
-                  depthWrite: false,
-                }
-              : {}),
           })
         : new THREE.MeshStandardMaterial({
             color: backColorHex,
@@ -1344,33 +1451,18 @@ export function createStageMeshBuilder(
             roughness: 0.9,
             metalness: 0.0,
             side: THREE.FrontSide,
-            ...(isGhosted
-              ? {
-                  transparent: true,
-                  opacity: 0.14,
-                  depthWrite: false,
-                }
-              : {}),
           }),
     );
     const backMesh = new THREE.Mesh(backGeo, backMat);
-    backMesh.castShadow = isBase && !isGhosted;
-    backMesh.receiveShadow = !isGhosted;
-    if (isGhosted) {
-      backMesh.renderOrder = 3;
-    }
+    backMesh.castShadow = isBase;
+    backMesh.receiveShadow = true;
     backMesh.userData.stageHit = hit;
     targetGroup.add(backMesh);
     if (isDoublePrintedWing) {
-      if (!isGhosted) {
-        outFrontMats?.push(backMat);
-      }
-      if (isGuideActive) {
-        guideOpts?.outGuideFrontMats?.push(backMat);
-      }
+      outFrontMats?.push(backMat);
     }
 
-    if (!isBase && !isGhosted) {
+    if (!isBase) {
       interactiveMeshes.push(backMesh);
     }
 
@@ -1399,7 +1491,7 @@ export function createStageMeshBuilder(
     }
 
     // Pre-built selection outline loops for instant <0.2ms selection toggle (non-base interactive items)
-    if (!isBase && !isGhosted && contourIndices.length >= 3 && selectionOutlineMat && outSelectionLoops) {
+    if (!isBase && contourIndices.length >= 3 && selectionOutlineMat && outSelectionLoops) {
       const selGeoF = trackGeo(
         buildOutlineLoopGeometry(
           shiftedVertices,
@@ -1420,20 +1512,15 @@ export function createStageMeshBuilder(
       const loopB = new THREE.LineLoop(selGeoB, selectionOutlineMat);
       loopF.renderOrder = 6;
       loopB.renderOrder = 6;
-      const showNow = isSelected && !isInvalid && !isGuideActive && currentAngleDeg > 3;
+      const showNow = isSelected && !isInvalid && currentAngleDeg > 3;
       loopF.visible = showNow;
       loopB.visible = showNow;
       targetGroup.add(loopF, loopB);
       outSelectionLoops.push(loopF, loopB);
     }
 
-    // Invalid, Build Guide, or Stage Base Focus perimeter outline highlight
-    const showSpecialOutline =
-      !isGhosted &&
-      contourIndices.length >= 3 &&
-      (isInvalid || isGuideActive || isStageBaseFocus);
-    if (showSpecialOutline) {
-      const outlineColor = isInvalid ? INVALID_CORAL : SELECTION_SAGE;
+    // Invalid collision perimeter outline highlight
+    if (contourIndices.length >= 3 && isInvalid) {
       const lineGeoF = trackGeo(
         buildOutlineLoopGeometry(
           shiftedVertices,
@@ -1452,9 +1539,9 @@ export function createStageMeshBuilder(
       );
       const lineMat = trackMat(
         new THREE.LineBasicMaterial({
-          color: outlineColor,
+          color: INVALID_CORAL,
           transparent: true,
-          opacity: isStageBaseFocus ? 0.55 : 0.95,
+          opacity: 0.95,
           depthTest: true,
         }),
       );
@@ -1463,11 +1550,7 @@ export function createStageMeshBuilder(
       loopF.renderOrder = 6;
       loopB.renderOrder = 6;
       targetGroup.add(loopF, loopB);
-      if (isInvalid) {
-        outInvalidLineMats?.push(lineMat);
-      } else if (isGuideActive) {
-        guideOpts?.outGuideLineMats?.push(lineMat);
-      }
+      outInvalidLineMats?.push(lineMat);
     }
   };
 
@@ -1478,22 +1561,10 @@ export function createStageMeshBuilder(
     locale: 'en' | 'de',
     selectedId: string | null,
     invalidIds: ReadonlySet<string>,
-    guideState: StageAssemblyGuideState | null = null,
   ): void => {
     clearDynamicMeshes();
     currentColorMode = colorMode;
     currentAngleDeg = pose.angleDeg;
-    activeGuideState = guideState;
-
-    const guideKind = guideState?.kind ?? null;
-    const guideUpcomingSet =
-      guideState && guideState.upcomingMechanismIds.length > 0
-        ? new Set(guideState.upcomingMechanismIds)
-        : null;
-    const guideActiveStandeeSet =
-      guideState && guideState.activeStandeeIds.length > 0
-        ? new Set(guideState.activeStandeeIds)
-        : null;
 
     // Map mechanismId -> ownerObjectId ?? mechanismId for composite/tiered mechanisms
     for (let i = 0; i < scene.mechanisms.length; i += 1) {
@@ -1528,7 +1599,6 @@ export function createStageMeshBuilder(
     const zeroPivot = new THREE.Vector3(0, 0, 0);
 
     // 1. Base Front & Base Back Stage Panels
-    const isStageBaseStep = guideKind === 'stage-base';
     const baseGroup = new THREE.Group();
     baseGroup.name = 'stage-base-panels';
     addPanelToGroup(
@@ -1541,11 +1611,6 @@ export function createStageMeshBuilder(
       false,
       false,
       zeroPivot,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      isStageBaseStep ? { isStageBaseFocus: true } : undefined,
     );
     addPanelToGroup(
       baseGroup,
@@ -1557,333 +1622,280 @@ export function createStageMeshBuilder(
       false,
       false,
       zeroPivot,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      isStageBaseStep ? { isStageBaseFocus: true } : undefined,
     );
     root.add(baseGroup);
 
     // 2. Pop-up Mechanism Panels (grouped in persistent itemGroupsById by ownerObjectId ?? mechanismId)
-    if (!isStageBaseStep) {
-      const panelsByOwner = new Map<string, SolvedPanel3D[]>();
-      const mechIdsByOwner = new Map<string, Set<string>>();
-      for (let i = 0; i < pose.allPanels.length; i += 1) {
-        const p = pose.allPanels[i];
-        if (!p) continue;
-        if (
-          p.role === 'base-front' ||
-          p.role === 'base-back' ||
-          p.role === 'standee-front' ||
-          p.role === 'standee-back' ||
-          p.role === 'standee-base'
-        ) {
-          continue;
-        }
-        const ownerId = mechToOwnerId.get(p.mechanismId) ?? p.mechanismId;
-        const list = panelsByOwner.get(ownerId);
-        if (list) list.push(p);
-        else panelsByOwner.set(ownerId, [p]);
-
-        let idSet = mechIdsByOwner.get(ownerId);
-        if (!idSet) {
-          idSet = new Set<string>();
-          mechIdsByOwner.set(ownerId, idSet);
-        }
-        idSet.add(p.mechanismId);
+    const panelsByOwner = new Map<string, SolvedPanel3D[]>();
+    const mechIdsByOwner = new Map<string, Set<string>>();
+    for (let i = 0; i < pose.allPanels.length; i += 1) {
+      const p = pose.allPanels[i];
+      if (!p) continue;
+      if (
+        p.role === 'base-front' ||
+        p.role === 'base-back' ||
+        p.role === 'standee-front' ||
+        p.role === 'standee-back' ||
+        p.role === 'standee-base'
+      ) {
+        continue;
       }
+      const ownerId = mechToOwnerId.get(p.mechanismId) ?? p.mechanismId;
+      const list = panelsByOwner.get(ownerId);
+      if (list) list.push(p);
+      else panelsByOwner.set(ownerId, [p]);
 
-      for (const [ownerId, ownerPanels] of panelsByOwner.entries()) {
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let minY = Infinity;
-        let maxY = -Infinity;
-        let minZ = Infinity;
-        let maxZ = -Infinity;
-        for (let i = 0; i < ownerPanels.length; i += 1) {
-          const mp = ownerPanels[i];
-          if (!mp) continue;
-          for (let j = 0; j < mp.vertices.length; j += 1) {
-            const v = mp.vertices[j];
-            if (!v) continue;
-            if (v.x < minX) minX = v.x;
-            if (v.x > maxX) maxX = v.x;
-            if (v.y < minY) minY = v.y;
-            if (v.y > maxY) maxY = v.y;
-            if (v.z < minZ) minZ = v.z;
-            if (v.z > maxZ) maxZ = v.z;
-          }
+      let idSet = mechIdsByOwner.get(ownerId);
+      if (!idSet) {
+        idSet = new Set<string>();
+        mechIdsByOwner.set(ownerId, idSet);
+      }
+      idSet.add(p.mechanismId);
+    }
+
+    for (const [ownerId, ownerPanels] of panelsByOwner.entries()) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let i = 0; i < ownerPanels.length; i += 1) {
+        const mp = ownerPanels[i];
+        if (!mp) continue;
+        for (let j = 0; j < mp.vertices.length; j += 1) {
+          const v = mp.vertices[j];
+          if (!v) continue;
+          if (v.x < minX) minX = v.x;
+          if (v.x > maxX) maxX = v.x;
+          if (v.y < minY) minY = v.y;
+          if (v.y > maxY) maxY = v.y;
+          if (v.z < minZ) minZ = v.z;
+          if (v.z > maxZ) maxZ = v.z;
         }
-        const pivot = new THREE.Vector3(
-          Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0,
-          Number.isFinite(minY) ? Math.max(0, minY) : 0,
-          Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0,
-        );
-        const localBounds = Number.isFinite(minX)
-          ? new THREE.Box3(
-              new THREE.Vector3(minX - pivot.x, minY - pivot.y, minZ - pivot.z),
-              new THREE.Vector3(maxX - pivot.x, maxY - pivot.y, maxZ - pivot.z),
-            )
-          : new THREE.Box3();
+      }
+      const pivot = new THREE.Vector3(
+        Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0,
+        Number.isFinite(minY) ? Math.max(0, minY) : 0,
+        Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0,
+      );
+      const localBounds = Number.isFinite(minX)
+        ? new THREE.Box3(
+            new THREE.Vector3(minX - pivot.x, minY - pivot.y, minZ - pivot.z),
+            new THREE.Vector3(maxX - pivot.x, maxY - pivot.y, maxZ - pivot.z),
+          )
+        : new THREE.Box3();
 
-        const mechGroup = new THREE.Group();
-        mechGroup.name = `mechanism-${ownerId}`;
-        mechGroup.position.copy(pivot);
+      const mechGroup = new THREE.Group();
+      mechGroup.name = `mechanism-${ownerId}`;
+      mechGroup.position.copy(pivot);
 
-        const mechIdSet = mechIdsByOwner.get(ownerId);
-        const activeGuideMechId = guideState?.activeMechanismId ?? null;
-        const isGuideActive =
-          guideKind === 'mechanism' &&
-          activeGuideMechId !== null &&
-          (activeGuideMechId === ownerId || Boolean(mechIdSet?.has(activeGuideMechId)));
-        const isGhosted =
-          guideKind === 'mechanism' &&
-          !isGuideActive &&
-          (Boolean(guideUpcomingSet?.has(ownerId)) ||
-            (mechIdSet !== undefined &&
-              guideUpcomingSet !== null &&
-              Array.from(mechIdSet).every((mid) => guideUpcomingSet.has(mid))));
-        const isSelected = !guideState && currentSelectedId === ownerId;
-        const isInvalid =
-          !isGhosted &&
-          (activeInvalidIds.has(ownerId) ||
-            (mechIdSet !== undefined &&
-              Array.from(mechIdSet).some((mid) => activeInvalidIds.has(mid))));
+      const mechIdSet = mechIdsByOwner.get(ownerId);
+      const isSelected = currentSelectedId === ownerId;
+      const isInvalid =
+        activeInvalidIds.has(ownerId) ||
+        (mechIdSet !== undefined &&
+          Array.from(mechIdSet).some((mid) => activeInvalidIds.has(mid)));
 
-        const frontMats: THREE.MeshStandardMaterial[] = [];
-        const guideFrontMats: THREE.MeshStandardMaterial[] = [];
-        const selectionLoops: THREE.LineLoop[] = [];
-        const selectionOutlineMat = trackMat(
-          new THREE.LineBasicMaterial({
-            color: SELECTION_SAGE,
-            transparent: true,
-            opacity: 0.95,
-            depthTest: true,
-          }),
-        );
-        const invalidLineMats: THREE.LineBasicMaterial[] = [];
-        const guideLineMats: THREE.LineBasicMaterial[] = [];
+      const frontMats: THREE.MeshStandardMaterial[] = [];
+      const selectionLoops: THREE.LineLoop[] = [];
+      const selectionOutlineMat = trackMat(
+        new THREE.LineBasicMaterial({
+          color: SELECTION_SAGE,
+          transparent: true,
+          opacity: 0.95,
+          depthTest: true,
+        }),
+      );
+      const invalidLineMats: THREE.LineBasicMaterial[] = [];
 
-        for (let i = 0; i < ownerPanels.length; i += 1) {
-          const mp = ownerPanels[i];
-          if (!mp) continue;
-          // During Build Guide, highlight only the active tier (P1a vs P1b) while ghosting upcoming tiers
-          const panelIsGuideActive =
-            guideKind === 'mechanism' &&
-            activeGuideMechId !== null &&
-            mp.mechanismId === activeGuideMechId;
-          const panelIsGhosted =
-            guideKind === 'mechanism' &&
-            !panelIsGuideActive &&
-            Boolean(guideUpcomingSet?.has(mp.mechanismId));
-          addPanelToGroup(
-            mechGroup,
-            mp,
-            colorMode,
-            gsm,
-            { kind: 'object', id: ownerId },
-            false,
-            isSelected,
-            isInvalid && !panelIsGhosted,
-            pivot,
-            frontMats,
-            selectionLoops,
-            selectionOutlineMat,
-            invalidLineMats,
-            {
-              isGuideActive: panelIsGuideActive,
-              isGhosted: panelIsGhosted,
-              outGuideFrontMats: guideFrontMats,
-              outGuideLineMats: guideLineMats,
-            },
-          );
-        }
-
-        root.add(mechGroup);
-        itemGroupsById.set(ownerId, mechGroup);
-        itemEntriesById.set(ownerId, {
-          id: ownerId,
-          kind: 'object',
-          group: mechGroup,
+      for (let i = 0; i < ownerPanels.length; i += 1) {
+        const mp = ownerPanels[i];
+        if (!mp) continue;
+        addPanelToGroup(
+          mechGroup,
+          mp,
+          colorMode,
+          gsm,
+          { kind: 'object', id: ownerId },
+          false,
+          isSelected,
+          isInvalid,
           pivot,
-          localBounds,
-          frontMaterials: frontMats,
-          guideFrontMaterials: guideFrontMats,
-          selectionOutlines: selectionLoops,
+          frontMats,
+          selectionLoops,
           selectionOutlineMat,
-          invalidOutlineMaterials: invalidLineMats,
-          guideOutlineMaterials: guideLineMats,
-          isGuideActive,
-          isGhosted,
-        });
+          invalidLineMats,
+        );
       }
+
+      root.add(mechGroup);
+      itemGroupsById.set(ownerId, mechGroup);
+      itemEntriesById.set(ownerId, {
+        id: ownerId,
+        kind: 'object',
+        group: mechGroup,
+        pivot,
+        localBounds,
+        frontMaterials: frontMats,
+        selectionOutlines: selectionLoops,
+        selectionOutlineMat,
+        invalidOutlineMaterials: invalidLineMats,
+      });
     }
 
     // 3. Loose A-Frame Standees
-    const showStandees = !guideState || guideKind === 'standees';
-    if (showStandees) {
-      for (let i = 0; i < pose.standees.length; i += 1) {
-        const st = pose.standees[i];
-        if (!st) continue;
-        const pivot = new THREE.Vector3(
-          st.footCenterWorldMm.x,
-          st.footCenterWorldMm.y,
-          st.footCenterWorldMm.z,
-        );
+    for (let i = 0; i < pose.standees.length; i += 1) {
+      const st = pose.standees[i];
+      if (!st) continue;
+      const pivot = new THREE.Vector3(
+        st.footCenterWorldMm.x,
+        st.footCenterWorldMm.y,
+        st.footCenterWorldMm.z,
+      );
 
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let minY = Infinity;
-        let maxY = -Infinity;
-        let minZ = Infinity;
-        let maxZ = -Infinity;
-        for (const panel of [st.frontPanel, st.backPanel, st.basePanel]) {
-          for (let j = 0; j < panel.vertices.length; j += 1) {
-            const v = panel.vertices[j];
-            if (!v) continue;
-            if (v.x < minX) minX = v.x;
-            if (v.x > maxX) maxX = v.x;
-            if (v.y < minY) minY = v.y;
-            if (v.y > maxY) maxY = v.y;
-            if (v.z < minZ) minZ = v.z;
-            if (v.z > maxZ) maxZ = v.z;
-          }
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (const panel of [st.frontPanel, st.backPanel, st.basePanel]) {
+        for (let j = 0; j < panel.vertices.length; j += 1) {
+          const v = panel.vertices[j];
+          if (!v) continue;
+          if (v.x < minX) minX = v.x;
+          if (v.x > maxX) maxX = v.x;
+          if (v.y < minY) minY = v.y;
+          if (v.y > maxY) maxY = v.y;
+          if (v.z < minZ) minZ = v.z;
+          if (v.z > maxZ) maxZ = v.z;
         }
-        const localBounds = Number.isFinite(minX)
-          ? new THREE.Box3(
-              new THREE.Vector3(minX - pivot.x, minY - pivot.y, minZ - pivot.z),
-              new THREE.Vector3(maxX - pivot.x, maxY - pivot.y, maxZ - pivot.z),
-            )
-          : new THREE.Box3();
-
-        const standeeGroup = new THREE.Group();
-        standeeGroup.name = `standee-${st.standeeId}`;
-        standeeGroup.position.copy(pivot);
-
-        const isGuideActive =
-          guideKind === 'standees' &&
-          Boolean(guideActiveStandeeSet?.has(st.standeeId));
-        const isSelected = !guideState && selectedId === st.standeeId;
-        const isInvalid = activeInvalidIds.has(st.standeeId);
-        const hit: StageSelectionHit = { kind: 'standee', id: st.standeeId };
-        const frontMats: THREE.MeshStandardMaterial[] = [];
-        const selectionLoops: THREE.LineLoop[] = [];
-        const selectionOutlineMat = trackMat(
-          new THREE.LineBasicMaterial({
-            color: SELECTION_SAGE,
-            transparent: true,
-            opacity: 0.95,
-            depthTest: true,
-          }),
-        );
-        const invalidLineMats: THREE.LineBasicMaterial[] = [];
-        const guideLineMats: THREE.LineBasicMaterial[] = [];
-
-        addPanelToGroup(
-          standeeGroup,
-          st.frontPanel,
-          colorMode,
-          gsm,
-          hit,
-          false,
-          isSelected,
-          isInvalid,
-          pivot,
-          frontMats,
-          selectionLoops,
-          selectionOutlineMat,
-          invalidLineMats,
-          { isGuideActive, outGuideLineMats: guideLineMats },
-        );
-        addPanelToGroup(
-          standeeGroup,
-          st.backPanel,
-          colorMode,
-          gsm,
-          hit,
-          false,
-          isSelected,
-          isInvalid,
-          pivot,
-          frontMats,
-          selectionLoops,
-          selectionOutlineMat,
-          invalidLineMats,
-          { isGuideActive, outGuideLineMats: guideLineMats },
-        );
-        addPanelToGroup(
-          standeeGroup,
-          st.basePanel,
-          colorMode,
-          gsm,
-          hit,
-          false,
-          isSelected,
-          isInvalid,
-          pivot,
-          frontMats,
-          selectionLoops,
-          selectionOutlineMat,
-          invalidLineMats,
-          { isGuideActive, outGuideLineMats: guideLineMats },
-        );
-
-        const shadowGeo = trackGeo(new THREE.PlaneGeometry(28, 18));
-        const shadowMat = trackMat(
-          new THREE.MeshBasicMaterial({
-            map: standeeShadowTex,
-            transparent: true,
-            opacity: 0.42,
-            depthWrite: false,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1,
-          }),
-        );
-        const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.rotation.x = -Math.PI / 2;
-        shadowMesh.position.set(0, -0.06, 0);
-        shadowMesh.renderOrder = 2;
-        standeeGroup.add(shadowMesh);
-
-        root.add(standeeGroup);
-        itemGroupsById.set(st.standeeId, standeeGroup);
-        itemEntriesById.set(st.standeeId, {
-          id: st.standeeId,
-          kind: 'standee',
-          group: standeeGroup,
-          pivot,
-          localBounds,
-          frontMaterials: frontMats,
-          guideFrontMaterials: isGuideActive ? frontMats : [],
-          selectionOutlines: selectionLoops,
-          selectionOutlineMat,
-          invalidOutlineMaterials: invalidLineMats,
-          guideOutlineMaterials: guideLineMats,
-          isGuideActive,
-          isGhosted: false,
-        });
       }
+      const localBounds = Number.isFinite(minX)
+        ? new THREE.Box3(
+            new THREE.Vector3(minX - pivot.x, minY - pivot.y, minZ - pivot.z),
+            new THREE.Vector3(maxX - pivot.x, maxY - pivot.y, maxZ - pivot.z),
+          )
+        : new THREE.Box3();
+
+      const standeeGroup = new THREE.Group();
+      standeeGroup.name = `standee-${st.standeeId}`;
+      standeeGroup.position.copy(pivot);
+
+      const isSelected = selectedId === st.standeeId;
+      const isInvalid = activeInvalidIds.has(st.standeeId);
+      const hit: StageSelectionHit = { kind: 'standee', id: st.standeeId };
+      const frontMats: THREE.MeshStandardMaterial[] = [];
+      const selectionLoops: THREE.LineLoop[] = [];
+      const selectionOutlineMat = trackMat(
+        new THREE.LineBasicMaterial({
+          color: SELECTION_SAGE,
+          transparent: true,
+          opacity: 0.95,
+          depthTest: true,
+        }),
+      );
+      const invalidLineMats: THREE.LineBasicMaterial[] = [];
+
+      addPanelToGroup(
+        standeeGroup,
+        st.frontPanel,
+        colorMode,
+        gsm,
+        hit,
+        false,
+        isSelected,
+        isInvalid,
+        pivot,
+        frontMats,
+        selectionLoops,
+        selectionOutlineMat,
+        invalidLineMats,
+      );
+      addPanelToGroup(
+        standeeGroup,
+        st.backPanel,
+        colorMode,
+        gsm,
+        hit,
+        false,
+        isSelected,
+        isInvalid,
+        pivot,
+        frontMats,
+        selectionLoops,
+        selectionOutlineMat,
+        invalidLineMats,
+      );
+      addPanelToGroup(
+        standeeGroup,
+        st.basePanel,
+        colorMode,
+        gsm,
+        hit,
+        false,
+        isSelected,
+        isInvalid,
+        pivot,
+        frontMats,
+        selectionLoops,
+        selectionOutlineMat,
+        invalidLineMats,
+      );
+
+      const shadowGeo = trackGeo(new THREE.PlaneGeometry(28, 18));
+      const shadowMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          map: standeeShadowTex,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+      );
+      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      shadowMesh.rotation.x = -Math.PI / 2;
+      shadowMesh.position.set(0, -0.06, 0);
+      shadowMesh.renderOrder = 2;
+      standeeGroup.add(shadowMesh);
+
+      root.add(standeeGroup);
+      itemGroupsById.set(st.standeeId, standeeGroup);
+      itemEntriesById.set(st.standeeId, {
+        id: st.standeeId,
+        kind: 'standee',
+        group: standeeGroup,
+        pivot,
+        localBounds,
+        frontMaterials: frontMats,
+        selectionOutlines: selectionLoops,
+        selectionOutlineMat,
+        invalidOutlineMaterials: invalidLineMats,
+      });
     }
 
-    // 4. Always-Clickable 3D SceneCaption Plaque + Non-Printing Empty Ghost Placeholder (R9)
-    let hasPopulatedCaption = false;
+    // 4. Free-Placed, Selectable, Draggable, Resizable 3D SceneCaption Plaque (R17)
     if (pose.caption && pose.angleDeg > 3) {
-      const { geometry, outlineGeometry, widthMm, heightMm } = buildCaptionQuadGeometry(
-        pose.caption,
-      );
+      const capGeom = buildCaptionLocalQuad(pose.caption);
       const captionTex = textureCache.getCaptionTexture(
         pose.caption,
         locale,
         colorMode,
-        widthMm,
-        heightMm,
+        capGeom.widthMm,
+        capGeom.heightMm,
       );
       if (captionTex) {
-        hasPopulatedCaption = true;
-        trackGeo(geometry);
-        trackGeo(outlineGeometry);
+        trackGeo(capGeom.geometry);
+        trackGeo(capGeom.outlineGeometry);
+
+        const captionGroup = new THREE.Group();
+        captionGroup.name = 'scene-caption-group';
+        captionGroup.position.copy(capGeom.centerWorld);
+        captionGroup.quaternion.copy(capGeom.quat);
+
         const captionMat = trackMat(
           new THREE.MeshBasicMaterial({
             map: captionTex,
@@ -1894,98 +1906,49 @@ export function createStageMeshBuilder(
             polygonOffsetUnits: -1,
           }),
         );
-        const captionMesh = new THREE.Mesh(geometry, captionMat);
+        const captionMesh = new THREE.Mesh(capGeom.geometry, captionMat);
         captionMesh.name = 'scene-caption-plaque';
         captionMesh.renderOrder = 5;
-        const captionHit: StageSelectionHit = { kind: 'caption', id: 'scene-caption' };
+        const captionHit: StageSelectionHit = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
         captionMesh.userData.stageHit = captionHit;
         captionMesh.userData.hitKind = 'caption';
-        captionMesh.userData.hitId = 'scene-caption';
-        root.add(captionMesh);
+        captionMesh.userData.hitId = SCENE_CAPTION_TARGET_ID;
+        captionGroup.add(captionMesh);
         interactiveMeshes.push(captionMesh);
-        captionMeshRef = captionMesh;
 
         const hoverOutlineMat = trackMat(
           new THREE.LineBasicMaterial({
             color: SELECTION_SAGE,
             transparent: true,
-            opacity: 0.92,
+            opacity: 0.94,
             depthTest: true,
           }),
         );
-        const outlineLoop = new THREE.LineLoop(outlineGeometry, hoverOutlineMat);
+        const outlineLoop = new THREE.LineLoop(capGeom.outlineGeometry, hoverOutlineMat);
         outlineLoop.name = 'scene-caption-hover-outline';
         outlineLoop.renderOrder = 6;
-        outlineLoop.visible = captionHovered && !cleanCaptureMode && !guideState;
-        root.add(outlineLoop);
-        captionOutlineRef = outlineLoop;
+        outlineLoop.visible =
+          (captionHovered || currentSelectedId === SCENE_CAPTION_TARGET_ID) && !cleanCaptureMode;
+        captionGroup.add(outlineLoop);
+
+        root.add(captionGroup);
+        captionState = {
+          group: captionGroup,
+          mesh: captionMesh,
+          outline: outlineLoop,
+          placement: pose.caption.placement,
+          restCenterWorld: capGeom.centerWorld.clone(),
+          restQuat: capGeom.quat.clone(),
+          restUAxis: capGeom.uAxis,
+          restVAxis: capGeom.vAxis,
+          restNormal: capGeom.normal,
+          widthMm: capGeom.widthMm,
+          heightMm: capGeom.heightMm,
+        };
       } else {
-        geometry.dispose();
-        outlineGeometry.dispose();
+        capGeom.geometry.dispose();
+        capGeom.outlineGeometry.dispose();
       }
-    }
-
-    // Non-printing empty ghost placeholder (120 x 15 mm centered on front-apron)
-    // Excluded during Build Guide, closed flat <= 3°, and clean captureDataUrl() snapshots
-    if (!hasPopulatedCaption && pose.angleDeg > 3 && !guideState) {
-      const stageW = scene.document.stage.widthMm;
-      const halfD = scene.document.stage.heightMm * 0.5;
-      const ghostW = Math.max(48, Math.min(120, stageW - 16));
-      const ghostH = 15;
-      const zFront = Math.max(ghostH + 2, halfD - 2.5);
-      const zBack = zFront - ghostH;
-      const halfW = ghostW * 0.5;
-      const yPlane = 0.14;
-
-      const bl: Vec3 = { x: -halfW, y: yPlane, z: zFront };
-      const br: Vec3 = { x: halfW, y: yPlane, z: zFront };
-      const tr: Vec3 = { x: halfW, y: yPlane, z: zBack };
-      const tl: Vec3 = { x: -halfW, y: yPlane, z: zBack };
-      const normal: Vec3 = { x: 0, y: 1, z: 0 };
-
-      const { geometry, outlineGeometry } = buildQuadGeometryFromCorners(
-        bl,
-        br,
-        tr,
-        tl,
-        normal,
-        0,
-      );
-      trackGeo(geometry);
-      outlineGeometry.dispose();
-
-      const placeholderTex = textureCache.getCaptionPlaceholderTexture(
-        locale,
-        colorMode,
-        ghostW,
-        ghostH,
-      );
-      const placeholderMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          map: placeholderTex,
-          transparent: true,
-          opacity: captionHovered
-            ? CAPTION_PLACEHOLDER_HOVER_OPACITY
-            : CAPTION_PLACEHOLDER_REST_OPACITY,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        }),
-      );
-      const placeholderMesh = new THREE.Mesh(geometry, placeholderMat);
-      placeholderMesh.name = 'scene-caption-placeholder';
-      placeholderMesh.renderOrder = 5;
-      placeholderMesh.visible = !cleanCaptureMode;
-      const captionHit: StageSelectionHit = { kind: 'caption', id: 'scene-caption' };
-      placeholderMesh.userData.stageHit = captionHit;
-      placeholderMesh.userData.hitKind = 'caption';
-      placeholderMesh.userData.hitId = 'scene-caption';
-
-      root.add(placeholderMesh);
-      interactiveMeshes.push(placeholderMesh);
-      captionPlaceholderMesh = placeholderMesh;
-      captionPlaceholderMat = placeholderMat;
     }
 
     // 4.5. Selection frame for a selected floor/backdrop surface stamp or decal
@@ -2001,9 +1964,8 @@ export function createStageMeshBuilder(
 
   const stepAnimations = (nowMs: number): boolean => {
     let anyActive = false;
-    const guideReducedMotion = Boolean(activeGuideState?.reducedMotion);
 
-    // Step item group animations (pulse, invalid wobble, guide pulse, live drag/resize, spring-backs)
+    // Step item group animations (pulse, invalid wobble, live drag/resize, spring-backs)
     for (const item of itemEntriesById.values()) {
       let tx = item.pivot.x;
       let ty = item.pivot.y;
@@ -2099,36 +2061,42 @@ export function createStageMeshBuilder(
           const lMat = item.invalidOutlineMaterials[j];
           if (lMat) lMat.opacity = outlineOpacity;
         }
-      } else if (item.isGuideActive) {
-        const targetGuideMats =
-          item.guideFrontMaterials.length > 0 ? item.guideFrontMaterials : item.frontMaterials;
-        if (guideReducedMotion) {
-          for (let j = 0; j < targetGuideMats.length; j += 1) {
-            const mat = targetGuideMats[j];
-            if (mat) mat.emissiveIntensity = 0.12;
-          }
-          for (let j = 0; j < item.guideOutlineMaterials.length; j += 1) {
-            const lMat = item.guideOutlineMaterials[j];
-            if (lMat) lMat.opacity = 0.9;
-          }
-        } else {
-          anyActive = true;
-          const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0045);
-          const emissiveIntensity = 0.06 + pulse * 0.12;
-          for (let j = 0; j < targetGuideMats.length; j += 1) {
-            const mat = targetGuideMats[j];
-            if (mat) mat.emissiveIntensity = emissiveIntensity;
-          }
-          const outlineOpacity = 0.55 + pulse * 0.45;
-          for (let j = 0; j < item.guideOutlineMaterials.length; j += 1) {
-            const lMat = item.guideOutlineMaterials[j];
-            if (lMat) lMat.opacity = outlineOpacity;
-          }
-        }
       }
 
       item.group.position.set(tx, ty, tz);
       item.group.scale.set(sx, sy, sz);
+    }
+
+    // Step caption placement pulse / resize spring-back
+    if (captionState) {
+      let capSx = liveResize && liveResize.id === SCENE_CAPTION_TARGET_ID ? liveResize.sx : 1;
+      let capSy = liveResize && liveResize.id === SCENE_CAPTION_TARGET_ID ? liveResize.sy : 1;
+      const capR = resizeSpringBacks.get(SCENE_CAPTION_TARGET_ID);
+      if (capR) {
+        const elapsed = nowMs - capR.startMs;
+        if (elapsed >= SPRING_BACK_DURATION_MS) {
+          resizeSpringBacks.delete(SCENE_CAPTION_TARGET_ID);
+        } else {
+          anyActive = true;
+          const e = easeOutCubic(elapsed / SPRING_BACK_DURATION_MS);
+          capSx = capR.fromSx + (1 - capR.fromSx) * e;
+          capSy = capR.fromSy + (1 - capR.fromSy) * e;
+        }
+      }
+      const capPulse = placementPulses.get(SCENE_CAPTION_TARGET_ID);
+      if (capPulse !== undefined) {
+        const elapsed = nowMs - capPulse;
+        if (elapsed >= PULSE_DURATION_MS) {
+          placementPulses.delete(SCENE_CAPTION_TARGET_ID);
+        } else {
+          anyActive = true;
+          const t = Math.max(0, elapsed) / 140;
+          const pop = 1 + 0.14 * Math.exp(-t * 4.0) * Math.sin(t * Math.PI * 2.15);
+          capSx *= pop;
+          capSy *= pop;
+        }
+      }
+      captionState.group.scale.set(capSx, capSy, 1);
     }
 
     // Step floating decal spring-back if active
@@ -2192,9 +2160,6 @@ export function createStageMeshBuilder(
         floatingDecal.group.scale.set(sx, sy, sz);
       }
     }
-
-    // Clean up any orphaned spring-backs (e.g. if captionMeshRef unused check)
-    void captionMeshRef;
 
     return anyActive;
   };
@@ -2323,6 +2288,7 @@ export function createStageMeshBuilder(
     setCaptionHovered,
     setCleanCaptureMode,
     setLiveDragTransform,
+    setLiveCaptionDragPose,
     clearLiveDragTransform,
     setLiveResizeScale,
     clearLiveResizeScale,

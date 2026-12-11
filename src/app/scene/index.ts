@@ -33,12 +33,12 @@ import type {
   Stage3DController,
   Stage3DOptions,
   StageAmbienceState,
-  StageAssemblyGuideState,
   StageBookContext,
   StageCaptureOptions,
   StageDebugOverlays,
   StageMoodId,
   StageSelectionHit,
+  StageSurfacePoint,
 } from './types.ts';
 
 export * from './types.ts';
@@ -56,8 +56,9 @@ const DETENT_100_THRESHOLD = 0.035;
 interface ActiveDragState {
   readonly hit: StageSelectionHit;
   readonly session: DragSession;
-  readonly mode: 'horizontal' | 'backdrop';
+  readonly mode: 'horizontal' | 'backdrop' | 'caption';
   readonly plane: THREE.Plane;
+  readonly initialPlacement?: 'front-apron' | 'backdrop-header';
   readonly grabOffsetX: number;
   readonly grabOffsetZ: number;
   lastPreview: DragPreviewResult | null;
@@ -124,7 +125,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     winterLight: false,
     reducedMotion: false,
   };
-  let assemblyGuideState: StageAssemblyGuideState | null = null;
   let resizeBounds: ResizeBoundsResult | null = null;
   let craftProMode = false;
 
@@ -171,7 +171,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       resizeBounds,
       worldBounds,
       currentPose?.angleDeg ?? 90,
-      assemblyGuideState !== null,
     );
   };
 
@@ -291,6 +290,118 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     return { x: tmpIntersect.x, z: tmpIntersect.z };
   };
 
+  const computeCaptionSurfaceFrame = (
+    placement: 'front-apron' | 'backdrop-header',
+    xMm: number,
+    yMm: number,
+  ): {
+    readonly centerWorldMm: Vec3;
+    readonly uAxis: Vec3;
+    readonly vAxis: Vec3;
+    readonly normal: Vec3;
+  } => {
+    if (placement === 'backdrop-header') {
+      const basis = getBackdropBasis();
+      if (basis) {
+        return {
+          centerWorldMm: {
+            x: xMm,
+            y: basis.origin.y + basis.vAxis.y * yMm,
+            z: basis.origin.z + basis.vAxis.z * yMm,
+          },
+          uAxis: basis.uAxis,
+          vAxis: basis.vAxis,
+          normal: basis.normal,
+        };
+      }
+    }
+    return {
+      centerWorldMm: { x: xMm, y: 0, z: yMm },
+      uAxis: { x: 1, y: 0, z: 0 },
+      vAxis: { x: 0, y: 0, z: -1 },
+      normal: { x: 0, y: 1, z: 0 },
+    };
+  };
+
+  const projectRayToStageSurface = (): StageSurfacePoint | null => {
+    const stageHalfD = (currentScene?.document.stage.heightMm ?? 126) * 0.5;
+    const angleDeg = currentPose?.angleDeg ?? 90;
+
+    const floorHit = raycaster.ray.intersectPlane(floorPlane, new THREE.Vector3());
+    const basis = angleDeg > 12 ? getBackdropBasis() : null;
+    const backHit = basis
+      ? raycaster.ray.intersectPlane(basis.plane, new THREE.Vector3())
+      : null;
+    const backProj = backHit ? projectWorldPointOnBackdrop(backHit) : null;
+
+    const backValid =
+      backHit !== null &&
+      backProj !== null &&
+      backProj.z >= 0 &&
+      backProj.z <= stageHalfD + 24;
+    const floorValid = floorHit !== null && floorHit.z >= 0;
+
+    if (backValid && floorValid && backHit && floorHit && backProj) {
+      // Pick whichever plane is closer to the camera along the ray
+      const distBack = backHit.distanceToSquared(studio.camera.position);
+      const distFloor = floorHit.distanceToSquared(studio.camera.position);
+      if (distBack < distFloor) {
+        return { surface: 'backdrop-header', xMm: backProj.x, yMm: backProj.z };
+      }
+      return { surface: 'front-apron', xMm: floorHit.x, yMm: floorHit.z };
+    }
+    if (backValid && backProj) {
+      return { surface: 'backdrop-header', xMm: backProj.x, yMm: backProj.z };
+    }
+    if (floorValid && floorHit) {
+      return { surface: 'front-apron', xMm: floorHit.x, yMm: floorHit.z };
+    }
+    if (backProj && backProj.z >= -10 && angleDeg > 12) {
+      return { surface: 'backdrop-header', xMm: backProj.x, yMm: Math.max(0, backProj.z) };
+    }
+    if (floorHit) {
+      return { surface: 'front-apron', xMm: floorHit.x, yMm: Math.max(0, floorHit.z) };
+    }
+    return null;
+  };
+
+  const projectPointerToStageSurface = (
+    clientX: number,
+    clientY: number,
+  ): StageSurfacePoint | null => {
+    if (!setRayFromClient(clientX, clientY)) return null;
+    return projectRayToStageSurface();
+  };
+
+  const setCaptionDropGhost = (
+    opts: {
+      readonly placement: 'front-apron' | 'backdrop-header';
+      readonly xMm: number;
+      readonly yMm: number;
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly overlapsGlueZone?: boolean;
+    } | null,
+  ): void => {
+    if (!opts) {
+      overlays.setLiveDragLandingPad(null);
+      scheduleRender();
+      return;
+    }
+    const frame = computeCaptionSurfaceFrame(opts.placement, opts.xMm, opts.yMm);
+    overlays.setLiveDragLandingPad({
+      centerWorldMm: frame.centerWorldMm,
+      widthMm: opts.widthMm,
+      depthMm: opts.heightMm,
+      valid: !opts.overlapsGlueZone,
+      snapped: false,
+      uAxis: frame.uAxis,
+      vAxis: frame.vAxis,
+      normal: frame.normal,
+    });
+    scheduleRender();
+  };
+
   const projectPointerForSelection = (
     hit: StageSelectionHit,
     clientX: number,
@@ -340,7 +451,16 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     const dragPlane = new THREE.Plane();
     studio.camera.getWorldDirection(tmpCamDir);
 
-    if (startWorldBounds.kind === 'decal' && startWorldBounds.decalTarget === 'stage-floor') {
+    if (startWorldBounds.kind === 'caption' && startWorldBounds.normal) {
+      dragPlane.setFromNormalAndCoplanarPoint(
+        new THREE.Vector3(
+          startWorldBounds.normal.x,
+          startWorldBounds.normal.y,
+          startWorldBounds.normal.z,
+        ),
+        handleWorldPos,
+      );
+    } else if (startWorldBounds.kind === 'decal' && startWorldBounds.decalTarget === 'stage-floor') {
       dragPlane.setFromNormalAndCoplanarPoint(
         new THREE.Vector3(0, 1, 0),
         handleWorldPos,
@@ -389,7 +509,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     }
 
     const anchorPt =
-      startWorldBounds.kind === 'decal'
+      startWorldBounds.kind === 'decal' || startWorldBounds.kind === 'caption'
         ? new THREE.Vector3(
             startWorldBounds.center.x,
             startWorldBounds.center.y,
@@ -456,7 +576,13 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     let patch: ResizeCommitPatch;
 
     if (handle === 'scaleY') {
-      const deltaY = hitPt.y - activeResize.startPlanePt.y;
+      const deltaY =
+        startWorldBounds.kind === 'caption' && startWorldBounds.vAxis
+          ? 2 *
+            ((hitPt.x - activeResize.startPlanePt.x) * startWorldBounds.vAxis.x +
+              (hitPt.y - activeResize.startPlanePt.y) * startWorldBounds.vAxis.y +
+              (hitPt.z - activeResize.startPlanePt.z) * startWorldBounds.vAxis.z)
+          : hitPt.y - activeResize.startPlanePt.y;
       let rawScaleY = curScaleY * ((curH + deltaY) / curH);
       if (
         Math.abs(rawScaleY - 1.0) < DETENT_100_THRESHOLD &&
@@ -477,7 +603,12 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       nextScale = round3(curScale);
       patch = { scale: nextScale, scaleX: nextScaleX, scaleY: nextScaleY };
     } else if (handle === 'scaleX') {
-      const deltaX = hitPt.x - activeResize.startPlanePt.x;
+      const deltaX =
+        startWorldBounds.kind === 'caption' && startWorldBounds.uAxis
+          ? (hitPt.x - activeResize.startPlanePt.x) * startWorldBounds.uAxis.x +
+            (hitPt.y - activeResize.startPlanePt.y) * startWorldBounds.uAxis.y +
+            (hitPt.z - activeResize.startPlanePt.z) * startWorldBounds.uAxis.z
+          : hitPt.x - activeResize.startPlanePt.x;
       let rawScaleX = curScaleX * ((curW + 2 * deltaX) / curW);
       if (
         Math.abs(rawScaleX - 1.0) < DETENT_100_THRESHOLD &&
@@ -673,7 +804,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
         studio.renderer.domElement.style.cursor = 'grab';
       } else if (stageHit && stageHit.kind === 'caption') {
         stageMesh.setCaptionHovered(true);
-        studio.renderer.domElement.style.cursor = 'pointer';
+        studio.renderer.domElement.style.cursor = 'grab';
         scheduleRender();
       } else {
         stageMesh.setCaptionHovered(false);
@@ -707,26 +838,42 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
         return 'ghost';
       }
 
-      // Priority 2: Selectable pop-up object, standee, decal, or caption plaque/placeholder
+      // Priority 2: Selectable pop-up object, standee, decal, or free-placed caption plaque
       const detailed = stageMesh.pickInteractiveDetailed(raycaster);
       if (detailed && detailed.hit.kind !== 'stage') {
         const { hit: stageHit, point: hitPoint } = detailed;
         callbacks?.onSelect?.(stageHit);
 
-        // Clicking populated plaque or empty placeholder triggers onSelect without starting a drag
-        if (stageHit.kind === 'caption') {
-          return 'item';
-        }
-
         if (
           stageHit.kind === 'object' ||
           stageHit.kind === 'standee' ||
-          stageHit.kind === 'decal'
+          stageHit.kind === 'decal' ||
+          stageHit.kind === 'caption'
         ) {
           if (callbacks?.onDragStart) {
             const session = callbacks.onDragStart(stageHit);
             if (session) {
-              if (stageHit.kind === 'decal' && session.decalTarget === 'stage-backdrop') {
+              if (stageHit.kind === 'caption' && session.kind === 'caption') {
+                const initPlacement = session.captionPlacement ?? 'front-apron';
+                const initProj =
+                  initPlacement === 'backdrop-header'
+                    ? projectWorldPointOnBackdrop(hitPoint)
+                    : { x: hitPoint.x, z: hitPoint.z };
+                const grabX = initProj ? initProj.x - session.initialXMm : 0;
+                const grabZ = initProj ? initProj.z - session.initialZMm : 0;
+                activeDrag = {
+                  hit: stageHit,
+                  session,
+                  mode: 'caption',
+                  plane: floorPlane.clone(),
+                  initialPlacement: initPlacement,
+                  grabOffsetX: grabX,
+                  grabOffsetZ: grabZ,
+                  lastPreview: null,
+                  hasMoved: false,
+                };
+                studio.renderer.domElement.style.cursor = 'grabbing';
+              } else if (stageHit.kind === 'decal' && session.decalTarget === 'stage-backdrop') {
                 const basis = getBackdropBasis();
                 const hitBack = projectWorldPointOnBackdrop(hitPoint);
                 if (basis && hitBack) {
@@ -784,9 +931,23 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     onItemDragMove: (clientX, clientY) => {
       if (activeDrag) {
         if (!setRayFromClient(clientX, clientY)) return;
-        let rawPosMm: { readonly x: number; readonly z: number } | null = null;
+        let rawPosMm: {
+          readonly x: number;
+          readonly z: number;
+          readonly captionPlacement?: 'front-apron' | 'backdrop-header';
+        } | null = null;
 
-        if (activeDrag.mode === 'backdrop') {
+        if (activeDrag.mode === 'caption') {
+          const surfaceHit = projectRayToStageSurface();
+          if (surfaceHit) {
+            const samePlane = surfaceHit.surface === activeDrag.initialPlacement;
+            rawPosMm = {
+              x: surfaceHit.xMm - (samePlane ? activeDrag.grabOffsetX : 0),
+              z: surfaceHit.yMm - (samePlane ? activeDrag.grabOffsetZ : 0),
+              captionPlacement: surfaceHit.surface,
+            };
+          }
+        } else if (activeDrag.mode === 'backdrop') {
           const hitPt = raycaster.ray.intersectPlane(activeDrag.plane, tmpIntersect);
           if (hitPt) {
             const proj = projectWorldPointOnBackdrop(hitPt);
@@ -816,9 +977,33 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
         activeDrag.lastPreview = preview;
         activeDrag.hasMoved = true;
 
+        const s = activeDrag.session;
+        if (activeDrag.mode === 'caption') {
+          const targetPlacement = preview.captionPlacement ?? s.captionPlacement ?? 'front-apron';
+          const frame = computeCaptionSurfaceFrame(targetPlacement, preview.xMm, preview.zMm);
+          stageMesh.setLiveCaptionDragPose(
+            frame.centerWorldMm,
+            frame.uAxis,
+            frame.vAxis,
+            frame.normal,
+            0.8,
+          );
+          overlays.setLiveDragLandingPad({
+            centerWorldMm: frame.centerWorldMm,
+            widthMm: s.footprintWidthMm,
+            depthMm: s.footprintDepthMm,
+            valid: !preview.overlapsGlueZone,
+            snapped: preview.snapped,
+            uAxis: frame.uAxis,
+            vAxis: frame.vAxis,
+            normal: frame.normal,
+          });
+          scheduleRender();
+          return;
+        }
+
         stageMesh.setLiveDragTransform(activeDrag.hit.id, preview.deltaWorldMm, 0.8);
 
-        const s = activeDrag.session;
         const padCenter: Vec3 = {
           x: s.initialPosWorldMm.x + preview.deltaWorldMm.x,
           y: s.initialPosWorldMm.y + preview.deltaWorldMm.y,
@@ -957,7 +1142,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       currentPose,
       debugOverlays,
       deskDropMm,
-      assemblyGuideState,
     );
   };
 
@@ -973,7 +1157,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       locale,
       selectedId,
       invalidIds,
-      assemblyGuideState,
     );
     syncResizeRig();
     scheduleRender();
@@ -1088,16 +1271,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     scheduleRender();
   };
 
-  const setAssemblyGuideState = (state: StageAssemblyGuideState | null): void => {
-    assemblyGuideState = state;
-    if (currentScene && currentPose) {
-      rebuildStage();
-    } else {
-      syncResizeRig();
-      scheduleRender();
-    }
-  };
-
   const setDebugOverlays = (nextOverlays: StageDebugOverlays): void => {
     debugOverlays = { ...nextOverlays };
     orbit.setUnlockBackOrbit(debugOverlays.unlockBackOrbit);
@@ -1106,7 +1279,6 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       currentPose,
       debugOverlays,
       bookStack.getDeskDropMm(),
-      assemblyGuideState,
     );
     scheduleRender();
   };
@@ -1200,10 +1372,11 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     pulsePlacement,
     setBookContext,
     setAmbience,
-    setAssemblyGuideState,
     setDebugOverlays,
     setCameraPreset,
     projectPointerToStageMm,
+    projectPointerToStageSurface,
+    setCaptionDropGhost,
     projectWorldMmToClient,
     captureDataUrl,
     resize,

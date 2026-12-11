@@ -8,13 +8,11 @@
 
 import { ALL_RECIPES, CATALOG_BY_ID } from '../../catalog/index.ts';
 import { customAssetToRecipe } from '../../core/custom/index.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../../core/types.ts';
 import type {
   CatalogRecipe,
   CustomAssetSpec,
   CustomTargetPrimitive,
   LocaleId,
-  SceneCaption,
   StagePresetId,
   WorldThemeId,
 } from '../../core/types.ts';
@@ -30,7 +28,8 @@ export interface PaletteCallbacks {
   readonly onSelectStageSize: (preset: Exclude<StagePresetId, 'custom'>) => void;
   readonly onPickRecipe: (recipeId: string | null) => void;
   readonly onPointerDragRecipe: (recipe: CatalogRecipe, startEvent: PointerEvent) => void;
-  readonly onUpdateCaption: (caption: SceneCaption | undefined) => void;
+  readonly onAddOrSelectTitlePlate: () => void;
+  readonly onPointerDragTitlePlate: (startEvent: PointerEvent) => void;
   readonly onSaveJson: () => void;
   readonly onOpenJson: () => void;
   readonly onTurnIntoBook: () => void;
@@ -55,7 +54,6 @@ export interface PaletteCallbacks {
 export interface PaletteComponent {
   readonly root: HTMLElement;
   update(state: StudioAppState): void;
-  focusCaptionEditor(): void;
   closeThemePopover(): boolean;
 }
 
@@ -637,64 +635,23 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const stampsGrid = el('div', 'f-recipe-grid');
   stampsSection.append(stampsHeading, stampsHint, stampsFilterRow, stampsGrid);
 
-  // Caption Editor (TOP of Decor & Title tab, above decals & surface stamps)
-  const captionBox = el('section', 'f-caption-editor', {
-    'data-testid': 'caption-editor',
+  // Free-Placed Title Plate Card (TOP of Decor & Title tab: 1-tap place OR drag-and-drop onto floor/backdrop)
+  const titlePlateSection = el('section', 'f-title-plate-section', {
+    'data-testid': 'title-plate-section',
   });
-  const captionHeading = el('h3', 'f-section-label');
-
-  const titleLabel = el('label', 'f-field-label');
-  const titleSpan = el('span');
-  const titleInput = el('input', 'f-input', {
-    type: 'text',
-    maxlength: String(SCISSORS_SAFE_CONSTANTS.CAPTION_TITLE_MAX_CHARS),
-    'data-testid': 'caption-title-input',
-  });
-  titleLabel.append(titleSpan, titleInput);
-
-  const authorLabel = el('label', 'f-field-label');
-  const authorSpan = el('span');
-  const authorInput = el('input', 'f-input', {
-    type: 'text',
-    maxlength: String(SCISSORS_SAFE_CONSTANTS.CAPTION_AUTHOR_MAX_CHARS),
-    'data-testid': 'caption-author-input',
-  });
-  authorLabel.append(authorSpan, authorInput);
-
-  const placementHeading = el('div', 'f-field-sublabel');
-  const placementRow = el('div', 'f-choice-row');
-  const btnPlaceFront = el('button', 'f-choice-btn', {
+  const btnAddTitlePlate = el('button', 'f-title-plate-card', {
     type: 'button',
-    'data-testid': 'caption-placement-front',
+    'data-testid': 'btn-add-title-plate',
   });
-  const btnPlaceBackdrop = el('button', 'f-choice-btn', {
-    type: 'button',
-    'data-testid': 'caption-placement-backdrop',
-  });
-  placementRow.append(btnPlaceFront, btnPlaceBackdrop);
-
-  const styleHeading = el('div', 'f-field-sublabel');
-  const styleRow = el('div', 'f-choice-row');
-  const btnStyleRibbon = el('button', 'f-choice-btn', {
-    type: 'button',
-    'data-testid': 'caption-style-ribbon',
-  });
-  const btnStyleMinimal = el('button', 'f-choice-btn', {
-    type: 'button',
-    'data-testid': 'caption-style-minimal',
-  });
-  styleRow.append(btnStyleRibbon, btnStyleMinimal);
-
-  captionBox.append(
-    captionHeading,
-    titleLabel,
-    authorLabel,
-    placementHeading,
-    placementRow,
-    styleHeading,
-    styleRow,
-  );
-  decorPanel.append(captionBox, decorGrid, stampsSection);
+  const titlePlateIcon = el('span', 'f-title-plate-icon', { 'aria-hidden': 'true' });
+  titlePlateIcon.innerHTML = `<svg viewBox="0 0 64 28" width="54" height="24"><rect x="2" y="3" width="60" height="22" rx="5" fill="#faf5e8" stroke="#8b7355" stroke-width="2"/><rect x="6" y="6.5" width="52" height="15" rx="2.5" fill="none" stroke="rgba(139,115,85,0.45)" stroke-width="1"/><line x1="16" y1="12.5" x2="48" y2="12.5" stroke="#25292e" stroke-width="2.2" stroke-linecap="round"/><line x1="23" y1="17.5" x2="41" y2="17.5" stroke="#6a655e" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  const titlePlateTextWrap = el('span', 'f-title-plate-text');
+  const titlePlateLabel = el('strong', 'f-title-plate-label');
+  const titlePlateHint = el('span', 'f-title-plate-hint');
+  titlePlateTextWrap.append(titlePlateLabel, titlePlateHint);
+  btnAddTitlePlate.append(titlePlateIcon, titlePlateTextWrap);
+  titlePlateSection.append(btnAddTitlePlate);
+  decorPanel.append(titlePlateSection, decorGrid, stampsSection);
 
   body.append(worldsPanel, buildingsPanel, charactersPanel, decorPanel);
   root.append(tabsRow, pendingBanner, customCtaBar, themePickerHeader, body);
@@ -719,7 +676,6 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   let worldFilter: WorldFilterId = 'storybook-castle';
   let lastSyncedStageWorld: WorldThemeId | null = null;
   let themePopoverOpen = false;
-  let captionPulseTimer: number | null = null;
   let lastState: StudioAppState | null = null;
 
   function formatSavedTimestamp(ts: number, locale: LocaleId): string {
@@ -947,31 +903,6 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     return true;
   }
 
-  function focusCaptionEditor(): void {
-    const reduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    captionBox.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
-    if (captionPulseTimer !== null) {
-      window.clearTimeout(captionPulseTimer);
-      captionPulseTimer = null;
-    }
-    captionBox.classList.remove('is-pulsing');
-    void captionBox.offsetWidth;
-    captionBox.classList.add('is-pulsing');
-    captionPulseTimer = window.setTimeout(() => {
-      captionBox.classList.remove('is-pulsing');
-      captionPulseTimer = null;
-    }, 1400);
-    titleInput.focus();
-    titleInput.select();
-    window.requestAnimationFrame(() => {
-      titleInput.focus();
-      titleInput.select();
-    });
-  }
-
   function getActiveCatalogBucket(): 'buildings' | 'characters' {
     return lastState?.paletteTab === 'characters' ? 'characters' : 'buildings';
   }
@@ -1196,77 +1127,47 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     applyStampFilter();
   });
 
-  function emitCaptionChange(
-    patch: Partial<{
-      title: string;
-      author: string;
-      placement: SceneCaption['placement'];
-      style: SceneCaption['style'];
-    }>,
-  ): void {
-    const loc: LocaleId = lastState?.locale ?? 'en';
-    const existing = lastState?.document.caption;
-    const nextTitle = (patch.title ?? titleInput.value).slice(
-      0,
-      SCISSORS_SAFE_CONSTANTS.CAPTION_TITLE_MAX_CHARS,
-    );
-    const nextAuthor = (patch.author ?? authorInput.value).slice(
-      0,
-      SCISSORS_SAFE_CONSTANTS.CAPTION_AUTHOR_MAX_CHARS,
-    );
-    const placement = patch.placement ?? existing?.placement ?? 'front-apron';
-    const style = patch.style ?? existing?.style ?? 'ribbon';
+  // Wire 1-tap place + drag-and-drop for + Add Title Plate card
+  {
+    let platePointerStart: { x: number; y: number; pointerId: number } | null = null;
+    let plateDidDrag = false;
 
-    const hasTitle = nextTitle.trim().length > 0;
-    const hasAuthor = nextAuthor.trim().length > 0;
+    btnAddTitlePlate.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) {
+        return;
+      }
+      platePointerStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+      plateDidDrag = false;
+    });
 
-    if (!hasTitle && !hasAuthor) {
-      callbacks.onUpdateCaption(undefined);
-      return;
-    }
+    btnAddTitlePlate.addEventListener('pointermove', (e) => {
+      if (!platePointerStart || plateDidDrag || e.pointerId !== platePointerStart.pointerId) {
+        return;
+      }
+      const dist = Math.hypot(e.clientX - platePointerStart.x, e.clientY - platePointerStart.y);
+      if (dist >= 8) {
+        plateDidDrag = true;
+        platePointerStart = null;
+        callbacks.onPointerDragTitlePlate(e);
+      }
+    });
 
-    if (loc === 'de') {
-      const fallbackTitle = hasTitle
-        ? existing?.title && existing.title.trim().length > 0
-          ? existing.title
-          : nextTitle
-        : '';
-      const fallbackAuthor = hasAuthor
-        ? existing?.author && existing.author.trim().length > 0
-          ? existing.author
-          : nextAuthor
-        : undefined;
-      callbacks.onUpdateCaption({
-        title: fallbackTitle,
-        ...(hasTitle ? { titleDe: nextTitle } : {}),
-        ...(fallbackAuthor !== undefined ? { author: fallbackAuthor } : {}),
-        ...(hasAuthor ? { authorDe: nextAuthor } : {}),
-        placement,
-        style,
-        color: existing?.color,
-      });
-      return;
-    }
+    btnAddTitlePlate.addEventListener('pointerup', () => {
+      platePointerStart = null;
+    });
 
-    callbacks.onUpdateCaption({
-      title: nextTitle,
-      ...(hasTitle && existing?.titleDe ? { titleDe: existing.titleDe } : {}),
-      ...(hasAuthor ? { author: nextAuthor } : {}),
-      ...(hasAuthor && existing?.authorDe ? { authorDe: existing.authorDe } : {}),
-      placement,
-      style,
-      color: existing?.color,
+    btnAddTitlePlate.addEventListener('pointercancel', () => {
+      platePointerStart = null;
+    });
+
+    btnAddTitlePlate.addEventListener('click', () => {
+      if (plateDidDrag) {
+        plateDidDrag = false;
+        return;
+      }
+      callbacks.onAddOrSelectTitlePlate();
     });
   }
-
-  titleInput.addEventListener('input', () => emitCaptionChange({ title: titleInput.value }));
-  authorInput.addEventListener('input', () => emitCaptionChange({ author: authorInput.value }));
-  btnPlaceFront.addEventListener('click', () => emitCaptionChange({ placement: 'front-apron' }));
-  btnPlaceBackdrop.addEventListener('click', () =>
-    emitCaptionChange({ placement: 'backdrop-header' }),
-  );
-  btnStyleRibbon.addEventListener('click', () => emitCaptionChange({ style: 'ribbon' }));
-  btnStyleMinimal.addEventListener('click', () => emitCaptionChange({ style: 'minimal' }));
 
   function wireRecipePointerHandlers(
     card: HTMLElement,
@@ -1612,41 +1513,15 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       entry.btn.setAttribute('aria-pressed', String(state.pendingRecipeId === id));
     }
 
-    // Caption editor
-    captionHeading.textContent = t(loc, 'captionSectionTitle');
-    titleSpan.textContent = t(loc, 'captionTitleLabel');
-    titleInput.placeholder = t(loc, 'captionTitlePlaceholder');
-    authorSpan.textContent = t(loc, 'captionAuthorLabel');
-    authorInput.placeholder = t(loc, 'captionAuthorPlaceholder');
-    placementHeading.textContent = t(loc, 'captionPlacementLabel');
-    btnPlaceFront.textContent = t(loc, 'captionPlacementFront');
-    btnPlaceBackdrop.textContent = t(loc, 'captionPlacementBackdrop');
-    styleHeading.textContent = t(loc, 'captionStyleLabel');
-    btnStyleRibbon.textContent = t(loc, 'captionStyleRibbon');
-    btnStyleMinimal.textContent = t(loc, 'captionStyleMinimal');
-
-    const cap = state.document.caption;
-    const capTitle = cap ? (loc === 'de' && cap.titleDe ? cap.titleDe : cap.title) : '';
-    const capAuthor = cap
-      ? (loc === 'de' && cap.authorDe ? cap.authorDe : cap.author) ?? ''
-      : '';
-    if (document.activeElement !== titleInput && titleInput.value !== capTitle) {
-      titleInput.value = capTitle;
-    }
-    if (document.activeElement !== authorInput && authorInput.value !== capAuthor) {
-      authorInput.value = capAuthor;
-    }
-    const placement = cap?.placement ?? 'front-apron';
-    const style = cap?.style ?? 'ribbon';
-    btnPlaceFront.classList.toggle('is-active', placement === 'front-apron');
-    btnPlaceBackdrop.classList.toggle('is-active', placement === 'backdrop-header');
-    btnStyleRibbon.classList.toggle('is-active', style === 'ribbon');
-    btnStyleMinimal.classList.toggle('is-active', style === 'minimal');
-    btnPlaceFront.setAttribute('aria-pressed', String(placement === 'front-apron'));
-    btnPlaceBackdrop.setAttribute('aria-pressed', String(placement === 'backdrop-header'));
-    btnStyleRibbon.setAttribute('aria-pressed', String(style === 'ribbon'));
-    btnStyleMinimal.setAttribute('aria-pressed', String(style === 'minimal'));
+    // Free-Placed Title Plate Card
+    const hasCaption = Boolean(state.document.caption);
+    titlePlateLabel.textContent = `+ ${t(loc, 'captionAddPlateTitle')}`;
+    titlePlateHint.textContent = hasCaption
+      ? t(loc, 'captionPlatePlacedHint')
+      : t(loc, 'captionAddPlateHint');
+    btnAddTitlePlate.classList.toggle('is-placed', hasCaption);
+    btnAddTitlePlate.classList.toggle('is-active', state.selection?.kind === 'caption');
   }
 
-  return { root, update, focusCaptionEditor, closeThemePopover };
+  return { root, update, closeThemePopover };
 }

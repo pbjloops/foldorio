@@ -19,7 +19,6 @@ import {
   updateBookSpread,
 } from '../core/book/index.ts';
 import { customAssetToRecipe } from '../core/custom/index.ts';
-import { buildAssemblyGuide } from '../core/guide/index.ts';
 import { solveStagePose } from '../core/kinematics/index.ts';
 import { createBlankStageDocument } from '../core/model/index.ts';
 import {
@@ -34,10 +33,15 @@ import {
   snapSafeCraftProOverrides,
   solveSnapPlacement,
 } from '../core/snap/index.ts';
-import { SCISSORS_SAFE_CONSTANTS, STAGE_PRESETS } from '../core/types.ts';
+import {
+  CAPTION_MAX_FONT_SIZE_PT,
+  CAPTION_MIN_FONT_SIZE_PT,
+  DEFAULT_CAPTION_FONT_SIZE_PT,
+  SCENE_CAPTION_TARGET_ID,
+  SCISSORS_SAFE_CONSTANTS,
+  STAGE_PRESETS,
+} from '../core/types.ts';
 import type {
-  AssemblyGuidePlan,
-  AssemblyGuideStepKind,
   BookBudgetSummary,
   CatalogRecipe,
   CompiledScene,
@@ -110,14 +114,12 @@ import type {
   ResizeCommitPatch,
   ResizeHandleKind,
   Stage3DController,
-  StageAssemblyGuideState,
   StageDebugOverlays,
   StageMoodId,
   StageSelectionHit,
 } from './scene/index.ts';
 import type { BatchPrintModalComponent } from './ui/batchPrintModal.ts';
 import { createBookSpreadBar } from './ui/bookSpreadBar.ts';
-import { createBuildGuideBar } from './ui/buildGuideBar.ts';
 import { createCraftProDrawer } from './ui/craftPro.ts';
 import type { DrawCutoutModalComponent } from './ui/drawCutoutModal.ts';
 import { createFoldBar } from './ui/foldBar.ts';
@@ -125,6 +127,7 @@ import { createPalette } from './ui/palette.ts';
 import type { PhotoCutoutModalComponent } from './ui/photoCutoutModal.ts';
 import { createPrintView } from './ui/printView.ts';
 import { createSelectionBar } from './ui/selectionBar.ts';
+import type { CaptionSelectionPatch } from './ui/selectionBar.ts';
 import type { ShareModalComponent } from './ui/shareModal.ts';
 import { createTopBar } from './ui/topBar.ts';
 import { el } from './ui/types.ts';
@@ -140,12 +143,6 @@ interface FoldorioDebugHook {
   readonly getAngleDeg: () => number;
   readonly getSnowfallEnabled: () => boolean;
   readonly getStageMood: () => StageMoodId;
-  readonly getBuildGuideState: () => {
-    readonly active: boolean;
-    readonly stepIndex: number;
-    readonly totalSteps: number;
-    readonly kind: AssemblyGuideStepKind | null;
-  };
   readonly setCameraPreset: (preset: CameraPresetId) => void;
   readonly captureDataUrl: () => string;
 }
@@ -338,10 +335,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let pendingCandidates: readonly SnapZoneCandidate[] = [];
   let foldTestRunning = false;
   let foldTestRaf: number | null = null;
-  let buildGuideActive = false;
-  let buildGuideStepIndex = 0;
-  let guideFoldAnimating = false;
-  let guideFoldRaf: number | null = null;
   let lastScrubTime = 0;
   let lastScrubAngle = 90;
   let savedLibrary: readonly SavedLibraryEntry[] = [];
@@ -389,7 +382,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let report: VerificationReport = verifyScene(compiled);
   let flatNet: FlatNetResult = unfoldScene(compiled, getExportOptions(initialDoc, locale));
   let budget: PrintBudget = computePrintBudget(compiled, flatNet, report);
-  let buildGuidePlan: AssemblyGuidePlan = buildAssemblyGuide(compiled, flatNet);
 
   // Build root DOM layout
   mount.innerHTML = '';
@@ -439,10 +431,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       bookBudget,
       snowfallEnabled,
       stageMood,
-      buildGuideActive,
-      buildGuideStepIndex,
-      buildGuidePlan,
-      guideFoldAnimating,
       savedLibrary,
       printPreviewDataUrl,
     };
@@ -477,7 +465,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         debugOverlays.showFoldLines ||
         debugOverlays.showClearanceBoxes ||
         debugOverlays.showCuttingMatGrid);
-    const needClearGuide = cleanView && buildGuideActive;
     const needClearGhosts = cleanView && pendingRecipeId !== null;
     const needPauseSnow = cleanView && snowfallEnabled;
 
@@ -492,9 +479,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       }
       if (needClearOverlays) {
         stage3D.setDebugOverlays(CLEAN_SNAPSHOT_OVERLAYS);
-      }
-      if (needClearGuide) {
-        stage3D.setAssemblyGuideState?.(null);
       }
       if (needPauseSnow) {
         stage3D.setAmbience?.({
@@ -517,9 +501,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     } finally {
       if (needPoseChange) {
         stage3D.setPose(compiled, solveStagePose(compiled, prevAngle));
-      }
-      if (needClearGuide) {
-        syncStageAssemblyGuide();
       }
       if (needClearOverlays) {
         stage3D.setDebugOverlays(debugOverlays);
@@ -622,57 +603,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     foldTestRunning = false;
   }
 
-  function cancelGuideFoldAnimation(): void {
-    if (guideFoldRaf !== null) {
-      window.cancelAnimationFrame(guideFoldRaf);
-      guideFoldRaf = null;
-    }
-    guideFoldAnimating = false;
-  }
-
-  function syncStageAssemblyGuide(): void {
-    if (!buildGuideActive) {
-      stage3D.setAssemblyGuideState?.(null);
-      return;
-    }
-    const step = buildGuidePlan.steps[buildGuideStepIndex] ?? buildGuidePlan.steps[0];
-    if (!step) {
-      stage3D.setAssemblyGuideState?.(null);
-      return;
-    }
-    const guideState: StageAssemblyGuideState = {
-      kind: step.kind,
-      activeMechanismId: step.activeMechanismId,
-      activeStandeeIds: step.activeStandeeIds,
-      builtMechanismIds: step.builtMechanismIds,
-      upcomingMechanismIds: step.upcomingMechanismIds,
-      activeTabNumbers: step.tabNumbers,
-      reducedMotion,
-    };
-    stage3D.setAssemblyGuideState?.(guideState);
-  }
-
-  function applyGuideStep(nextIndex: number, playAudio = true): void {
-    const total = buildGuidePlan.steps.length;
-    if (total === 0) {
-      return;
-    }
-    cancelGuideFoldAnimation();
-    cancelFoldTest();
-    const clamped = Math.max(0, Math.min(total - 1, nextIndex));
-    buildGuideStepIndex = clamped;
-    const step = buildGuidePlan.steps[clamped]!;
-    angleDeg = Math.max(0, Math.min(180, step.recommendedAngleDeg));
-    stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
-    syncStageAssemblyGuide();
-    if (playAudio) {
-      audio.playPaperFlip();
-    }
-    refreshAllUI();
-  }
-
   function syncActiveResizeBounds(): void {
-    if (!selection || buildGuideActive) {
+    if (!selection) {
       activeResizeBounds = null;
     } else {
       activeResizeBounds = computeSafeResizeBounds(
@@ -732,135 +664,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     liveResizeChip.style.top = `${clampedY.toFixed(0)}px`;
   }
 
-  function enterBuildGuide(options?: { readonly switchToBuildTab?: boolean }): void {
-    const switchingTab = Boolean(options?.switchToBuildTab && activeTab !== 'build');
-    if (switchingTab) {
-      activeTab = 'build';
-    }
-    cancelFoldTest();
-    cancelGuideFoldAnimation();
-    clearPendingPlacement();
-    selection = null;
-    stage3D.setSelectedId(null);
-    hideLiveResizeChip();
-    if (foldNudgeVisible) {
-      foldNudgeVisible = false;
-      saveNudgeDismissed();
-    }
-    buildGuideActive = true;
-    buildGuideStepIndex = 0;
-    syncActiveResizeBounds();
-    syncStageAmbience();
-    applyGuideStep(0, true);
-    if (switchingTab) {
-      window.requestAnimationFrame(() => stage3D.resize());
-    }
-  }
-
-  function exitBuildGuide(options?: {
-    readonly playAudio?: boolean;
-    readonly refresh?: boolean;
-  }): void {
-    const wasActive = buildGuideActive || guideFoldAnimating;
-    cancelGuideFoldAnimation();
-    buildGuideActive = false;
-    stage3D.setAssemblyGuideState?.(null);
-    syncActiveResizeBounds();
-    if (wasActive && options?.playAudio) {
-      audio.playButtonClick();
-    }
-    if (options?.refresh !== false) {
-      refreshAllUI();
-    }
-  }
-
-  function playGuideFoldDemo(): void {
-    if (!buildGuideActive) {
-      return;
-    }
-    if (guideFoldAnimating) {
-      cancelGuideFoldAnimation();
-      buildGuideBar.update(getState());
-      return;
-    }
-    const step = buildGuidePlan.steps[buildGuideStepIndex];
-    if (!step) {
-      return;
-    }
-    cancelFoldTest();
-
-    const toDeg = Math.max(0, Math.min(180, step.demoAngleToDeg));
-    if (reducedMotion) {
-      angleDeg = toDeg;
-      stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
-      audio.playPaperFlip();
-      buildGuideBar.update(getState());
-      return;
-    }
-
-    let fromDeg = Math.max(0, Math.min(180, step.demoAngleFromDeg));
-    if (Math.abs(toDeg - fromDeg) < 2) {
-      fromDeg = toDeg > 90 ? 20 : 160;
-    }
-
-    const startDeg = angleDeg;
-    const nearTo = Math.abs(startDeg - toDeg) <= 10;
-    const maxStepMs = 140;
-    let lastNow = performance.now();
-    let elapsedMs = 0;
-    const easeInOut = (u: number): number =>
-      u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-
-    guideFoldAnimating = true;
-    audio.playPaperFlip();
-    buildGuideBar.update(getState());
-
-    const stepFrame = (now: number): void => {
-      const dt = Math.min(Math.max(now - lastNow, 0), maxStepMs);
-      lastNow = now;
-      elapsedMs += dt;
-      if (nearTo) {
-        const leg1Ms = 480;
-        const holdMs = 140;
-        const leg2Ms = 480;
-        const totalMs = leg1Ms + holdMs + leg2Ms;
-        if (elapsedMs < leg1Ms) {
-          const u = easeInOut(elapsedMs / leg1Ms);
-          angleDeg = startDeg + (fromDeg - startDeg) * u;
-        } else if (elapsedMs < leg1Ms + holdMs) {
-          angleDeg = fromDeg;
-        } else if (elapsedMs < totalMs) {
-          const u = easeInOut((elapsedMs - leg1Ms - holdMs) / leg2Ms);
-          angleDeg = fromDeg + (toDeg - fromDeg) * u;
-        } else {
-          angleDeg = toDeg;
-          stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
-          guideFoldAnimating = false;
-          guideFoldRaf = null;
-          buildGuideBar.update(getState());
-          return;
-        }
-      } else {
-        const totalMs = 760;
-        if (elapsedMs < totalMs) {
-          const u = easeInOut(elapsedMs / totalMs);
-          angleDeg = startDeg + (toDeg - startDeg) * u;
-        } else {
-          angleDeg = toDeg;
-          stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
-          guideFoldAnimating = false;
-          guideFoldRaf = null;
-          buildGuideBar.update(getState());
-          return;
-        }
-      }
-      stage3D.setPose(compiled, solveStagePose(compiled, angleDeg));
-      guideFoldRaf = window.requestAnimationFrame(stepFrame);
-    };
-
-    guideFoldRaf = window.requestAnimationFrame(stepFrame);
-  }
-
   function clearPendingPlacement(): void {
     pendingRecipeId = null;
     pendingCandidates = [];
@@ -873,7 +676,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     palette.update(state);
     bookSpreadBar.update(state);
     foldBar.update(state);
-    buildGuideBar.update(state);
     selectionBar.update(state);
     printView.update(state);
     craftPro.update(state);
@@ -894,12 +696,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     report = verifyScene(compiled);
     flatNet = unfoldScene(compiled, getExportOptions(doc, locale));
     budget = computePrintBudget(compiled, flatNet, report);
-    buildGuidePlan = buildAssemblyGuide(compiled, flatNet);
-    if (buildGuidePlan.steps.length === 0) {
-      buildGuideStepIndex = 0;
-    } else if (buildGuideStepIndex >= buildGuidePlan.steps.length) {
-      buildGuideStepIndex = buildGuidePlan.steps.length - 1;
-    }
 
     if (book && options?.syncBook !== false) {
       book = updateBookSpread(book, activeSpreadIndex, doc);
@@ -925,7 +721,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     syncActiveResizeBounds();
     stage3D.setInvalidObjectIds(report.invalidObjectIds);
     stage3D.setDebugOverlays(debugOverlays);
-    syncStageAssemblyGuide();
     syncStageAmbience();
 
     if (options?.persist !== false) {
@@ -1119,9 +914,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
 
   function pickRecipeForTap(recipeId: string | null): void {
     audio.playButtonClick();
-    if (recipeId && buildGuideActive) {
-      exitBuildGuide({ refresh: false });
-    }
     if (!recipeId) {
       clearPendingPlacement();
       refreshAllUI();
@@ -1145,9 +937,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   }
 
   function startPointerDragRecipe(recipe: CatalogRecipe, startEvent: PointerEvent): void {
-    if (buildGuideActive) {
-      exitBuildGuide({ refresh: false });
-    }
     const candidates = listSnapZones(history.current(), recipe, CATALOG_BY_ID);
     pendingRecipeId = recipe.id;
     pendingCandidates = candidates;
@@ -1234,6 +1023,188 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
+  }
+
+  function createDefaultTitlePlate(doc: FoldorioDocument): SceneCaption {
+    const fallbackTitleEn = doc.title?.trim() || 'My Pop-Up World';
+    const fallbackTitleDe = doc.titleDe?.trim() || doc.title?.trim() || 'Meine Pop-up-Welt';
+    return {
+      title: fallbackTitleEn.slice(0, SCISSORS_SAFE_CONSTANTS.CAPTION_TITLE_MAX_CHARS),
+      titleDe: fallbackTitleDe.slice(0, SCISSORS_SAFE_CONSTANTS.CAPTION_TITLE_MAX_CHARS),
+      placement: 'front-apron',
+      style: 'ribbon',
+      color: '#faf5e8',
+      fontSizePt: DEFAULT_CAPTION_FONT_SIZE_PT,
+    };
+  }
+
+  function handleAddOrSelectTitlePlate(): void {
+    audio.playButtonClick();
+    clearPendingPlacement();
+    const doc = history.current();
+    if (doc.caption) {
+      selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
+      stage3D.setSelectedId(SCENE_CAPTION_TARGET_ID);
+      syncActiveResizeBounds();
+      refreshAllUI();
+      selectionBar.focusCaptionTitleInput();
+      return;
+    }
+    const nextCaption = createDefaultTitlePlate(doc);
+    selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
+    commitDocument({ ...doc, caption: nextCaption }, { checkBudgetToasts: false });
+    stage3D.pulsePlacement(SCENE_CAPTION_TARGET_ID);
+    audio.playSnapPlace();
+    selectionBar.focusCaptionTitleInput();
+  }
+
+  function handlePointerDragTitlePlate(startEvent: PointerEvent): void {
+    clearPendingPlacement();
+    const doc = history.current();
+    const baseCaption = doc.caption ?? createDefaultTitlePlate(doc);
+    const draftDoc: FoldorioDocument = doc.caption ? doc : { ...doc, caption: baseCaption };
+    const draftSession = createDragSession(draftDoc, SCENE_CAPTION_TARGET_ID, CATALOG_BY_ID);
+    if (!draftSession) {
+      return;
+    }
+
+    const dragPill = el('div', 'f-drag-pill');
+    dragPill.textContent = t(locale, 'captionAddPlateTitle');
+    dragPill.style.left = `${startEvent.clientX}px`;
+    dragPill.style.top = `${startEvent.clientY}px`;
+    document.body.append(dragPill);
+
+    let lastPreview: DragPreviewResult | null = null;
+
+    const updateGhostFromPointer = (clientX: number, clientY: number): void => {
+      const surfacePt = stage3D.projectPointerToStageSurface?.(clientX, clientY) ?? null;
+      if (!surfacePt) {
+        lastPreview = null;
+        stage3D.setCaptionDropGhost?.(null);
+        return;
+      }
+      const preview = previewDrag(draftSession, {
+        x: surfacePt.xMm,
+        z: surfacePt.yMm,
+        captionPlacement: surfacePt.surface,
+      });
+      lastPreview = preview;
+      stage3D.setCaptionDropGhost?.({
+        placement: preview.captionPlacement ?? surfacePt.surface,
+        xMm: preview.xMm,
+        yMm: preview.zMm,
+        widthMm: draftSession.footprintWidthMm,
+        heightMm: draftSession.heightMm,
+        overlapsGlueZone: preview.overlapsGlueZone,
+      });
+    };
+
+    updateGhostFromPointer(startEvent.clientX, startEvent.clientY);
+
+    const onMove = (e: PointerEvent): void => {
+      dragPill.style.left = `${e.clientX}px`;
+      dragPill.style.top = `${e.clientY}px`;
+      updateGhostFromPointer(e.clientX, e.clientY);
+    };
+
+    const onUp = (e: PointerEvent): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      dragPill.remove();
+      stage3D.setCaptionDropGhost?.(null);
+
+      const rect = stageViewport.getBoundingClientRect();
+      const insideStage =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+
+      if (!insideStage) {
+        return;
+      }
+
+      updateGhostFromPointer(e.clientX, e.clientY);
+      stage3D.setCaptionDropGhost?.(null);
+
+      const wasNew = !doc.caption;
+      const placedCaption: SceneCaption = lastPreview
+        ? {
+            ...baseCaption,
+            placement: lastPreview.captionPlacement ?? baseCaption.placement,
+            xMm: lastPreview.xMm,
+            yMm: lastPreview.zMm,
+          }
+        : baseCaption;
+
+      selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
+      commitDocument({ ...doc, caption: placedCaption }, { checkBudgetToasts: false });
+      stage3D.pulsePlacement(SCENE_CAPTION_TARGET_ID);
+      audio.playSnapPlace();
+      if (wasNew) {
+        selectionBar.focusCaptionTitleInput();
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function handlePatchCaption(patch: CaptionSelectionPatch): void {
+    const doc = history.current();
+    const existing = doc.caption;
+    if (!existing) {
+      return;
+    }
+    const nextTitleEn =
+      patch.title !== undefined
+        ? locale === 'en'
+          ? patch.title
+          : existing.title || patch.title
+        : existing.title;
+    const nextTitleDe =
+      patch.title !== undefined
+        ? locale === 'de'
+          ? patch.title
+          : existing.titleDe
+        : existing.titleDe;
+    const nextAuthorEn =
+      patch.author !== undefined
+        ? locale === 'en'
+          ? patch.author || undefined
+          : existing.author
+        : existing.author;
+    const nextAuthorDe =
+      patch.author !== undefined
+        ? locale === 'de'
+          ? patch.author || undefined
+          : existing.authorDe
+        : existing.authorDe;
+    const nextFontSizePt =
+      patch.fontSizePt !== undefined
+        ? Math.max(
+            CAPTION_MIN_FONT_SIZE_PT,
+            Math.min(CAPTION_MAX_FONT_SIZE_PT, Math.round(patch.fontSizePt * 2) / 2),
+          )
+        : existing.fontSizePt;
+
+    const updated: SceneCaption = {
+      ...existing,
+      title: nextTitleEn,
+      ...(nextTitleDe !== undefined ? { titleDe: nextTitleDe } : {}),
+      ...(nextAuthorEn !== undefined ? { author: nextAuthorEn } : {}),
+      ...(nextAuthorDe !== undefined ? { authorDe: nextAuthorDe } : {}),
+      ...(patch.style !== undefined ? { style: patch.style } : {}),
+      ...(patch.color !== undefined ? { color: patch.color } : {}),
+      ...(nextFontSizePt !== undefined ? { fontSizePt: nextFontSizePt } : {}),
+    };
+
+    if (patch.style !== undefined || patch.color !== undefined || patch.fontSizePt !== undefined) {
+      audio.playButtonClick();
+    }
+    commitDocument({ ...doc, caption: updated }, { checkBudgetToasts: false });
   }
 
   function handleMoveSelection(
@@ -1339,7 +1310,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           s.id === selection?.id ? { ...s, customColors: paletteOverride } : s,
         ),
       });
-    } else {
+    } else if (selection.kind === 'decal') {
       commitDocument({
         ...doc,
         decals: doc.decals.map((d) =>
@@ -1347,6 +1318,70 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         ),
       });
     }
+  }
+
+  function resetPaletteOnSelection(): void {
+    if (!selection) {
+      return;
+    }
+    audio.playButtonClick();
+    const doc = history.current();
+    if (selection.kind === 'object') {
+      commitDocument(
+        {
+          ...doc,
+          objects: doc.objects.map((o) =>
+            o.id === selection?.id ? { ...o, customColors: undefined } : o,
+          ),
+        },
+        { checkBudgetToasts: false },
+      );
+    } else if (selection.kind === 'standee') {
+      commitDocument(
+        {
+          ...doc,
+          standees: doc.standees.map((s) =>
+            s.id === selection?.id ? { ...s, customColors: undefined } : s,
+          ),
+        },
+        { checkBudgetToasts: false },
+      );
+    } else if (selection.kind === 'decal') {
+      commitDocument(
+        {
+          ...doc,
+          decals: doc.decals.map((d) =>
+            d.id === selection?.id ? { ...d, customColors: undefined } : d,
+          ),
+        },
+        { checkBudgetToasts: false },
+      );
+    }
+  }
+
+  function setStandeeBackgroundColor(hex: string): void {
+    if (!selection || selection.kind !== 'standee') {
+      return;
+    }
+    const normalized = hex.trim();
+    if (!/^#[0-9a-fA-F]{6}$/.test(normalized)) {
+      return;
+    }
+    const doc = history.current();
+    const target = doc.standees.find((s) => s.id === selection?.id);
+    if (!target || target.backgroundColor?.toLowerCase() === normalized.toLowerCase()) {
+      return;
+    }
+    audio.playButtonClick();
+    commitDocument(
+      {
+        ...doc,
+        standees: doc.standees.map((s) =>
+          s.id === selection?.id ? { ...s, backgroundColor: normalized } : s,
+        ),
+      },
+      { checkBudgetToasts: false },
+    );
   }
 
   function setSelectionScale(nextScale: number): void {
@@ -1493,6 +1528,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           ...res.standee,
           id: uniqueId(orig.recipeId),
           customColors: orig.customColors,
+          ...(orig.backgroundColor ? { backgroundColor: orig.backgroundColor } : {}),
         };
         selection = { kind: 'standee', id: clone.id };
         commitDocument({ ...doc, standees: [...doc.standees, clone] });
@@ -1524,23 +1560,28 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     }
     audio.playButtonClick();
     const doc = history.current();
+    const targetKind = selection.kind;
     const targetId = selection.id;
     selection = null;
 
-    if (selection === null) {
-      // Remove any mounted children if parent object deleted
-      const nextObjects = doc.objects.filter(
-        (o) => o.id !== targetId && o.parentObjectId !== targetId,
-      );
-      const nextStandees = doc.standees.filter((s) => s.id !== targetId);
-      const nextDecals = doc.decals.filter((d) => d.id !== targetId);
-      commitDocument({
-        ...doc,
-        objects: nextObjects,
-        standees: nextStandees,
-        decals: nextDecals,
-      });
+    if (targetKind === 'caption') {
+      const { caption: _removed, ...rest } = doc;
+      commitDocument(rest, { checkBudgetToasts: false });
+      return;
     }
+
+    // Remove any mounted children if parent object deleted
+    const nextObjects = doc.objects.filter(
+      (o) => o.id !== targetId && o.parentObjectId !== targetId,
+    );
+    const nextStandees = doc.standees.filter((s) => s.id !== targetId);
+    const nextDecals = doc.decals.filter((d) => d.id !== targetId);
+    commitDocument({
+      ...doc,
+      objects: nextObjects,
+      standees: nextStandees,
+      decals: nextDecals,
+    });
   }
 
   function handleAutoTidy(): void {
@@ -1597,7 +1638,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   }
 
   function loadBookIntoStudio(nextBook: FoldorioBookDocument, spreadIdx = 0): void {
-    exitBuildGuide({ refresh: false });
     const clampedIdx = Math.max(0, Math.min(nextBook.spreads.length - 1, spreadIdx));
     book = nextBook;
     activeSpreadIndex = clampedIdx;
@@ -1674,7 +1714,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     if (!book || nextIndex < 0 || nextIndex >= book.spreads.length || nextIndex === activeSpreadIndex) {
       return;
     }
-    exitBuildGuide({ refresh: false });
     const flipDirection: -1 | 1 = nextIndex > activeSpreadIndex ? 1 : -1;
     audio.playPaperFlip();
     activeSpreadIndex = nextIndex;
@@ -1700,7 +1739,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     if (!book || book.spreads.length >= BOOK_MAX_SPREADS) {
       return;
     }
-    exitBuildGuide({ refresh: false });
     audio.playPaperFlip();
     const curr = history.current();
     const newSpread = createComplementarySpread(book.spreads, curr, locale);
@@ -1730,7 +1768,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     if (!book || book.spreads.length >= BOOK_MAX_SPREADS) {
       return;
     }
-    exitBuildGuide({ refresh: false });
     audio.playPaperFlip();
     const curr = history.current();
     const clone: FoldorioDocument = {
@@ -1761,7 +1798,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     if (!book || book.spreads.length <= BOOK_MIN_SPREADS) {
       return;
     }
-    exitBuildGuide({ refresh: false });
     audio.playButtonClick();
     const removedSpread = book.spreads[activeSpreadIndex];
     if (removedSpread) {
@@ -1812,7 +1848,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     if (!book) {
       return;
     }
-    exitBuildGuide({ refresh: false });
     audio.playButtonClick();
     const keepSpread = history.current();
     book = null;
@@ -1897,10 +1932,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       width: 240,
       height: 160,
       quality: 0.72,
-      forceAngle90: buildGuideActive || angleDeg < 25,
+      forceAngle90: angleDeg < 25,
       grayscale: false,
       cleanFinishedView: true,
-      usePlayCamera: buildGuideActive,
     });
     const entry = book
       ? createLibraryEntryFromBook(book, thumb, locale)
@@ -1934,7 +1968,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       });
       return;
     }
-    exitBuildGuide({ refresh: false });
     if (book) {
       book = null;
       activeSpreadIndex = 0;
@@ -2015,7 +2048,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         return;
       }
       // Single-spread document loaded: exit book mode cleanly if active
-      exitBuildGuide({ refresh: false });
       if (book) {
         book = null;
         activeSpreadIndex = 0;
@@ -2092,6 +2124,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     const nextStandees = doc.standees.filter((s) => s.recipeId !== assetId);
     if (
       selection &&
+      selection.kind !== 'caption' &&
       !nextObjects.some((o) => o.id === selection?.id) &&
       !nextStandees.some((s) => s.id === selection?.id) &&
       !doc.decals.some((d) => d.id === selection?.id)
@@ -2206,7 +2239,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onSelectTab(tab) {
       audio.playButtonClick();
       if (tab === 'print') {
-        exitBuildGuide({ refresh: false });
         clearPendingPlacement();
         // Clear any prior world snapshot before capturing fresh 3D 90° reference
         printPreviewDataUrl = null;
@@ -2279,7 +2311,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     },
     onSelectWorld(world) {
       audio.playPaperFlip();
-      exitBuildGuide({ refresh: false });
       selection = null;
       clearPendingPlacement();
       const curr = history.current();
@@ -2353,10 +2384,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     },
     onPickRecipe: pickRecipeForTap,
     onPointerDragRecipe: startPointerDragRecipe,
-    onUpdateCaption(caption: SceneCaption | undefined) {
-      const doc = history.current();
-      commitDocument({ ...doc, caption }, { checkBudgetToasts: false });
-    },
+    onAddOrSelectTitlePlate: handleAddOrSelectTitlePlate,
+    onPointerDragTitlePlate: handlePointerDragTitlePlate,
     onSaveJson: handleSaveJson,
     onOpenJson: handleOpenJson,
     onTurnIntoBook: handleTurnIntoBook,
@@ -2396,7 +2425,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       setAngleDeg(nextDeg, fromScrub);
     },
     onRunFoldTest: runFoldTest,
-    onOpenBuildGuide: () => enterBuildGuide(),
     onDismissNudge() {
       if (foldNudgeVisible) {
         foldNudgeVisible = false;
@@ -2427,32 +2455,15 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         audio.playButtonClick();
       }
       syncStageAmbience();
-      if (buildGuideActive) {
-        syncStageAssemblyGuide();
-      }
       foldBar.update(getState());
-    },
-  });
-
-  const buildGuideBar = createBuildGuideBar({
-    onPrev() {
-      if (buildGuideStepIndex > 0) {
-        applyGuideStep(buildGuideStepIndex - 1);
-      }
-    },
-    onNext() {
-      if (buildGuideStepIndex < buildGuidePlan.steps.length - 1) {
-        applyGuideStep(buildGuideStepIndex + 1);
-      }
-    },
-    onPlayFold: playGuideFoldDemo,
-    onExit() {
-      exitBuildGuide({ playAudio: true });
     },
   });
 
   const selectionBar = createSelectionBar({
     onApplyPalette: applyPaletteToSelection,
+    onResetPalette: resetPaletteOnSelection,
+    onSetStandeeBackgroundColor: setStandeeBackgroundColor,
+    onPatchCaption: handlePatchCaption,
     onStepScale: stepSelectionScale,
     onResetScale: resetSelectionScale,
     onFlip: flipSelection,
@@ -2510,10 +2521,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       });
     },
     onDownloadPdf(sheetSelection: PrintSheetSelection) {
-      audio.playButtonClick();
-      const doc = history.current();
       const currentCompiled = compiled;
       const currentFlatNet = flatNet;
+      if (
+        sheetSelection === 'fold-guide-only' &&
+        !currentFlatNet.pieces.some((p) => p.kind !== 'stage-base')
+      ) {
+        audio.playBumpWarning();
+        return;
+      }
+      audio.playButtonClick();
+      const doc = history.current();
       const opts = getExportOptions(doc, locale);
       void Promise.all([
         ensurePrintPreviewSnapshot(),
@@ -2558,9 +2576,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           });
         }
       });
-    },
-    onOpenBuildGuide() {
-      enterBuildGuide({ switchToBuildTab: true });
     },
     onSelectBookSpread: handleSelectBookSpread,
   });
@@ -2674,7 +2689,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     selectionBar.pillRoot,
     selectionBar.warningRoot,
     foldBar.root,
-    buildGuideBar.root,
   );
   stageArea.append(bookSpreadBar.root, stageHost);
   buildView.append(palette.root, stageArea);
@@ -2687,19 +2701,18 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     container: stageViewport,
     callbacks: {
       onSelect(hit) {
-        if (pendingRecipeId || buildGuideActive) {
-          // Clicking empty stage while picking or in Build Guide does not select
+        if (pendingRecipeId) {
+          // Clicking empty stage while picking does not select
           return;
         }
         if (hit?.kind === 'caption') {
-          selection = null;
-          stage3D.setSelectedId(null);
-          syncActiveResizeBounds();
-          activeTab = 'build';
-          paletteTab = 'decor';
+          selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
           audio.playButtonClick();
-          refreshAllUI();
-          palette.focusCaptionEditor();
+          stage3D.setSelectedId(SCENE_CAPTION_TARGET_ID);
+          syncActiveResizeBounds();
+          selectionBar.update(getState());
+          palette.update(getState());
+          craftPro.update(getState());
           return;
         }
         if (!hit || hit.kind === 'stage') {
@@ -2743,16 +2756,18 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         commitPlacementFromCandidate(recipe, candidate);
       },
       onMoveSelection(hit, stagePointMm, isFinal) {
-        if (buildGuideActive) {
-          return;
-        }
         handleMoveSelection(hit, stagePointMm, isFinal);
       },
       onDragStart(hit) {
-        if (buildGuideActive || pendingRecipeId) {
+        if (pendingRecipeId) {
           return null;
         }
-        if (hit.kind !== 'object' && hit.kind !== 'standee' && hit.kind !== 'decal') {
+        if (
+          hit.kind !== 'object' &&
+          hit.kind !== 'standee' &&
+          hit.kind !== 'decal' &&
+          hit.kind !== 'caption'
+        ) {
           return null;
         }
         activeDragSession = createDragSession(history.current(), hit.id, CATALOG_BY_ID);
@@ -2778,12 +2793,14 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           Math.abs(preview.xMm - session.initialXMm) > 0.05 ||
           Math.abs(preview.zMm - session.initialZMm) > 0.05 ||
           preview.depthSlot !== session.depthSlot ||
-          (preview.zone !== undefined && preview.zone !== session.zone);
+          (preview.zone !== undefined && preview.zone !== session.zone) ||
+          (preview.captionPlacement !== undefined &&
+            preview.captionPlacement !== session.captionPlacement);
         if (!moved) {
           return;
         }
         const nextDoc = applyDragPreviewToDocument(history.current(), hit.id, preview);
-        commitDocument(nextDoc);
+        commitDocument(nextDoc, { checkBudgetToasts: hit.kind !== 'caption' });
         audio.playSnapPlace();
         stage3D.pulsePlacement(hit.id);
       },
@@ -2839,9 +2856,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         snowfallEnabled = isWinterWorldTheme(history.current().worldThemeId) && !reducedMotion;
       }
       syncStageAmbience();
-      if (buildGuideActive) {
-        syncStageAssemblyGuide();
-      }
       foldBar.update(getState());
     };
     if (typeof reducedMotionMql.addEventListener === 'function') {
@@ -2872,7 +2886,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       }
       try {
         const decoded = shareMod.decodeSceneFromShareHash(shareHash);
-        exitBuildGuide({ refresh: false });
         if (book) {
           book = null;
           activeSpreadIndex = 0;
@@ -2912,11 +2925,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   window.addEventListener('keydown', (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName ?? '';
     const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    const anyModalOpen =
-      Boolean(drawModalInstance?.isOpen()) ||
-      Boolean(photoModalInstance?.isOpen()) ||
-      Boolean(batchModalInstance?.isOpen()) ||
-      Boolean(shareModalInstance?.isOpen());
 
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       if (inInput) {
@@ -2937,22 +2945,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       e.preventDefault();
       handleRedo();
       return;
-    }
-    if (buildGuideActive && !inInput && !anyModalOpen) {
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        if (buildGuideStepIndex > 0) {
-          applyGuideStep(buildGuideStepIndex - 1);
-        }
-        return;
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        if (buildGuideStepIndex < buildGuidePlan.steps.length - 1) {
-          applyGuideStep(buildGuideStepIndex + 1);
-        }
-        return;
-      }
     }
     if (e.key === 'Escape') {
       if (drawModalInstance?.isOpen()) {
@@ -2976,10 +2968,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         return;
       }
       if (palette.closeThemePopover()) {
-        return;
-      }
-      if (buildGuideActive) {
-        exitBuildGuide({ playAudio: true });
         return;
       }
       if (pendingRecipeId) {
@@ -3035,12 +3023,6 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     getAngleDeg: () => angleDeg,
     getSnowfallEnabled: () => snowfallEnabled,
     getStageMood: () => stageMood,
-    getBuildGuideState: () => ({
-      active: buildGuideActive,
-      stepIndex: buildGuideStepIndex,
-      totalSteps: buildGuidePlan.totalSteps,
-      kind: buildGuideActive ? (buildGuidePlan.steps[buildGuideStepIndex]?.kind ?? null) : null,
-    }),
     setCameraPreset: (preset) => {
       cameraPreset = preset;
       stage3D.setCameraPreset(preset);

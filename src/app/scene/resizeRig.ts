@@ -29,7 +29,6 @@ export interface ResizeRigController {
     bounds: ResizeBoundsResult | null,
     worldBounds: ItemWorldBoundsInfo | null,
     angleDeg: number,
-    assemblyGuideActive: boolean,
   ) => void;
   readonly updateWorldBounds: (worldBounds: ItemWorldBoundsInfo | null) => void;
   readonly setDraggingHidden: (hidden: boolean) => void;
@@ -324,7 +323,6 @@ export function createResizeRig(): ResizeRigController {
   let currentBounds: ResizeBoundsResult | null = null;
   let currentWorldBounds: ItemWorldBoundsInfo | null = null;
   let currentAngleDeg = 90;
-  let assemblyGuideActive = false;
   let draggingHidden = false;
   let cleanCaptureMode = false;
   let hoveredHandle: ResizeHandleKind | null = null;
@@ -336,7 +334,7 @@ export function createResizeRig(): ResizeRigController {
 
   const shouldShowRig = (): boolean => {
     if (!currentBounds || !currentWorldBounds) return false;
-    if (assemblyGuideActive || draggingHidden || cleanCaptureMode) return false;
+    if (draggingHidden || cleanCaptureMode) return false;
     if (currentAngleDeg < MIN_OPEN_ANGLE_DEG) return false;
     return true;
   };
@@ -371,7 +369,8 @@ export function createResizeRig(): ResizeRigController {
       return;
     }
 
-    const { min, max, center, kind, decalTarget } = currentWorldBounds;
+    const { min, max, center, kind, decalTarget, uAxis, vAxis, normal, widthMm, heightMm } =
+      currentWorldBounds;
     const cx = center.x;
     const cy = center.y;
     const cz = center.z;
@@ -379,7 +378,64 @@ export function createResizeRig(): ResizeRigController {
     const showScaleY = currentBounds.allowHeight && kind !== 'decal';
     const showScaleX = currentBounds.allowWidth && kind !== 'decal';
 
-    if (kind === 'decal' && decalTarget === 'stage-floor') {
+    if (kind === 'caption' && uAxis && vAxis && normal) {
+      // Free-placed Title Plate on floor or backdrop: all 3 handles (uniform, scaleY height, scaleX width)
+      const halfW = (widthMm ?? Math.max(12, max.x - min.x)) * 0.5;
+      const halfH = (heightMm ?? Math.max(8, currentBounds.current.heightMm)) * 0.5;
+      const nLift = 2.0;
+
+      // Top-Right Corner Knob (uniform)
+      tmpAnchor.set(
+        cx + uAxis.x * halfW + vAxis.x * halfH + normal.x * 0.3,
+        cy + uAxis.y * halfW + vAxis.y * halfH + normal.y * 0.3,
+        cz + uAxis.z * halfW + vAxis.z * halfH + normal.z * 0.3,
+      );
+      tmpKnobPos.set(
+        tmpAnchor.x + uAxis.x * 3.4 + vAxis.x * 3.4 + normal.x * nLift,
+        tmpAnchor.y + uAxis.y * 3.4 + vAxis.y * 3.4 + normal.y * nLift,
+        tmpAnchor.z + uAxis.z * 3.4 + vAxis.z * 3.4 + normal.z * nLift,
+      );
+      nodes.uniform.group.position.copy(tmpKnobPos);
+      nodes.uniform.group.visible = true;
+      nodes.uniform.stemLine.visible = true;
+      updateDashedStemPositions(nodes.uniform.stemPosAttr, tmpAnchor, tmpKnobPos);
+
+      // Top-Center Knob (scaleY height)
+      nodes.scaleY.group.visible = showScaleY;
+      nodes.scaleY.stemLine.visible = showScaleY;
+      if (showScaleY) {
+        tmpAnchor.set(
+          cx + vAxis.x * halfH + normal.x * 0.3,
+          cy + vAxis.y * halfH + normal.y * 0.3,
+          cz + vAxis.z * halfH + normal.z * 0.3,
+        );
+        tmpKnobPos.set(
+          tmpAnchor.x + vAxis.x * 4.2 + normal.x * nLift,
+          tmpAnchor.y + vAxis.y * 4.2 + normal.y * nLift,
+          tmpAnchor.z + vAxis.z * 4.2 + normal.z * nLift,
+        );
+        nodes.scaleY.group.position.copy(tmpKnobPos);
+        updateDashedStemPositions(nodes.scaleY.stemPosAttr, tmpAnchor, tmpKnobPos);
+      }
+
+      // Right-Edge Mid Knob (scaleX width)
+      nodes.scaleX.group.visible = showScaleX;
+      nodes.scaleX.stemLine.visible = showScaleX;
+      if (showScaleX) {
+        tmpAnchor.set(
+          cx + uAxis.x * halfW + normal.x * 0.3,
+          cy + uAxis.y * halfW + normal.y * 0.3,
+          cz + uAxis.z * halfW + normal.z * 0.3,
+        );
+        tmpKnobPos.set(
+          tmpAnchor.x + uAxis.x * 4.2 + normal.x * nLift,
+          tmpAnchor.y + uAxis.y * 4.2 + normal.y * nLift,
+          tmpAnchor.z + uAxis.z * 4.2 + normal.z * nLift,
+        );
+        nodes.scaleX.group.position.copy(tmpKnobPos);
+        updateDashedStemPositions(nodes.scaleX.stemPosAttr, tmpAnchor, tmpKnobPos);
+      }
+    } else if (kind === 'decal' && decalTarget === 'stage-floor') {
       // Floor decal: uniform knob at top-right corner slightly above floor
       tmpAnchor.set(max.x, 0.4, min.z);
       tmpKnobPos.set(max.x + 3.2, 2.4, min.z - 3.2);
@@ -445,12 +501,10 @@ export function createResizeRig(): ResizeRigController {
     bounds: ResizeBoundsResult | null,
     worldBounds: ItemWorldBoundsInfo | null,
     angleDeg: number,
-    guideActive: boolean,
   ): void => {
     currentBounds = bounds;
     currentWorldBounds = worldBounds;
     currentAngleDeg = angleDeg;
-    assemblyGuideActive = guideActive;
     if (!bounds) {
       hoveredHandle = null;
       activeHandle = null;

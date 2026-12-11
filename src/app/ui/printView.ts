@@ -1,11 +1,11 @@
 /**
  * Print Sheet Tab Component:
- * Left/Center (70%): Preview switcher (All Sheets | Cut-Out Sheets (1:1) | B&W Fold-Guide (1 Sheet))
- * rendering live true-scale Cut-Out SVGs (exportPreviewSvgPages) and compact monochrome B&W Fold-Guide
- * SVGs (exportFoldGuideSvgPages), with scoped @media print support.
+ * Left/Center (70%): Preview switcher (All Sheets | Cut-Out Sheets (1:1) | Fold-Guide)
+ * rendering live true-scale Cut-Out SVGs (exportPreviewSvgPages) and low-ink colored M/V Fold-Guide
+ * SVGs (exportFoldGuideSvgPages), with scoped @media print support and graceful 0-page empty handling.
  * Right (30%): Finished 3D preview, Book Mode card (with Cover + Fold-Guide options),
  * Equal Color Print vs. Coloring Page (B&W) cards, Paper Size, Paper Weight,
- * Independent Cut-Out & B&W Fold-Guide toggle rows with inline quick [ PDF ] buttons,
+ * Independent Cut-Out & Fold-Guide toggle rows with inline quick [ PDF ] buttons,
  * dynamic primary Download PDF & Print Now buttons, and Classroom Pack card.
  */
 
@@ -54,7 +54,6 @@ export interface PrintViewCallbacks {
   readonly onDownloadBookPdf: (includeCoverSheet: boolean, includeFoldGuide: boolean) => void;
   readonly onPrintNow: (selection: PrintSheetSelection) => void;
   readonly onOpenBatchModal: () => void;
-  readonly onOpenBuildGuide: () => void;
   readonly onSelectBookSpread?: (spreadIndex: number) => void;
 }
 
@@ -81,7 +80,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   const previewPane = el('div', 'f-print-preview-pane');
   const previewToolbar = el('div', 'f-print-preview-toolbar');
 
-  // Preview type switcher (All Sheets | Cut-Out Sheets (1:1) | B&W Fold-Guide (1 Sheet))
+  // Preview type switcher (All Sheets | Cut-Out Sheets (1:1) | Fold-Guide)
   const previewTypeSwitcher = el('div', 'f-print-preview-switcher', {
     role: 'tablist',
     'aria-label': 'Sheet preview filter',
@@ -205,7 +204,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   weightRow.append(btn160, btn250);
   weightSection.append(weightHeading, weightRow);
 
-  // Wave 11: Independent Cut-Out Sheets & B&W Fold-Guide Sheet Toggle Rows + Quick [ PDF ]
+  // Wave 11 + R15/R16: Independent Cut-Out Sheets & Fold-Guide Sheet Toggle Rows + Quick [ PDF ]
   const sheetsSection = el('div', 'f-print-section f-print-sheets-card', {
     'data-testid': 'print-sheets-selection',
   });
@@ -239,7 +238,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   btnQuickCutoutsPdf.addEventListener('click', () => callbacks.onDownloadPdf('cutouts-only'));
   cutoutsRow.append(cutoutsLabel, btnQuickCutoutsPdf);
 
-  // Row 2: B&W Fold-Guide Sheet
+  // Row 2: Fold-Guide Sheet
   const foldGuideRow = el('div', 'f-print-sheet-toggle-row', {
     'data-testid': 'print-toggle-row-fold-guide',
   });
@@ -264,7 +263,11 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     type: 'button',
     'data-testid': 'print-quick-fold-guide-pdf',
   });
-  btnQuickFoldGuidePdf.addEventListener('click', () => callbacks.onDownloadPdf('fold-guide-only'));
+  btnQuickFoldGuidePdf.addEventListener('click', () => {
+    if (foldGuidePageCount > 0) {
+      callbacks.onDownloadPdf('fold-guide-only');
+    }
+  });
   foldGuideRow.append(foldGuideLabel, btnQuickFoldGuidePdf);
 
   const noSheetsHint = el('p', 'f-print-no-sheets-hint hidden', {
@@ -334,10 +337,6 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     type: 'button',
     'data-testid': 'btn-print-now',
   });
-  const btnBuildGuide = el('button', 'f-btn f-btn-guide f-btn-lg', {
-    type: 'button',
-    'data-testid': 'btn-print-build-guide',
-  });
   btnDownloadPdf.addEventListener('click', () => {
     const selection = getSelectedSheetSelection();
     if (selection) {
@@ -350,8 +349,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       callbacks.onPrintNow(selection);
     }
   });
-  btnBuildGuide.addEventListener('click', () => callbacks.onOpenBuildGuide());
-  actionsSection.append(btnDownloadPdf, btnPrintNow, btnBuildGuide);
+  actionsSection.append(btnDownloadPdf, btnPrintNow);
 
   // Classroom Pack (Teachers) Card
   const batchSection = el('div', 'f-print-section f-batch-card');
@@ -378,13 +376,14 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   root.append(previewPane, controlsPane);
 
   function getSelectedSheetSelection(): PrintSheetSelection | null {
-    if (includeCutouts && includeFoldGuide) {
+    const effectiveFoldGuide = includeFoldGuide && foldGuidePageCount > 0;
+    if (includeCutouts && effectiveFoldGuide) {
       return 'combined';
     }
     if (includeCutouts) {
       return 'cutouts-only';
     }
-    if (includeFoldGuide) {
+    if (effectiveFoldGuide) {
       return 'fold-guide-only';
     }
     return null;
@@ -409,6 +408,11 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
         (previewFilter === 'cutouts' && kind !== 'cutout') ||
         (previewFilter === 'fold-guide' && kind !== 'fold-guide');
       card.classList.toggle('is-preview-hidden', hiddenOnScreen);
+    }
+
+    const emptyNotice = previewContainer.querySelector<HTMLElement>('[data-testid="print-fold-guide-empty"]');
+    if (emptyNotice) {
+      emptyNotice.classList.toggle('is-preview-hidden', previewFilter !== 'fold-guide');
     }
 
     syncSheetJumpTabs();
@@ -450,13 +454,17 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
   function syncSelectionControls(state: StudioAppState): void {
     const loc = state.locale;
+    const hasFoldGuide = foldGuidePageCount > 0;
     const selection = getSelectedSheetSelection();
     previewContainer.dataset.printSelection = selection ?? 'none';
 
     cutoutsCheckbox.checked = includeCutouts;
-    foldGuideCheckbox.checked = includeFoldGuide;
+    foldGuideCheckbox.checked = hasFoldGuide && includeFoldGuide;
+    foldGuideCheckbox.disabled = !hasFoldGuide;
+    btnQuickFoldGuidePdf.disabled = !hasFoldGuide;
     cutoutsRow.classList.toggle('is-selected', includeCutouts);
-    foldGuideRow.classList.toggle('is-selected', includeFoldGuide);
+    foldGuideRow.classList.toggle('is-selected', hasFoldGuide && includeFoldGuide);
+    foldGuideRow.classList.toggle('is-disabled', !hasFoldGuide);
 
     sheetsHeading.textContent = t(loc, 'printSheetsHeading');
     cutoutsTitle.textContent = t(loc, 'printToggleCutoutsTitle');
@@ -466,11 +474,15 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     cutoutsCountBadge.textContent = `${cutoutPageCount} ${cutoutWord}`;
 
     foldGuideTitle.textContent = t(loc, 'printToggleFoldGuideTitle');
-    foldGuideHint.textContent = t(loc, 'printToggleFoldGuideHint');
+    foldGuideHint.textContent = hasFoldGuide
+      ? t(loc, 'printToggleFoldGuideHint')
+      : t(loc, 'printFoldGuideEmptyHint');
     foldGuideCountBadge.textContent =
-      foldGuidePageCount <= 1
-        ? t(loc, 'printFoldGuideOneSheetBadge')
-        : t(loc, 'printFoldGuideMultiSheetBadge').replace('{count}', String(foldGuidePageCount));
+      foldGuidePageCount === 0
+        ? t(loc, 'printFoldGuideZeroSheetBadge')
+        : foldGuidePageCount === 1
+          ? t(loc, 'printFoldGuideOneSheetBadge')
+          : t(loc, 'printFoldGuideMultiSheetBadge').replace('{count}', String(foldGuidePageCount));
 
     btnQuickCutoutsPdf.textContent = t(loc, 'printQuickPdfBtn');
     btnQuickCutoutsPdf.setAttribute('aria-label', t(loc, 'printQuickCutoutsPdfAria'));
@@ -623,7 +635,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
         const foldGuidePages = foldGuideMod.exportFoldGuideSvgPages(compiled, flatNet, exportOpts);
 
         cutoutPageCount = Math.max(1, cutoutPages.length);
-        foldGuidePageCount = Math.max(1, foldGuidePages.length);
+        foldGuidePageCount = foldGuidePages.length;
 
         previewContainer.innerHTML = '';
 
@@ -657,32 +669,41 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
           previewContainer.append(sheetCard);
         });
 
-        // 2. Compact Monochrome B&W Fold-Guide Sheet(s)
-        foldGuidePages.forEach((page, idx) => {
-          const isLastFoldGuide = idx === foldGuidePages.length - 1;
-          const sheetCard = el(
-            'article',
-            `f-svg-sheet-card f-svg-sheet-card--fold-guide${isLastFoldGuide ? ' is-last-fold-guide' : ''}`,
-            {
-              'data-sheet-kind': 'fold-guide',
-              'data-sheet-number': String(idx + 1),
-              'data-testid': `print-sheet-fold-guide-${idx + 1}`,
-            },
-          );
-          const header = el('div', 'f-svg-sheet-label f-svg-sheet-label--fold-guide');
-          const labelMain = el('span', 'f-svg-sheet-label-main');
-          const sheetLabel = t(locale, 'printFoldGuideSheetLabel')
-            .replace('{current}', String(idx + 1))
-            .replace('{total}', String(foldGuidePages.length));
-          labelMain.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
-          const doNotCutBadge = el('span', 'f-svg-sheet-cue f-svg-sheet-cue-bw');
-          doNotCutBadge.textContent = t(locale, 'printDoNotCutHint');
-          header.append(labelMain, doNotCutBadge);
-          const frame = el('div', 'f-svg-sheet-frame f-svg-sheet-frame--fold-guide');
-          frame.innerHTML = page.svg;
-          sheetCard.append(header, frame);
-          previewContainer.append(sheetCard);
-        });
+        // 2. Low-Ink Colored M/V Fold-Guide Sheet(s) (or friendly empty state when 0 non-base pieces)
+        if (foldGuidePages.length === 0) {
+          const emptyCard = el('div', 'f-print-empty-guide', {
+            'data-testid': 'print-fold-guide-empty',
+            role: 'status',
+          });
+          emptyCard.textContent = t(locale, 'printFoldGuideEmptyHint');
+          previewContainer.append(emptyCard);
+        } else {
+          foldGuidePages.forEach((page, idx) => {
+            const isLastFoldGuide = idx === foldGuidePages.length - 1;
+            const sheetCard = el(
+              'article',
+              `f-svg-sheet-card f-svg-sheet-card--fold-guide${isLastFoldGuide ? ' is-last-fold-guide' : ''}`,
+              {
+                'data-sheet-kind': 'fold-guide',
+                'data-sheet-number': String(idx + 1),
+                'data-testid': `print-sheet-fold-guide-${idx + 1}`,
+              },
+            );
+            const header = el('div', 'f-svg-sheet-label f-svg-sheet-label--fold-guide');
+            const labelMain = el('span', 'f-svg-sheet-label-main');
+            const sheetLabel = t(locale, 'printFoldGuideSheetLabel')
+              .replace('{current}', String(idx + 1))
+              .replace('{total}', String(foldGuidePages.length));
+            labelMain.textContent = `${sheetLabel} · ${doc.print.pageSize}`;
+            const doNotCutBadge = el('span', 'f-svg-sheet-cue f-svg-sheet-cue-bw');
+            doNotCutBadge.textContent = t(locale, 'printDoNotCutHint');
+            header.append(labelMain, doNotCutBadge);
+            const frame = el('div', 'f-svg-sheet-frame f-svg-sheet-frame--fold-guide');
+            frame.innerHTML = page.svg;
+            sheetCard.append(header, frame);
+            previewContainer.append(sheetCard);
+          });
+        }
 
         syncPreviewFilterUI();
         if (lastState) {
@@ -703,11 +724,23 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     const loc = state.locale;
     const doc = state.document;
     cutoutPageCount = Math.max(1, state.flatNet.sheets.length);
+    const hasNonBasePieces = state.flatNet.pieces.some((p) => p.kind !== 'stage-base');
+    if (!hasNonBasePieces) {
+      foldGuidePageCount = 0;
+    } else if (foldGuidePageCount === 0) {
+      foldGuidePageCount = 1;
+    }
 
     // Preview toolbar switcher labels
     btnPreviewAll.textContent = t(loc, 'printPreviewTabAll');
     btnPreviewCutouts.textContent = t(loc, 'printPreviewTabCutouts');
-    btnPreviewFoldGuide.textContent = t(loc, 'printPreviewTabFoldGuide');
+    const foldGuideBadgeSuffix =
+      foldGuidePageCount === 0
+        ? t(loc, 'printFoldGuideZeroSheetBadge')
+        : foldGuidePageCount === 1
+          ? t(loc, 'printFoldGuideOneSheetBadge')
+          : t(loc, 'printFoldGuideMultiSheetBadge').replace('{count}', String(foldGuidePageCount));
+    btnPreviewFoldGuide.textContent = `${t(loc, 'printPreviewTabFoldGuide')} (${foldGuideBadgeSuffix})`;
     syncPreviewFilterUI();
 
     // Wave 7: Finished World 3D Preview Card
@@ -814,8 +847,6 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       tools.push(t(loc, 'printToolMarkers'));
     }
     toolsList.innerHTML = tools.map((item) => `<li>${item}</li>`).join('');
-
-    btnBuildGuide.innerHTML = `${ICONS.guide}<span>${t(loc, 'guidePrintShortcut')}</span>`;
 
     batchHeading.textContent = t(loc, 'batchSectionTitle');
     batchDesc.textContent = t(loc, 'batchSectionDesc');

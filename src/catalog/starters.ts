@@ -3,7 +3,7 @@
  *
  * All 10 Starter Worlds load on `classroom-1sheet` (180 × 126 mm, school-160, 90°):
  * - 1 stage base + 1 backdrop centerpiece (2-story tiered-stage or V-fold) + 2 compact parallel-stage props + 2 A-frame standees
- * - 1 stage-parametric 0-cut floor decal + bilingual front-apron SceneCaption
+ * - 1 stage-parametric 0-cut floor decal + optional free-placed Title Plate
  * - Designed to pack cleanly onto 1 single sheet on BOTH A4 and US Letter (~18–21 min).
  */
 
@@ -118,15 +118,6 @@ export const STORYBOOK_CASTLE_STARTER: FoldorioDocument = {
       scale: 0.9,
     },
   ],
-  caption: {
-    title: 'Storybook Castle',
-    titleDe: 'Märchenburg',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5efe2',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -222,15 +213,6 @@ export const WOODLAND_CAMP_STARTER: FoldorioDocument = {
       scale: 0.92,
     },
   ],
-  caption: {
-    title: 'Woodland Camp',
-    titleDe: 'Waldlager',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5efe2',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -326,15 +308,6 @@ export const OCEAN_ISLAND_STARTER: FoldorioDocument = {
       scale: 0.92,
     },
   ],
-  caption: {
-    title: 'Ocean Island',
-    titleDe: 'Schatzinsel',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5efe2',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -430,15 +403,6 @@ export const SPACE_STATION_STARTER: FoldorioDocument = {
       scale: 0.92,
     },
   ],
-  caption: {
-    title: 'Space Station',
-    titleDe: 'Weltraumstation',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5f4ee',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -543,15 +507,6 @@ export const DINO_VALLEY_STARTER: FoldorioDocument = {
       },
     },
   ],
-  caption: {
-    title: 'Dino Valley',
-    titleDe: 'Dinotal',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5efe2',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -655,15 +610,6 @@ export const CORAL_REEF_STARTER: FoldorioDocument = {
       },
     },
   ],
-  caption: {
-    title: 'Coral Reef',
-    titleDe: 'Korallenriff',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5efe2',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -765,15 +711,6 @@ export const WINTER_VILLAGE_STARTER: FoldorioDocument = {
       scale: 0.95,
     },
   ],
-  caption: {
-    title: 'Snowy Alpine Village',
-    titleDe: 'Winterdorf',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5f2ea',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -869,15 +806,6 @@ export const ARCTIC_COVE_STARTER: FoldorioDocument = {
       scale: 0.95,
     },
   ],
-  caption: {
-    title: 'Arctic Ice Cove',
-    titleDe: 'Polarwelt',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f5f6fa',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -977,15 +905,6 @@ export const SPRING_GARDEN_STARTER: FoldorioDocument = {
       },
     },
   ],
-  caption: {
-    title: 'Cherry Blossom Garden',
-    titleDe: 'Kirschblütengarten',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#faf4f5',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 
@@ -1081,15 +1000,6 @@ export const AUTUMN_MEADOW_STARTER: FoldorioDocument = {
       scale: 0.92,
     },
   ],
-  caption: {
-    title: 'Autumn Harvest Meadow',
-    titleDe: 'Herbstwiese',
-    author: 'Pop-Up Playset',
-    authorDe: 'Pop-up-Spielwelt',
-    placement: 'front-apron',
-    style: 'ribbon',
-    color: '#f8f2e6',
-  },
   print: DEFAULT_STARTER_PRINT,
 };
 

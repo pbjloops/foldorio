@@ -94,6 +94,17 @@ export interface I18nDictionary {
   readonly captionStyleLabel: string;
   readonly captionStyleRibbon: string;
   readonly captionStyleMinimal: string;
+  readonly captionAddPlateTitle: string;
+  readonly captionAddPlateHint: string;
+  readonly captionPlatePlacedHint: string;
+  readonly captionPlateSizeLabel: string;
+  readonly captionFontSizeLabel: string;
+  readonly captionFontSmaller: string;
+  readonly captionFontLarger: string;
+  readonly captionColorLabel: string;
+  readonly swatchDefaultReset: string;
+  readonly standeeBackdropLabel: string;
+  readonly standeeBackdropCustom: string;
 
   // Print Sheet Tab
   readonly printStyleHeading: string;
@@ -273,22 +284,6 @@ export interface I18nDictionary {
   readonly winterBookTitle: string;
   readonly winterSectionBadge: string;
 
-  // Wave 6 — Interactive 3D Build Guide (Bastelanleitung)
-  readonly btnBuildGuide: string;
-  readonly guideStepOf: string;
-  readonly guidePrev: string;
-  readonly guideNext: string;
-  readonly guidePlayFold: string;
-  readonly guideExit: string;
-  readonly guideBaseTitle: string;
-  readonly guideBaseCue: string;
-  readonly guidePieceCue: string;
-  readonly guideStandeesTitle: string;
-  readonly guideStandeesCue: string;
-  readonly guideDoneTitle: string;
-  readonly guideTabPill: string;
-  readonly guidePrintShortcut: string;
-
   // Wave 7 — Offline "My Saved Worlds" Gallery & Print Sheet 3D Preview
   readonly librarySectionTitle: string;
   readonly librarySaveBtn: string;
@@ -339,7 +334,7 @@ export interface I18nDictionary {
   readonly captionAddPlaceholder: string;
   readonly captionClickToEdit: string;
 
-  // Wave 11 — Clean Cut-Outs, Compact B&W Fold-Guide & Independent Teacher Print Controls
+  // Wave 11 + R15/R16 — Clean Cut-Outs, Fold-Guide & Independent Teacher Print Controls
   readonly printPreviewTabAll: string;
   readonly printPreviewTabCutouts: string;
   readonly printPreviewTabFoldGuide: string;
@@ -352,6 +347,8 @@ export interface I18nDictionary {
   readonly printToggleFoldGuideHint: string;
   readonly printFoldGuideOneSheetBadge: string;
   readonly printFoldGuideMultiSheetBadge: string;
+  readonly printFoldGuideZeroSheetBadge: string;
+  readonly printFoldGuideEmptyHint: string;
   readonly printQuickPdfBtn: string;
   readonly printQuickCutoutsPdfAria: string;
   readonly printQuickFoldGuidePdfAria: string;

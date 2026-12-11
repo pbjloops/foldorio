@@ -12,6 +12,12 @@
  */
 
 import * as THREE from 'three';
+import {
+  MM_TO_PT,
+  resolveCaptionColors,
+  resolveCaptionFontSizes,
+} from '../../core/export/shared.ts';
+import { DEFAULT_STANDEE_BACKGROUND_COLOR } from '../../core/types.ts';
 import type {
   CustomVectorStroke,
   PrintColorMode,
@@ -1021,7 +1027,7 @@ function paintPanelCanvas(
   const baseFill = isColoring
     ? '#ffffff'
     : isStandeePanel
-      ? '#faf7f0'
+      ? panel.color || DEFAULT_STANDEE_BACKGROUND_COLOR
       : panel.customArtwork
         ? '#fffdf7'
         : panel.color || '#fffdf7';
@@ -1254,28 +1260,34 @@ function renderCaptionCanvasTexture(
 
   if (!title && !author) return null;
 
-  const pxPerMm = 6;
-  const widthPx = Math.max(128, Math.min(1024, Math.ceil(widthMm * pxPerMm)));
-  const heightPx = Math.max(48, Math.min(256, Math.ceil(heightMm * pxPerMm)));
+  const safeWidthMm = Math.max(12, widthMm);
+  const safeHeightMm = Math.max(8, heightMm);
+  const targetPxPerMm = 7;
+  const scaleDown = Math.min(
+    1,
+    1024 / (safeWidthMm * targetPxPerMm),
+    512 / (safeHeightMm * targetPxPerMm),
+  );
+  const pxPerMm = targetPxPerMm * scaleDown;
+  const widthPx = Math.max(128, Math.round(safeWidthMm * pxPerMm));
+  const heightPx = Math.max(48, Math.round(safeHeightMm * pxPerMm));
   const canvas = createOffscreenCanvas(widthPx, heightPx);
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
     ctx.clearRect(0, 0, widthPx, heightPx);
     const isColoring = colorMode === 'coloring-page';
-    const accent = isColoring ? '#222222' : (caption.color || '#2e8b6f');
-    const ink = isColoring ? '#1a1a1a' : '#25292e';
-    const subInk = isColoring ? '#333333' : '#4b5259';
+    const colors = resolveCaptionColors(caption.color, colorMode);
 
     if (caption.style === 'ribbon') {
-      const pad = Math.max(4, Math.round(heightPx * 0.08));
-      const rx = Math.round(heightPx * 0.16);
+      const pad = Math.max(3, Math.round(0.7 * pxPerMm));
+      const rx = Math.min(Math.round(2.4 * pxPerMm), Math.round((heightPx - pad * 2) * 0.28));
       const x = pad;
       const y = pad;
       const w = widthPx - pad * 2;
       const h = heightPx - pad * 2;
 
-      // Rounded parchment plaque
+      // Rounded parchment plaque harmonized with PDF/SVG resolveCaptionColors
       ctx.beginPath();
       ctx.moveTo(x + rx, y);
       ctx.lineTo(x + w - rx, y);
@@ -1288,105 +1300,54 @@ function renderCaptionCanvasTexture(
       ctx.quadraticCurveTo(x, y, x + rx, y);
       ctx.closePath();
 
-      ctx.fillStyle = isColoring ? '#ffffff' : '#fffaf0';
+      ctx.fillStyle = colors.bgHex;
       ctx.fill();
-      ctx.lineWidth = Math.max(2, Math.round(0.38 * pxPerMm));
-      ctx.strokeStyle = accent;
+      ctx.lineWidth = Math.max(1.8, 0.38 * pxPerMm);
+      ctx.strokeStyle = colors.borderHex;
       ctx.stroke();
 
-      // Delicate inner rule
-      const inset = Math.max(5, Math.round(heightPx * 0.11));
-      ctx.strokeStyle = isColoring ? 'rgba(34,34,34,0.35)' : 'rgba(37,41,46,0.18)';
-      ctx.lineWidth = 1.25;
-      ctx.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+      // Delicate inner rule matching print plaque framing
+      const inset = Math.max(4, Math.round(1.1 * pxPerMm));
+      if (w - inset * 2 > 8 && h - inset * 2 > 6) {
+        ctx.strokeStyle = isColoring ? 'rgba(34,34,34,0.35)' : 'rgba(139,115,85,0.28)';
+        ctx.lineWidth = Math.max(1, 0.2 * pxPerMm);
+        ctx.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+      }
     }
+
+    const boxW = Math.max(20, safeWidthMm - 4);
+    const fontSizes = resolveCaptionFontSizes(
+      caption,
+      title,
+      author || undefined,
+      boxW,
+      safeHeightMm,
+    );
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const maxTextWidth = widthPx * 0.86;
+    const maxTextWidth = widthPx * 0.88;
+    const cyPx = heightPx * 0.5;
 
     if (title && author) {
-      const titleSize = Math.max(14, Math.round(heightPx * 0.36));
-      const authorSize = Math.max(11, Math.round(heightPx * 0.24));
-      ctx.fillStyle = ink;
-      ctx.font = `700 ${titleSize}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
-      ctx.fillText(title, widthPx / 2, heightPx * 0.38, maxTextWidth);
+      const titlePx = Math.max(11, (fontSizes.titlePt / MM_TO_PT) * pxPerMm);
+      const authorPx = Math.max(9, (fontSizes.authorPt / MM_TO_PT) * pxPerMm);
+      ctx.fillStyle = colors.textHex;
+      ctx.font = `700 ${titlePx.toFixed(1)}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
+      ctx.fillText(title, widthPx * 0.5, cyPx - fontSizes.titleOffsetMm * pxPerMm, maxTextWidth);
 
-      ctx.fillStyle = subInk;
-      ctx.font = `600 ${authorSize}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
-      ctx.fillText(author, widthPx / 2, heightPx * 0.72, maxTextWidth);
+      ctx.fillStyle = colors.textHex;
+      ctx.globalAlpha = isColoring ? 1 : 0.84;
+      ctx.font = `600 ${authorPx.toFixed(1)}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
+      ctx.fillText(author, widthPx * 0.5, cyPx + fontSizes.authorOffsetMm * pxPerMm, maxTextWidth);
+      ctx.globalAlpha = 1;
     } else {
       const single = title || author;
-      const singleSize = Math.max(16, Math.round(heightPx * 0.44));
-      ctx.fillStyle = ink;
-      ctx.font = `700 ${singleSize}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
-      ctx.fillText(single, widthPx / 2, heightPx * 0.52, maxTextWidth);
+      const singlePx = Math.max(12, (fontSizes.titlePt / MM_TO_PT) * pxPerMm);
+      ctx.fillStyle = colors.textHex;
+      ctx.font = `700 ${singlePx.toFixed(1)}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
+      ctx.fillText(single, widthPx * 0.5, cyPx, maxTextWidth);
     }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(4, Math.max(1, maxAnisotropy));
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Renders the non-printing empty 3D caption placeholder ghost texture
- * ("+ Add Title" in EN / "+ Titel hinzufügen" in DE) with a warm dotted craft frame.
- */
-function renderCaptionPlaceholderCanvasTexture(
-  locale: 'en' | 'de',
-  colorMode: PrintColorMode,
-  widthMm: number,
-  heightMm: number,
-  maxAnisotropy: number,
-): THREE.CanvasTexture {
-  const pxPerMm = 6;
-  const widthPx = Math.max(256, Math.min(1024, Math.ceil(widthMm * pxPerMm)));
-  const heightPx = Math.max(64, Math.min(256, Math.ceil(heightMm * pxPerMm)));
-  const canvas = createOffscreenCanvas(widthPx, heightPx);
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.clearRect(0, 0, widthPx, heightPx);
-    const isColoring = colorMode === 'coloring-page';
-    const pad = Math.max(4, Math.round(heightPx * 0.08));
-    const rx = Math.round(heightPx * 0.22);
-    const x = pad;
-    const y = pad;
-    const w = widthPx - pad * 2;
-    const h = heightPx - pad * 2;
-
-    ctx.beginPath();
-    ctx.moveTo(x + rx, y);
-    ctx.lineTo(x + w - rx, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rx);
-    ctx.lineTo(x + w, y + h - rx);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rx, y + h);
-    ctx.lineTo(x + rx, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rx);
-    ctx.lineTo(x, y + rx);
-    ctx.quadraticCurveTo(x, y, x + rx, y);
-    ctx.closePath();
-
-    ctx.fillStyle = isColoring ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 250, 240, 0.82)';
-    ctx.fill();
-
-    ctx.save();
-    ctx.setLineDash([10, 7]);
-    ctx.lineWidth = Math.max(2.5, Math.round(0.42 * pxPerMm));
-    ctx.strokeStyle = isColoring ? '#333333' : '#2e8b6f';
-    ctx.stroke();
-    ctx.restore();
-
-    const label = locale === 'de' ? '+ Titel hinzufügen' : '+ Add Title';
-    const fontSize = Math.max(16, Math.round(heightPx * 0.42));
-    ctx.fillStyle = isColoring ? '#222222' : '#246e57';
-    ctx.font = `700 ${fontSize}px "Trebuchet MS", "Helvetica Neue", Arial, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, widthPx / 2, heightPx * 0.52, widthPx * 0.88);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -1568,7 +1529,6 @@ export class StageTextureCache {
   private readonly onAsyncTextureReady?: () => void;
   private readonly panelTextures = new Map<string, THREE.CanvasTexture>();
   private readonly captionTextures = new Map<string, THREE.CanvasTexture | null>();
-  private readonly captionPlaceholderTextures = new Map<string, THREE.CanvasTexture>();
   private readonly tabBadgeTextures = new Map<number, THREE.CanvasTexture>();
   private readonly customImages = new Map<string, CachedCustomImage>();
   private paperBump160: THREE.CanvasTexture | null = null;
@@ -1753,6 +1713,7 @@ export class StageTextureCache {
       colorMode,
       caption.style,
       caption.color,
+      caption.fontSizePt ?? '',
       caption.title,
       caption.titleDe ?? '',
       caption.author ?? '',
@@ -1787,27 +1748,6 @@ export class StageTextureCache {
     return created;
   }
 
-  getCaptionPlaceholderTexture(
-    locale: 'en' | 'de',
-    colorMode: PrintColorMode,
-    widthMm: number,
-    heightMm: number,
-  ): THREE.CanvasTexture {
-    const key = `${locale}|${colorMode}|${roundKey(widthMm)}|${roundKey(heightMm)}`;
-    const existing = this.captionPlaceholderTextures.get(key);
-    if (existing) return existing;
-
-    const created = renderCaptionPlaceholderCanvasTexture(
-      locale,
-      colorMode,
-      widthMm,
-      heightMm,
-      this.maxAnisotropy,
-    );
-    this.captionPlaceholderTextures.set(key, created);
-    return created;
-  }
-
   getMaxAnisotropy(): number {
     return this.maxAnisotropy;
   }
@@ -1820,9 +1760,6 @@ export class StageTextureCache {
 
     for (const tex of this.captionTextures.values()) tex?.dispose();
     this.captionTextures.clear();
-
-    for (const tex of this.captionPlaceholderTextures.values()) tex.dispose();
-    this.captionPlaceholderTextures.clear();
 
     for (const tex of this.tabBadgeTextures.values()) tex.dispose();
     this.tabBadgeTextures.clear();

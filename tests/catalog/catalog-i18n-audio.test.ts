@@ -973,17 +973,8 @@ describe('Foldorio 10 Verified 1-Sheet Starter Scenes', () => {
         expect(getRecipeById(dec.recipeId)?.primitive).toBe('decal');
       }
 
-      // Bilingual front-apron SceneCaption within WinAnsi character caps
-      expect(scene.caption).toBeDefined();
-      expect(scene.caption?.placement).toBe('front-apron');
-      expect(scene.caption?.style).toBe('ribbon');
-      expect(scene.caption?.title.length ?? 0).toBeLessThanOrEqual(
-        SCISSORS_SAFE_CONSTANTS.CAPTION_TITLE_MAX_CHARS,
-      );
-      expect(scene.caption?.titleDe?.length ?? 0).toBeGreaterThan(0);
-      expect(scene.caption?.author?.length ?? 0).toBeLessThanOrEqual(
-        SCISSORS_SAFE_CONSTANTS.CAPTION_AUTHOR_MAX_CHARS,
-      );
+      // R17: Starters launch clean without fixed default caption plates
+      expect(scene.caption).toBeUndefined();
     }
   });
 

@@ -566,8 +566,7 @@ button:disabled {
   max-height: 100%;
 }
 
-.f-stage-size-box,
-.f-caption-editor {
+.f-stage-size-box {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -575,6 +574,76 @@ button:disabled {
   border-radius: var(--f-radius-md);
   border: 1.5px solid var(--f-birch);
   background: var(--f-surface-alt);
+}
+
+.f-title-plate-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f-title-plate-card {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px dashed var(--f-sage);
+  background: var(--f-surface);
+  color: var(--f-ink);
+  text-align: left;
+  cursor: grab;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.f-title-plate-card:hover {
+  background: var(--f-sage-soft);
+  box-shadow: var(--f-shadow-sm);
+}
+
+.f-title-plate-card:active {
+  cursor: grabbing;
+}
+
+.f-title-plate-card.is-placed {
+  border-style: solid;
+  border-color: var(--f-sage);
+  background: rgba(46, 139, 111, 0.08);
+}
+
+.f-title-plate-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--f-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-title-plate-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.f-title-plate-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--f-ink);
+}
+
+.f-title-plate-hint {
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--f-ink-muted);
 }
 
 .f-world-files {
@@ -703,16 +772,23 @@ button:disabled {
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   padding: 8px 12px;
   background: rgba(255, 253, 247, 0.96);
   border: 1.5px solid var(--f-birch-deep);
   border-radius: var(--f-radius-lg);
   box-shadow: var(--f-shadow-md);
   max-width: calc(100% - 28px);
+}
+
+.f-sel-main-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
 }
 
 .f-sel-title {
@@ -725,23 +801,270 @@ button:disabled {
 .f-sel-swatches {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.f-sel-swatches-inner {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .f-swatch-btn {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
-  padding: 6px;
+  padding: 7px;
   border-radius: 50%;
   border: 2.5px solid var(--f-surface);
   box-shadow: 0 0 0 1.5px var(--f-birch-deep);
   background-clip: content-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .f-swatch-btn.is-active {
   box-shadow: 0 0 0 2.5px var(--f-sage);
+}
+
+.f-swatch-reset {
+  padding: 0;
+  background: var(--f-surface-alt);
+  background-clip: border-box;
+  color: var(--f-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.f-swatch-reset:hover {
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-swatch-reset-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* R18: Standee Backdrop Color Row (>= 44px touch targets) */
+
+.f-sel-backdrop-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--f-birch);
+}
+
+.f-sel-backdrop-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--f-ink-muted);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.f-sel-backdrop-swatches {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.f-backdrop-swatch-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.f-backdrop-swatch-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--f-birch-deep);
+  box-shadow: inset 0 0 0 1px rgba(37, 41, 46, 0.08);
+  transition: transform 110ms ease, box-shadow 110ms ease, border-color 110ms ease;
+}
+
+.f-backdrop-swatch-btn:hover .f-backdrop-swatch-dot {
+  transform: scale(1.08);
+}
+
+.f-backdrop-swatch-btn.is-active .f-backdrop-swatch-dot {
+  border-color: var(--f-sage);
+  box-shadow: 0 0 0 2.5px var(--f-sage);
+}
+
+.f-backdrop-custom-wrap {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.f-backdrop-color-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+
+.f-backdrop-custom-ring {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px dashed var(--f-birch-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--f-ink);
+  pointer-events: none;
+  background: conic-gradient(
+    #f7dce2,
+    #f9ecc6,
+    #d9eedf,
+    #d8ebf6,
+    #e5ddf4,
+    #f7dce2
+  );
+}
+
+.f-backdrop-custom-wrap.is-active .f-backdrop-custom-ring {
+  border-style: solid;
+  border-color: var(--f-sage);
+  box-shadow: 0 0 0 2.5px var(--f-sage);
+}
+
+/* R17: Caption Selection Pill Controls (>= 44px touch targets) */
+
+.f-sel-caption-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: min(560px, calc(100vw - 64px));
+}
+
+.f-sel-caption-inputs {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) minmax(120px, 1fr);
+  gap: 6px;
+}
+
+.f-sel-caption-input {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--f-ink);
+}
+
+.f-sel-caption-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.f-font-step-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.f-font-readout {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--f-birch);
+  border-right: 1px solid var(--f-birch);
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--f-ink);
+  background: var(--f-surface-alt);
+}
+
+.f-sel-text-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.f-caption-swatch-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.f-caption-swatch-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--f-birch-deep);
+  transition: transform 110ms ease, box-shadow 110ms ease, border-color 110ms ease;
+}
+
+.f-caption-swatch-btn:hover .f-caption-swatch-dot {
+  transform: scale(1.08);
+}
+
+.f-caption-swatch-btn.is-active .f-caption-swatch-dot {
+  border-color: var(--f-sage);
+  box-shadow: 0 0 0 2.5px var(--f-sage);
+}
+
+@media (max-width: 680px) {
+  .f-sel-caption-controls {
+    min-width: 0;
+  }
+
+  .f-sel-caption-inputs {
+    grid-template-columns: 1fr;
+  }
 }
 
 .f-sel-group {
@@ -2449,199 +2772,9 @@ button:disabled {
     flex: 0 0 auto;
   }
 
-  .f-fold-test-btn,
-  .f-fold-guide-btn {
+  .f-fold-test-btn {
     padding: 0 10px;
     font-size: 12px;
-  }
-}
-
-/* ── Wave 6: Interactive 3D Build Guide (Bastelanleitung) ────────────────── */
-
-.f-btn-guide {
-  border-color: rgba(46, 139, 111, 0.5);
-  background: var(--f-sage-soft);
-  color: var(--f-sage);
-}
-
-.f-btn-guide:hover:not(:disabled) {
-  background: rgba(46, 139, 111, 0.2);
-  border-color: var(--f-sage);
-}
-
-.f-btn-guide.is-running {
-  background: var(--f-sage);
-  border-color: var(--f-sage);
-  color: #fffdf7;
-}
-
-.f-fold-guide-btn {
-  min-height: 44px;
-  min-width: 44px;
-}
-
-.f-guidebar {
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 21;
-  width: min(680px, calc(100% - 20px));
-  max-width: calc(100% - 16px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--f-radius-lg);
-  background: rgba(255, 253, 247, 0.97);
-  border: 1.5px solid var(--f-birch-deep);
-  box-shadow: var(--f-shadow-lg);
-}
-
-.f-guide-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-
-.f-guide-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  min-width: 0;
-}
-
-.f-guide-progress {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--f-surface-alt);
-  border: 1px solid var(--f-birch-deep);
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--f-ink-muted);
-  white-space: nowrap;
-}
-
-.f-guide-piece-code {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-family: var(--f-mono);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  background: var(--f-sage);
-  color: #fffdf7;
-}
-
-.f-guide-piece-code[data-kind='stage-base'] {
-  background: var(--f-birch);
-  color: var(--f-ink);
-}
-
-.f-guide-piece-code[data-kind='standees'] {
-  background: var(--f-marigold);
-  color: #25292e;
-}
-
-.f-guide-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.25;
-  color: var(--f-ink);
-}
-
-.f-guide-tab-pills {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.f-guide-tab-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--f-sage-soft);
-  border: 1px solid rgba(46, 139, 111, 0.4);
-  color: var(--f-sage);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.f-guide-cue {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.38;
-  font-weight: 600;
-  color: var(--f-ink-muted);
-}
-
-.f-guide-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.f-guide-btn {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 14px;
-  font-size: 13.5px;
-  gap: 6px;
-}
-
-.f-guide-btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-
-.f-guide-btn-fold {
-  flex: 1 1 auto;
-  max-width: 220px;
-}
-
-.f-guide-btn-exit {
-  margin-left: auto;
-}
-
-@media (max-width: 1180px) {
-  .f-guidebar {
-    padding: 10px 12px;
-    gap: 6px;
-    width: min(640px, calc(100% - 16px));
-  }
-
-  .f-guide-title {
-    font-size: 14px;
-  }
-
-  .f-guide-cue {
-    font-size: 13px;
-  }
-
-  .f-guide-btn {
-    padding: 0 12px;
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 640px) {
-  .f-guide-btn-exit {
-    margin-left: 0;
   }
 }
 
@@ -2997,30 +3130,6 @@ button:disabled {
   color: #9e2d21;
 }
 
-/* 1-Click 3D Plaque Highlight Pulse (R9) */
-
-@keyframes f-caption-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(230, 162, 60, 0.65);
-    border-color: var(--f-marigold);
-    background: #fff8e8;
-  }
-  45% {
-    box-shadow: 0 0 0 6px rgba(46, 139, 111, 0.24);
-    border-color: var(--f-sage);
-    background: var(--f-sage-soft);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(46, 139, 111, 0);
-    border-color: var(--f-birch);
-    background: var(--f-surface-alt);
-  }
-}
-
-.f-caption-editor.is-pulsing {
-  animation: f-caption-pulse 1.4s ease-out 1;
-}
-
 /* Sticky 2-Part Theme Picker Header & Visual 2-Column Popover (R10) */
 
 .f-theme-picker-header {
@@ -3368,18 +3477,12 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .f-caption-editor.is-pulsing {
-    animation: none;
-    border-color: var(--f-sage);
-    box-shadow: 0 0 0 3px rgba(46, 139, 111, 0.25);
-  }
-
   .f-theme-trigger-caret {
     transition: none;
   }
 }
 
-/* ── Wave 11: Clean Cut-Out Sheets, B&W Fold-Guide & Independent Teacher Print Controls ── */
+/* ── Wave 11: Clean Cut-Out Sheets, Fold-Guide & Independent Teacher Print Controls ── */
 
 .f-pop-fold-guide-note {
   margin-top: 8px;
@@ -3505,6 +3608,22 @@ button:disabled {
   background: rgba(46, 139, 111, 0.06);
 }
 
+.f-print-sheet-toggle-row.is-disabled {
+  opacity: 0.68;
+  background: var(--f-surface-alt);
+}
+
+.f-print-empty-guide {
+  padding: 20px 18px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px dashed var(--f-birch-deep);
+  background: var(--f-surface);
+  color: var(--f-ink-muted);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
 .f-print-sheet-toggle-label {
   flex: 1 1 auto;
   min-width: 0;
@@ -3595,7 +3714,7 @@ button:disabled {
   font-weight: 700;
 }
 
-/* Classroom Batch Print Modal — Independent Cut-Out & B&W Fold-Guide Copy Controls */
+/* Classroom Batch Print Modal — Independent Cut-Out & Fold-Guide Copy Controls */
 
 .f-batch-modal {
   max-width: 680px;

@@ -529,7 +529,7 @@ describe('Live Integration Gate: All 10 Real Catalog Starter Scenes (compileScen
 
         const previewPages = exportPreviewSvgPages(compiled, flat, { pageSize, colorMode: 'color' });
         expect(previewPages).toHaveLength(1);
-        expect(previewPages[0]!.svg).toContain('#25292E'); // Light parchment caption ribbon renders dark charcoal text
+        expect(previewPages[0]!.svg).toContain('<svg'); // R17: Starters render cleanly without fixed default caption ribbons
 
         const cricutPages = exportCricutSvgPages(compiled, flat, { pageSize });
         expect(cricutPages).toHaveLength(1);

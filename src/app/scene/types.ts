@@ -4,7 +4,6 @@
  */
 
 import type {
-  AssemblyGuideStepKind,
   CatalogRecipe,
   CompiledScene,
   DragPreviewResult,
@@ -70,7 +69,11 @@ export interface Stage3DCallbacks {
   readonly onDragStart?: (hit: StageSelectionHit) => DragSession | null;
   readonly onDragPreview?: (
     hit: StageSelectionHit,
-    rawPosMm: { readonly x: number; readonly z: number },
+    rawPosMm: {
+      readonly x: number;
+      readonly z: number;
+      readonly captionPlacement?: 'front-apron' | 'backdrop-header';
+    },
   ) => DragPreviewResult | null;
   readonly onDragCommit?: (
     hit: StageSelectionHit,
@@ -106,14 +109,10 @@ export interface StageAmbienceState {
   readonly reducedMotion?: boolean;
 }
 
-export interface StageAssemblyGuideState {
-  readonly kind: AssemblyGuideStepKind;
-  readonly activeMechanismId: string | null;
-  readonly activeStandeeIds: readonly string[];
-  readonly builtMechanismIds: readonly string[];
-  readonly upcomingMechanismIds: readonly string[];
-  readonly activeTabNumbers: readonly number[];
-  readonly reducedMotion?: boolean;
+export interface StageSurfacePoint {
+  readonly surface: 'front-apron' | 'backdrop-header';
+  readonly xMm: number;
+  readonly yMm: number;
 }
 
 export interface StageCaptureOptions {
@@ -144,14 +143,25 @@ export interface Stage3DController {
   setBookContext?(info: StageBookContext | null): void;
   /** Updates seasonal snowfall and crisp winter craft-table lighting ambience. */
   setAmbience?(ambience: StageAmbienceState): void;
-  /** Applies or clears Interactive 3D Build Guide highlighting, visibility, and active-piece tabs/folds. */
-  setAssemblyGuideState?(state: StageAssemblyGuideState | null): void;
   /** Applies Craft Pro 3D debug overlay toggles. */
   setDebugOverlays(overlays: StageDebugOverlays): void;
   /** Moves camera smoothly to one of the 3 kid-safe camera chips. */
   setCameraPreset(preset: CameraPresetId): void;
   /** Projects a client pointer coordinate onto the resting stage floor plane (y = 0) in mm. */
   projectPointerToStageMm(clientX: number, clientY: number): { readonly x: number; readonly z: number } | null;
+  /** Projects a client pointer coordinate onto either the stage floor or hinged backdrop surface in mm. */
+  projectPointerToStageSurface?(clientX: number, clientY: number): StageSurfacePoint | null;
+  /** Shows or clears a live landing-pad ghost during drag-and-drop placement (e.g., Title Plate). */
+  setCaptionDropGhost?(
+    opts: {
+      readonly placement: 'front-apron' | 'backdrop-header';
+      readonly xMm: number;
+      readonly yMm: number;
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly overlapsGlueZone?: boolean;
+    } | null,
+  ): void;
   /** Projects a world mm point into container-local CSS pixel coordinates for floating pills. */
   projectWorldMmToClient(worldMm: Vec3): { readonly x: number; readonly y: number } | null;
   /** Captures a PNG data URL of the current WebGL2 canvas (for QA/export thumbnails). */
