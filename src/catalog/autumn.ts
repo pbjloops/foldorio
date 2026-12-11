@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 10: Autumn Harvest Meadow (Herbstwiese)
- * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 13 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -8,7 +8,10 @@ import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
   brickCourses,
+  bridgeRailingCrest,
+  characterFacePrimitives,
   gableHouse,
+  mapleLeafPrimitives,
   ovalPolygon,
   pointedSpireCrest,
   pt,
@@ -16,6 +19,7 @@ import {
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
+  standeeStickerBacking,
   timberPlanks,
   vFoldWingPt,
   windmillSailPrimitives,
@@ -109,6 +113,33 @@ const AUTUMN_HEDGEHOG_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#a8c494',   // Autumn meadow leaf patch
   accent: '#f2d480',    // Golden maple leaf treasure
   trim: '#f8f2e8',      // Bright cute hedgehog snout
+};
+
+const AUTUMN_FARMER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#9cb8d4',   // Cozy denim farm overalls sky-blue
+  secondary: '#ecd084', // Woven straw sunhat & wheat sheaf
+  roof: '#e29684',      // Plaid flannel shirt & mini pumpkin
+  foliage: '#a4c496',   // Hat ribbon & pumpkin leaf sage
+  accent: '#dfb486',    // Braided chestnut hair & farm boots
+  trim: '#faf7f0',      // Warm cream sticker halo & face
+};
+
+const AUTUMN_SQUIRREL_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#de9e78',   // Warm russet-cinnamon squirrel fur
+  secondary: '#cfa680', // Acorn cap & striped tail accent
+  roof: '#e6a0a4',      // Rosy squirrel cheeks
+  foliage: '#a8c494',   // Autumn meadow moss base
+  accent: '#f0cf82',    // Plump golden acorn & tail stripe
+  trim: '#faf7f0',      // Warm cream sticker halo & belly
+};
+
+const AUTUMN_OWL_STANDEE_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#dfb888',   // Golden-tan barn owl wings & crown
+  secondary: '#cfa278', // Speckled feathers & oak branch perch
+  roof: '#e6a496',      // Rosy cheeks & autumn leaf accent
+  foliage: '#a6c294',   // Woodland oak sprig sage
+  accent: '#f2d482',    // Golden owl beak & gripping talons
+  trim: '#faf7f0',      // Warm cream sticker halo, facial disc & belly
 };
 
 export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
@@ -546,7 +577,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 3. Golden Maple Grove (Starter Parallel-Stage Prop, hosts children)
+  // 3. Golden Maple Grove (Tier B Polish — Starter Parallel-Stage Prop, hosts children)
   {
     id: 'autumn-maple-grove',
     world: 'autumn-meadow',
@@ -562,43 +593,24 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.0, D);
+      const s = Math.min(W / 42, H / 30);
+
       const riserArt: ArtPrimitive[] = [
-        // Twin maple trunks
-        {
-          kind: 'rect',
-          x: round2(W * 0.23),
-          y: 0.6,
-          w: round2(W * 0.13),
-          h: round2(H * 0.36),
-          rx: 1.0,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'rect',
-          x: round2(W * 0.64),
-          y: 0.6,
-          w: round2(W * 0.13),
-          h: round2(H * 0.34),
-          rx: 1.0,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Autumn meadow turf mound along base
+        // Soft ground shadow beneath meadow turf mound (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.08, W * 0.44, H * 0.09, 12),
+          points: ovalPolygon(W * 0.5, H * 0.06, W * 0.44, H * 0.05, 12),
           role: 'foliage',
-          stroke: 'major',
+          stroke: 'none',
           bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
           smooth: true,
         },
-        // Lower terracotta-coral & golden side canopies
+        // Lush terracotta-crimson & golden maple side canopies behind trunks
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.28, H * 0.54, W * 0.24, H * 0.24, 12),
+          points: ovalPolygon(W * 0.27, H * 0.59, W * 0.24, H * 0.23, 14),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -606,16 +618,16 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.72, H * 0.52, W * 0.24, H * 0.23, 12),
+          points: ovalPolygon(W * 0.73, H * 0.57, W * 0.24, H * 0.22, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Canopy shade wash beneath central crown
+        // Canopy shade wash beneath central crown (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.48, W * 0.26, H * 0.12, 10),
+          points: ovalPolygon(W * 0.5, H * 0.52, W * 0.28, H * 0.12, 12),
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
@@ -626,16 +638,16 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         // Upper central golden maple crown
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.72, W * 0.29, H * 0.23, 12),
+          points: ovalPolygon(W * 0.5, H * 0.74, W * 0.3, H * 0.22, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Sunlit marigold highlight along crown top
+        // Sunlit marigold highlight along crown summit (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.48, H * 0.8, W * 0.18, H * 0.09, 10),
+          points: ovalPolygon(W * 0.49, H * 0.82, W * 0.18, H * 0.08, 10),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -643,45 +655,153 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           opacity: 0.4,
           smooth: true,
         },
-        // Drifting crimson & golden maple leaf medallions
+        // Graceful forked left maple trunk & spreading boughs
         {
-          kind: 'circle',
-          cx: round2(W * 0.34),
-          cy: round2(H * 0.62),
-          r: 2.2,
-          role: 'accent',
+          kind: 'poly',
+          points: [
+            pt(W * 0.21, H * 0.08),
+            pt(W * 0.35, H * 0.08),
+            pt(W * 0.33, H * 0.35),
+            pt(W * 0.45, H * 0.52),
+            pt(W * 0.41, H * 0.56),
+            pt(W * 0.29, H * 0.4),
+            pt(W * 0.18, H * 0.54),
+            pt(W * 0.14, H * 0.5),
+            pt(W * 0.24, H * 0.33),
+          ],
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.66),
-          cy: round2(H * 0.58),
-          r: 2.2,
+          kind: 'polyline',
+          points: [pt(W * 0.28, H * 0.14), pt(W * 0.28, H * 0.34), pt(W * 0.38, H * 0.48)],
           role: 'roof',
+          stroke: 'detail',
+        },
+        // Graceful forked right maple trunk & spreading boughs
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.65, H * 0.08),
+            pt(W * 0.79, H * 0.08),
+            pt(W * 0.76, H * 0.32),
+            pt(W * 0.86, H * 0.49),
+            pt(W * 0.82, H * 0.53),
+            pt(W * 0.71, H * 0.39),
+            pt(W * 0.58, H * 0.54),
+            pt(W * 0.54, H * 0.5),
+            pt(W * 0.67, H * 0.33),
+          ],
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.72, H * 0.14), pt(W * 0.71, H * 0.34), pt(W * 0.61, H * 0.47)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Autumn olive meadow mound at base
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.095, W * 0.44, H * 0.09, 14),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Unmistakable 5-lobed autumn maple leaves crowning the forked branches
+        ...mapleLeafPrimitives(W * 0.24, H * 0.63, 3.6 * s, {
+          role: 'accent',
+          veinRole: 'secondary',
+          rotationDeg: -16,
+          includeVeins: true,
+          includeShadow: true,
+        }),
+        ...mapleLeafPrimitives(W * 0.5, H * 0.78, 3.8 * s, {
+          role: 'roof',
+          veinRole: 'secondary',
+          rotationDeg: 6,
+          includeVeins: true,
+          includeShadow: true,
+        }),
+        ...mapleLeafPrimitives(W * 0.76, H * 0.62, 3.5 * s, {
+          role: 'roof',
+          veinRole: 'secondary',
+          rotationDeg: 22,
+          includeVeins: true,
+          includeShadow: true,
+        }),
+        ...mapleLeafPrimitives(W * 0.39, H * 0.6, 2.9 * s, {
+          role: 'accent',
+          veinRole: 'secondary',
+          rotationDeg: -28,
+          includeVeins: true,
+          includeShadow: false,
+        }),
+        ...mapleLeafPrimitives(W * 0.62, H * 0.59, 2.9 * s, {
+          role: 'accent',
+          veinRole: 'secondary',
+          rotationDeg: 30,
+          includeVeins: true,
+          includeShadow: false,
+        }),
+        // Fallen maple leaf carpet scattered along meadow base
+        ...mapleLeafPrimitives(W * 0.16, H * 0.13, 2.2 * s, {
+          role: 'roof',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: -38,
+          includeVeins: false,
+        }),
+        ...mapleLeafPrimitives(W * 0.48, H * 0.14, 2.4 * s, {
+          role: 'accent',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: 18,
+          includeVeins: false,
+        }),
+        ...mapleLeafPrimitives(W * 0.84, H * 0.13, 2.2 * s, {
+          role: 'roof',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: 42,
+          includeVeins: false,
+        }),
       ];
       const deckArt: ArtPrimitive[] = [
+        // Fallen autumn maple leaf carpet across meadow deck
         {
-          kind: 'circle',
-          cx: round2(W * 0.32),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(3.8, D * 0.28)),
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.4, Math.max(3.2, D * 0.34), 14),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...mapleLeafPrimitives(W * 0.3, D * 0.5, Math.min(3.4, D * 0.27), {
           role: 'roof',
+          veinRole: 'secondary',
           stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.68),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(3.8, D * 0.28)),
+          rotationDeg: -18,
+          includeVeins: true,
+        }),
+        ...mapleLeafPrimitives(W * 0.52, D * 0.52, Math.min(3.2, D * 0.25), {
           role: 'accent',
+          veinRole: 'secondary',
           stroke: 'detail',
-          bwFill: 'white',
-        },
+          rotationDeg: 12,
+          includeVeins: true,
+        }),
+        ...mapleLeafPrimitives(W * 0.72, D * 0.48, Math.min(3.3, D * 0.26), {
+          role: 'roof',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: 32,
+          includeVeins: true,
+        }),
       ];
       return {
         primitive: 'parallel-stage',
@@ -947,7 +1067,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 5. Covered Wooden Bridge (Cross-Bridge, H=22mm for >=20mm hinge)
+  // 5. Covered Wooden Bridge (Tier C Cross-Bridge Upgrade, H=22mm for >=20mm hinge)
   {
     id: 'autumn-covered-bridge',
     world: 'autumn-meadow',
@@ -961,9 +1081,38 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.8, H * 0.22));
+      const lanternXs = [W * 0.2, W * 0.8];
+
       const art: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, H - 6, 4, 'secondary'),
-        // Central arched timber bridge portal
+        // Horizontal wooden barn-bridge siding planks
+        ...timberPlanks(1.8, 1.6, W - 3.6, H - 5.6, 4, 'secondary'),
+        // Wooden cross-truss diagonal timber braces on left & right walls
+        {
+          kind: 'polyline',
+          points: [pt(3.0, 2.0), pt(W * 0.3, H - 4.8)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.3, 2.0), pt(3.0, H - 4.8)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.7, 2.0), pt(W - 3.0, H - 4.8)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W - 3.0, 2.0), pt(W * 0.7, H - 4.8)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Central arched timber covered-bridge portal
         {
           kind: 'arch',
           cx: round2(W * 0.5),
@@ -974,12 +1123,25 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Roof overhang cast shadow
+        // Timber plank road seams receding into bridge portal
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.44, 1.2), pt(W * 0.47, H * 0.44)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.56, 1.2), pt(W * 0.53, H * 0.44)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Roof overhang cast shadow (B&W-safe)
         {
           kind: 'rect',
-          x: 2,
+          x: 2.0,
           y: round2(H - 6.0),
-          w: round2(W - 4),
+          w: round2(W - 4.0),
           h: 2.0,
           role: 'primary',
           stroke: 'none',
@@ -987,49 +1149,95 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.22,
           opacity: 0.28,
         },
-        // Golden shingle covered bridge roof eave
+        // Golden shingle covered-bridge gable roof rising into 'gable' topProfile crest
         {
-          kind: 'rect',
-          x: 2,
-          y: round2(H - 4.4),
-          w: round2(W - 4),
-          h: 3.0,
-          rx: 1.0,
+          kind: 'poly',
+          points: [
+            pt(1.8, H - 4.2),
+            pt(W - 1.8, H - 4.2),
+            pt(W - 2.6, H - 0.8),
+            pt(W * 0.57, H + crestH * 0.82),
+            pt(W * 0.43, H + crestH * 0.82),
+            pt(2.6, H - 0.8),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Twin warm carriage lanterns
+        // Gable roof shingle ridge detail lines
         {
-          kind: 'circle',
-          cx: round2(W * 0.22),
-          cy: round2(H * 0.52),
-          r: 2.6,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
+          kind: 'polyline',
+          points: [pt(W * 0.16, H - 1.8), pt(W * 0.84, H - 1.8)],
+          role: 'secondary',
+          stroke: 'detail',
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.78),
-          cy: round2(H * 0.52),
-          r: 2.6,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
+          kind: 'polyline',
+          points: [pt(W * 0.34, H + crestH * 0.35), pt(W * 0.66, H + crestH * 0.35)],
+          role: 'secondary',
+          stroke: 'detail',
         },
-        // Autumn leaf wreath center medallion
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.68, 4.4, 2.0, 10),
+        // Twin warm glowing carriage lanterns flanking bridge portal
+        ...lanternXs.flatMap((lx): ArtPrimitive[] => [
+          {
+            kind: 'circle',
+            cx: round2(lx),
+            cy: round2(H * 0.52),
+            r: 3.5,
+            role: 'accent',
+            stroke: 'none',
+            bwFill: 'white',
+            shade: 0.2,
+            opacity: 0.34,
+          },
+          {
+            kind: 'rect',
+            x: round2(lx - 2.1),
+            y: round2(H * 0.41),
+            w: 4.2,
+            h: 4.4,
+            rx: 0.9,
+            role: 'accent',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'rect',
+            x: round2(lx - 2.5),
+            y: round2(H * 0.6),
+            w: 5.0,
+            h: 1.2,
+            rx: 0.4,
+            role: 'secondary',
+            stroke: 'detail',
+            bwFill: 'white',
+          },
+        ]),
+        // Unmistakable 5-lobed autumn maple leaf harvest garland over bridge portal
+        ...mapleLeafPrimitives(W * 0.5, H * 0.72, 2.75, {
           role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
+          veinRole: 'secondary',
+          rotationDeg: 0,
+          includeVeins: true,
+        }),
+        ...mapleLeafPrimitives(W * 0.36, H * 0.7, 2.0, {
+          role: 'accent',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: -26,
+          includeVeins: false,
+        }),
+        ...mapleLeafPrimitives(W * 0.64, H * 0.7, 2.0, {
+          role: 'accent',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: 26,
+          includeVeins: false,
+        }),
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile: bridgeRailingCrest(W, H, crestH, 'gable'),
         artByPanel: {
           'cross-bridge': art,
         },
@@ -1037,7 +1245,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 6. Autumn Leaves & Owl (Mounted Child Compact V-Fold Topper)
+  // 6. Autumn Leaves & Owl (Tier A Full Redraw — Mounted Child Compact V-Fold Topper)
   {
     id: 'autumn-leaves-owl',
     world: 'autumn-meadow',
@@ -1052,50 +1260,207 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const owlPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.24);
-      const leafPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.52);
+      const s = Math.min(wingLen, ridgeLen) / 20;
+      const wpt = (u: number, v: number) => vFoldWingPt(wingLen, ridgeLen, beta, u, v);
+
+      const owlBody = wpt(0.37, 0.3);
+      const owlHeadY = owlBody.y + 1.85 * s;
+      const leafTop = wpt(0.19, 0.56);
+      const leafRight = wpt(0.61, 0.21);
+      const leafLeft = wpt(0.15, 0.22);
+
       const wingArt: ArtPrimitive[] = [
-        // Cozy round perched barn owl
+        // Warm harvest moon glow softly illuminating upper maple leaf & owl (B&W-safe)
         {
           kind: 'circle',
-          cx: owlPt.x,
-          cy: owlPt.y,
-          r: 3.1,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: owlPt.x,
-          cy: round2(owlPt.y - 0.5),
-          r: 1.7,
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        // Warm harvest moon glow behind drifting autumn leaf
-        {
-          kind: 'circle',
-          cx: leafPt.x,
-          cy: leafPt.y,
-          r: 3.0,
+          cx: wpt(0.24, 0.5).x,
+          cy: wpt(0.24, 0.5).y,
+          r: round2(3.1 * s),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.18,
           opacity: 0.32,
         },
-        // Crimson autumn maple leaf
+        // Sloping rustic woodland oak perch branch across lower wing
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.11, 0.12),
+            wpt(0.42, 0.13),
+            wpt(0.76, 0.09),
+            wpt(0.75, 0.14),
+            wpt(0.43, 0.18),
+            wpt(0.11, 0.17),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [wpt(0.16, 0.145), wpt(0.42, 0.155), wpt(0.69, 0.115)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Folded cinnamon owl wing flanks
+        {
+          kind: 'poly',
+          points: ovalPolygon(owlBody.x - 1.95 * s, owlBody.y - 0.15 * s, 0.85 * s, 1.65 * s, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.14,
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(owlBody.x + 1.95 * s, owlBody.y - 0.15 * s, 0.85 * s, 1.65 * s, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.14,
+          smooth: true,
+        },
+        // Plump perched cinnamon autumn owl body
+        {
+          kind: 'poly',
+          points: ovalPolygon(owlBody.x, owlBody.y - 0.15 * s, 2.25 * s, 2.15 * s, 14),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cream owl belly oval with scalloped belly feather arcs
+        {
+          kind: 'poly',
+          points: ovalPolygon(owlBody.x, owlBody.y - 0.45 * s, 1.55 * s, 1.55 * s, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(owlBody.x - 0.95 * s, owlBody.y - 0.15 * s),
+            pt(owlBody.x - 0.45 * s, owlBody.y - 0.45 * s),
+            pt(owlBody.x, owlBody.y - 0.15 * s),
+            pt(owlBody.x + 0.45 * s, owlBody.y - 0.45 * s),
+            pt(owlBody.x + 0.95 * s, owlBody.y - 0.15 * s),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(owlBody.x - 0.75 * s, owlBody.y - 0.85 * s),
+            pt(owlBody.x - 0.28 * s, owlBody.y - 1.15 * s),
+            pt(owlBody.x + 0.28 * s, owlBody.y - 0.85 * s),
+            pt(owlBody.x + 0.75 * s, owlBody.y - 1.12 * s),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Tiny golden talons perched snugly on branch
         {
           kind: 'circle',
-          cx: leafPt.x,
-          cy: leafPt.y,
-          r: 2.1,
-          role: 'roof',
+          cx: round2(owlBody.x - 0.85 * s),
+          cy: round2(owlBody.y - 2.15 * s),
+          r: round2(0.45 * s),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(owlBody.x + 0.85 * s),
+          cy: round2(owlBody.y - 2.15 * s),
+          r: round2(0.45 * s),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Twin feathered owl ear tufts
+        {
+          kind: 'poly',
+          points: [
+            pt(owlBody.x - 1.65 * s, owlHeadY + 0.9 * s),
+            pt(owlBody.x - 1.85 * s, owlHeadY + 2.3 * s),
+            pt(owlBody.x - 0.55 * s, owlHeadY + 1.45 * s),
+          ],
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
+        {
+          kind: 'poly',
+          points: [
+            pt(owlBody.x + 1.65 * s, owlHeadY + 0.9 * s),
+            pt(owlBody.x + 1.85 * s, owlHeadY + 2.3 * s),
+            pt(owlBody.x + 0.55 * s, owlHeadY + 1.45 * s),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Round owl head & soft cream facial disc
+        {
+          kind: 'poly',
+          points: ovalPolygon(owlBody.x, owlHeadY, 1.95 * s, 1.65 * s, 14),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(owlBody.x, owlHeadY - 0.1 * s, 1.55 * s, 1.25 * s, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Expressive storybook owl eyes & golden beak
+        ...characterFacePrimitives(owlBody.x, owlHeadY - 0.05 * s, 1.75 * s, {
+          eyeStyle: 'wide',
+          mouthStyle: 'beak',
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'accent',
+          eyeSpacingRatio: 0.46,
+          eyeYOffsetRatio: 0.12,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Three unmistakable 5-lobed autumn maple leaves framing the perched owl
+        ...mapleLeafPrimitives(leafTop.x, leafTop.y, 2.25 * s, {
+          role: 'roof',
+          veinRole: 'secondary',
+          rotationDeg: -22,
+          includeVeins: true,
+          includeShadow: true,
+        }),
+        ...mapleLeafPrimitives(leafRight.x, leafRight.y, 2.05 * s, {
+          role: 'accent',
+          veinRole: 'secondary',
+          rotationDeg: 28,
+          includeVeins: true,
+          includeShadow: false,
+        }),
+        ...mapleLeafPrimitives(leafLeft.x, leafLeft.y, 1.65 * s, {
+          role: 'roof',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: -36,
+          includeVeins: true,
+          includeShadow: false,
+        }),
       ];
       return {
         primitive: 'v-fold',
@@ -1926,6 +2291,1018 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
             'stage-deck': upperDeckArt,
           },
         },
+      };
+    },
+  },
+
+  // 11. Harvest Farmer (Core Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'autumn-farmer-standee',
+    world: 'autumn-meadow',
+    name: { en: 'Harvest Farmer', de: 'Bäuerin' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: AUTUMN_FARMER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Sturdy harvest farm boots
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.07),
+          w: round2(W * 0.16),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.07),
+          w: round2(W * 0.16),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Plaid autumn flannel shirt torso & sleeves
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.34),
+          y: round2(H * 0.34),
+          w: round2(W * 0.68),
+          h: round2(H * 0.17),
+          rx: 1.6,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Subtle flannel plaid check stripes
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.32, H * 0.42), pt(cx + W * 0.32, H * 0.42)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.24, H * 0.35), pt(cx - W * 0.24, H * 0.5)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.24, H * 0.35), pt(cx + W * 0.24, H * 0.5)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Cozy denim farm overalls body & straps
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.15),
+          w: round2(W * 0.46),
+          h: round2(H * 0.33),
+          rx: 1.6,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.43),
+          w: round2(W * 0.08),
+          h: round2(H * 0.09),
+          rx: 0.5,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.1),
+          y: round2(H * 0.43),
+          w: round2(W * 0.08),
+          h: round2(H * 0.09),
+          rx: 0.5,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Overalls chest bib pocket & golden brass buttons
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.12),
+          y: round2(H * 0.31),
+          w: round2(W * 0.24),
+          h: round2(H * 0.11),
+          rx: 0.9,
+          role: 'primary',
+          stroke: 'detail',
+          bwFill: 'white',
+          shade: -0.14,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.14),
+          cy: round2(H * 0.44),
+          r: round2(W * 0.026),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.14),
+          cy: round2(H * 0.44),
+          r: round2(W * 0.026),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Mini ribbed harvest pumpkin cradled on left hip
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.26, H * 0.32, W * 0.105, H * 0.072, 12),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.26, H * 0.26), pt(cx - W * 0.26, H * 0.38)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.26, H * 0.39), pt(cx - W * 0.24, H * 0.43)],
+          role: 'foliage',
+          stroke: 'major',
+        },
+        // Tied golden wheat sheaf held on right side
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.22, H * 0.25),
+            pt(cx + W * 0.31, H * 0.25),
+            pt(cx + W * 0.35, H * 0.47),
+            pt(cx + W * 0.21, H * 0.47),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.265, H * 0.27), pt(cx + W * 0.28, H * 0.46)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.22),
+          y: round2(H * 0.33),
+          w: round2(W * 0.11),
+          h: round2(H * 0.035),
+          rx: 0.4,
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Warm chestnut hair framing cheeks
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.62, W * 0.065, H * 0.095, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.17, H * 0.62, W * 0.065, H * 0.095, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Friendly smiling farmer face
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.66),
+          r: round2(W * 0.195),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...characterFacePrimitives(cx, H * 0.655, W * 0.165, {
+          eyeRole: 'primary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'round',
+          showBrows: true,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Wide-brimmed woven straw sunhat with sage ribbon band
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.77, W * 0.33, H * 0.042, 12),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'arch',
+          cx: round2(cx),
+          y: round2(H * 0.78),
+          w: round2(W * 0.38),
+          h: round2(H * 0.14),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.19),
+          y: round2(H * 0.785),
+          w: round2(W * 0.38),
+          h: round2(H * 0.036),
+          rx: 0.6,
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.12, H * 0.85), pt(cx + W * 0.12, H * 0.85)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Farm boots back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.07),
+          w: round2(W * 0.16),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.07),
+          w: round2(W * 0.16),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Plaid shirt back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.33),
+          y: round2(H * 0.34),
+          w: round2(W * 0.66),
+          h: round2(H * 0.17),
+          rx: 1.6,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Denim overalls back & crisscrossed shoulder straps
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.15),
+          w: round2(W * 0.46),
+          h: round2(H * 0.23),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.51),
+            pt(cx - W * 0.1, H * 0.51),
+            pt(cx + W * 0.16, H * 0.35),
+            pt(cx + W * 0.08, H * 0.35),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.51),
+            pt(cx + W * 0.1, H * 0.51),
+            pt(cx - W * 0.16, H * 0.35),
+            pt(cx - W * 0.08, H * 0.35),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Back of head & twin braided hair pigtails with sage ribbons
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.66),
+          r: round2(W * 0.195),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.14, H * 0.49, W * 0.058, H * 0.11, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.14, H * 0.49, W * 0.058, H * 0.11, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.14),
+          cy: round2(H * 0.41),
+          r: round2(W * 0.036),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.14),
+          cy: round2(H * 0.41),
+          r: round2(W * 0.036),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Woven straw sunhat back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.77, W * 0.33, H * 0.042, 12),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'arch',
+          cx: round2(cx),
+          y: round2(H * 0.78),
+          w: round2(W * 0.38),
+          h: round2(H * 0.14),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.19),
+          y: round2(H * 0.785),
+          w: round2(W * 0.38),
+          h: round2(H * 0.036),
+          rx: 0.6,
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. Acorn Squirrel (Core Standee +2 — Closed-Base A-Frame Standee)
+  {
+    id: 'autumn-squirrel-standee',
+    world: 'autumn-meadow',
+    name: { en: 'Acorn Squirrel', de: 'Eichhörnchen' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 31, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: AUTUMN_SQUIRREL_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Autumn meadow leaf patch at base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.1, W * 0.34, H * 0.052, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Fluffy curled squirrel tail arching gracefully behind right flank inside halo
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.08, H * 0.18),
+            pt(cx + W * 0.33, H * 0.25),
+            pt(cx + W * 0.39, H * 0.5),
+            pt(cx + W * 0.32, H * 0.78),
+            pt(cx + W * 0.16, H * 0.84),
+            pt(cx + W * 0.11, H * 0.68),
+            pt(cx + W * 0.21, H * 0.52),
+            pt(cx + W * 0.16, H * 0.32),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Golden tail highlight stripe
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx + W * 0.24, H * 0.28),
+            pt(cx + W * 0.31, H * 0.52),
+            pt(cx + W * 0.24, H * 0.75),
+          ],
+          role: 'accent',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Seated plump squirrel body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.04, H * 0.35, W * 0.25, H * 0.21, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cream squirrel belly
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.04, H * 0.33, W * 0.16, H * 0.15, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Little squirrel feet
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.13, W * 0.095, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.08, H * 0.13, W * 0.095, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Plump golden acorn held snugly in front paws
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.04, H * 0.33, W * 0.115, H * 0.095, 12),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Crosshatched acorn cap & stem
+        {
+          kind: 'arch',
+          cx: round2(cx - W * 0.04),
+          y: round2(H * 0.36),
+          w: round2(W * 0.24),
+          h: round2(H * 0.085),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.04, H * 0.44), pt(cx - W * 0.02, H * 0.49)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Cute front paws holding acorn
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.16),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.055),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.08),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.055),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Tufted squirrel ears framed safely inside warm cream halo
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.21, H * 0.74),
+            pt(cx - W * 0.16, H * 0.91),
+            pt(cx - W * 0.06, H * 0.79),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.13, H * 0.74),
+            pt(cx + W * 0.08, H * 0.91),
+            pt(cx - W * 0.01, H * 0.79),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Plump squirrel head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.04, H * 0.67, W * 0.225, H * 0.15, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Expressive squirrel face with rosy cheeks & sparkles
+        ...characterFacePrimitives(cx - W * 0.04, H * 0.665, W * 0.175, {
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'cat',
+          eyeStyle: 'round',
+          showCheeks: true,
+          showSparkle: true,
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Meadow leaf base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.1, W * 0.34, H * 0.052, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Squirrel back torso & ears
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.35, W * 0.25, H * 0.21, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.74),
+            pt(cx - W * 0.13, H * 0.91),
+            pt(cx - W * 0.04, H * 0.79),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.74),
+            pt(cx + W * 0.13, H * 0.91),
+            pt(cx + W * 0.04, H * 0.79),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.67, W * 0.225, H * 0.15, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Big lush striped curled squirrel tail sweeping prominently across back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.08, H * 0.17),
+            pt(cx + W * 0.18, H * 0.23),
+            pt(cx + W * 0.28, H * 0.47),
+            pt(cx + W * 0.16, H * 0.69),
+            pt(cx - W * 0.06, H * 0.67),
+            pt(cx - W * 0.14, H * 0.5),
+            pt(cx - W * 0.04, H * 0.33),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Signature golden-cream squirrel back tail stripe
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.07, H * 0.47, W * 0.085, H * 0.15, 12),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.02, H * 0.27), pt(cx + W * 0.08, H * 0.46), pt(cx + W * 0.04, H * 0.62)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 13. Barn Owl (Bonus Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'autumn-owl-standee',
+    world: 'autumn-meadow',
+    name: { en: 'Barn Owl', de: 'Schleiereule' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: AUTUMN_OWL_STANDEE_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const branchArt: ArtPrimitive[] = [
+        // Rustic woodland oak perch branch across base
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.37, H * 0.1),
+            pt(cx + W * 0.37, H * 0.12),
+            pt(cx + W * 0.36, H * 0.175),
+            pt(cx - W * 0.36, H * 0.155),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.28, H * 0.13), pt(cx + W * 0.28, H * 0.145)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+      ];
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        ...branchArt,
+        // Small autumn maple leaf accent tucked on branch end
+        ...mapleLeafPrimitives(cx + W * 0.26, H * 0.19, W * 0.09, {
+          role: 'roof',
+          veinRole: 'secondary',
+          stroke: 'detail',
+          rotationDeg: 28,
+          includeVeins: false,
+        }),
+        // Golden-tan speckled folded owl wings flanking body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.24, H * 0.42, W * 0.12, H * 0.22, 12),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.24, H * 0.42, W * 0.12, H * 0.22, 12),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Plump barn-owl body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.43, W * 0.25, H * 0.26, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Soft snowy-cream scalloped barn-owl breast
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.4, W * 0.19, H * 0.2, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Delicate speckled feather flecks & scallops on belly and wings
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.12, H * 0.45),
+            pt(cx - W * 0.06, H * 0.42),
+            pt(cx, H * 0.45),
+            pt(cx + W * 0.06, H * 0.42),
+            pt(cx + W * 0.12, H * 0.45),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.1, H * 0.35),
+            pt(cx - W * 0.04, H * 0.32),
+            pt(cx + W * 0.04, H * 0.35),
+            pt(cx + W * 0.1, H * 0.32),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.24),
+          cy: round2(H * 0.46),
+          r: round2(W * 0.028),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.24),
+          cy: round2(H * 0.46),
+          r: round2(W * 0.028),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Golden gripping barn-owl talons perched on branch
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.1, H * 0.17, W * 0.068, H * 0.036, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.1, H * 0.17, W * 0.068, H * 0.036, 10),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Rounded golden-tan barn owl head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.72, W * 0.245, H * 0.18, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Unmistakable heart-shaped barn-owl facial disc
+        {
+          kind: 'poly',
+          points: [
+            pt(cx, H * 0.8),
+            pt(cx + W * 0.11, H * 0.855),
+            pt(cx + W * 0.21, H * 0.78),
+            pt(cx + W * 0.18, H * 0.65),
+            pt(cx, H * 0.58),
+            pt(cx - W * 0.18, H * 0.65),
+            pt(cx - W * 0.21, H * 0.78),
+            pt(cx - W * 0.11, H * 0.855),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Expressive barn-owl wide eyes & golden beak inside heart facial disc
+        ...characterFacePrimitives(cx, H * 0.715, W * 0.175, {
+          eyeStyle: 'wide',
+          mouthStyle: 'beak',
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'accent',
+          eyeSpacingRatio: 0.45,
+          eyeYOffsetRatio: 0.14,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        ...branchArt,
+        // Fanned feathered barn-owl tail beneath folded back wings
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.13, H * 0.26),
+            pt(cx + W * 0.13, H * 0.26),
+            pt(cx + W * 0.16, H * 0.16),
+            pt(cx, H * 0.14),
+            pt(cx - W * 0.16, H * 0.16),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Golden-tan speckled back mantle & overlapping folded wings
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.44, W * 0.28, H * 0.26, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.22), pt(cx, H * 0.58)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Layered wing feather scallops & golden-tan back speckles
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.2, H * 0.48),
+            pt(cx - W * 0.1, H * 0.43),
+            pt(cx, H * 0.48),
+            pt(cx + W * 0.1, H * 0.43),
+            pt(cx + W * 0.2, H * 0.48),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.18, H * 0.36),
+            pt(cx - W * 0.08, H * 0.31),
+            pt(cx, H * 0.36),
+            pt(cx + W * 0.08, H * 0.31),
+            pt(cx + W * 0.18, H * 0.36),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.12),
+          cy: round2(H * 0.54),
+          r: round2(W * 0.03),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.12),
+          cy: round2(H * 0.54),
+          r: round2(W * 0.03),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Golden-tan speckled back of owl head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.72, W * 0.245, H * 0.18, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.08),
+          cy: round2(H * 0.75),
+          r: round2(W * 0.028),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.08),
+          cy: round2(H * 0.75),
+          r: round2(W * 0.028),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
       };
     },
   },

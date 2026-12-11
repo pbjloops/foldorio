@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 7: Snowy Alpine Village (Winterdorf)
- * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 13 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -8,7 +8,11 @@ import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
   brickCourses,
+  bridgeRailingCrest,
+  characterFacePrimitives,
+  coniferTreePrimitives,
   gableHouse,
+  layeredCloudPrimitives,
   layeredConifer,
   ovalPolygon,
   pointedSpireCrest,
@@ -16,6 +20,7 @@ import {
   round2,
   safeCrestHeight,
   safeRidgeWidth,
+  standeeStickerBacking,
   starPolygon,
   timberPlanks,
   vFoldWingPt,
@@ -110,6 +115,65 @@ const WINTER_SNOWMAN_PALETTE: Readonly<Record<ColorRole, string>> = {
   accent: '#f0b882',    // Cheerful carrot nose
   trim: '#f8fafc',      // Round snowball body
 };
+
+const WINTER_SKATER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#9ec6e0',   // Frosty ice-blue flared skating coat
+  secondary: '#e8a8b4', // Cozy berry-rose knit scarf, mittens & hat
+  roof: '#d4b28c',      // Warm chestnut-honey hair & back braid
+  foliage: '#f5dec8',   // Warm peach face
+  accent: '#f4dc86',    // Golden ice-skate blades & pom-pom
+  trim: '#faf7f0',      // Warm cream sticker halo, fur trim & skate boots
+};
+
+const WINTER_REINDEER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#d6b28c',   // Warm gingerbread-fawn reindeer coat
+  secondary: '#c8a682', // Smooth branching antlers & hooves
+  roof: '#e69a94',      // Festive berry-red knit scarf & rosy nose
+  foliage: '#98c0a6',   // Alpine evergreen scarf stripe
+  accent: '#f4da7e',    // Shiny golden jingle bell
+  trim: '#faf7f0',      // Warm cream sticker halo, muzzle & tail tuft
+};
+
+const WINTER_HUSKY_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#aebbc8',   // Cool silver-slate Siberian husky coat
+  secondary: '#dce4ec', // Snowy white husky face mask, chest & paws
+  roof: '#e29a8c',      // Cozy alpine winter sled harness straps
+  foliage: '#94c4d8',   // Bright icy-blue husky eyes
+  accent: '#f2d67c',    // Brass sled harness ring & tag
+  trim: '#faf7f0',      // Warm cream protective sticker halo
+};
+
+function snowflake6Ray(
+  cx: number,
+  cy: number,
+  radius: number,
+  role: ColorRole,
+  centerRole: ColorRole,
+): ArtPrimitive[] {
+  const r = Math.max(0.9, radius);
+  const out: ArtPrimitive[] = [];
+  for (let k = 0; k < 3; k += 1) {
+    const a = (k * Math.PI) / 3;
+    const dx = Math.cos(a) * r;
+    const dy = Math.sin(a) * r;
+    out.push({
+      kind: 'polyline',
+      points: [pt(cx - dx, cy - dy), pt(cx + dx, cy + dy)],
+      role,
+      stroke: 'detail',
+    });
+  }
+  out.push({
+    kind: 'circle',
+    cx: round2(cx),
+    cy: round2(cy),
+    r: round2(Math.max(0.38, r * 0.28)),
+    role: centerRole,
+    stroke: 'detail',
+    bwFill: 'white',
+  });
+  return out;
+}
 
 export const WINTER_RECIPES: readonly CatalogRecipe[] = [
   // 1. Snowy Mountain Chalet (Starter Centerpiece 2-Story Tiered-Stage)
@@ -617,101 +681,171 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.0, D);
       const riserArt: ArtPrimitive[] = [
-        // Twin cedar tree trunks
-        {
-          kind: 'rect',
-          x: round2(W * 0.24),
-          y: 0.6,
-          w: round2(W * 0.14),
-          h: round2(H * 0.26),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'rect',
-          x: round2(W * 0.62),
-          y: 0.6,
-          w: round2(W * 0.14),
-          h: round2(H * 0.26),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Lower spruce bough tier
+        // Soft frosted blue snow-bank shadow wash along grove base (omitted in B&W Coloring-Page)
         {
           kind: 'poly',
-          points: [pt(W * 0.08, H * 0.22), pt(W * 0.5, H * 0.64), pt(W * 0.92, H * 0.22)],
-          role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        // Bough cast shadow beneath upper frosted tier
-        {
-          kind: 'poly',
-          points: [pt(W * 0.2, H * 0.44), pt(W * 0.5, H * 0.5), pt(W * 0.8, H * 0.44), pt(W * 0.5, H * 0.38)],
+          points: ovalPolygon(W * 0.5, H * 0.08, W * 0.45, H * 0.06, 12),
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
-          shade: -0.22,
-          opacity: 0.28,
+          shade: -0.14,
+          opacity: 0.24,
           smooth: true,
         },
-        // Upper frosted spruce tier
+        // Left flanking snow-laden alpine spruce
+        ...coniferTreePrimitives(W * 0.23, H * 0.06, W * 0.38, H * 0.68, {
+          tiers: 3,
+          foliageRole: 'foliage',
+          shadeFoliageRole: 'primary',
+          trunkRole: 'secondary',
+          snowCap: true,
+          snowRole: 'trim',
+          groundShadow: true,
+        }),
+        // Right flanking snow-laden alpine spruce
+        ...coniferTreePrimitives(W * 0.77, H * 0.06, W * 0.39, H * 0.73, {
+          tiers: 3,
+          foliageRole: 'primary',
+          shadeFoliageRole: 'foliage',
+          trunkRole: 'secondary',
+          snowCap: true,
+          snowRole: 'trim',
+          groundShadow: true,
+        }),
+        // Tall central hero snow-laden spruce crowning the grove
+        ...coniferTreePrimitives(W * 0.5, H * 0.045, W * 0.46, H * 0.9, {
+          tiers: 4,
+          foliageRole: 'primary',
+          shadeFoliageRole: 'foliage',
+          trunkRole: 'secondary',
+          snowCap: true,
+          snowRole: 'trim',
+          groundShadow: true,
+        }),
+        // Pillowy foreground snowdrifts nestled around the tree trunks
         {
           kind: 'poly',
-          points: [pt(W * 0.16, H * 0.48), pt(W * 0.5, H * 0.92), pt(W * 0.84, H * 0.48)],
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        // Fresh snow cap resting on upper spruce peak
-        {
-          kind: 'poly',
-          points: [pt(W * 0.34, H * 0.72), pt(W * 0.5, H * 0.92), pt(W * 0.66, H * 0.72)],
+          points: ovalPolygon(W * 0.17, H * 0.075, W * 0.13, H * 0.05, 10),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Cheerful golden star & winter berries
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.83, H * 0.075, W * 0.13, H * 0.05, 10),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.06, W * 0.16, H * 0.045, 10),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Festive winter berries & pinecones tucked among spruce boughs
         {
           kind: 'circle',
-          cx: round2(W * 0.36),
-          cy: round2(H * 0.4),
-          r: 2.0,
+          cx: round2(W * 0.4),
+          cy: round2(H * 0.35),
+          r: round2(Math.max(1.1, W * 0.032)),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'circle',
-          cx: round2(W * 0.64),
-          cy: round2(H * 0.4),
-          r: 2.0,
-          role: 'accent',
+          cx: round2(W * 0.6),
+          cy: round2(H * 0.35),
+          r: round2(Math.max(1.1, W * 0.032)),
+          role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-      ];
-      const deckArt: ArtPrimitive[] = [
         {
           kind: 'circle',
-          cx: round2(W * 0.34),
+          cx: round2(W * 0.24),
+          cy: round2(H * 0.34),
+          r: round2(Math.max(0.95, W * 0.026)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.76),
+          cy: round2(H * 0.37),
+          r: round2(Math.max(0.95, W * 0.026)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Golden winter star nestled on central spruce peak
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.5, H * 0.86, Math.min(2.2, W * 0.055), Math.min(1.0, W * 0.025)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const deckR = round2(Math.min(4.2, D * 0.31));
+      const deckArt: ArtPrimitive[] = [
+        // Top-down 3 snow-dusted spruce crowns across grove deck
+        {
+          kind: 'circle',
+          cx: round2(W * 0.24),
+          cy: round2(D * 0.52),
+          r: round2(deckR * 0.84),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.76),
+          cy: round2(D * 0.52),
+          r: round2(deckR * 0.88),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.5),
           cy: round2(D * 0.5),
-          r: round2(Math.min(4.2, D * 0.32)),
+          r: deckR,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Snow-dusted center tips & winter berry accents
+        {
+          kind: 'circle',
+          cx: round2(W * 0.24),
+          cy: round2(D * 0.52),
+          r: round2(deckR * 0.42),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
         },
         {
           kind: 'circle',
-          cx: round2(W * 0.66),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(4.2, D * 0.32)),
+          cx: round2(W * 0.76),
+          cy: round2(D * 0.52),
+          r: round2(deckR * 0.42),
           role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.5, D * 0.5, Math.min(2.0, D * 0.16), Math.min(0.9, D * 0.075)),
+          role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -743,52 +877,209 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const lanternPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.42);
+      const s = Math.min(wingLen, ridgeLen) / 21;
+      const lanternPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.46);
       const wingArt: ArtPrimitive[] = [
-        // Sweeping snowy sledding slope
+        // Sweeping snow-draped sledding slope across wing
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.78, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.36),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.34),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.05),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.84, 0.05),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.25),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.42),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.42),
           ],
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Cozy cocoa booth awning near ridge
+        // Soft frost-blue snowdrift shadow ripple across lower hill (omitted in B&W Coloring-Page)
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.36),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.36),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.2, 0.62),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.07),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.72, 0.07),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.16),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.18),
+          ],
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.14,
+          opacity: 0.26,
+          smooth: true,
+        },
+        // Wind-blown snowdrift contour ripple lines
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.34),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.29),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.21),
+          ],
+          role: 'primary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Twin sweeping parallel sled tracks carved down the snowy hill
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.28),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.18),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.7, 0.08),
+          ],
+          role: 'primary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.15, 0.24),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.41, 0.14),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.74, 0.06),
+          ],
+          role: 'primary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Cozy hilltop cocoa booth striped awning & timber stall
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.42),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.42),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.52),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.52),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.51),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.35, 0.51),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.69),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Twin curving sled runner tracks
-        {
-          kind: 'polyline',
-          points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.26),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.16),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.68, 0.08),
-          ],
-          role: 'secondary',
-          stroke: 'detail',
-        },
-        // Warm cocoa booth lantern glow
+        // Warm cocoa booth lantern halo & glowing lantern
         {
           kind: 'circle',
           cx: lanternPt.x,
           cy: lanternPt.y,
-          r: 2.2,
+          r: round2(2.1 * s),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+        },
+        {
+          kind: 'circle',
+          cx: lanternPt.x,
+          cy: lanternPt.y,
+          r: round2(1.25 * s),
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
+        },
+        // Curved wooden toboggan sled riding mid-slope (slatted deck + curled runners)
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.2),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.5, 0.12),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.56, 0.16),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.29, 0.23),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.5, 0.15),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.19),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.31, 0.27),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sled vertical struts connecting deck to runners
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.22),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.18),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.45, 0.17),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.45, 0.14),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Cozy mini snow-capped spruce sapling on upper slope flank
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.31),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.31),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.48),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.39, 0.41),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.41),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.48),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Second trackside snow-capped mini spruce near lower hill
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.08),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.08),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.22),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.13, 0.16),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.19, 0.16),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.22),
+          ],
+          role: 'trim',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
@@ -817,37 +1108,124 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.4, H * 0.2));
+      const topProfile = bridgeRailingCrest(W, H, crestH, 'gable');
       const art: ArtPrimitive[] = [
-        ...brickCourses(2, 2, W - 4, H - 6, 3, 5, 'secondary'),
-        // Central stone span arch
+        ...brickCourses(1.8, 1.6, W - 3.6, H - 6.8, 3, 5, 'secondary'),
+        // Central vaulted frosted stone bridge arch
         {
           kind: 'arch',
           cx: round2(W * 0.5),
           y: 0.8,
-          w: round2(W * 0.34),
+          w: round2(W * 0.36),
           h: round2(H * 0.5),
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Fresh snow blanket along top parapet
+        // Recessed shadow beneath snow-capped alpine parapet (omitted in B&W Coloring-Page)
         {
           kind: 'rect',
-          x: 2,
-          y: round2(H - 4.6),
-          w: round2(W - 4),
-          h: 3.2,
-          rx: 1.2,
+          x: 1.6,
+          y: round2(H - 6.8),
+          w: round2(W - 3.2),
+          h: 2.0,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+        },
+        // Pillowy snowdrift blanket hugging the gabled alpine bridge parapet
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, H - 4.4),
+            pt(W * 0.5, H + crestH * 0.58 - 2.6),
+            pt(W - 1.6, H - 4.4),
+            pt(W - 1.6, H - 1.6),
+            pt(W * 0.5, H + crestH * 0.62),
+            pt(1.6, H - 1.6),
+          ],
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Twin warm bridge lanterns
+        // Festive alpine pine garlands swagged across left & right spans
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.08, H * 0.72),
+            pt(W * 0.22, H * 0.6),
+            pt(W * 0.36, H * 0.72),
+            pt(W * 0.22, H * 0.7),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.64, H * 0.72),
+            pt(W * 0.78, H * 0.6),
+            pt(W * 0.92, H * 0.72),
+            pt(W * 0.78, H * 0.7),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Center festive wreath & berry ribbon bow under gable peak
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.74, 4.2, 2.1, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.5),
+          cy: round2(H * 0.74),
+          r: 1.35,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm golden bridge lantern glow halos (omitted cleanly in B&W Coloring-Page)
         {
           kind: 'circle',
           cx: round2(W * 0.22),
-          cy: round2(H * 0.54),
-          r: 2.6,
+          cy: round2(H * 0.45),
+          r: 3.4,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.78),
+          cy: round2(H * 0.45),
+          r: 3.4,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.32,
+        },
+        // Twin vintage village bridge lanterns with berry ribbons
+        {
+          kind: 'circle',
+          cx: round2(W * 0.22),
+          cy: round2(H * 0.45),
+          r: 2.3,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
@@ -855,23 +1233,34 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(W * 0.78),
-          cy: round2(H * 0.54),
-          r: 2.6,
+          cy: round2(H * 0.45),
+          r: 2.3,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Frosted pine bough center medallion
         {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.68, 4.4, 2.0, 10),
-          role: 'foliage',
-          stroke: 'major',
+          kind: 'circle',
+          cx: round2(W * 0.22),
+          cy: round2(H * 0.6),
+          r: 1.0,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.78),
+          cy: round2(H * 0.6),
+          r: 1.0,
+          role: 'roof',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile,
         artByPanel: {
           'cross-bridge': art,
         },
@@ -894,36 +1283,77 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const cloudA = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.24);
-      const cloudB = vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.22);
-      const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.54);
+      const s = Math.min(wingLen, ridgeLen) / 20;
+      const cloudCenter = vFoldWingPt(wingLen, ridgeLen, beta, 0.35, 0.36);
+      const starPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.2, 0.63);
+      const flakeLeft = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.16);
+      const flakeMid = vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.14);
+      const flakeRight = vFoldWingPt(wingLen, ridgeLen, beta, 0.63, 0.15);
+      const sparkleA = vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.28);
+      const sparkleB = vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.24);
+      const sparkleC = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.21);
+
       const wingArt: ArtPrimitive[] = [
-        // Fluffy snow cloud puffs
+        // Soft golden glow behind winter star (omitted cleanly in B&W Coloring-Page)
         {
           kind: 'circle',
-          cx: cloudA.x,
-          cy: cloudA.y,
-          r: 3.1,
-          role: 'trim',
-          stroke: 'major',
+          cx: starPt.x,
+          cy: starPt.y,
+          r: round2(2.2 * s),
+          role: 'accent',
+          stroke: 'none',
           bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.3,
         },
-        {
-          kind: 'circle',
-          cx: cloudB.x,
-          cy: cloudB.y,
-          r: 2.6,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Twinkling winter star
+        // Twinkling golden winter star above snow cloud
         {
           kind: 'poly',
-          points: starPolygon(starPt.x, starPt.y, 2.8, 1.3),
+          points: starPolygon(starPt.x, starPt.y, 1.75 * s, 0.78 * s),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Fluffy layered storybook snow cloud
+        ...layeredCloudPrimitives(cloudCenter.x, cloudCenter.y, 8.2 * s, 4.6 * s, {
+          fillRole: 'trim',
+          shadowRole: 'secondary',
+          detailRole: 'primary',
+        }),
+        // Three crisp 6-ray falling snowflakes drifting beneath the snow cloud
+        ...snowflake6Ray(flakeLeft.x, flakeLeft.y, 1.55 * s, 'trim', 'secondary'),
+        ...snowflake6Ray(flakeMid.x, flakeMid.y, 1.45 * s, 'trim', 'accent'),
+        ...snowflake6Ray(flakeRight.x, flakeRight.y, 1.35 * s, 'trim', 'secondary'),
+        // Soft winter sparkle & snow-flurry dots (omitted cleanly in B&W Coloring-Page)
+        {
+          kind: 'circle',
+          cx: sparkleA.x,
+          cy: sparkleA.y,
+          r: round2(0.7 * s),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.72,
+        },
+        {
+          kind: 'circle',
+          cx: sparkleB.x,
+          cy: sparkleB.y,
+          r: round2(0.65 * s),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.68,
+        },
+        {
+          kind: 'circle',
+          cx: sparkleC.x,
+          cy: sparkleC.y,
+          r: round2(0.6 * s),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.72,
         },
       ];
       return {
@@ -1812,6 +2242,986 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
             'stage-deck': upperDeckArt,
           },
         },
+      };
+    },
+  },
+
+  // 11. Ice Skater (Core Closed-Base A-Frame Standee)
+  {
+    id: 'winter-skater-standee',
+    world: 'winter-village',
+    name: { en: 'Ice Skater', de: 'Eisläuferin' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 27, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: WINTER_SKATER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const headR = round2(Math.min(W * 0.2, H * 0.165));
+      const headY = round2(H * 0.69);
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.88,
+      });
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Ice skate boots & curved golden skate blades
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.115),
+          w: round2(W * 0.16),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.115),
+          w: round2(W * 0.16),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.28, H * 0.105),
+            pt(cx - W * 0.22, H * 0.095),
+            pt(cx - W * 0.06, H * 0.095),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx + W * 0.06, H * 0.095),
+            pt(cx + W * 0.22, H * 0.095),
+            pt(cx + W * 0.28, H * 0.105),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Outstretched skating arms with cozy berry-rose mittens
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.16, H * 0.5), pt(cx - W * 0.34, H * 0.44)],
+          role: 'primary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.16, H * 0.5), pt(cx + W * 0.34, H * 0.44)],
+          role: 'primary',
+          stroke: 'major',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.34),
+          cy: round2(H * 0.44),
+          r: round2(W * 0.068),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.34),
+          cy: round2(H * 0.44),
+          r: round2(W * 0.068),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Flared ice-blue winter skating coat
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.17, H * 0.54),
+            pt(cx + W * 0.17, H * 0.54),
+            pt(cx + W * 0.33, H * 0.23),
+            pt(cx, H * 0.21),
+            pt(cx - W * 0.33, H * 0.23),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Fluffy cream fur coat hem & center button placket
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.3),
+          y: round2(H * 0.215),
+          w: round2(W * 0.6),
+          h: round2(H * 0.048),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.5), pt(cx, H * 0.26)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Cozy berry-rose knit scarf & fluttering scarf end
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.08, H * 0.53),
+            pt(cx + W * 0.22, H * 0.53),
+            pt(cx + W * 0.26, H * 0.34),
+            pt(cx + W * 0.14, H * 0.35),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.51),
+          w: round2(W * 0.44),
+          h: round2(H * 0.075),
+          rx: 1.2,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm smiling skater face & chestnut hair framing cheeks
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, headY, headR * 1.14, headR * 1.04, 12),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...characterFacePrimitives(cx, headY - headR * 0.05, headR * 0.9, {
+          eyeRole: 'primary',
+          scleraRole: 'trim',
+          cheekRole: 'secondary',
+          mouthRole: 'secondary',
+          mouthStyle: 'smile',
+          eyeStyle: 'round',
+        }),
+        // Knit pom-pom winter beanie safely inside top warm-cream sticker halo
+        {
+          kind: 'arch',
+          cx: round2(cx),
+          y: round2(H * 0.74),
+          w: round2(W * 0.44),
+          h: round2(H * 0.15),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.73),
+          w: round2(W * 0.46),
+          h: round2(H * 0.052),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.92),
+          r: round2(W * 0.08),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Ice skates back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.115),
+          w: round2(W * 0.14),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.115),
+          w: round2(W * 0.14),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Flared winter skating coat back with fur hem
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.17, H * 0.54),
+            pt(cx + W * 0.17, H * 0.54),
+            pt(cx + W * 0.33, H * 0.23),
+            pt(cx, H * 0.21),
+            pt(cx - W * 0.33, H * 0.23),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.3),
+          y: round2(H * 0.215),
+          w: round2(W * 0.6),
+          h: round2(H * 0.048),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Fluttering knit scarf tail over back shoulder
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.2, H * 0.54),
+            pt(cx - W * 0.06, H * 0.54),
+            pt(cx - W * 0.14, H * 0.34),
+            pt(cx - W * 0.26, H * 0.36),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.51),
+          w: round2(W * 0.44),
+          h: round2(H * 0.072),
+          rx: 1.2,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Back of knit beanie, pom-pom & swinging chestnut hair braid
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: round2(headR * 1.06),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...[0.58, 0.51, 0.44, 0.37].map(
+          (yf, idx): ArtPrimitive => ({
+            kind: 'poly',
+            points: ovalPolygon(cx + W * 0.03 * idx, H * yf, W * (0.09 - idx * 0.01), H * 0.044, 10),
+            role: 'roof',
+            stroke: 'major',
+            bwFill: 'white',
+            smooth: true,
+          }),
+        ),
+        {
+          kind: 'arch',
+          cx: round2(cx),
+          y: round2(H * 0.74),
+          w: round2(W * 0.44),
+          h: round2(H * 0.15),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.92),
+          r: round2(W * 0.08),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. Scarf Reindeer (Core Closed-Base A-Frame Standee)
+  {
+    id: 'winter-reindeer-standee',
+    world: 'winter-village',
+    name: { en: 'Scarf Reindeer', de: 'Rentier' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: WINTER_REINDEER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const headR = round2(Math.min(W * 0.21, H * 0.175));
+      const headY = round2(H * 0.64);
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.9,
+      });
+
+      const antlerArt: ArtPrimitive[] = [
+        // Left & right chunky branching reindeer antlers safely inside warm-cream sticker halo
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.76), pt(cx - W * 0.2, H * 0.93)],
+          role: 'secondary',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.15, H * 0.84), pt(cx - W * 0.06, H * 0.92)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.16, H * 0.86), pt(cx - W * 0.26, H * 0.87)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.76), pt(cx + W * 0.2, H * 0.93)],
+          role: 'secondary',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.15, H * 0.84), pt(cx + W * 0.06, H * 0.92)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.16, H * 0.86), pt(cx + W * 0.26, H * 0.87)],
+          role: 'secondary',
+          stroke: 'major',
+        },
+      ];
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        ...antlerArt,
+        // Cozy gingerbread-fawn reindeer torso & front legs
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.33, W * 0.26, H * 0.2, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.095),
+          w: round2(W * 0.12),
+          h: round2(H * 0.18),
+          rx: 1.0,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.095),
+          w: round2(W * 0.12),
+          h: round2(H * 0.18),
+          rx: 1.0,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm cream belly & hooves
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.34, W * 0.15, H * 0.13, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.095),
+          w: round2(W * 0.12),
+          h: round2(H * 0.05),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.095),
+          w: round2(W * 0.12),
+          h: round2(H * 0.05),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Festive striped knit scarf & dangling scarf end
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.1, H * 0.49),
+            pt(cx + W * 0.24, H * 0.49),
+            pt(cx + W * 0.27, H * 0.31),
+            pt(cx + W * 0.14, H * 0.32),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.46),
+          w: round2(W * 0.48),
+          h: round2(H * 0.08),
+          rx: 1.4,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Evergreen scarf stripe bands
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.14),
+          y: round2(H * 0.46),
+          w: round2(W * 0.075),
+          h: round2(H * 0.08),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.065),
+          y: round2(H * 0.46),
+          w: round2(W * 0.075),
+          h: round2(H * 0.08),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Shiny golden jingle bell hanging at front of scarf
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.44),
+          r: round2(W * 0.072),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.038, H * 0.43), pt(cx + W * 0.038, H * 0.43)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Velvety reindeer ears
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.24, H * 0.72, W * 0.095, H * 0.045, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.24, H * 0.72, W * 0.095, H * 0.045, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sweet reindeer head with snout & bright rosy nose
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...characterFacePrimitives(cx, headY - headR * 0.04, headR * 0.92, {
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          snoutRole: 'trim',
+          mouthStyle: 'snout',
+          eyeStyle: 'round',
+        }),
+        // Cheerful rosy reindeer button nose highlight
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(headY - headR * 0.18),
+          r: round2(W * 0.052),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        ...antlerArt,
+        // Warm reindeer back & hindquarters
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.35, W * 0.27, H * 0.24, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Back of velvety ears & head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.24, H * 0.72, W * 0.095, H * 0.045, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.24, H * 0.72, W * 0.095, H * 0.045, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: round2(headR * 0.96),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Striped knit scarf wrap & trailing back ends
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.46),
+          w: round2(W * 0.48),
+          h: round2(H * 0.08),
+          rx: 1.4,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.05),
+          y: round2(H * 0.46),
+          w: round2(W * 0.1),
+          h: round2(H * 0.08),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.16, H * 0.47),
+            pt(cx - W * 0.04, H * 0.47),
+            pt(cx - W * 0.1, H * 0.32),
+            pt(cx - W * 0.2, H * 0.34),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Fluffy cream-tipped reindeer tail
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.1, H * 0.23),
+            pt(cx + W * 0.1, H * 0.23),
+            pt(cx, H * 0.11),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 13. Snow Husky (Bonus Closed-Base A-Frame Standee)
+  {
+    id: 'winter-husky-standee',
+    world: 'winter-village',
+    name: { en: 'Snow Husky', de: 'Schlittenhund' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: WINTER_HUSKY_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const headR = round2(Math.min(W * 0.235, H * 0.195));
+      const headY = round2(H * 0.69);
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.9,
+      });
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Fluffy curled husky tail peeking behind right flank
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.27, H * 0.34, W * 0.15, H * 0.17, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.3),
+          cy: round2(H * 0.42),
+          r: round2(W * 0.085),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Sturdy silver-slate husky torso & snowy chest ruff
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.02, H * 0.34, W * 0.28, H * 0.22, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.02, H * 0.34, W * 0.18, H * 0.16, 12),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Snowy front paws
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.15, H * 0.11, W * 0.095, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.11, H * 0.11, W * 0.095, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Alpine winter sled harness straps & brass collar tag
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.46),
+          w: round2(W * 0.44),
+          h: round2(H * 0.065),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.18, H * 0.48), pt(cx + W * 0.14, H * 0.24)],
+          role: 'roof',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.14, H * 0.48), pt(cx - W * 0.18, H * 0.24)],
+          role: 'roof',
+          stroke: 'major',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.02),
+          cy: round2(H * 0.38),
+          r: round2(W * 0.06),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Pointed upright Siberian husky ears safely framed inside top sticker halo
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.24, H * 0.76),
+            pt(cx - W * 0.18, H * 0.94),
+            pt(cx - W * 0.05, H * 0.8),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.05, H * 0.8),
+            pt(cx + W * 0.18, H * 0.94),
+            pt(cx + W * 0.24, H * 0.76),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.2, H * 0.79),
+            pt(cx - W * 0.165, H * 0.89),
+            pt(cx - W * 0.1, H * 0.81),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.1, H * 0.81),
+            pt(cx + W * 0.165, H * 0.89),
+            pt(cx + W * 0.2, H * 0.79),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Husky head with unmistakable widow's-peak coat mask
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Heart-shaped snowy white husky face mask framing eyes & muzzle
+        {
+          kind: 'poly',
+          points: [
+            pt(cx, headY + headR * 0.34),
+            pt(cx + headR * 0.45, headY + headR * 0.64),
+            pt(cx + headR * 0.86, headY + headR * 0.18),
+            pt(cx + headR * 0.76, headY - headR * 0.56),
+            pt(cx, headY - headR * 0.94),
+            pt(cx - headR * 0.76, headY - headR * 0.56),
+            pt(cx - headR * 0.86, headY + headR * 0.18),
+            pt(cx - headR * 0.45, headY + headR * 0.64),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Bright icy-blue husky eyes, cozy cheeks & snout
+        ...characterFacePrimitives(cx, headY - headR * 0.04, headR * 0.9, {
+          eyeRole: 'foliage',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'primary',
+          snoutRole: 'trim',
+          mouthStyle: 'snout',
+          eyeStyle: 'round',
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Silver-slate husky back & pointed ears
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.35, W * 0.29, H * 0.24, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.24, H * 0.76),
+            pt(cx - W * 0.18, H * 0.94),
+            pt(cx - W * 0.05, H * 0.8),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.05, H * 0.8),
+            pt(cx + W * 0.18, H * 0.94),
+            pt(cx + W * 0.24, H * 0.76),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: round2(headR * 0.98),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Crossed winter sled harness straps & tow ring on back
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.2, H * 0.5), pt(cx + W * 0.2, H * 0.32)],
+          role: 'roof',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.2, H * 0.5), pt(cx - W * 0.2, H * 0.32)],
+          role: 'roof',
+          stroke: 'major',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.42),
+          r: round2(W * 0.06),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Big fluffy snow-tipped husky tail curled proudly over lower back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.08, H * 0.32),
+            pt(cx + W * 0.24, H * 0.36),
+            pt(cx + W * 0.3, H * 0.18),
+            pt(cx + W * 0.08, H * 0.1),
+            pt(cx - W * 0.2, H * 0.14),
+            pt(cx - W * 0.16, H * 0.25),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.04, H * 0.24), pt(cx + W * 0.14, H * 0.22), pt(cx + W * 0.04, H * 0.14)],
+          role: 'primary',
+          stroke: 'detail',
+          smooth: true,
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
       };
     },
   },

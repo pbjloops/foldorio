@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 3: Ocean Island (Schatzinsel)
- * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 13 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -8,14 +8,20 @@ import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
   brickCourses,
+  bridgeRailingCrest,
+  characterFacePrimitives,
   domeCrest,
+  fishPrimitives,
+  kelpWaveCrest,
+  layeredCloudPrimitives,
   ovalPolygon,
   pointedSpireCrest,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
-  scallopWave,
+  standeeStickerBacking,
+  starPolygon,
   timberPlanks,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -49,12 +55,12 @@ const OCEAN_WAVE_PALETTE: Readonly<Record<ColorRole, string>> = {
 };
 
 const OCEAN_PALM_PALETTE: Readonly<Record<ColorRole, string>> = {
-  primary: '#dbb98c',   // Warm palm trunk
-  secondary: '#c8a374', // Trunk rings
-  roof: '#e6a67c',      // Coconut cluster
-  foliage: '#93be95',   // Ribbed palm fronds
-  accent: '#f0d27a',    // Sun highlight
-  trim: '#f7f3ea',      // Sand cream
+  primary: '#c4e0ec',   // Bright sunlit coastal island sky
+  secondary: '#d8b484', // Curved segmented coconut palm trunk
+  roof: '#d89b74',      // Warm coconut cluster
+  foliage: '#8ec092',   // Arched radial feathery palm fronds
+  accent: '#f2d67c',    // Warm sand dune gold
+  trim: '#f8f4ea',      // Shoreline seafoam cream
 };
 
 const OCEAN_DOCK_PALETTE: Readonly<Record<ColorRole, string>> = {
@@ -109,6 +115,33 @@ const OCEAN_HARBOR_BEACON_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#94bd97',   // Coastal headland grass tuft
   accent: '#f4d87c',    // Sweeping golden beacon light beams
   trim: '#faf7f0',      // Crisp seafoam & lantern cream
+};
+
+const OCEAN_PARROT_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#ec9c8a',   // Cheerful scarlet-coral pirate parrot
+  secondary: '#96c4de', // Coastal sky-blue layered wing & tricorn hat
+  roof: '#d4b48a',      // Weathered timber perch & hatband
+  foliage: '#94c49a',   // Emerald wing & tail plumes
+  accent: '#f4d87c',    // Curved golden parrot beak & hat star
+  trim: '#faf7f0',      // Warm cream protective sticker halo
+};
+
+const OCEAN_SAILOR_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#94b8d8',   // Nautical sailor blue stripes & uniform
+  secondary: '#f4d6b8', // Warm sunlit skin peach
+  roof: '#e89e8c',      // Tied coral sailor neckerchief
+  foliage: '#c8a682',   // Warm chestnut hair & boots
+  accent: '#f2d67c',    // Brass spyglass & anchor badge
+  trim: '#faf7f0',      // Warm cream sticker halo, white shirt & cap
+};
+
+const OCEAN_DOLPHIN_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#96c2dc',   // Friendly leaping dolphin sky-blue
+  secondary: '#c8e4f0', // Pale dolphin belly & surf highlight
+  roof: '#ecaa96',      // Rosy dolphin cheek & coral accent
+  foliage: '#94c6c2',   // Curling lagoon wave splash teal
+  accent: '#f4dc86',    // Sparkling sunlit spray droplets
+  trim: '#faf7f0',      // Warm cream protective sticker halo & seafoam
 };
 
 function buildCoveWingArt(
@@ -459,7 +492,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 3. Rolling Wave Crest (Starter Parallel-Stage Prop)
+  // 3. Rolling Wave Crest (Starter Parallel-Stage Prop — Tier A Redraw)
   {
     id: 'ocean-wave-reef',
     world: 'ocean-island',
@@ -476,55 +509,135 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.0, D);
       const riserArt: ArtPrimitive[] = [
-        // Sunlit aqua wave swell wash
+        // Sunlit coastal wave highlight wash (omitted cleanly in B&W)
         {
           kind: 'poly',
           points: [
-            pt(3, H * 0.62),
-            pt(W * 0.26, H * 0.84),
-            pt(W * 0.5, H * 0.64),
-            pt(W * 0.76, H * 0.84),
-            pt(W - 3, H * 0.62),
-            pt(W - 3, H * 0.44),
-            pt(3, H * 0.44),
+            pt(2.0, H * 0.56),
+            pt(W * 0.28, H * 0.88),
+            pt(W * 0.56, H * 0.68),
+            pt(W * 0.82, H * 0.9),
+            pt(W - 2.0, H * 0.66),
+            pt(W - 2.0, H * 0.42),
+            pt(2.0, H * 0.42),
           ],
           role: 'secondary',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.16,
-          opacity: 0.45,
+          opacity: 0.42,
           smooth: true,
         },
-        // Layered woodblock wave swell arcs
+        // Rear rolling storybook ocean swell with curled seafoam crest
         {
-          kind: 'polyline',
+          kind: 'poly',
           points: [
-            pt(3, H * 0.62),
-            pt(W * 0.24, H * 0.8),
-            pt(W * 0.48, H * 0.6),
-            pt(W * 0.74, H * 0.82),
-            pt(W - 3, H * 0.64),
+            pt(2.0, H * 0.36),
+            pt(W * 0.16, H * 0.72),
+            pt(W * 0.32, H * 0.86),
+            pt(W * 0.44, H * 0.76),
+            pt(W * 0.38, H * 0.64),
+            pt(W * 0.54, H * 0.58),
+            pt(W * 0.72, H * 0.84),
+            pt(W * 0.88, H * 0.82),
+            pt(W - 2.0, H * 0.58),
+            pt(W - 2.0, H * 0.28),
+            pt(2.0, H * 0.28),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Frothy white seafoam curl caps along upper crests
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.18, H * 0.76),
+            pt(W * 0.3, H * 0.9),
+            pt(W * 0.42, H * 0.84),
+            pt(W * 0.45, H * 0.72),
+            pt(W * 0.36, H * 0.72),
+            pt(W * 0.32, H * 0.8),
+            pt(W * 0.24, H * 0.72),
           ],
           role: 'trim',
           stroke: 'major',
+          bwFill: 'white',
           smooth: true,
         },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.68, H * 0.78),
+            pt(W * 0.78, H * 0.9),
+            pt(W * 0.9, H * 0.86),
+            pt(W * 0.93, H * 0.74),
+            pt(W * 0.84, H * 0.74),
+            pt(W * 0.78, H * 0.8),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Spray droplets tossed from wave curls
+        {
+          kind: 'circle',
+          cx: round2(W * 0.49),
+          cy: round2(H * 0.83),
+          r: round2(Math.min(1.3, W * 0.028)),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.6),
+          cy: round2(H * 0.87),
+          r: round2(Math.min(1.05, W * 0.023)),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Peeking tropical reef fish gliding through sunlit wave trough
+        ...fishPrimitives(W * 0.54, H * 0.48, W * 0.27, H * 0.26, {
+          facing: 'right',
+          bodyRole: 'roof',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          stripes: 2,
+          tailStyle: 'forked',
+          showSmile: true,
+        }),
+        // Foreground curling wave ribbon lines
         {
           kind: 'polyline',
           points: [
-            pt(4, H * 0.36),
-            pt(W * 0.3, H * 0.5),
-            pt(W * 0.62, H * 0.34),
-            pt(W - 4, H * 0.48),
+            pt(3.0, H * 0.38),
+            pt(W * 0.24, H * 0.5),
+            pt(W * 0.44, H * 0.34),
+            pt(W * 0.7, H * 0.48),
+            pt(W - 3.0, H * 0.36),
           ],
-          role: 'secondary',
+          role: 'trim',
           stroke: 'detail',
           smooth: true,
         },
-        // Friendly coral tufts along sea floor
+        // Tidepool coral tuft & kelp blades anchored along bottom
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.24, H * 0.16, 6.2, 3.6, 10),
+          points: [
+            pt(W * 0.08, 1.0),
+            pt(W * 0.3, 1.0),
+            pt(W * 0.32, H * 0.24),
+            pt(W * 0.24, H * 0.34),
+            pt(W * 0.19, H * 0.24),
+            pt(W * 0.13, H * 0.32),
+            pt(W * 0.07, H * 0.22),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -532,25 +645,78 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.76, H * 0.16, 5.5, 3.2, 10),
-          role: 'accent',
+          points: [
+            pt(W * 0.32, 1.0),
+            pt(W * 0.41, 1.0),
+            pt(W * 0.39, H * 0.28),
+            pt(W * 0.33, H * 0.34),
+          ],
+          role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
+        },
+        // Tidepool golden starfish & ribbed scallop shell on right
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.65, H * 0.17, Math.min(3.5, W * 0.076), Math.min(1.6, W * 0.035)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.77, H * 0.07),
+            pt(W * 0.9, H * 0.07),
+            pt(W * 0.92, H * 0.2),
+            pt(W * 0.835, H * 0.26),
+            pt(W * 0.75, H * 0.2),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.835, H * 0.08), pt(W * 0.835, H * 0.24)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.835, H * 0.08), pt(W * 0.78, H * 0.2)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.835, H * 0.08), pt(W * 0.89, H * 0.2)],
+          role: 'roof',
+          stroke: 'detail',
         },
       ];
       const deckArt: ArtPrimitive[] = [
         {
           kind: 'polyline',
-          points: [pt(4, D * 0.5), pt(W * 0.5, D * 0.7), pt(W - 4, D * 0.5)],
+          points: [pt(4, D * 0.42), pt(W * 0.34, D * 0.64), pt(W * 0.66, D * 0.38), pt(W - 4, D * 0.58)],
           role: 'trim',
           stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.5, D * 0.44, Math.min(2.8, D * 0.21), Math.min(1.2, D * 0.1)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
         },
       ];
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
+        ridgeCrestProfile: kelpWaveCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -559,7 +725,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 4. Leaning Palm Pair (Mid-stage / Foreground V-Fold)
+  // 4. Leaning Palm Pair (Mid-stage / Foreground V-Fold — Tier A Redraw)
   {
     id: 'ocean-palm-vfold',
     world: 'ocean-island',
@@ -574,40 +740,251 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const cocoPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.52);
+      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.08);
+      const coco1 = vFoldWingPt(wingLen, ridgeLen, beta, 0.21, 0.55);
+      const coco2 = vFoldWingPt(wingLen, ridgeLen, beta, 0.29, 0.51);
+      const coco3 = vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.46);
+      const cocoR = round2(Math.min(2.0, wingLen * 0.085));
       const wingArt: ArtPrimitive[] = [
-        // Curved trunk band
+        // Warm tropical sunlight wash behind palm crown (omitted cleanly in B&W)
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.05),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.05),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.52),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.16, 0.52),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.36),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.34),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.72),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.74),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.24,
+          smooth: true,
+        },
+        // Warm golden sand dune mound anchoring palm trunk
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.62, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.14),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.18),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.14),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Gentle foamy shoreline waves lapping the sandy cove
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.86, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.76, 0.12),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.1),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.07),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.7, 0.09),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.8, 0.06),
+          ],
+          role: 'primary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Gracefully curved coconut palm trunk tapering upward
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.09),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.39, 0.09),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.24),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.33, 0.4),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.27, 0.56),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.56),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.4),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.27, 0.24),
           ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Lush palm crown
+        // Crisp horizontal palm trunk bark ring segments
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.27, 0.18),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.37, 0.16),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.28),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.35, 0.26),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.38),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.36),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.21, 0.47),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.46),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // 5 Arched radial feathery palm fronds fanning from crown
+        // Upper-left arching frond
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.58),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.5),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.72),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.58),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.72),
             vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.84),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.15, 0.76),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.64),
           ],
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Coconut cluster
+        // Top-center cresting frond
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.21, 0.6),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.21, 0.75),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.15, 0.82),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.27, 0.7),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.58),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Upper-right sweeping frond
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.25, 0.58),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.56),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.46, 0.44),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.48),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.25, 0.54),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Mid-right drooping frond
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.25, 0.54),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.44),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.28),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.36),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.5),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Lower-left arching frond
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.21, 0.56),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.6),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.05, 0.48),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.52),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.53),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Crisp palm frond central ribs
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.6),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.8),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.24, 0.56),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.46),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.25, 0.53),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.5, 0.31),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Cluster of 3 coconuts nestled under the crown
         {
           kind: 'circle',
-          cx: cocoPt.x,
-          cy: cocoPt.y,
-          r: 2.3,
+          cx: coco1.x,
+          cy: coco1.y,
+          r: cocoR,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: coco2.x,
+          cy: coco2.y,
+          r: cocoR,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: coco3.x,
+          cy: coco3.y,
+          r: round2(cocoR * 0.92),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -616,6 +993,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'v-fold',
         preferredWingAngleDeg: beta,
+        frontProfile: profile,
+        backProfile: profile,
         artByPanel: {
           'v-front-wing': wingArt,
           'v-back-wing': wingArt,
@@ -624,7 +1003,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 5. Harbor Plank Pier (Cross-Bridge, H=22mm for >=20mm hinge)
+  // 5. Harbor Plank Pier (Cross-Bridge, H=22mm — Tier C Polish)
   {
     id: 'ocean-dock-bridge',
     world: 'ocean-island',
@@ -638,53 +1017,133 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.4, H * 0.19));
+      const buoyR = round2(Math.min(4.0, H * 0.18));
       const art: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, H - 5, 4, 'secondary'),
-        // Left & right dock pilings
+        // Weathered pier deck planks
+        ...timberPlanks(1.6, 1.6, W - 3.2, H - 5.0, 4, 'secondary'),
+        // Draped coastal seaweed along lower piling waterline
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.08, 1.2),
+            pt(W * 0.25, 1.2),
+            pt(W * 0.22, H * 0.24),
+            pt(W * 0.11, H * 0.2),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.75, 1.2),
+            pt(W * 0.92, 1.2),
+            pt(W * 0.89, H * 0.22),
+            pt(W * 0.78, H * 0.25),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sturdy twin harbor dock pilings aligned under bollard crest caps
         {
           kind: 'rect',
-          x: 4.5,
+          x: round2(W * 0.12),
           y: 1.5,
-          w: 4.2,
-          h: round2(H - 3),
-          rx: 1,
+          w: round2(W * 0.11),
+          h: round2(H - 2.6),
+          rx: 1.0,
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'rect',
-          x: round2(W - 8.7),
+          x: round2(W * 0.77),
           y: 1.5,
-          w: 4.2,
-          h: round2(H - 3),
-          rx: 1,
+          w: round2(W * 0.11),
+          h: round2(H - 2.6),
+          rx: 1.0,
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Coiled harbor rope ring in center
+        // Rope mooring wraps around both pilings
         {
-          kind: 'circle',
-          cx: round2(W / 2),
-          cy: round2(H * 0.5),
-          r: 4.2,
+          kind: 'rect',
+          x: round2(W * 0.11),
+          y: round2(H * 0.68),
+          w: round2(W * 0.13),
+          h: round2(H * 0.12),
+          rx: 0.7,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
         {
+          kind: 'rect',
+          x: round2(W * 0.76),
+          y: round2(H * 0.68),
+          w: round2(W * 0.13),
+          h: round2(H * 0.12),
+          rx: 0.7,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Swagging harbor safety rope between bollards
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.23, H * 0.78),
+            pt(W * 0.36, H * 0.66),
+            pt(W * 0.5, H * 0.63),
+            pt(W * 0.64, H * 0.66),
+            pt(W * 0.77, H * 0.78),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Striped harbor life-ring buoy hanging at center
+        {
           kind: 'circle',
-          cx: round2(W / 2),
-          cy: round2(H * 0.5),
-          r: 2.0,
+          cx: round2(W * 0.5),
+          cy: round2(H * 0.4),
+          r: buoyR,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.5),
+          cy: round2(H * 0.4),
+          r: round2(buoyR * 0.5),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
         },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.5 - buoyR * 0.9, H * 0.4), pt(W * 0.5 - buoyR * 0.5, H * 0.4)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.5 + buoyR * 0.5, H * 0.4), pt(W * 0.5 + buoyR * 0.9, H * 0.4)],
+          role: 'trim',
+          stroke: 'detail',
+        },
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile: bridgeRailingCrest(W, H, crestH, 'bollard'),
         artByPanel: {
           'cross-bridge': art,
         },
@@ -692,7 +1151,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 6. Sun & Seagulls (Mounted Child Compact V-Fold Topper)
+  // 6. Sun & Seagulls (Mounted Child Compact V-Fold Topper — Tier B Polish)
   {
     id: 'ocean-sun-gulls',
     world: 'ocean-island',
@@ -707,29 +1166,89 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const sunPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.44);
-      const gullPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.2);
+      const s = Math.min(wingLen, ridgeLen);
+      const sunPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.29, 0.44);
+      const sunR = round2(s * 0.115);
+      const cloudPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.18);
+      const gull1 = vFoldWingPt(wingLen, ridgeLen, beta, 0.56, 0.18);
+      const gull2 = vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.34);
+
+      // 8 delicate sunbeam rays radiating cleanly around sun disk
+      const sunRays: ArtPrimitive[] = [];
+      for (let i = 0; i < 8; i += 1) {
+        const ang = (i * Math.PI) / 4;
+        const r0 = sunR * 1.18;
+        const r1 = sunR * 1.48;
+        sunRays.push({
+          kind: 'polyline',
+          points: [
+            pt(sunPt.x + Math.cos(ang) * r0, sunPt.y + Math.sin(ang) * r0),
+            pt(sunPt.x + Math.cos(ang) * r1, sunPt.y + Math.sin(ang) * r1),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+        });
+      }
+
       const wingArt: ArtPrimitive[] = [
-        // Bright smiling sun disk
+        // Soft B&W-safe warm golden sun glow halo
         {
           kind: 'circle',
           cx: sunPt.x,
           cy: sunPt.y,
-          r: 3.6,
+          r: round2(sunR * 1.62),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.3,
+        },
+        ...sunRays,
+        // Warm radiant sun disk
+        {
+          kind: 'circle',
+          cx: sunPt.x,
+          cy: sunPt.y,
+          r: sunR,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Simple soaring seagull V-stroke (printed, zero fragile wire cuts)
+        // Layered puffy coastal cloud
+        ...layeredCloudPrimitives(cloudPt.x, cloudPt.y, s * 0.34, s * 0.19, {
+          fillRole: 'trim',
+          shadowRole: 'secondary',
+          detailRole: 'secondary',
+          includeShadow: true,
+          includeBaseWash: true,
+          includeDetailArcs: true,
+        }),
+        // Two graceful soaring M-wing seagulls
         {
           kind: 'polyline',
           points: [
-            pt(gullPt.x - 3.2, gullPt.y + 1.4),
-            pt(gullPt.x, gullPt.y),
-            pt(gullPt.x + 3.2, gullPt.y + 1.4),
+            pt(gull1.x - s * 0.14, gull1.y + s * 0.03),
+            pt(gull1.x - s * 0.07, gull1.y + s * 0.08),
+            pt(gull1.x, gull1.y),
+            pt(gull1.x + s * 0.07, gull1.y + s * 0.08),
+            pt(gull1.x + s * 0.14, gull1.y + s * 0.03),
           ],
           role: 'trim',
           stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(gull2.x - s * 0.11, gull2.y + s * 0.02),
+            pt(gull2.x - s * 0.055, gull2.y + s * 0.065),
+            pt(gull2.x, gull2.y),
+            pt(gull2.x + s * 0.055, gull2.y + s * 0.065),
+            pt(gull2.x + s * 0.11, gull2.y + s * 0.02),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          smooth: true,
         },
       ];
       return {
@@ -1497,6 +2016,790 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
             'stage-deck': upperDeckArt,
           },
         },
+      };
+    },
+  },
+
+  // 11. Pirate Parrot (Core Standee +1 — Closed-Base A-Frame)
+  {
+    id: 'ocean-parrot-standee',
+    world: 'ocean-island',
+    name: { en: 'Pirate Parrot', de: 'Piratenpapagei' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 27, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: OCEAN_PARROT_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        // Tail feathers sweeping beneath wooden perch
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.24),
+            pt(cx + W * 0.14, H * 0.24),
+            pt(cx + W * 0.08, H * 0.08),
+            pt(cx - W * 0.08, H * 0.08),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Weathered timber perch bar
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.36),
+          y: round2(H * 0.2),
+          w: round2(W * 0.72),
+          h: round2(H * 0.075),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Plump scarlet-coral parrot body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.45, W * 0.24, H * 0.21, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Layered colorful blue & emerald parrot wings flanking body
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.2, H * 0.56),
+            pt(cx - W * 0.34, H * 0.44),
+            pt(cx - W * 0.26, H * 0.28),
+            pt(cx - W * 0.14, H * 0.36),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.2, H * 0.56),
+            pt(cx + W * 0.34, H * 0.44),
+            pt(cx + W * 0.26, H * 0.28),
+            pt(cx + W * 0.14, H * 0.36),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.24, H * 0.39, W * 0.06, H * 0.09, 8),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.24, H * 0.39, W * 0.06, H * 0.09, 8),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Little parrot claws gripping perch
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.1),
+          cy: round2(H * 0.26),
+          r: 1.35,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.1),
+          cy: round2(H * 0.26),
+          r: 1.35,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Friendly parrot head & cream eye cheek ring
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.67),
+          r: round2(Math.min(W * 0.23, H * 0.165)),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.67, W * 0.18, H * 0.1, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...characterFacePrimitives(cx, H * 0.67, Math.min(W * 0.19, H * 0.14), {
+          eyeRole: 'secondary',
+          cheekRole: 'primary',
+          mouthRole: 'accent',
+          mouthStyle: 'beak',
+        }),
+        // Jaunty pirate tricorn hat with golden star emblem
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.3, H * 0.79),
+            pt(cx + W * 0.3, H * 0.79),
+            pt(cx + W * 0.2, H * 0.93),
+            pt(cx, H * 0.95),
+            pt(cx - W * 0.2, H * 0.93),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx, H * 0.86, 2.0, 0.95),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        // Perch bar behind parrot
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.36),
+          y: round2(H * 0.22),
+          w: round2(W * 0.72),
+          h: round2(H * 0.07),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cascading multi-colored back tail plumes
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.42),
+            pt(cx - W * 0.04, H * 0.42),
+            pt(cx - W * 0.08, H * 0.08),
+            pt(cx - W * 0.2, H * 0.12),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.04, H * 0.42),
+            pt(cx + W * 0.18, H * 0.42),
+            pt(cx + W * 0.2, H * 0.12),
+            pt(cx + W * 0.08, H * 0.08),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.08, H * 0.44),
+            pt(cx + W * 0.08, H * 0.44),
+            pt(cx + W * 0.05, H * 0.07),
+            pt(cx - W * 0.05, H * 0.07),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Layered back wings & back of pirate hat
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.52, W * 0.28, H * 0.2, 12),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.34), pt(cx, H * 0.66)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.68),
+          r: round2(Math.min(W * 0.22, H * 0.155)),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.28, H * 0.79),
+            pt(cx + W * 0.28, H * 0.79),
+            pt(cx + W * 0.19, H * 0.93),
+            pt(cx - W * 0.19, H * 0.93),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. First Mate (Core Standee +2 — Closed-Base A-Frame)
+  {
+    id: 'ocean-sailor-standee',
+    world: 'ocean-island',
+    name: { en: 'First Mate', de: 'Matrosin' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 27, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: OCEAN_SAILOR_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        // Sturdy deck boots
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.08),
+          w: round2(W * 0.17),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.08),
+          w: round2(W * 0.17),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Nautical sailor-blue trousers
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.26, H * 0.18),
+            pt(cx + W * 0.26, H * 0.18),
+            pt(cx + W * 0.22, H * 0.36),
+            pt(cx - W * 0.22, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Striped white-and-blue sailor shirt
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.34),
+          w: round2(W * 0.48),
+          h: round2(H * 0.25),
+          rx: 2.0,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.22, H * 0.4), pt(cx + W * 0.22, H * 0.4)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.22, H * 0.46), pt(cx + W * 0.22, H * 0.46)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.22, H * 0.52), pt(cx + W * 0.22, H * 0.52)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        // Tied coral neckerchief & golden anchor pin
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.16, H * 0.58),
+            pt(cx + W * 0.16, H * 0.58),
+            pt(cx, H * 0.47),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.11),
+          cy: round2(H * 0.39),
+          r: 1.4,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Brass telescoping spyglass held aloft on right
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.14, H * 0.44),
+            pt(cx + W * 0.34, H * 0.54),
+            pt(cx + W * 0.3, H * 0.6),
+            pt(cx + W * 0.11, H * 0.49),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Chestnut bob hair behind face
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.72, W * 0.26, H * 0.14, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Smiling sailor face
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.71),
+          r: round2(Math.min(W * 0.2, H * 0.14)),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...characterFacePrimitives(cx, H * 0.71, Math.min(W * 0.18, H * 0.125), {
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+        }),
+        // Crisp white sailor cap with nautical blue ribbon band
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.22, H * 0.82),
+            pt(cx + W * 0.22, H * 0.82),
+            pt(cx + W * 0.26, H * 0.92),
+            pt(cx - W * 0.26, H * 0.92),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.8),
+          w: round2(W * 0.4),
+          h: round2(H * 0.045),
+          rx: 0.6,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        // Boots & nautical blue trousers
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.08),
+          w: round2(W * 0.17),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.08),
+          w: round2(W * 0.17),
+          h: round2(H * 0.12),
+          rx: 1.2,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.26, H * 0.18),
+            pt(cx + W * 0.26, H * 0.18),
+            pt(cx + W * 0.22, H * 0.36),
+            pt(cx - W * 0.22, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Striped back shirt & classic square sailor collar flap
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.34),
+          w: round2(W * 0.48),
+          h: round2(H * 0.25),
+          rx: 2.0,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.44),
+          w: round2(W * 0.42),
+          h: round2(H * 0.15),
+          rx: 1.0,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.17, H * 0.48),
+            pt(cx + W * 0.17, H * 0.48),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Back of bob hair & white sailor cap with ribbon tails
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.71, W * 0.24, H * 0.14, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.22, H * 0.82),
+            pt(cx + W * 0.22, H * 0.82),
+            pt(cx + W * 0.26, H * 0.92),
+            pt(cx - W * 0.26, H * 0.92),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.8),
+          w: round2(W * 0.4),
+          h: round2(H * 0.045),
+          rx: 0.6,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.04, H * 0.8), pt(cx - W * 0.1, H * 0.68)],
+          role: 'roof',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.04, H * 0.8), pt(cx + W * 0.1, H * 0.68)],
+          role: 'roof',
+          stroke: 'major',
+        },
+      ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 13. Wave Dolphin (Bonus Standee +1 — Closed-Base A-Frame)
+  {
+    id: 'ocean-dolphin-standee',
+    world: 'ocean-island',
+    name: { en: 'Wave Dolphin', de: 'Delfin' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: OCEAN_DOLPHIN_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const waveSplash: ArtPrimitive[] = [
+        // Curling lagoon wave splash cradling the base
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.38, H * 0.09),
+            pt(cx + W * 0.38, H * 0.09),
+            pt(cx + W * 0.36, H * 0.28),
+            pt(cx + W * 0.2, H * 0.34),
+            pt(cx, H * 0.24),
+            pt(cx - W * 0.2, H * 0.34),
+            pt(cx - W * 0.36, H * 0.26),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - W * 0.28, H * 0.22),
+            pt(cx - W * 0.1, H * 0.17),
+            pt(cx + W * 0.1, H * 0.22),
+            pt(cx + W * 0.28, H * 0.18),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+      ];
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
+        // Dorsal fin sweeping behind leaping arch
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.1, H * 0.72),
+            pt(cx - W * 0.26, H * 0.86),
+            pt(cx - W * 0.22, H * 0.66),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sweeping twin-lobed tail fluke on left
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.26, H * 0.36),
+            pt(cx - W * 0.36, H * 0.24),
+            pt(cx - W * 0.2, H * 0.28),
+            pt(cx - W * 0.1, H * 0.2),
+            pt(cx - W * 0.14, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Gracefully leaping friendly dolphin body
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.24, H * 0.34),
+            pt(cx - W * 0.24, H * 0.62),
+            pt(cx - W * 0.08, H * 0.84),
+            pt(cx + W * 0.14, H * 0.84),
+            pt(cx + W * 0.32, H * 0.64),
+            pt(cx + W * 0.34, H * 0.52),
+            pt(cx + W * 0.16, H * 0.44),
+            pt(cx + W * 0.02, H * 0.56),
+            pt(cx - W * 0.08, H * 0.46),
+            pt(cx - W * 0.12, H * 0.3),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Soft pale dolphin belly crescent
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.24, H * 0.54),
+            pt(cx + W * 0.12, H * 0.48),
+            pt(cx - W * 0.04, H * 0.56),
+            pt(cx - W * 0.12, H * 0.4),
+            pt(cx - W * 0.02, H * 0.64),
+            pt(cx + W * 0.16, H * 0.62),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Pectoral flipper
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.08, H * 0.52),
+            pt(cx + W * 0.0, H * 0.36),
+            pt(cx + W * 0.18, H * 0.42),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Friendly dolphin face
+        ...characterFacePrimitives(cx + W * 0.12, H * 0.68, Math.min(W * 0.16, H * 0.115), {
+          eyeRole: 'foliage',
+          cheekRole: 'roof',
+          mouthRole: 'foliage',
+          mouthStyle: 'smile',
+        }),
+        ...waveSplash,
+        // Sparkling sunlit water spray droplets arcing above leap
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.12),
+          cy: round2(H * 0.92),
+          r: 1.3,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.2),
+          cy: round2(H * 0.89),
+          r: 1.2,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
+        // Back arched dolphin silhouette with dorsal fin & twin tail flukes
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.06, H * 0.72),
+            pt(cx + W * 0.24, H * 0.88),
+            pt(cx + W * 0.2, H * 0.66),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.24, H * 0.34),
+            pt(cx + W * 0.24, H * 0.64),
+            pt(cx + W * 0.08, H * 0.84),
+            pt(cx - W * 0.14, H * 0.84),
+            pt(cx - W * 0.3, H * 0.62),
+            pt(cx - W * 0.22, H * 0.44),
+            pt(cx + W * 0.04, H * 0.56),
+            pt(cx + W * 0.12, H * 0.32),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Twin tail fluke on back right
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.12, H * 0.36),
+            pt(cx + W * 0.36, H * 0.24),
+            pt(cx + W * 0.2, H * 0.28),
+            pt(cx + W * 0.08, H * 0.2),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit dorsal sheen (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.02, H * 0.74, W * 0.14, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.38,
+          smooth: true,
+        },
+        ...waveSplash,
+      ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
       };
     },
   },

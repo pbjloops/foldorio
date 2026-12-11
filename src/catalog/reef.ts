@@ -1,19 +1,24 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 6: Coral Reef (Korallenriff)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 12 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
 import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
-  domeCrest,
+  bridgeRailingCrest,
+  characterFacePrimitives,
+  fishPrimitives,
+  kelpFrondRibbon,
+  kelpWaveCrest,
   ovalPolygon,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
+  standeeStickerBacking,
   starPolygon,
   timberPlanks,
   vFoldWingBowProfile,
@@ -30,21 +35,21 @@ const REEF_ARCH_PALETTE: Readonly<Record<ColorRole, string>> = {
 };
 
 const REEF_KELP_PALETTE: Readonly<Record<ColorRole, string>> = {
-  primary: '#93c3a8',   // Lush kelp sea-green
-  secondary: '#b4dac2', // Sunlit kelp leaf
-  roof: '#e8a692',      // Friendly reef fish coral
-  foliage: '#8abca2',   // Deep frond sage
-  accent: '#f2d884',    // Shimmering bubbles gold
-  trim: '#f7f8f4',      // Seafoam highlight
+  primary: '#b2dce4',   // Sunlit turquoise kelp-forest water
+  secondary: '#aad8b8', // Sunlit serrated kelp leaf blades
+  roof: '#ec9f86',      // Striped coral reef fish & holdfast coral
+  foliage: '#88bc9e',   // Lush wavy kelp stalks
+  accent: '#f4dc86',    // Golden air bladders & sunbeams
+  trim: '#f9f8f3',      // Shimmering bubbles & fish stripes
 };
 
 const REEF_GARDEN_PALETTE: Readonly<Record<ColorRole, string>> = {
-  primary: '#ebb09c',   // Coral garden salmon-pink
-  secondary: '#d8c2de', // Sea anemone lavender
-  roof: '#f0c488',      // Brain coral apricot
-  foliage: '#96c4aa',   // Seaweed sprig
-  accent: '#f4dc86',    // Starfish gold
-  trim: '#f8f5ef',      // Shell cream
+  primary: '#b6dce4',   // Sunlit coral garden lagoon water
+  secondary: '#d8bfe2', // Lush sea anemone lavender fronds
+  roof: '#f0a888',      // Brain coral apricot & peeking clownfish
+  foliage: '#94c4aa',   // Swaying reef seagrass sprigs
+  accent: '#f4dc86',    // Starfish & bulbous anemone tips gold
+  trim: '#faf7f0',      // Shell, clownfish stripe & bubble cream
 };
 
 const REEF_CLAM_PALETTE: Readonly<Record<ColorRole, string>> = {
@@ -99,6 +104,33 @@ const REEF_OCTOPUS_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#96c4ac',   // Reef kelp base
   accent: '#f4dc86',    // Bubble & suction gold
   trim: '#f9f6f2',      // Eye highlight cream
+};
+
+const REEF_DIVER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#98c4dc',   // Sunlit aqua diving wetsuit
+  secondary: '#f2c87c', // Classic brass diving helmet & tanks
+  roof: '#e8a28c',      // Coral suit stripes & swim flippers
+  foliage: '#96c4ac',   // Reef gauge & kelp mint
+  accent: '#f4dc86',    // Diving lamp & bubble shimmer gold
+  trim: '#faf7f0',      // Warm cream protective sticker halo
+};
+
+const REEF_CLOWNFISH_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#f2a878',   // Cheerful clownfish tangerine
+  secondary: '#d8bfe2', // Swaying sea anemone lavender
+  roof: '#ec9c88',      // Warm coral reef base
+  foliage: '#96c6ac',   // Reef seagrass mint
+  accent: '#f4dc86',    // Bulbous anemone tips & bubbles gold
+  trim: '#faf7f0',      // Warm cream sticker halo & white stripes
+};
+
+const REEF_MERMAID_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#92c8be',   // Shimmering seafoam mermaid tail
+  secondary: '#f4d4b8', // Warm sunlit skin peach
+  roof: '#ec9e94',      // Flowing coral-rose hair & shell bodice
+  foliage: '#b2dcd0',   // Scalloped tail fin & scale highlight
+  accent: '#f4dc86',    // Golden starfish hair clip & pearls
+  trim: '#faf7f0',      // Warm cream protective sticker halo
 };
 
 function buildReefArchWingArt(
@@ -217,7 +249,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 2. Swaying Kelp Forest (Starter Parallel-Stage Prop)
+  // 2. Swaying Kelp Forest (Starter Parallel-Stage Prop — Flagship Tier A Redraw)
   {
     id: 'reef-kelp-forest',
     world: 'coral-reef',
@@ -233,83 +265,546 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.5, D);
+      const clampX: readonly [number, number] = [1.4, round2(W - 1.4)];
+      const clampY: readonly [number, number] = [1.2, round2(H - 1.0)];
+
       const riserArt: ArtPrimitive[] = [
-        // Tall wavy kelp stems
+        // Sunlit underwater caustic sunbeam shafts (omitted cleanly in B&W)
         {
-          kind: 'polyline',
-          points: [pt(W * 0.24, 1), pt(W * 0.2, H * 0.45), pt(W * 0.28, H * 0.9)],
+          kind: 'poly',
+          points: [
+            pt(W * 0.14, H * 0.94),
+            pt(W * 0.34, H * 0.94),
+            pt(W * 0.48, H * 0.2),
+            pt(W * 0.28, H * 0.2),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.22,
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.58, H * 0.94),
+            pt(W * 0.78, H * 0.94),
+            pt(W * 0.9, H * 0.24),
+            pt(W * 0.72, H * 0.24),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.2,
+          smooth: true,
+        },
+        // Soft seabed shadow behind holdfast rocks (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.08, W * 0.44, H * 0.07, 12),
           role: 'foliage',
-          stroke: 'major',
-          smooth: true,
-        },
-        {
-          kind: 'polyline',
-          points: [pt(W * 0.72, 1), pt(W * 0.78, H * 0.48), pt(W * 0.7, H * 0.9)],
-          role: 'foliage',
-          stroke: 'major',
-          smooth: true,
-        },
-        // Broad swaying kelp leaf ovals
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.26, H * 0.34, 5.2, 2.8, 10),
-          role: 'secondary',
-          stroke: 'major',
+          stroke: 'none',
           bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.24,
           smooth: true,
         },
+        // 3 lush wavy kelp ribbon stalks with serrated leaf blades & golden air bladders
+        ...kelpFrondRibbon(W * 0.2, H * 0.12, H * 0.79, {
+          stalkWidthMm: round2(W * 0.052),
+          swayMm: round2(W * 0.05),
+          phaseDeg: 18,
+          bladePairs: 3,
+          bladeLengthMm: round2(W * 0.145),
+          stalkRole: 'foliage',
+          bladeRole: 'secondary',
+          bladderRole: 'accent',
+          includeBladders: true,
+          clampX,
+          clampY,
+        }),
+        ...kelpFrondRibbon(W * 0.48, H * 0.14, H * 0.81, {
+          stalkWidthMm: round2(W * 0.048),
+          swayMm: round2(W * 0.045),
+          phaseDeg: 145,
+          bladePairs: 3,
+          bladeLengthMm: round2(W * 0.135),
+          stalkRole: 'foliage',
+          bladeRole: 'secondary',
+          bladderRole: 'accent',
+          includeBladders: true,
+          clampX,
+          clampY,
+        }),
+        ...kelpFrondRibbon(W * 0.79, H * 0.12, H * 0.77, {
+          stalkWidthMm: round2(W * 0.052),
+          swayMm: round2(W * 0.05),
+          phaseDeg: 275,
+          bladePairs: 3,
+          bladeLengthMm: round2(W * 0.145),
+          stalkRole: 'foliage',
+          bladeRole: 'secondary',
+          bladderRole: 'accent',
+          includeBladders: true,
+          clampX,
+          clampY,
+        }),
+        // Anchored holdfast coral rock cluster along seabed floor
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.22, H * 0.68, 4.8, 2.6, 10),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.74, H * 0.56, 5.2, 2.8, 10),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        // Friendly little coral fish peeking in center
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.46, 5.0, 3.0, 12),
+          points: [
+            pt(W * 0.05, 0.9),
+            pt(W * 0.4, 0.9),
+            pt(W * 0.36, H * 0.16),
+            pt(W * 0.22, H * 0.21),
+            pt(W * 0.08, H * 0.14),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Rising bubbles
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.6, 0.9),
+            pt(W * 0.95, 0.9),
+            pt(W * 0.92, H * 0.15),
+            pt(W * 0.78, H * 0.2),
+            pt(W * 0.64, H * 0.14),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.11, W * 0.18, H * 0.09, 12),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Holdfast coral rock sunlit top highlight (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.22, H * 0.15, W * 0.09, H * 0.03, 8),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
+          smooth: true,
+        },
+        // Unmistakable striped reef fish gliding through the kelp forest
+        ...fishPrimitives(W * 0.58, H * 0.44, W * 0.34, H * 0.23, {
+          facing: 'right',
+          bodyRole: 'roof',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'foliage',
+          cheekRole: 'roof',
+          stripes: 2,
+          tailStyle: 'forked',
+          showSmile: true,
+        }),
+        // Playful smaller companion fish darting above left kelp
+        ...fishPrimitives(W * 0.36, H * 0.69, W * 0.22, H * 0.15, {
+          facing: 'left',
+          bodyRole: 'accent',
+          finRole: 'roof',
+          stripeRole: 'trim',
+          eyeRole: 'foliage',
+          cheekRole: 'roof',
+          stripes: 1,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        // Rising shimmering bubbles with translucent halos
         {
           kind: 'circle',
-          cx: round2(W * 0.52),
-          cy: round2(H * 0.76),
-          r: 2.0,
+          cx: round2(W * 0.72),
+          cy: round2(H * 0.65),
+          r: round2(Math.min(2.6, W * 0.068)),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.12,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.72),
+          cy: round2(H * 0.65),
+          r: round2(Math.min(1.85, W * 0.048)),
           role: 'trim',
           stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.63),
+          cy: round2(H * 0.8),
+          r: round2(Math.min(2.1, W * 0.055)),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.12,
+          opacity: 0.3,
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.63),
+          cy: round2(H * 0.8),
+          r: round2(Math.min(1.4, W * 0.036)),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.35),
+          cy: round2(H * 0.86),
+          r: round2(Math.min(1.15, W * 0.03)),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const deckArt: ArtPrimitive[] = [
+        // Rippled sandy seabed terrace
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, D * 0.44, W * 0.4, Math.max(2.6, D * 0.32), 14),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Coral pebble & starfish tucked on seabed deck
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.28, D * 0.46, Math.min(3.0, D * 0.22), Math.min(1.3, D * 0.1)),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.7, D * 0.42, Math.min(4.2, W * 0.11), Math.min(2.4, D * 0.18), 10),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.38, D * 0.28), pt(W * 0.52, D * 0.36), pt(W * 0.64, D * 0.28)],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+      ];
+      return {
+        primitive: 'parallel-stage',
+        ridgeWidthMm: safeRidgeWidth(W, 1.0),
+        ridgeCrestProfile: kelpWaveCrest(W, H, crestH),
+        artByPanel: {
+          'stage-riser': riserArt,
+          'stage-deck': deckArt,
+        },
+      };
+    },
+  },
+
+  // 3. Coral Garden (Starter Parallel-Stage Prop, hosts children — Tier A Redraw)
+  {
+    id: 'reef-anemone-mound',
+    world: 'coral-reef',
+    name: { en: 'Coral Garden', de: 'Korallengarten' },
+    primitive: 'parallel-stage',
+    allowedZones: ['mid-stage', 'foreground'],
+    canHostChildren: true,
+    nominalSizeMm: { widthMm: 44, heightMm: 30, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: REEF_GARDEN_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const D = sizeMm.depthMm;
+      const crestH = safeCrestHeight(8.0, D);
+      const anemX = W * 0.28;
+      const anemBaseY = H * 0.24;
+
+      // 6 radial bulbous-tipped sea anemone fronds
+      const frondConfigs: readonly (readonly [number, number, number])[] = [
+        [-64, 0.26, 0.36],
+        [-36, 0.28, 0.42],
+        [-10, 0.29, 0.45],
+        [16, 0.28, 0.43],
+        [42, 0.26, 0.39],
+        [66, 0.23, 0.33],
+      ];
+      const anemoneFronds: ArtPrimitive[] = [];
+      for (const [deg, rxFrac, ryFrac] of frondConfigs) {
+        const rad = ((90 - deg) * Math.PI) / 180;
+        const ux = Math.cos(rad);
+        const uy = Math.sin(rad);
+        const nx = -uy;
+        const ny = ux;
+        const len = Math.min(W * rxFrac, H * ryFrac);
+        const halfBase = Math.max(1.1, W * 0.032);
+        const midCurve = (deg >= 0 ? 1 : -1) * len * 0.14;
+        const tipX = Math.max(2.0, Math.min(W - 2.0, anemX + ux * len));
+        const tipY = Math.max(2.0, Math.min(H - 2.2, anemBaseY + uy * len));
+        anemoneFronds.push({
+          kind: 'poly',
+          points: [
+            pt(anemX + nx * halfBase, anemBaseY + ny * halfBase),
+            pt(anemX + ux * len * 0.55 + nx * (halfBase * 0.72) + midCurve * 0.4, anemBaseY + uy * len * 0.55 + ny * (halfBase * 0.72)),
+            pt(tipX, tipY),
+            pt(anemX + ux * len * 0.55 - nx * (halfBase * 0.72) + midCurve * 0.4, anemBaseY + uy * len * 0.55 - ny * (halfBase * 0.72)),
+            pt(anemX - nx * halfBase, anemBaseY - ny * halfBase),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        });
+        anemoneFronds.push({
+          kind: 'circle',
+          cx: round2(tipX),
+          cy: round2(tipY),
+          r: round2(Math.max(1.1, W * 0.032)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        });
+      }
+
+      const riserArt: ArtPrimitive[] = [
+        // Sunlit reef lagoon caustic glow wash (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.18, H * 0.94),
+            pt(W * 0.54, H * 0.94),
+            pt(W * 0.7, H * 0.25),
+            pt(W * 0.34, H * 0.25),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.22,
+          smooth: true,
+        },
+        // Swaying reef seagrass tufts framing edges
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.06, 1.0),
+            pt(W * 0.14, 1.0),
+            pt(W * 0.12, H * 0.46),
+            pt(W * 0.05, H * 0.58),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.86, 1.0),
+            pt(W * 0.94, 1.0),
+            pt(W * 0.95, H * 0.56),
+            pt(W * 0.87, H * 0.44),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Bulbous-tipped sea anemone fronds (left garden cluster)
+        ...anemoneFronds,
+        // Domed lavender sea anemone base mound
+        {
+          kind: 'arch',
+          cx: round2(anemX),
+          y: 1.0,
+          w: round2(W * 0.38),
+          h: round2(H * 0.32),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Apricot brain-coral dome (right garden cluster)
+        {
+          kind: 'arch',
+          cx: round2(W * 0.72),
+          y: 1.0,
+          w: round2(W * 0.42),
+          h: round2(H * 0.52),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit brain-coral dome sheen (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.69, H * 0.42, W * 0.12, H * 0.08, 10),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
+          smooth: true,
+        },
+        // Sinuous brain-coral ridges across right coral dome
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.57, H * 0.18),
+            pt(W * 0.65, H * 0.25),
+            pt(W * 0.74, H * 0.18),
+            pt(W * 0.84, H * 0.24),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.59, H * 0.34),
+            pt(W * 0.68, H * 0.4),
+            pt(W * 0.76, H * 0.33),
+            pt(W * 0.84, H * 0.38),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.64, H * 0.46),
+            pt(W * 0.72, H * 0.5),
+            pt(W * 0.8, H * 0.45),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Peeking clownfish darting playfully over the anemone garden
+        ...fishPrimitives(W * 0.54, H * 0.72, W * 0.3, H * 0.25, {
+          facing: 'right',
+          bodyRole: 'roof',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'secondary',
+          cheekRole: 'roof',
+          stripes: 2,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        // Foreground starfish & fluted scallop shell
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.46, H * 0.19, Math.min(3.8, W * 0.086), Math.min(1.8, W * 0.041)),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.58, H * 0.08),
+            pt(W * 0.68, H * 0.08),
+            pt(W * 0.7, H * 0.19),
+            pt(W * 0.63, H * 0.24),
+            pt(W * 0.56, H * 0.19),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.63, H * 0.09), pt(W * 0.63, H * 0.22)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.63, H * 0.09), pt(W * 0.58, H * 0.19)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.63, H * 0.09), pt(W * 0.68, H * 0.19)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Rising bubbles above clownfish
+        {
+          kind: 'circle',
+          cx: round2(W * 0.76),
+          cy: round2(H * 0.8),
+          r: round2(Math.min(2.3, W * 0.052)),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.12,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.76),
+          cy: round2(H * 0.8),
+          r: round2(Math.min(1.6, W * 0.036)),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.83),
+          cy: round2(H * 0.88),
+          r: round2(Math.min(1.1, W * 0.025)),
+          role: 'trim',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
       const deckArt: ArtPrimitive[] = [
         {
-          kind: 'circle',
-          cx: round2(W * 0.34),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(4.0, D * 0.3)),
-          role: 'secondary',
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, D * 0.45, W * 0.36, Math.max(2.6, D * 0.32), 12),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.32, D * 0.46, Math.min(2.8, D * 0.22), Math.min(1.2, D * 0.1)),
+          role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
         {
           kind: 'circle',
           cx: round2(W * 0.68),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(4.0, D * 0.3)),
-          role: 'trim',
+          cy: round2(D * 0.46),
+          r: round2(Math.min(2.4, D * 0.19)),
+          role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -326,108 +821,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 3. Coral Garden (Starter Parallel-Stage Prop, hosts children)
-  {
-    id: 'reef-anemone-mound',
-    world: 'coral-reef',
-    name: { en: 'Coral Garden', de: 'Korallengarten' },
-    primitive: 'parallel-stage',
-    allowedZones: ['mid-stage', 'foreground'],
-    canHostChildren: true,
-    nominalSizeMm: { widthMm: 44, heightMm: 30, depthMm: 14 },
-    safeScaleRange: [0.85, 1.15],
-    defaultPalette: REEF_GARDEN_PALETTE,
-    buildProfile: (sizeMm) => {
-      const W = sizeMm.widthMm;
-      const H = sizeMm.heightMm;
-      const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
-      const riserArt: ArtPrimitive[] = [
-        // Domed lavender sea anemone mound
-        {
-          kind: 'arch',
-          cx: round2(W * 0.34),
-          y: 1.0,
-          w: round2(W * 0.44),
-          h: round2(H * 0.64),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Sunlit anemone crown highlight
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.32, H * 0.52, W * 0.12, H * 0.08, 10),
-          role: 'secondary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.2,
-          opacity: 0.38,
-          smooth: true,
-        },
-        // Apricot brain-coral dome
-        {
-          kind: 'arch',
-          cx: round2(W * 0.7),
-          y: 1.0,
-          w: round2(W * 0.42),
-          h: round2(H * 0.52),
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Sunlit coral dome highlight
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.68, H * 0.42, W * 0.11, H * 0.07, 10),
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.2,
-          opacity: 0.36,
-          smooth: true,
-        },
-        // Cheerful starfish perched in foreground
-        {
-          kind: 'poly',
-          points: starPolygon(W * 0.5, H * 0.24, 4.2, 2.0),
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Rising bubbles above garden
-        {
-          kind: 'circle',
-          cx: round2(W * 0.52),
-          cy: round2(H * 0.78),
-          r: 2.2,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-      ];
-      const deckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.34, Math.max(3, D * 0.3), 12),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
-      return {
-        primitive: 'parallel-stage',
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: domeCrest(W, H, crestH, 0.72, 6),
-        artByPanel: {
-          'stage-riser': riserArt,
-          'stage-deck': deckArt,
-        },
-      };
-    },
-  },
-
-  // 4. Giant Pearl Shell (Mid-stage / Foreground V-Fold)
+  // 4. Giant Pearl Shell (Mid-stage / Foreground V-Fold — Tier B Polish)
   {
     id: 'reef-clam-vfold',
     world: 'coral-reef',
@@ -442,16 +836,77 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const pearlPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.26);
+      const profile = vFoldWingBowProfile(wingLen, ridgeLen, beta, 0.08);
+      const pearlPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.28);
+      const pearlR = round2(Math.min(4.0, wingLen * 0.18));
       const wingArt: ArtPrimitive[] = [
-        // Fluted shell rib rays
+        // Scalloped ribbed giant clam shell fan silhouette
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.06),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.78, 0.07),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.72, 0.19),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.58, 0.34),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.5),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.66),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.76),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.06, 0.72),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Iridescent coral inner mantle cushion
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.11, 0.11),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.64, 0.12),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.28),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.36, 0.44),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.56),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.48),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Iridescent pearlescent mantle sheen (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.15, 0.2),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.52, 0.2),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.42),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.15, 0.46),
+          ],
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+          smooth: true,
+        },
+        // Radiating fluted shell rib rays
         {
           kind: 'polyline',
           points: [
             vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.08),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.66, 0.24),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.72, 0.18),
           ],
-          role: 'secondary',
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.08),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.56, 0.34),
+          ],
+          role: 'primary',
           stroke: 'detail',
         },
         {
@@ -460,32 +915,72 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
             vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.08),
             vFoldWingPt(wingLen, ridgeLen, beta, 0.38, 0.52),
           ],
-          role: 'secondary',
+          role: 'primary',
           stroke: 'detail',
         },
-        // Gleaming giant pearl circle
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.08),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.68),
+          ],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        // Soft B&W-safe golden pearl glow halo
         {
           kind: 'circle',
           cx: pearlPt.x,
           cy: pearlPt.y,
-          r: 4.0,
+          r: round2(pearlR * 1.48),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.32,
+        },
+        // Gleaming giant central pearl
+        {
+          kind: 'circle',
+          cx: pearlPt.x,
+          cy: pearlPt.y,
+          r: pearlR,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
+        // Soft specular pearl catchlight (omitted cleanly in B&W)
         {
           kind: 'circle',
-          cx: round2(pearlPt.x - 1.0),
-          cy: round2(pearlPt.y + 1.0),
-          r: 1.2,
+          cx: round2(pearlPt.x - pearlR * 0.3),
+          cy: round2(pearlPt.y + pearlR * 0.3),
+          r: round2(Math.max(0.7, pearlR * 0.32)),
           role: 'trim',
-          stroke: 'detail',
+          stroke: 'none',
           bwFill: 'white',
+          shade: 0.25,
+          opacity: 0.88,
+        },
+        // Reef pebbles & seagrass tuft anchored at base
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.64, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.84, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.78, 0.11),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.66, 0.1),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
         },
       ];
       return {
         primitive: 'v-fold',
         preferredWingAngleDeg: beta,
+        frontProfile: profile,
+        backProfile: profile,
         artByPanel: {
           'v-front-wing': wingArt,
           'v-back-wing': wingArt,
@@ -494,7 +989,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 5. Sunken Deck Bridge (Cross-Bridge, H=22mm for >=20mm hinge)
+  // 5. Sunken Deck Bridge (Cross-Bridge, H=22mm — Tier C Polish)
   {
     id: 'reef-shipwreck-bridge',
     world: 'coral-reef',
@@ -508,50 +1003,137 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.4, H * 0.19));
+      const portR = round2(Math.min(3.5, H * 0.16));
       const art: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, H - 5, 4, 'secondary'),
-        // Twin sunken brass portholes
+        // Weathered sunken oak hull planks
+        ...timberPlanks(1.6, 1.6, W - 3.2, H - 5.2, 4, 'secondary'),
+        // Vertical hull timber ribs
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.14, 1.6), pt(W * 0.14, H - 3.6)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.86, 1.6), pt(W * 0.86, H - 3.6)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Twin sunken brass portholes with aqua glass & gleam
         {
           kind: 'circle',
-          cx: round2(W * 0.3),
+          cx: round2(W * 0.28),
           cy: round2(H * 0.5),
-          r: 3.6,
+          r: portR,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'circle',
-          cx: round2(W * 0.7),
+          cx: round2(W * 0.28),
           cy: round2(H * 0.5),
-          r: 3.6,
+          r: round2(portR * 0.6),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(W * 0.72),
+          cy: round2(H * 0.5),
+          r: portR,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Encrusted coral cluster in middle
+        {
+          kind: 'circle',
+          cx: round2(W * 0.72),
+          cy: round2(H * 0.5),
+          r: round2(portR * 0.6),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Encrusted coral fan cluster & starfish in center
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.28, 4.8, 2.8, 10),
+          points: [
+            pt(W * 0.42, 1.4),
+            pt(W * 0.58, 1.4),
+            pt(W * 0.61, H * 0.34),
+            pt(W * 0.54, H * 0.44),
+            pt(W * 0.5, H * 0.35),
+            pt(W * 0.46, H * 0.44),
+            pt(W * 0.39, H * 0.34),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Draped sea-moss band along top rail
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.5, H * 0.24, Math.min(2.6, H * 0.12), Math.min(1.2, H * 0.055)),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Wave-washed ship rail band & draped kelp garlands along top
         {
           kind: 'rect',
-          x: 2,
-          y: round2(H - 4.5),
-          w: round2(W - 4),
-          h: 3.0,
-          rx: 1.0,
+          x: 1.6,
+          y: round2(H - 4.0),
+          w: round2(W - 3.2),
+          h: 2.8,
+          rx: 0.9,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.16, H - 1.4),
+            pt(W * 0.38, H - 1.4),
+            pt(W * 0.32, H - 5.2),
+            pt(W * 0.22, H - 4.6),
+          ],
           role: 'foliage',
           stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.64, H - 1.4),
+            pt(W * 0.84, H - 1.4),
+            pt(W * 0.78, H - 5.0),
+            pt(W * 0.68, H - 4.4),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Tiny rising shipwreck bubbles
+        {
+          kind: 'circle',
+          cx: round2(W * 0.5),
+          cy: round2(H * 0.72),
+          r: 1.25,
+          role: 'trim',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile: bridgeRailingCrest(W, H, crestH, 'wave'),
         artByPanel: {
           'cross-bridge': art,
         },
@@ -559,7 +1141,7 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 6. Bubble School (Mounted Child Compact V-Fold Topper)
+  // 6. Bubble School (Mounted Child Compact V-Fold Topper — Tier A Redraw)
   {
     id: 'reef-bubbles-fish',
     world: 'coral-reef',
@@ -574,25 +1156,135 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const fishPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.24);
-      const bubPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.52);
+      const s = Math.min(wingLen, ridgeLen);
+      const leadPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.45, 0.24);
+      const upperPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.26, 0.5);
+      const lowerPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.18);
+      const bub1 = vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.68);
+      const bub2 = vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.44);
+      const bub3 = vFoldWingPt(wingLen, ridgeLen, beta, 0.62, 0.16);
       const wingArt: ArtPrimitive[] = [
-        // Cheerful oval reef fish
+        // Sunlit reef shimmer wash (omitted cleanly in B&W)
         {
           kind: 'poly',
-          points: ovalPolygon(fishPt.x, fishPt.y, 4.4, 2.5, 12),
-          role: 'secondary',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.34),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.28),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.3, 0.66),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.68),
+          ],
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.24,
+          smooth: true,
+        },
+        // Swaying kelp sprig rising along left base
+        {
+          kind: 'poly',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.18, 0.04),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.14, 0.32),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.07, 0.38),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.12, 0.06),
+            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.32),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Lively reef school: 3 unmistakable fish in staggered sizes & directions
+        ...fishPrimitives(leadPt.x, leadPt.y, s * 0.34, s * 0.21, {
+          facing: 'right',
+          bodyRole: 'secondary',
+          finRole: 'roof',
+          stripeRole: 'trim',
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          stripes: 2,
+          tailStyle: 'forked',
+          showSmile: true,
+        }),
+        ...fishPrimitives(upperPt.x, upperPt.y, s * 0.26, s * 0.17, {
+          facing: 'left',
+          bodyRole: 'roof',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          stripes: 1,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        ...fishPrimitives(lowerPt.x, lowerPt.y, s * 0.23, s * 0.15, {
+          facing: 'right',
+          bodyRole: 'accent',
+          finRole: 'roof',
+          stripeRole: 'trim',
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          stripes: 1,
+          tailStyle: 'fan',
+          showSmile: false,
+        }),
+        // Rising bubbles with soft translucent halos
+        {
+          kind: 'circle',
+          cx: bub1.x,
+          cy: bub1.y,
+          r: round2(s * 0.095),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.15,
+          opacity: 0.34,
+        },
+        {
+          kind: 'circle',
+          cx: bub1.x,
+          cy: bub1.y,
+          r: round2(s * 0.066),
+          role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Floating water bubble
         {
           kind: 'circle',
-          cx: bubPt.x,
-          cy: bubPt.y,
-          r: 2.6,
+          cx: bub2.x,
+          cy: bub2.y,
+          r: round2(s * 0.078),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.15,
+          opacity: 0.3,
+        },
+        {
+          kind: 'circle',
+          cx: bub2.x,
+          cy: bub2.y,
+          r: round2(s * 0.052),
           role: 'trim',
           stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: bub3.x,
+          cy: bub3.y,
+          r: round2(s * 0.05),
+          role: 'accent',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
@@ -1016,6 +1708,717 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'standee',
         silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 10. Reef Diver (Core Standee +1 — Closed-Base A-Frame)
+  {
+    id: 'reef-diver-standee',
+    world: 'coral-reef',
+    name: { en: 'Reef Diver', de: 'Tiefseetaucher' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: REEF_DIVER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        // Swim flippers planted along base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.2, H * 0.12, W * 0.14, H * 0.055, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.2, H * 0.12, W * 0.14, H * 0.055, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Wetsuit legs & torso
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.14),
+          w: round2(W * 0.18),
+          h: round2(H * 0.2),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.04),
+          y: round2(H * 0.14),
+          w: round2(W * 0.18),
+          h: round2(H * 0.2),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Waving diver arms
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.31, H * 0.44, W * 0.1, H * 0.075, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.31, H * 0.48, W * 0.1, H * 0.075, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Wetsuit chest with coral stripes & brass weight belt
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.28),
+          w: round2(W * 0.5),
+          h: round2(H * 0.28),
+          rx: 2.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.39),
+          w: round2(W * 0.48),
+          h: round2(H * 0.06),
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.26),
+          y: round2(H * 0.29),
+          w: round2(W * 0.52),
+          h: round2(H * 0.065),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.49),
+          r: round2(W * 0.065),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Brass diving helmet collar & dome
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.54),
+          w: round2(W * 0.44),
+          h: round2(H * 0.06),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(Math.min(W * 0.27, H * 0.2)),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit helmet dome highlight (omitted cleanly in B&W)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.08, H * 0.84, W * 0.1, H * 0.04, 8),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.42,
+          smooth: true,
+        },
+        // Helmet glass faceplate & friendly diver face
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(Math.min(W * 0.2, H * 0.148)),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        ...characterFacePrimitives(cx, H * 0.72, Math.min(W * 0.18, H * 0.135), {
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+        }),
+        // Rising diver bubbles
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.27),
+          cy: round2(H * 0.82),
+          r: 1.4,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.88 }),
+        // Flippers & wetsuit back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.2, H * 0.12, W * 0.14, H * 0.055, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.2, H * 0.12, W * 0.14, H * 0.055, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.15),
+          w: round2(W * 0.48),
+          h: round2(H * 0.41),
+          rx: 2.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Twin brass oxygen cylinders strapped to back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.28),
+          w: round2(W * 0.17),
+          h: round2(H * 0.28),
+          rx: 2.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.03),
+          y: round2(H * 0.28),
+          w: round2(W * 0.17),
+          h: round2(H * 0.28),
+          rx: 2.0,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Harness strap & valve bar
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.39),
+          w: round2(W * 0.44),
+          h: round2(H * 0.055),
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.11, H * 0.56), pt(cx, H * 0.61), pt(cx + W * 0.11, H * 0.56)],
+          role: 'foliage',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Back of brass diving helmet with rivet band
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(Math.min(W * 0.27, H * 0.2)),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.22, H * 0.72), pt(cx + W * 0.22, H * 0.72)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+      ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 11. Clownfish Pair (Core Standee +2 — Closed-Base A-Frame)
+  {
+    id: 'reef-clownfish-standee',
+    world: 'coral-reef',
+    name: { en: 'Clownfish Pair', de: 'Clownfisch-Paar' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 31, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: REEF_CLOWNFISH_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const anemoneBackdrop: ArtPrimitive[] = [
+        // Swaying lavender sea anemone fronds framing both clownfish
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.28, H * 0.14),
+            pt(cx - W * 0.34, H * 0.42),
+            pt(cx - W * 0.22, H * 0.52),
+            pt(cx - W * 0.16, H * 0.16),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.16, H * 0.16),
+            pt(cx + W * 0.24, H * 0.54),
+            pt(cx + W * 0.34, H * 0.42),
+            pt(cx + W * 0.28, H * 0.14),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.1, H * 0.14),
+            pt(cx - W * 0.06, H * 0.48),
+            pt(cx + W * 0.08, H * 0.46),
+            pt(cx + W * 0.1, H * 0.14),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Bulbous golden anemone frond tips
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.28),
+          cy: round2(H * 0.47),
+          r: 1.5,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.28),
+          cy: round2(H * 0.47),
+          r: 1.5,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Coral rock reef mound along bottom
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.14, W * 0.36, H * 0.09, 12),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
+        ...anemoneBackdrop,
+        // Cheerful parent clownfish nestled in anemone
+        ...fishPrimitives(cx + W * 0.02, H * 0.4, W * 0.62, H * 0.28, {
+          facing: 'right',
+          bodyRole: 'primary',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'roof',
+          cheekRole: 'roof',
+          stripes: 3,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        // Adorable baby clownfish swimming playfully above
+        ...fishPrimitives(cx - W * 0.04, H * 0.72, W * 0.44, H * 0.21, {
+          facing: 'left',
+          bodyRole: 'primary',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'roof',
+          cheekRole: 'roof',
+          stripes: 2,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        // Shimmering bubbles
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.18),
+          cy: round2(H * 0.86),
+          r: 1.4,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.92, waistRatio: 0.9 }),
+        ...anemoneBackdrop,
+        ...fishPrimitives(cx - W * 0.02, H * 0.4, W * 0.62, H * 0.28, {
+          facing: 'left',
+          bodyRole: 'primary',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'roof',
+          cheekRole: 'roof',
+          stripes: 3,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        ...fishPrimitives(cx + W * 0.04, H * 0.72, W * 0.44, H * 0.21, {
+          facing: 'right',
+          bodyRole: 'primary',
+          finRole: 'accent',
+          stripeRole: 'trim',
+          eyeRole: 'roof',
+          cheekRole: 'roof',
+          stripes: 2,
+          tailStyle: 'fan',
+          showSmile: true,
+        }),
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.18),
+          cy: round2(H * 0.86),
+          r: 1.4,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. Coral Mermaid (Bonus Standee +1 — Closed-Base A-Frame)
+  {
+    id: 'reef-mermaid-standee',
+    world: 'coral-reef',
+    name: { en: 'Coral Mermaid', de: 'Meerjungfrau' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 34, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: REEF_MERMAID_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.56));
+      const cx = W * 0.5;
+      const frontArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.9, waistRatio: 0.9 }),
+        // Flowing coral-rose mermaid hair behind shoulders
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.28, H * 0.5),
+            pt(cx - W * 0.3, H * 0.78),
+            pt(cx - W * 0.16, H * 0.92),
+            pt(cx + W * 0.16, H * 0.92),
+            pt(cx + W * 0.3, H * 0.78),
+            pt(cx + W * 0.28, H * 0.5),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sweeping twin-lobed mermaid tail fluke resting along base
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.34, H * 0.14),
+            pt(cx - W * 0.12, H * 0.08),
+            pt(cx + W * 0.08, H * 0.18),
+            pt(cx + W * 0.28, H * 0.09),
+            pt(cx + W * 0.34, H * 0.2),
+            pt(cx + W * 0.14, H * 0.26),
+            pt(cx - W * 0.16, H * 0.24),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Scalloped seafoam mermaid tail body
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.18),
+            pt(cx + W * 0.18, H * 0.18),
+            pt(cx + W * 0.22, H * 0.44),
+            pt(cx - W * 0.22, H * 0.44),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Delicate mermaid scale arcs on tail
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.14, H * 0.34), pt(cx, H * 0.31), pt(cx + W * 0.14, H * 0.34)],
+          role: 'foliage',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.12, H * 0.25), pt(cx, H * 0.22), pt(cx + W * 0.12, H * 0.25)],
+          role: 'foliage',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Upper torso & waving arms
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.24, H * 0.54, W * 0.09, H * 0.055, 8),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.24, H * 0.54, W * 0.09, H * 0.055, 8),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.17),
+          y: round2(H * 0.43),
+          w: round2(W * 0.34),
+          h: round2(H * 0.19),
+          rx: 2.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Scalloped shell bodice & pearl necklace
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.08),
+          cy: round2(H * 0.51),
+          r: round2(W * 0.085),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.08),
+          cy: round2(H * 0.51),
+          r: round2(W * 0.085),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.6), pt(cx, H * 0.57), pt(cx + W * 0.1, H * 0.6)],
+          role: 'accent',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Smiling mermaid face
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(Math.min(W * 0.2, H * 0.14)),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Soft curved bangs framing forehead
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.19, H * 0.77),
+            pt(cx - W * 0.04, H * 0.8),
+            pt(cx + W * 0.19, H * 0.76),
+            pt(cx + W * 0.14, H * 0.86),
+            pt(cx - W * 0.14, H * 0.86),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...characterFacePrimitives(cx, H * 0.71, Math.min(W * 0.18, H * 0.125), {
+          eyeRole: 'primary',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+        }),
+        // Golden starfish shell hair clip
+        {
+          kind: 'poly',
+          points: starPolygon(cx + W * 0.15, H * 0.83, 2.3, 1.1),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      const backArt: ArtPrimitive[] = [
+        ...standeeStickerBacking(W, H, topBridge, { shoulderRatio: 0.9, waistRatio: 0.9 }),
+        // Back mermaid tail fluke & scalloped tail
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.34, H * 0.18),
+            pt(cx - W * 0.14, H * 0.09),
+            pt(cx, H * 0.19),
+            pt(cx + W * 0.14, H * 0.09),
+            pt(cx + W * 0.34, H * 0.18),
+            pt(cx + W * 0.16, H * 0.25),
+            pt(cx - W * 0.16, H * 0.25),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.18),
+            pt(cx + W * 0.18, H * 0.18),
+            pt(cx + W * 0.22, H * 0.48),
+            pt(cx - W * 0.22, H * 0.48),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.14, H * 0.34), pt(cx, H * 0.31), pt(cx + W * 0.14, H * 0.34)],
+          role: 'foliage',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Cascading wavy mermaid hair covering upper back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.24, H * 0.44),
+            pt(cx, H * 0.4),
+            pt(cx + W * 0.24, H * 0.44),
+            pt(cx + W * 0.28, H * 0.76),
+            pt(cx + W * 0.16, H * 0.9),
+            pt(cx - W * 0.16, H * 0.9),
+            pt(cx - W * 0.28, H * 0.76),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.8), pt(cx - W * 0.14, H * 0.62), pt(cx - W * 0.08, H * 0.46)],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.8), pt(cx + W * 0.14, H * 0.62), pt(cx + W * 0.08, H * 0.46)],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Golden starfish hair clip at crown
+        {
+          kind: 'poly',
+          points: starPolygon(cx, H * 0.82, 2.4, 1.15),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.9, 0.9),
         topBridgeWidthMm: topBridge,
         floorFlapMm: 14,
         frontArt,

@@ -1,6 +1,6 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 8: Arctic Ice Cove (Polarwelt)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 12 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
@@ -8,13 +8,16 @@ import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
   brickCourses,
+  bridgeRailingCrest,
+  characterFacePrimitives,
   domeCrest,
+  kelpWaveCrest,
   ovalPolygon,
   pt,
   round2,
   safeCrestHeight,
   safeRidgeWidth,
-  scallopWave,
+  standeeStickerBacking,
   starPolygon,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -99,6 +102,33 @@ const ARCTIC_PENGUIN_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#a2d4c4',   // Polar ice patch base
   accent: '#f2c87e',    // Sunny golden beak & feet
   trim: '#f8fafc',      // Bright penguin belly
+};
+
+const ARCTIC_SEAL_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#a8c2d6',   // Harbor seal silver-blue coat
+  secondary: '#c8dce8', // Dappled seal belly & spots
+  roof: '#e6a8b2',      // Rosy happy seal cheeks
+  foliage: '#9ed6c4',   // Sparkling sea-ice patch base
+  accent: '#f4dc8a',    // Frost starlight glint
+  trim: '#faf7f0',      // Warm cream protective sticker halo
+};
+
+const ARCTIC_EXPLORER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#e49c82',   // Warm expedition parka coral
+  secondary: '#9ab8d4', // Insulated snow pants & goggles sky
+  roof: '#e8a8b2',      // Rosy cheeks & scarf accent
+  foliage: '#9cc8b6',   // Expedition pack & mittens mint
+  accent: '#f4d680',    // Brass compass & field notebook gold
+  trim: '#faf7f0',      // Warm cream sticker halo, fur & face
+};
+
+const ARCTIC_NARWHAL_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#a2c4dc',   // Cheerful baby narwhal glacier-blue
+  secondary: '#cce2f0', // Arctic dappled spots & sea spray
+  roof: '#e8a8b6',      // Rosy narwhal cheeks
+  foliage: '#9cd6c4',   // Polar aurora wave base
+  accent: '#f4d47c',    // Spiraled golden narwhal tusk
+  trim: '#faf7f0',      // Warm cream sticker halo & belly
 };
 
 function buildGlacierWingArt(
@@ -314,7 +344,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 3. Drifting Ice Ridge (Starter Parallel-Stage Prop, hosts children)
+  // 3. Drifting Ice Ridge (Tier B Polish — Starter Parallel-Stage Prop, hosts children)
   {
     id: 'arctic-floe-ridge',
     world: 'arctic-cove',
@@ -329,63 +359,222 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
-      const crestH = safeCrestHeight(8.0, D);
+      const crestH = safeCrestHeight(7.5, D);
       const riserArt: ArtPrimitive[] = [
-        // Layered drifting glacier ice slab
+        // Deep icy polar sea reflection band beneath ice floe (B&W-safe)
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: 0.8,
+          w: round2(W - 3.0),
+          h: round2(H * 0.16),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.14,
+          opacity: 0.26,
+        },
+        // Left faceted crystalline glacier peak (sunlit left plane + shaded right plane)
         {
           kind: 'poly',
           points: [
-            pt(W * 0.08, H * 0.16),
-            pt(W * 0.28, H * 0.72),
-            pt(W * 0.58, H * 0.54),
-            pt(W * 0.92, H * 0.16),
+            pt(W * 0.06, H * 0.18),
+            pt(W * 0.25, H * 0.78),
+            pt(W * 0.44, H * 0.42),
+            pt(W * 0.44, H * 0.18),
           ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
-          smooth: true,
         },
-        // Snow-crested right ice peak
         {
           kind: 'poly',
           points: [
-            pt(W * 0.44, H * 0.24),
-            pt(W * 0.72, H * 0.86),
-            pt(W * 0.92, H * 0.24),
+            pt(W * 0.25, H * 0.78),
+            pt(W * 0.44, H * 0.42),
+            pt(W * 0.34, H * 0.18),
+            pt(W * 0.22, H * 0.46),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Central tall geometric glacial crystal ridge spire
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.3, H * 0.18),
+            pt(W * 0.54, H * 0.92),
+            pt(W * 0.76, H * 0.52),
+            pt(W * 0.72, H * 0.18),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Shaded geometric right facet plane of central spire
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.54, H * 0.92),
+            pt(W * 0.76, H * 0.52),
+            pt(W * 0.64, H * 0.18),
+            pt(W * 0.5, H * 0.48),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Crisp sunlit crystal facet edge line
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.54, H * 0.92), pt(W * 0.5, H * 0.48), pt(W * 0.38, H * 0.24)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Right terraced sea-ice ridge crystal
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.64, H * 0.18),
+            pt(W * 0.8, H * 0.7),
+            pt(W * 0.94, H * 0.24),
+            pt(W * 0.92, H * 0.18),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.8, H * 0.7), pt(W * 0.77, H * 0.24)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Soft translucent glacial crystal sheen wash across sunlit facets (B&W-safe)
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.18, H * 0.54),
+            pt(W * 0.52, H * 0.84),
+            pt(W * 0.6, H * 0.68),
+            pt(W * 0.26, H * 0.38),
+          ],
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.42,
+        },
+        // Layered snowy sea-ice shelf ledges overhanging waterline
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.05, H * 0.17),
+            pt(W * 0.28, H * 0.27),
+            pt(W * 0.54, H * 0.22),
+            pt(W * 0.78, H * 0.29),
+            pt(W * 0.95, H * 0.17),
+            pt(W * 0.91, H * 0.11),
+            pt(W * 0.09, H * 0.11),
           ],
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Polar water wave along floe waterline
+        // Soft shadow along underside of snowdrift shelf (B&W-safe)
         {
           kind: 'polyline',
           points: [
-            pt(W * 0.06, H * 0.14),
-            pt(W * 0.28, H * 0.22),
-            pt(W * 0.5, H * 0.14),
-            pt(W * 0.72, H * 0.22),
-            pt(W * 0.94, H * 0.14),
+            pt(W * 0.07, H * 0.12),
+            pt(W * 0.3, H * 0.15),
+            pt(W * 0.54, H * 0.11),
+            pt(W * 0.78, H * 0.15),
+            pt(W * 0.93, H * 0.12),
           ],
           role: 'foliage',
           stroke: 'major',
           smooth: true,
         },
-        // Gleaming frost crystal gem
+        // Polar sea water ripples below floe shelf
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.14, H * 0.06),
+            pt(W * 0.34, H * 0.09),
+            pt(W * 0.52, H * 0.05),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.62, H * 0.08),
+            pt(W * 0.78, H * 0.05),
+            pt(W * 0.88, H * 0.08),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Soft crystalline glint halo & sparkling frost star (B&W-safe)
+        {
+          kind: 'circle',
+          cx: round2(W * 0.47),
+          cy: round2(H * 0.54),
+          r: 3.4,
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.32,
+        },
         {
           kind: 'poly',
-          points: starPolygon(W * 0.34, H * 0.42, 3.0, 1.4),
+          points: starPolygon(W * 0.47, H * 0.54, 2.6, 1.15),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
       ];
       const deckArt: ArtPrimitive[] = [
+        // Faceted angular floating sea-ice floe deck
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.36, Math.max(2.8, D * 0.3), 10),
+          points: [
+            pt(W * 0.08, D * 0.46),
+            pt(W * 0.26, D * 0.84),
+            pt(W * 0.68, D * 0.86),
+            pt(W * 0.92, D * 0.54),
+            pt(W * 0.78, D * 0.18),
+            pt(W * 0.24, D * 0.16),
+          ],
           role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Glacial ice-shelf facet seam lines
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.26, D * 0.84), pt(W * 0.46, D * 0.46), pt(W * 0.78, D * 0.18)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.46, D * 0.46), pt(W * 0.92, D * 0.54)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Sparkling frost star on ice deck
+        {
+          kind: 'poly',
+          points: starPolygon(W * 0.64, D * 0.56, 2.1, 0.95),
+          role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -393,7 +582,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       return {
         primitive: 'parallel-stage',
         ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        ridgeCrestProfile: scallopWave(W, H, crestH, 2),
+        ridgeCrestProfile: kelpWaveCrest(W, H, crestH),
         artByPanel: {
           'stage-riser': riserArt,
           'stage-deck': deckArt,
@@ -402,7 +591,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 4. Crystal Ice Arch (Mid-stage / Foreground V-Fold)
+  // 4. Crystal Ice Arch (Tier B Polish — Mid-stage / Foreground V-Fold)
   {
     id: 'arctic-cave-vfold',
     world: 'arctic-cove',
@@ -417,38 +606,193 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const gemPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.34);
+      const s = Math.min(wingLen, ridgeLen) / 21;
+      const wpt = (u: number, v: number) => vFoldWingPt(wingLen, ridgeLen, beta, u, v);
+      const gemPt = wpt(0.19, 0.27);
+      const upperStarPt = wpt(0.15, 0.68);
       const wingArt: ArtPrimitive[] = [
-        // Crystalline arch facet rib
+        // Soft aurora shimmer wash curving across upper glacier cave vault (B&W-safe)
         {
           kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.68, 0.06),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.42, 0.42),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.08, 0.48),
+            wpt(0.05, 0.5),
+            wpt(0.4, 0.44),
+            wpt(0.28, 0.64),
+            wpt(0.05, 0.72),
+          ],
+          role: 'foliage',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.34,
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.06, 0.62),
+            wpt(0.28, 0.58),
+            wpt(0.18, 0.76),
+            wpt(0.05, 0.79),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.14,
+          opacity: 0.28,
+          smooth: true,
+        },
+        // Outer carved snow-and-ice cave arch keystone rim hugging the center fold
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.05, 0.07),
+            wpt(0.5, 0.07),
+            wpt(0.42, 0.32),
+            wpt(0.26, 0.48),
+            wpt(0.05, 0.54),
           ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Aurora-mint frost vein along arch crest
+        // Recessed prismatic glacial ice-cave chamber interior
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.06, 0.08),
+            wpt(0.38, 0.08),
+            wpt(0.32, 0.28),
+            wpt(0.19, 0.41),
+            wpt(0.06, 0.45),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Soft glowing inner crystal luminescence inside cave entrance (B&W-safe)
+        {
+          kind: 'circle',
+          cx: gemPt.x,
+          cy: gemPt.y,
+          r: round2(3.1 * s),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        // Hanging crystal stalactite icicles under upper cave arch
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.09, 0.44),
+            wpt(0.16, 0.41),
+            wpt(0.12, 0.34),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.19, 0.39),
+            wpt(0.25, 0.35),
+            wpt(0.21, 0.29),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Faceted crystal cluster jutting beside right cave flank
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.46, 0.09),
+            wpt(0.62, 0.09),
+            wpt(0.56, 0.33),
+            wpt(0.46, 0.38),
+            wpt(0.41, 0.24),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
         {
           kind: 'polyline',
+          points: [wpt(0.46, 0.38), wpt(0.51, 0.2), wpt(0.54, 0.09)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'poly',
           points: [
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.1, 0.52),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.32, 0.5),
-            vFoldWingPt(wingLen, ridgeLen, beta, 0.54, 0.26),
+            wpt(0.59, 0.09),
+            wpt(0.75, 0.09),
+            wpt(0.68, 0.23),
+            wpt(0.57, 0.21),
           ],
           role: 'foliage',
           stroke: 'major',
+          bwFill: 'white',
         },
-        // Sparkling ice crystal star inside cave
+        // Upper crystal crown facet above cave arch
         {
           kind: 'poly',
-          points: starPolygon(gemPt.x, gemPt.y, 3.2, 1.5),
+          points: [
+            wpt(0.08, 0.56),
+            wpt(0.26, 0.52),
+            wpt(0.19, 0.66),
+            wpt(0.08, 0.68),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Drifted snowy ledge along cave floor & snowy cornice over arch rim
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.06, 0.05),
+            wpt(0.76, 0.05),
+            wpt(0.7, 0.11),
+            wpt(0.38, 0.09),
+            wpt(0.06, 0.11),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.06, 0.49),
+            wpt(0.25, 0.44),
+            wpt(0.4, 0.3),
+            wpt(0.44, 0.35),
+            wpt(0.27, 0.51),
+            wpt(0.06, 0.56),
+          ],
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Glowing frost crystal star inside cave + polar sparkle above arch
+        {
+          kind: 'poly',
+          points: starPolygon(gemPt.x, gemPt.y, 2.5 * s, 1.15 * s),
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(upperStarPt.x, upperStarPt.y, 1.6 * s, 0.72 * s),
+          role: 'accent',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
@@ -463,7 +807,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 5. Glacier Crossing (Cross-Bridge, H=22mm for >=20mm hinge)
+  // 5. Glacier Crossing (Tier C Cross-Bridge Upgrade, H=22mm for >=20mm hinge)
   {
     id: 'arctic-ice-bridge',
     world: 'arctic-cove',
@@ -477,53 +821,146 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.8, H * 0.22));
+      const postXs = [W * 0.22, W * 0.78];
+
       const art: ArtPrimitive[] = [
-        ...brickCourses(2, 2, W - 4, H - 6, 3, 5, 'secondary'),
-        // Carved glacier arch opening
+        // Carved glacial ice-block courses
+        ...brickCourses(1.8, 1.6, W - 3.6, H - 5.8, 3, 5, 'secondary'),
+        // Translucent glacial crystal sheen across bridge span (B&W-safe)
+        {
+          kind: 'poly',
+          points: [
+            pt(W * 0.14, H * 0.24),
+            pt(W * 0.44, H * 0.76),
+            pt(W * 0.56, H * 0.76),
+            pt(W * 0.26, H * 0.24),
+          ],
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.36,
+        },
+        // Faceted ice buttress wedges flanking bridge arch
+        {
+          kind: 'poly',
+          points: [pt(2.0, 1.2), pt(W * 0.24, 1.2), pt(W * 0.18, H * 0.68), pt(2.0, H * 0.62)],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [pt(W - 2.0, 1.2), pt(W * 0.76, 1.2), pt(W * 0.82, H * 0.68), pt(W - 2.0, H * 0.62)],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Carved glacier ice-cave arch opening
         {
           kind: 'arch',
           cx: round2(W * 0.5),
           y: 0.8,
-          w: round2(W * 0.36),
-          h: round2(H * 0.52),
+          w: round2(W * 0.38),
+          h: round2(H * 0.54),
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Shimmering aurora-tinted ice top rail
+        // Inner frost arch keystone highlight line
+        {
+          kind: 'polyline',
+          points: [
+            pt(W * 0.36, H * 0.34),
+            pt(W * 0.5, H * 0.52),
+            pt(W * 0.64, H * 0.34),
+          ],
+          role: 'roof',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Aurora-mint frost railing cast shadow (B&W-safe)
         {
           kind: 'rect',
-          x: 2,
-          y: round2(H - 4.5),
-          w: round2(W - 4),
-          h: 3.0,
-          rx: 1.0,
+          x: 2.0,
+          y: round2(H - 6.0),
+          w: round2(W - 4.0),
+          h: 2.0,
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.26,
+        },
+        // Shimmering aurora-mint ice bridge handrail
+        {
+          kind: 'rect',
+          x: 1.8,
+          y: round2(H - 4.2),
+          w: round2(W - 3.6),
+          h: 2.9,
+          rx: 0.9,
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Twin starlit ice-crystal markers
+        // Crystalline snow-ridge cap echoing the 'crystal' topProfile crest
         {
-          kind: 'circle',
-          cx: round2(W * 0.22),
-          cy: round2(H * 0.52),
-          r: 2.6,
-          role: 'accent',
+          kind: 'poly',
+          points: [
+            pt(W * 0.14, H - 1.2),
+            pt(W * 0.24, H + crestH * 0.46),
+            pt(W * 0.46, H + crestH * 0.76),
+            pt(W * 0.72, H + crestH * 0.54),
+            pt(W * 0.86, H - 1.2),
+          ],
+          role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.78),
-          cy: round2(H * 0.52),
-          r: 2.6,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
+          kind: 'polyline',
+          points: [pt(W * 0.46, H + crestH * 0.76), pt(W * 0.48, H - 1.0)],
+          role: 'secondary',
+          stroke: 'detail',
         },
+        // Twin glowing faceted ice-crystal lantern posts
+        ...postXs.flatMap((px): ArtPrimitive[] => [
+          {
+            kind: 'circle',
+            cx: round2(px),
+            cy: round2(H * 0.52),
+            r: 3.4,
+            role: 'accent',
+            stroke: 'none',
+            bwFill: 'white',
+            shade: 0.2,
+            opacity: 0.32,
+          },
+          {
+            kind: 'poly',
+            points: [
+              pt(px, H * 0.52 + 2.8),
+              pt(px + 2.2, H * 0.52),
+              pt(px, H * 0.52 - 2.8),
+              pt(px - 2.2, H * 0.52),
+            ],
+            role: 'accent',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'polyline',
+            points: [pt(px, H * 0.52 - 2.2), pt(px, H * 0.52 + 2.2)],
+            role: 'trim',
+            stroke: 'detail',
+          },
+        ]),
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile: bridgeRailingCrest(W, H, crestH, 'crystal'),
         artByPanel: {
           'cross-bridge': art,
         },
@@ -1094,6 +1531,902 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
         },
       ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 10. Happy Seal (Core Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'arctic-seal-standee',
+    world: 'arctic-cove',
+    name: { en: 'Happy Seal', de: 'Robbe' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 30, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: ARCTIC_SEAL_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Sparkling sea-ice floe patch under seal
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.13, W * 0.36, H * 0.07, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Outstretched playful front harbor-seal flippers
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.34),
+            pt(cx - W * 0.37, H * 0.24),
+            pt(cx - W * 0.33, H * 0.15),
+            pt(cx - W * 0.14, H * 0.2),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.34),
+            pt(cx + W * 0.37, H * 0.24),
+            pt(cx + W * 0.33, H * 0.15),
+            pt(cx + W * 0.14, H * 0.2),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Flipper web crease lines
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.24, H * 0.24), pt(cx - W * 0.32, H * 0.2)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.24, H * 0.24), pt(cx + W * 0.32, H * 0.2)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Plump upright harbor seal body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.38, W * 0.27, H * 0.25, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Lighter dappled silver-white seal chest & belly
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.34, W * 0.17, H * 0.18, 12),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Charming harbor-seal spots along flanks
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.18),
+          cy: round2(H * 0.42),
+          r: round2(W * 0.042),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.19),
+          cy: round2(H * 0.38),
+          r: round2(W * 0.045),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.15),
+          cy: round2(H * 0.48),
+          r: round2(W * 0.032),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Round cheerful seal head
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.68),
+          r: round2(W * 0.225),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Happy harbor seal face with snout & sparkly eyes
+        ...characterFacePrimitives(cx, H * 0.68, W * 0.185, {
+          eyeRole: 'primary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          snoutRole: 'trim',
+          mouthStyle: 'snout',
+          eyeStyle: 'round',
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Crisp curved seal whiskers (left & right)
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.64), pt(cx - W * 0.24, H * 0.65)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.61), pt(cx - W * 0.23, H * 0.59)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.64), pt(cx + W * 0.24, H * 0.65)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.61), pt(cx + W * 0.23, H * 0.59)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Tiny twinkling polar frost star beside head
+        {
+          kind: 'poly',
+          points: starPolygon(cx + W * 0.16, H * 0.87, W * 0.06, W * 0.028),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Sea-ice floe patch
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.13, W * 0.36, H * 0.07, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Paired curving hind tail flippers
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.05, H * 0.2),
+            pt(cx - W * 0.24, H * 0.13),
+            pt(cx - W * 0.12, H * 0.09),
+            pt(cx, H * 0.16),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.05, H * 0.2),
+            pt(cx + W * 0.24, H * 0.13),
+            pt(cx + W * 0.12, H * 0.09),
+            pt(cx, H * 0.16),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Side flippers back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.29, H * 0.26, W * 0.08, H * 0.06, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.29, H * 0.26, W * 0.08, H * 0.06, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Plump seal back body & head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.39, W * 0.27, H * 0.24, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.68),
+          r: round2(W * 0.225),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Dappled harbor-seal spots across back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.09, H * 0.45, W * 0.06, H * 0.04, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.1, H * 0.39, W * 0.065, H * 0.042, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.04, H * 0.3, W * 0.055, H * 0.036, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.06),
+          cy: round2(H * 0.52),
+          r: round2(W * 0.04),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 11. Polar Researcher (Core Standee +2 — Closed-Base A-Frame Standee)
+  {
+    id: 'arctic-explorer-standee',
+    world: 'arctic-cove',
+    name: { en: 'Polar Researcher', de: 'Polarforscherin' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: ARCTIC_EXPLORER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Sturdy polar snow boots
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.07),
+          w: round2(W * 0.17),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.07),
+          w: round2(W * 0.17),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Insulated expedition snow pants
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.15),
+          w: round2(W * 0.42),
+          h: round2(H * 0.14),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Parka sleeves & cozy mint mittens
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.35),
+          y: round2(H * 0.3),
+          w: round2(W * 0.13),
+          h: round2(H * 0.2),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.22),
+          y: round2(H * 0.3),
+          w: round2(W * 0.13),
+          h: round2(H * 0.2),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.29),
+          cy: round2(H * 0.29),
+          r: round2(W * 0.062),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.29),
+          cy: round2(H * 0.29),
+          r: round2(W * 0.062),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm quilted coral expedition parka coat
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.24),
+          w: round2(W * 0.5),
+          h: round2(H * 0.32),
+          rx: 2.0,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cream fur hem trim along bottom of parka
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.26),
+          y: round2(H * 0.23),
+          w: round2(W * 0.52),
+          h: round2(H * 0.055),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Center parka zipper & quilted seams
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.28), pt(cx, H * 0.55)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.23, H * 0.39), pt(cx + W * 0.23, H * 0.39)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Field notebook tucked at left side & golden brass compass held at right
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.31),
+          w: round2(W * 0.14),
+          h: round2(H * 0.13),
+          rx: 0.7,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.24),
+          cy: round2(H * 0.34),
+          r: round2(W * 0.072),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.24, H * 0.31), pt(cx + W * 0.24, H * 0.37)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        // Outer coral expedition parka hood
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(W * 0.27),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Fluffy cream fur-trimmed hood ruff framing face
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.71),
+          r: round2(W * 0.225),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Friendly researcher face inside fur hood
+        ...characterFacePrimitives(cx, H * 0.695, W * 0.165, {
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'round',
+          showBrows: true,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Snow goggles resting up on forehead
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.19),
+          y: round2(H * 0.795),
+          w: round2(W * 0.38),
+          h: round2(H * 0.045),
+          rx: 0.8,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.09, H * 0.82, W * 0.08, H * 0.042, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.09, H * 0.82, W * 0.08, H * 0.042, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Boots & snow pants back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.07),
+          w: round2(W * 0.17),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.07),
+          w: round2(W * 0.17),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.15),
+          w: round2(W * 0.42),
+          h: round2(H * 0.14),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Parka back & cream fur hem
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.24),
+          w: round2(W * 0.5),
+          h: round2(H * 0.32),
+          rx: 2.0,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.26),
+          y: round2(H * 0.23),
+          w: round2(W * 0.52),
+          h: round2(H * 0.055),
+          rx: 1.0,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Polar expedition backpack with rolled sleeping mat & gear pocket
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.29),
+          w: round2(W * 0.42),
+          h: round2(H * 0.24),
+          rx: 1.8,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.51),
+          w: round2(W * 0.44),
+          h: round2(H * 0.07),
+          rx: 1.5,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.14),
+          y: round2(H * 0.32),
+          w: round2(W * 0.28),
+          h: round2(H * 0.1),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Back of fur-trimmed parka hood
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(W * 0.265),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.56), pt(cx, H * 0.89)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. Baby Narwhal (Bonus Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'arctic-narwhal-standee',
+    world: 'arctic-cove',
+    name: { en: 'Baby Narwhal', de: 'Narwal' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: ARCTIC_NARWHAL_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const tuskArt: ArtPrimitive[] = [
+        // Soft golden shimmer halo around spiraled tusk (B&W-safe)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.81, W * 0.08, H * 0.11, 10),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.3,
+          smooth: true,
+        },
+        // Spiraled golden narwhal tusk safely framed inside warm cream halo
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.068, H * 0.67),
+            pt(cx + W * 0.068, H * 0.67),
+            pt(cx + W * 0.02, H * 0.925),
+            pt(cx - W * 0.02, H * 0.925),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Diagonal ivory spiral twist grooves along narwhal tusk
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.055, H * 0.72), pt(cx + W * 0.05, H * 0.75)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.045, H * 0.78), pt(cx + W * 0.04, H * 0.81)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.032, H * 0.84), pt(cx + W * 0.028, H * 0.87)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+      ];
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Sparkling polar sea wave splash beneath narwhal
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.36, H * 0.1),
+            pt(cx - W * 0.22, H * 0.19),
+            pt(cx, H * 0.15),
+            pt(cx + W * 0.22, H * 0.19),
+            pt(cx + W * 0.36, H * 0.1),
+            pt(cx + W * 0.3, H * 0.07),
+            pt(cx - W * 0.3, H * 0.07),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Playful stubby side narwhal flippers
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.31, H * 0.38, W * 0.095, H * 0.055, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.31, H * 0.38, W * 0.095, H * 0.055, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Spiraled golden tusk rising cleanly from forehead
+        ...tuskArt,
+        // Plump bouncy baby narwhal body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.44, W * 0.285, H * 0.285, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Soft cream whale belly oval
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.36, W * 0.19, H * 0.17, 12),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cute dappled arctic spots on crown
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.13),
+          cy: round2(H * 0.62),
+          r: round2(W * 0.038),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.14),
+          cy: round2(H * 0.61),
+          r: round2(W * 0.042),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Cheerful baby narwhal face
+        ...characterFacePrimitives(cx, H * 0.5, W * 0.19, {
+          eyeRole: 'primary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'round',
+          eyeSpacingRatio: 0.48,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Wave base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.11, W * 0.34, H * 0.055, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Graceful twin-lobed narwhal tail fluke flaring at base
+        {
+          kind: 'poly',
+          points: [
+            pt(cx, H * 0.22),
+            pt(cx - W * 0.28, H * 0.25),
+            pt(cx - W * 0.32, H * 0.14),
+            pt(cx - W * 0.1, H * 0.12),
+            pt(cx, H * 0.17),
+            pt(cx + W * 0.1, H * 0.12),
+            pt(cx + W * 0.32, H * 0.14),
+            pt(cx + W * 0.28, H * 0.25),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Side flippers back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.3, H * 0.39, W * 0.09, H * 0.055, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.3, H * 0.39, W * 0.09, H * 0.055, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Spiraled tusk back view
+        ...tuskArt,
+        // Plump narwhal back body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.45, W * 0.28, H * 0.275, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Dappled spotted narwhal back pattern
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.1, H * 0.56, W * 0.06, H * 0.04, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.09, H * 0.48, W * 0.068, H * 0.044, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.08, H * 0.38, W * 0.062, H * 0.038, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.04),
+          cy: round2(H * 0.62),
+          r: round2(W * 0.042),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.08),
+          cy: round2(H * 0.32),
+          r: round2(W * 0.038),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
         primitive: 'standee',
         silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),

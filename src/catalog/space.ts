@@ -1,12 +1,14 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 4: Space Station (Weltraumstation)
- * 10 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 13 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
 import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
+  bridgeRailingCrest,
+  characterFacePrimitives,
   crenellatedTop,
   domeCrest,
   ovalPolygon,
@@ -15,6 +17,7 @@ import {
   round2,
   safeCrestHeight,
   safeRidgeWidth,
+  standeeStickerBacking,
   starPolygon,
   steppedBattlementCrest,
   vFoldWingPt,
@@ -108,6 +111,33 @@ const SPACE_LAUNCH_TOWER_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#9cc7b4',   // Telemetry bunker stripe mint
   accent: '#f2d67c',    // Thruster flame & porthole gold
   trim: '#f7f8fa',      // Fuselage ceramic white
+};
+
+const SPACE_ALIEN_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#a2d8b6',   // Friendly pastel mint alien skin
+  secondary: '#9ec4e0', // Starlit space tunic sky-blue
+  roof: '#e8a2b2',      // Rosy cheeks & cosmic collar pink
+  foliage: '#b8b2dc',   // Belt & boot cuffs soft lavender
+  accent: '#f4d87e',    // Star emblem & antenna orbs gold
+  trim: '#faf7f0',      // Warm cream protective sticker halo
+};
+
+const SPACE_DOG_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#e4be92',   // Warm honey-biscuit astro pup fur
+  secondary: '#b4d2e8', // Bubble helmet & suit sky-blue
+  roof: '#e69c84',      // Space collar & mission trim coral
+  foliage: '#9cc8b6',   // Mini oxygen jetpack & paw patch mint
+  accent: '#f4d880',    // Collar star tag & thruster gold
+  trim: '#faf7f0',      // Warm cream sticker halo & spacesuit
+};
+
+const SPACE_COMMANDER_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#dce4ef',   // Captain dress spacesuit silver
+  secondary: '#9ab6d6', // Command pauldrons & thruster slate
+  roof: '#e4967e',      // Mission stripe & rank badge coral
+  foliage: '#9cc8b6',   // Chest telemetry screen mint
+  accent: '#f4d478',    // Gold mission wings & visor trim
+  trim: '#faf7f0',      // Warm cream sticker halo & face
 };
 
 export const SPACE_RECIPES: readonly CatalogRecipe[] = [
@@ -982,61 +1012,172 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.4, H * 0.2));
+      const bevel = Math.min(W * 0.28, Math.max(crestH * 1.15, 4.5));
+      const railL = round2(bevel + 1.0);
+      const railR = round2(W - bevel - 1.0);
+      const railSpan = Math.max(8, railR - railL);
+      const portholeXs = [W * 0.24, W * 0.5, W * 0.76];
+      const portholeR = round2(Math.min(3.1, H * 0.14));
+      const rivetXs = [W * 0.12, W * 0.37, W * 0.63, W * 0.88];
+
       const art: ArtPrimitive[] = [
-        // Top & bottom pressurized corridor trim rails
+        // Lower pressurized walkway floor deck plate
         {
           kind: 'rect',
           x: 1.5,
-          y: round2(H - 4.4),
-          w: round2(W - 3),
+          y: 1.0,
+          w: round2(W - 3.0),
+          h: 3.4,
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Non-slip metal catwalk tread ticks along lower deck
+        ...[0.16, 0.28, 0.4, 0.52, 0.64, 0.76, 0.86].map(
+          (f): ArtPrimitive => ({
+            kind: 'polyline',
+            points: [pt(W * f, 1.5), pt(W * f, 3.8)],
+            role: 'trim',
+            stroke: 'detail',
+          }),
+        ),
+        // Upper safety-rail crest shadow along corridor roof
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: round2(H - 5.4),
+          w: round2(W - 4.0),
+          h: 2.0,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.26,
+        },
+        // Coral pressurized airlock upper collar beam
+        {
+          kind: 'rect',
+          x: 1.5,
+          y: round2(H - 4.0),
+          w: round2(W - 3.0),
           h: 3.0,
           rx: 0.8,
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
+        // Raised catwalk safety handrail bar inside chamfer crest
         {
           kind: 'rect',
-          x: 1.5,
-          y: 1.4,
-          w: round2(W - 3),
-          h: 3.0,
-          rx: 0.8,
+          x: railL,
+          y: round2(H + crestH - 1.7),
+          w: round2(railSpan),
+          h: 1.2,
+          rx: 0.5,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Diagonal safety rail truss struts along raised catwalk crest
+        {
+          kind: 'polyline',
+          points: [
+            pt(railL + 0.6, H - 0.8),
+            pt(railL + railSpan * 0.25, H + crestH - 1.6),
+            pt(railL + railSpan * 0.5, H - 0.8),
+            pt(railL + railSpan * 0.75, H + crestH - 1.6),
+            pt(railR - 0.6, H - 0.8),
+          ],
           role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
+          stroke: 'detail',
         },
-        // Three circular corridor porthole windows
+        // Vertical bulkhead seam lines & panel rivets
+        ...rivetXs.flatMap((rx): ArtPrimitive[] => [
+          {
+            kind: 'polyline',
+            points: [pt(rx, 4.6), pt(rx, H - 4.2)],
+            role: 'secondary',
+            stroke: 'detail',
+          },
+          {
+            kind: 'circle',
+            cx: round2(rx),
+            cy: round2(H * 0.34),
+            r: 0.65,
+            role: 'trim',
+            stroke: 'detail',
+            bwFill: 'white',
+          },
+          {
+            kind: 'circle',
+            cx: round2(rx),
+            cy: round2(H * 0.68),
+            r: 0.65,
+            role: 'trim',
+            stroke: 'detail',
+            bwFill: 'white',
+          },
+        ]),
+        // Mint airlock seal indicator lights flanking center bay
         {
-          kind: 'circle',
-          cx: round2(W * 0.25),
-          cy: round2(H * 0.5),
-          r: 3.2,
-          role: 'accent',
-          stroke: 'major',
+          kind: 'rect',
+          x: round2(W * 0.35),
+          y: round2(H - 3.3),
+          w: 2.8,
+          h: 1.6,
+          rx: 0.5,
+          role: 'foliage',
+          stroke: 'detail',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.5),
-          cy: round2(H * 0.5),
-          r: 3.2,
-          role: 'accent',
-          stroke: 'major',
+          kind: 'rect',
+          x: round2(W * 0.65 - 2.8),
+          y: round2(H - 3.3),
+          w: 2.8,
+          h: 1.6,
+          rx: 0.5,
+          role: 'foliage',
+          stroke: 'detail',
           bwFill: 'white',
         },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.75),
-          cy: round2(H * 0.5),
-          r: 3.2,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
+        // Three recessed circular pressurized corridor porthole windows with starlight glint
+        ...portholeXs.flatMap((px): ArtPrimitive[] => [
+          {
+            kind: 'circle',
+            cx: round2(px),
+            cy: round2(H * 0.5),
+            r: round2(portholeR + 1.0),
+            role: 'secondary',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'circle',
+            cx: round2(px),
+            cy: round2(H * 0.5),
+            r: portholeR,
+            role: 'accent',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'circle',
+            cx: round2(px - portholeR * 0.3),
+            cy: round2(H * 0.5 + portholeR * 0.3),
+            r: round2(portholeR * 0.28),
+            role: 'trim',
+            stroke: 'none',
+            bwFill: 'white',
+            opacity: 0.72,
+          },
+        ]),
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile: bridgeRailingCrest(W, H, crestH, 'chamfer'),
         artByPanel: {
           'cross-bridge': art,
         },
@@ -1044,7 +1185,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 6. Star Beacon & Dish (Mounted Child Compact V-Fold Topper)
+  // 6. Star Beacon & Dish (Tier A Full Redraw — Mounted Child Compact V-Fold Topper)
   {
     id: 'space-sat-dish',
     world: 'space-station',
@@ -1059,23 +1200,285 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const dishPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.44, 0.22);
-      const beaconPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.22, 0.54);
+      const s = Math.min(wingLen, ridgeLen) / 20;
+
+      // Local tilted axis anchored at dish center (dish aims up-left/up-right neatly inside wing)
+      const wpt = (u: number, v: number) => vFoldWingPt(wingLen, ridgeLen, beta, u, v);
+      const dishC = wpt(0.37, 0.36);
+      const tiltRad = (108 * Math.PI) / 180; // dish boresight pointing toward upper-left/ridge sky
+      const ax = Math.cos(tiltRad);
+      const ay = Math.sin(tiltRad);
+      // Tangent along dish face width (perpendicular to boresight)
+      const tx = -ay;
+      const ty = ax;
+      const dpt = (alongFace: number, alongAxis: number) =>
+        pt(
+          dishC.x + tx * alongFace * s + ax * alongAxis * s,
+          dishC.y + ty * alongFace * s + ay * alongAxis * s,
+        );
+
+      // Parabolic dish back shell & front reflective rim ellipse
+      const bowlBackPts = [
+        dpt(-3.6, 0.1),
+        dpt(-2.5, -1.6),
+        dpt(0, -2.2),
+        dpt(2.5, -1.6),
+        dpt(3.6, 0.1),
+        dpt(2.2, 1.0),
+        dpt(0, 1.3),
+        dpt(-2.2, 1.0),
+      ];
+      const bowlFacePts = [
+        dpt(-3.3, 0.15),
+        dpt(-2.3, -0.75),
+        dpt(0, -1.05),
+        dpt(2.3, -0.75),
+        dpt(3.3, 0.15),
+        dpt(2.3, 0.95),
+        dpt(0, 1.2),
+        dpt(-2.3, 0.95),
+      ];
+      const bowlInnerRibPts = [
+        dpt(-2.0, 0.1),
+        dpt(-1.1, -0.45),
+        dpt(0, -0.6),
+        dpt(1.1, -0.45),
+        dpt(2.0, 0.1),
+        dpt(1.1, 0.65),
+        dpt(0, 0.8),
+        dpt(-1.1, 0.65),
+      ];
+      const bowlSheenPts = [
+        dpt(-2.4, 0.25),
+        dpt(0.4, 0.0),
+        dpt(2.1, 0.55),
+        dpt(0, 1.05),
+        dpt(-1.8, 0.8),
+      ];
+
+      const gimbalPt = wpt(0.44, 0.19);
+      const feedTip = dpt(0, 2.75);
+
+      // Helper for wireless signal arcs centered at feedTip along boresight
+      const signalArc = (radius: number): ArtPrimitive => ({
+        kind: 'polyline',
+        points: [-0.85, -0.42, 0, 0.42, 0.85].map((ang) => {
+          const a = tiltRad + ang * 0.62;
+          return pt(feedTip.x + Math.cos(a) * radius * s, feedTip.y + Math.sin(a) * radius * s);
+        }),
+        role: 'foliage',
+        stroke: 'detail',
+        smooth: true,
+      });
+
       const wingArt: ArtPrimitive[] = [
-        // Parabolic satellite dish oval
+        // Soft ground contact shadow beneath gimbal pedestal (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(dishPt.x, dishPt.y, 4.4, 2.8, 12),
+          points: ovalPolygon(wpt(0.48, 0.08).x, wpt(0.48, 0.08).y, 3.2 * s, 0.75 * s, 10),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
+          smooth: true,
+        },
+        // Left solar wing panel with 2x2 photovoltaic grid cells
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.14, 0.16),
+            wpt(0.32, 0.14),
+            wpt(0.28, 0.28),
+            wpt(0.11, 0.3),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [wpt(0.23, 0.15), wpt(0.195, 0.29)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [wpt(0.125, 0.23), wpt(0.3, 0.21)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Right solar wing panel with 2x2 photovoltaic grid cells
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.56, 0.12),
+            wpt(0.76, 0.1),
+            wpt(0.68, 0.23),
+            wpt(0.51, 0.24),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [wpt(0.66, 0.11), wpt(0.595, 0.235)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [wpt(0.535, 0.18), wpt(0.72, 0.165)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Solar wing boom struts linking wings to gimbal hub
+        {
+          kind: 'polyline',
+          points: [wpt(0.3, 0.2), gimbalPt, wpt(0.54, 0.18)],
+          role: 'trim',
+          stroke: 'major',
+        },
+        // Articulated gimbal pedestal base & yoke mount
+        {
+          kind: 'poly',
+          points: [
+            wpt(0.37, 0.06),
+            wpt(0.59, 0.06),
+            wpt(0.53, 0.15),
+            wpt(0.41, 0.15),
+          ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Glowing twinkling star beacon
+        {
+          kind: 'polyline',
+          points: [wpt(0.43, 0.15), gimbalPt, dpt(0, -1.6)],
+          role: 'roof',
+          stroke: 'major',
+        },
+        {
+          kind: 'circle',
+          cx: gimbalPt.x,
+          cy: gimbalPt.y,
+          r: round2(1.05 * s),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Parabolic satellite dish back housing shell
         {
           kind: 'poly',
-          points: starPolygon(beaconPt.x, beaconPt.y, 3.0, 1.4),
+          points: bowlBackPts,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Concave silver reflector dish bowl face
+        {
+          kind: 'poly',
+          points: bowlFacePts,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sunlit metallic reflector sheen (B&W-safe)
+        {
+          kind: 'poly',
+          points: bowlSheenPts,
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.42,
+          smooth: true,
+        },
+        // Concentric reflector dish ring & radial ribs
+        {
+          kind: 'poly',
+          points: bowlInnerRibPts,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [dpt(-3.1, 0.15), dpt(3.1, 0.15)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [dpt(0, -0.95), dpt(0, 1.15)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        // Central reflector feed socket
+        {
+          kind: 'circle',
+          cx: dishC.x,
+          cy: dishC.y,
+          r: round2(0.72 * s),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Tripod feed-horn receiver struts converging from dish rim
+        {
+          kind: 'polyline',
+          points: [dpt(-2.5, 0.2), feedTip],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [dpt(2.5, 0.2), feedTip],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [dpt(0, -0.75), feedTip],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Soft telemetry beacon glow around feed-horn tip (B&W-safe)
+        {
+          kind: 'circle',
+          cx: feedTip.x,
+          cy: feedTip.y,
+          r: round2(2.1 * s),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+        },
+        // Feed-horn receiver tip orb
+        {
+          kind: 'circle',
+          cx: feedTip.x,
+          cy: feedTip.y,
+          r: round2(0.95 * s),
           role: 'accent',
           stroke: 'major',
+          bwFill: 'white',
+        },
+        // Three radiating wireless radio signal wave arcs
+        signalArc(1.85),
+        signalArc(2.95),
+        signalArc(4.05),
+        // Distant twinkling beacon star in upper sky corner
+        {
+          kind: 'poly',
+          points: starPolygon(wpt(0.16, 0.67).x, wpt(0.16, 0.67).y, 1.45 * s, 0.65 * s),
+          role: 'accent',
+          stroke: 'detail',
           bwFill: 'white',
         },
       ];
@@ -1809,6 +2212,1047 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
             'stage-deck': upperDeckArt,
           },
         },
+      };
+    },
+  },
+
+  // 11. Friendly Alien (Core Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'space-alien-standee',
+    world: 'space-station',
+    name: { en: 'Friendly Alien', de: 'Lieber Außerirdischer' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPACE_ALIEN_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Cozy lavender space boots
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.14, H * 0.11, W * 0.1, H * 0.048, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.14, H * 0.11, W * 0.1, H * 0.048, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Friendly waving right arm & relaxed left arm
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.2, H * 0.41),
+            pt(cx + W * 0.35, H * 0.54),
+            pt(cx + W * 0.39, H * 0.49),
+            pt(cx + W * 0.24, H * 0.34),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.36),
+          cy: round2(H * 0.53),
+          r: round2(W * 0.055),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.27, H * 0.34, W * 0.065, H * 0.1, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Starlit flared alien tunic
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.25, H * 0.14),
+            pt(cx + W * 0.25, H * 0.14),
+            pt(cx + W * 0.21, H * 0.47),
+            pt(cx - W * 0.21, H * 0.47),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Soft tunic hem shade wash (B&W-safe)
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.15),
+          w: round2(W * 0.44),
+          h: round2(H * 0.07),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.18,
+          opacity: 0.28,
+        },
+        // Cosmic belt & rosy tunic collar
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.25),
+          w: round2(W * 0.44),
+          h: round2(H * 0.06),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.47, W * 0.18, H * 0.04, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Golden chest star emblem
+        {
+          kind: 'poly',
+          points: starPolygon(cx, H * 0.37, W * 0.095, W * 0.044),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Twin curved antennae framed safely inside warm cream halo
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.78), pt(cx - W * 0.15, H * 0.85), pt(cx - W * 0.17, H * 0.89)],
+          role: 'primary',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.78), pt(cx + W * 0.15, H * 0.85), pt(cx + W * 0.17, H * 0.89)],
+          role: 'primary',
+          stroke: 'major',
+          smooth: true,
+        },
+        // Soft golden glows behind antenna orbs (B&W-safe)
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.17),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.08),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.17),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.08),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.32,
+        },
+        // Twin golden antenna orbs
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.17),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.052),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.17),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.052),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Plump pastel-mint alien head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.65, W * 0.25, H * 0.16, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Expressive 3-eyed friendly alien face
+        ...characterFacePrimitives(cx, H * 0.64, W * 0.185, {
+          eyeCount: 3,
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'open',
+          eyeStyle: 'round',
+          eyeSpacingRatio: 0.44,
+          eyeYOffsetRatio: 0.1,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Boots back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.14, H * 0.11, W * 0.1, H * 0.048, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.14, H * 0.11, W * 0.1, H * 0.048, 10),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Arms back (mirrored waving arm on left)
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.2, H * 0.41),
+            pt(cx - W * 0.35, H * 0.54),
+            pt(cx - W * 0.39, H * 0.49),
+            pt(cx - W * 0.24, H * 0.34),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.27, H * 0.34, W * 0.065, H * 0.1, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Star tunic back with cute cosmic capelet
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.25, H * 0.14),
+            pt(cx + W * 0.25, H * 0.14),
+            pt(cx + W * 0.21, H * 0.47),
+            pt(cx - W * 0.21, H * 0.47),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.25),
+          w: round2(W * 0.44),
+          h: round2(H * 0.06),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.47),
+            pt(cx + W * 0.18, H * 0.47),
+            pt(cx + W * 0.22, H * 0.27),
+            pt(cx, H * 0.22),
+            pt(cx - W * 0.22, H * 0.27),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx, H * 0.36, W * 0.08, W * 0.036),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Antennae back
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.78), pt(cx - W * 0.15, H * 0.85), pt(cx - W * 0.17, H * 0.89)],
+          role: 'primary',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.78), pt(cx + W * 0.15, H * 0.85), pt(cx + W * 0.17, H * 0.89)],
+          role: 'primary',
+          stroke: 'major',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.17),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.052),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.17),
+          cy: round2(H * 0.89),
+          r: round2(W * 0.052),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Head back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.65, W * 0.25, H * 0.16, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. Astro Pup (Core Standee +2 — Closed-Base A-Frame Standee)
+  {
+    id: 'space-dog-standee',
+    world: 'space-station',
+    name: { en: 'Astro Pup', de: 'Weltraumhund' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 31, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPACE_DOG_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Puffy doggy space boots at base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.12, W * 0.11, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.17, H * 0.12, W * 0.11, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Puffy astronaut pup spacesuit torso
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.33, W * 0.28, H * 0.2, 14),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cute front suit paws
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.26),
+          cy: round2(H * 0.35),
+          r: round2(W * 0.07),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.26),
+          cy: round2(H * 0.35),
+          r: round2(W * 0.07),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Chest paw-print mission patch
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.14),
+          y: round2(H * 0.24),
+          w: round2(W * 0.28),
+          h: round2(H * 0.18),
+          rx: 1.4,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.31),
+          r: round2(W * 0.052),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.065),
+          cy: round2(H * 0.375),
+          r: round2(W * 0.026),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.39),
+          r: round2(W * 0.026),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.065),
+          cy: round2(H * 0.375),
+          r: round2(W * 0.026),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Coral space collar ring & golden star tag
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.47),
+          w: round2(W * 0.44),
+          h: round2(H * 0.07),
+          rx: 1.2,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.46),
+          r: round2(W * 0.055),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Translucent round glass bubble space helmet
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.7),
+          r: round2(W * 0.285),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Soft glass dome tint sheen inside helmet (B&W-safe)
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.7),
+          r: round2(W * 0.255),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.65,
+        },
+        // Floppy honey-biscuit puppy ears inside bubble helmet
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.18, H * 0.69, W * 0.065, H * 0.1, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.1,
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.18, H * 0.69, W * 0.065, H * 0.1, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.1,
+          smooth: true,
+        },
+        // Cute round puppy head inside bubble helmet
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.69),
+          r: round2(W * 0.185),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Expressive puppy face with snout & sparkly eyes
+        ...characterFacePrimitives(cx, H * 0.69, W * 0.165, {
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          snoutRole: 'trim',
+          mouthStyle: 'snout',
+          eyeStyle: 'round',
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Glass bubble helmet curved highlight glint (B&W-safe)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.12, H * 0.82, W * 0.08, H * 0.032, 10),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.75,
+          smooth: true,
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Boots back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.17, H * 0.12, W * 0.11, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.17, H * 0.12, W * 0.11, H * 0.055, 10),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Spacesuit back torso
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.33, W * 0.28, H * 0.2, 14),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Wagging puppy tail curving out from suit back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.04, H * 0.18),
+            pt(cx + W * 0.14, H * 0.24),
+            pt(cx + W * 0.24, H * 0.32),
+            pt(cx + W * 0.16, H * 0.35),
+            pt(cx + W * 0.05, H * 0.27),
+            pt(cx - W * 0.05, H * 0.23),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Mini twin-tank oxygen jetpack on back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.18),
+          y: round2(H * 0.26),
+          w: round2(W * 0.16),
+          h: round2(H * 0.22),
+          rx: 1.6,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.02),
+          y: round2(H * 0.26),
+          w: round2(W * 0.16),
+          h: round2(H * 0.22),
+          rx: 1.6,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Coral jetpack harness strap & golden thruster nozzles
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.34),
+          w: round2(W * 0.42),
+          h: round2(H * 0.055),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.1),
+          cy: round2(H * 0.25),
+          r: round2(W * 0.04),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.1),
+          cy: round2(H * 0.25),
+          r: round2(W * 0.04),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Collar & bubble helmet back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.47),
+          w: round2(W * 0.44),
+          h: round2(H * 0.07),
+          rx: 1.2,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.7),
+          r: round2(W * 0.285),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.69),
+          r: round2(W * 0.185),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 13. Mission Captain (Bonus Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'space-commander-standee',
+    world: 'space-station',
+    name: { en: 'Mission Captain', de: 'Kommandant' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPACE_COMMANDER_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Armored captain space boots
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.07),
+          w: round2(W * 0.18),
+          h: round2(H * 0.11),
+          rx: 1.1,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.07),
+          w: round2(W * 0.18),
+          h: round2(H * 0.11),
+          rx: 1.1,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Captain spacesuit legs & torso
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.16),
+          w: round2(W * 0.5),
+          h: round2(H * 0.37),
+          rx: 2.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Commander shoulder pauldrons with coral rank stripes
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.27, H * 0.45, W * 0.095, H * 0.065, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.27, H * 0.45, W * 0.095, H * 0.065, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Confident arms & gloved hands
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.34),
+          y: round2(H * 0.26),
+          w: round2(W * 0.11),
+          h: round2(H * 0.18),
+          rx: 1.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.23),
+          y: round2(H * 0.26),
+          w: round2(W * 0.11),
+          h: round2(H * 0.18),
+          rx: 1.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Utility belt & golden buckle
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.22),
+          w: round2(W * 0.5),
+          h: round2(H * 0.065),
+          rx: 0.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.07),
+          y: round2(H * 0.225),
+          w: round2(W * 0.14),
+          h: round2(H * 0.055),
+          rx: 0.6,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Chest mission control console with mint readout & golden mission patch
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.17),
+          y: round2(H * 0.31),
+          w: round2(W * 0.34),
+          h: round2(H * 0.17),
+          rx: 1.2,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.12),
+          y: round2(H * 0.34),
+          w: round2(W * 0.13),
+          h: round2(H * 0.06),
+          rx: 0.6,
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx + W * 0.07, H * 0.4, W * 0.065, W * 0.03),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Coral commander helmet neck ring
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.5),
+          w: round2(W * 0.4),
+          h: round2(H * 0.055),
+          rx: 1.0,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Round commander helmet shell with golden crest band
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(W * 0.265),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.05),
+          y: round2(H * 0.85),
+          w: round2(W * 0.1),
+          h: round2(H * 0.08),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Open clear helmet visor window framing captain's face
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.71, W * 0.19, H * 0.13, 12),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Friendly captain face inside helmet visor
+        ...characterFacePrimitives(cx, H * 0.705, W * 0.155, {
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'round',
+          showBrows: true,
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Subtle blue helmet visor reflection gloss (B&W-safe)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.09, H * 0.78, W * 0.075, H * 0.028, 10),
+          role: 'secondary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.16,
+          opacity: 0.36,
+          smooth: true,
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Boots back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.07),
+          w: round2(W * 0.18),
+          h: round2(H * 0.11),
+          rx: 1.1,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.05),
+          y: round2(H * 0.07),
+          w: round2(W * 0.18),
+          h: round2(H * 0.11),
+          rx: 1.1,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Spacesuit back torso
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.16),
+          w: round2(W * 0.5),
+          h: round2(H * 0.37),
+          rx: 2.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Commander twin thruster pack
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.24),
+          w: round2(W * 0.42),
+          h: round2(H * 0.26),
+          rx: 1.8,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Mint fuel cell gauge & coral stripe on thruster pack
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.13),
+          y: round2(H * 0.37),
+          w: round2(W * 0.26),
+          h: round2(H * 0.06),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.16),
+          y: round2(H * 0.29),
+          w: round2(W * 0.32),
+          h: round2(H * 0.05),
+          rx: 0.6,
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Twin golden thruster exhaust nozzles
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.17),
+          y: round2(H * 0.19),
+          w: round2(W * 0.11),
+          h: round2(H * 0.06),
+          rx: 0.6,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.06),
+          y: round2(H * 0.19),
+          w: round2(W * 0.11),
+          h: round2(H * 0.06),
+          rx: 0.6,
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Back of commander helmet with coral stripe
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.72),
+          r: round2(W * 0.265),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.05),
+          y: round2(H * 0.56),
+          w: round2(W * 0.1),
+          h: round2(H * 0.35),
+          rx: 0.8,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
       };
     },
   },

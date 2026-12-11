@@ -71,8 +71,8 @@ const ALL_TEN_WORLDS: readonly Exclude<WorldThemeId, 'custom'>[] = [
   'autumn-meadow',
 ];
 
-const EXPECTED_95_IDS: readonly string[] = [
-  // Castle (10)
+const EXPECTED_125_IDS: readonly string[] = [
+  // Castle (13: 8 popups/decals + 5 standees)
   'castle-keep-vfold',
   'castle-grand-spire',
   'castle-watchtower',
@@ -83,7 +83,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'castle-moat-decal',
   'castle-knight-standee',
   'castle-dragon-standee',
-  // Woodland (9)
+  'castle-princess-standee',
+  'castle-wizard-standee',
+  'castle-unicorn-standee',
+  // Woodland (12: 7 popups/decals + 5 standees)
   'woodland-mountain-vfold',
   'woodland-cabin-stage',
   'woodland-pine-grove',
@@ -93,7 +96,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'woodland-brook-decal',
   'woodland-fox-standee',
   'woodland-camper-standee',
-  // Ocean (10)
+  'woodland-bear-standee',
+  'woodland-deer-standee',
+  'woodland-raccoon-standee',
+  // Ocean (13: 8 popups/decals + 5 standees)
   'ocean-cove-vfold',
   'ocean-harbor-beacon',
   'ocean-lighthouse-stage',
@@ -104,7 +110,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'ocean-lagoon-decal',
   'ocean-captain-standee',
   'ocean-chest-standee',
-  // Space Station (10)
+  'ocean-parrot-standee',
+  'ocean-sailor-standee',
+  'ocean-dolphin-standee',
+  // Space Station (13: 8 popups/decals + 5 standees)
   'space-dome-vfold',
   'space-launch-tower',
   'space-rocket-stage',
@@ -115,7 +124,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'space-crater-decal',
   'space-astronaut-standee',
   'space-bot-standee',
-  // Dino Valley (9)
+  'space-alien-standee',
+  'space-dog-standee',
+  'space-commander-standee',
+  // Dino Valley (12: 7 popups/decals + 5 standees)
   'dino-volcano-vfold',
   'dino-fern-grove',
   'dino-rock-arch',
@@ -125,7 +137,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'dino-tracks-decal',
   'dino-trex-standee',
   'dino-trike-standee',
-  // Coral Reef (9)
+  'dino-bronto-standee',
+  'dino-stego-standee',
+  'dino-explorer-standee',
+  // Coral Reef (12: 7 popups/decals + 5 standees)
   'reef-arch-vfold',
   'reef-kelp-forest',
   'reef-anemone-mound',
@@ -135,7 +150,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'reef-seabed-decal',
   'reef-turtle-standee',
   'reef-octopus-standee',
-  // Snowy Alpine Village (10)
+  'reef-diver-standee',
+  'reef-clownfish-standee',
+  'reef-mermaid-standee',
+  // Snowy Alpine Village (13: 8 popups/decals + 5 standees)
   'winter-chalet-vfold',
   'winter-clock-tower',
   'winter-lodge-stage',
@@ -146,7 +164,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'winter-pond-decal',
   'winter-sledder-standee',
   'winter-snowman-standee',
-  // Arctic Ice Cove (9)
+  'winter-skater-standee',
+  'winter-reindeer-standee',
+  'winter-husky-standee',
+  // Arctic Ice Cove (12: 7 popups/decals + 5 standees)
   'arctic-glacier-vfold',
   'arctic-igloo-stage',
   'arctic-floe-ridge',
@@ -156,7 +177,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'arctic-sea-decal',
   'arctic-bear-standee',
   'arctic-penguin-standee',
-  // Cherry Blossom Garden (9)
+  'arctic-seal-standee',
+  'arctic-explorer-standee',
+  'arctic-narwhal-standee',
+  // Cherry Blossom Garden (12: 7 popups/decals + 5 standees)
   'spring-pagoda-vfold',
   'spring-teahouse-stage',
   'spring-blossom-grove',
@@ -166,7 +190,10 @@ const EXPECTED_95_IDS: readonly string[] = [
   'spring-koi-decal',
   'spring-gardener-standee',
   'spring-shiba-standee',
-  // Autumn Harvest Meadow (10)
+  'spring-bunny-standee',
+  'spring-cat-standee',
+  'spring-crane-standee',
+  // Autumn Harvest Meadow (13: 8 popups/decals + 5 standees)
   'autumn-barn-vfold',
   'autumn-windmill-tower',
   'autumn-cider-stage',
@@ -177,20 +204,88 @@ const EXPECTED_95_IDS: readonly string[] = [
   'autumn-haybale-decal',
   'autumn-scarecrow-standee',
   'autumn-hedgehog-standee',
+  'autumn-farmer-standee',
+  'autumn-squirrel-standee',
+  'autumn-owl-standee',
 ];
 
 const EXPECTED_WORLD_COUNTS: Readonly<Record<Exclude<WorldThemeId, 'custom'>, number>> = {
-  'storybook-castle': 10,
-  'woodland-camp': 9,
-  'ocean-island': 10,
-  'space-station': 10,
-  'dino-valley': 9,
-  'coral-reef': 9,
-  'winter-village': 10,
-  'arctic-cove': 9,
-  'spring-garden': 9,
-  'autumn-meadow': 10,
+  'storybook-castle': 13,
+  'woodland-camp': 12,
+  'ocean-island': 13,
+  'space-station': 13,
+  'dino-valley': 12,
+  'coral-reef': 12,
+  'winter-village': 13,
+  'arctic-cove': 12,
+  'spring-garden': 12,
+  'autumn-meadow': 13,
 };
+
+/**
+ * Exact Wave 12 +30 Standee expansion roster (Core +2, then Bonus +1 per world).
+ */
+const WAVE12_NEW_STANDEES_BY_WORLD: Readonly<
+  Record<
+    Exclude<WorldThemeId, 'custom'>,
+    readonly (readonly [id: string, en: string, de: string])[]
+  >
+> = {
+  'storybook-castle': [
+    ['castle-princess-standee', 'Crown Princess', 'Märchenprinzessin'],
+    ['castle-wizard-standee', 'Star Wizard', 'Sternenzauberer'],
+    ['castle-unicorn-standee', 'Meadow Unicorn', 'Einhorn'],
+  ],
+  'woodland-camp': [
+    ['woodland-bear-standee', 'Berry Bear', 'Beerenbär'],
+    ['woodland-deer-standee', 'Spotted Fawn', 'Rehkitz'],
+    ['woodland-raccoon-standee', 'Lantern Raccoon', 'Waschbär'],
+  ],
+  'ocean-island': [
+    ['ocean-parrot-standee', 'Pirate Parrot', 'Piratenpapagei'],
+    ['ocean-sailor-standee', 'First Mate', 'Matrosin'],
+    ['ocean-dolphin-standee', 'Wave Dolphin', 'Delfin'],
+  ],
+  'space-station': [
+    ['space-alien-standee', 'Friendly Alien', 'Lieber Außerirdischer'],
+    ['space-dog-standee', 'Astro Pup', 'Weltraumhund'],
+    ['space-commander-standee', 'Mission Captain', 'Kommandant'],
+  ],
+  'dino-valley': [
+    ['dino-bronto-standee', 'Long-Neck Bronto', 'Langhals-Dino'],
+    ['dino-stego-standee', 'Plate Stegosaurus', 'Stegosaurus'],
+    ['dino-explorer-standee', 'Dino Explorer', 'Dino-Forscher'],
+  ],
+  'coral-reef': [
+    ['reef-diver-standee', 'Reef Diver', 'Tiefseetaucher'],
+    ['reef-clownfish-standee', 'Clownfish Pair', 'Clownfisch-Paar'],
+    ['reef-mermaid-standee', 'Coral Mermaid', 'Meerjungfrau'],
+  ],
+  'winter-village': [
+    ['winter-skater-standee', 'Ice Skater', 'Eisläuferin'],
+    ['winter-reindeer-standee', 'Scarf Reindeer', 'Rentier'],
+    ['winter-husky-standee', 'Snow Husky', 'Schlittenhund'],
+  ],
+  'arctic-cove': [
+    ['arctic-seal-standee', 'Happy Seal', 'Robbe'],
+    ['arctic-explorer-standee', 'Polar Researcher', 'Polarforscherin'],
+    ['arctic-narwhal-standee', 'Baby Narwhal', 'Narwal'],
+  ],
+  'spring-garden': [
+    ['spring-bunny-standee', 'Blossom Bunny', 'Frühlingshase'],
+    ['spring-cat-standee', 'Lucky Calico Cat', 'Glückskatze'],
+    ['spring-crane-standee', 'Garden Crane', 'Kranich'],
+  ],
+  'autumn-meadow': [
+    ['autumn-farmer-standee', 'Harvest Farmer', 'Bäuerin'],
+    ['autumn-squirrel-standee', 'Acorn Squirrel', 'Eichhörnchen'],
+    ['autumn-owl-standee', 'Barn Owl', 'Schleiereule'],
+  ],
+};
+
+const WAVE12_NEW_STANDEE_IDS: ReadonlySet<string> = new Set(
+  ALL_TEN_WORLDS.flatMap((world) => WAVE12_NEW_STANDEES_BY_WORLD[world].map(([id]) => id)),
+);
 
 const MIGRATED_TIERED_CENTERPIECE_IDS: readonly string[] = [
   'castle-keep-vfold',
@@ -341,28 +436,47 @@ function buildTestDocForRecipe(
   return doc;
 }
 
-describe('Foldorio CC0-1.0 Modular Catalog (95 Recipes across 10 Worlds)', () => {
-  it('contains all 95 expected recipes across 10 worlds, unique IDs, and WinAnsi EN+DE names', () => {
-    expect(ALL_RECIPES).toHaveLength(95);
-    expect(CASTLE_RECIPES).toHaveLength(10);
-    expect(WOODLAND_RECIPES).toHaveLength(9);
-    expect(OCEAN_RECIPES).toHaveLength(10);
-    expect(SPACE_RECIPES).toHaveLength(10);
-    expect(DINO_RECIPES).toHaveLength(9);
-    expect(REEF_RECIPES).toHaveLength(9);
-    expect(WINTER_RECIPES).toHaveLength(10);
-    expect(ARCTIC_RECIPES).toHaveLength(9);
-    expect(SPRING_RECIPES).toHaveLength(9);
-    expect(AUTUMN_RECIPES).toHaveLength(10);
+describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 Worlds)', () => {
+  it('contains all 125 expected recipes and 50 standees (5 per world, Core +2 / Bonus +1 order) with unique IDs and WinAnsi EN+DE names', () => {
+    expect(ALL_RECIPES).toHaveLength(125);
+    expect(CASTLE_RECIPES).toHaveLength(13);
+    expect(WOODLAND_RECIPES).toHaveLength(12);
+    expect(OCEAN_RECIPES).toHaveLength(13);
+    expect(SPACE_RECIPES).toHaveLength(13);
+    expect(DINO_RECIPES).toHaveLength(12);
+    expect(REEF_RECIPES).toHaveLength(12);
+    expect(WINTER_RECIPES).toHaveLength(13);
+    expect(ARCTIC_RECIPES).toHaveLength(12);
+    expect(SPRING_RECIPES).toHaveLength(12);
+    expect(AUTUMN_RECIPES).toHaveLength(13);
     expect(Object.keys(CATALOG_BY_ID)).toHaveLength(ALL_RECIPES.length + SURFACE_STAMPS.length);
 
+    const allStandees = ALL_RECIPES.filter((r) => r.primitive === 'standee');
+    expect(allStandees).toHaveLength(50);
+    expect(WAVE12_NEW_STANDEE_IDS.size).toBe(30);
+
     for (const world of ALL_TEN_WORLDS) {
-      expect(getRecipesByWorld(world), `World ${world} count`).toHaveLength(
-        EXPECTED_WORLD_COUNTS[world],
-      );
+      const worldRecipes = getRecipesByWorld(world);
+      expect(worldRecipes, `World ${world} count`).toHaveLength(EXPECTED_WORLD_COUNTS[world]);
+      const worldStandees = worldRecipes.filter((r) => r.primitive === 'standee');
+      expect(worldStandees, `World ${world} standee count`).toHaveLength(5);
+
+      // Last 3 standees in each world must be the Wave 12 expansion in exact Core +2, Bonus +1 order
+      const expectedNew = WAVE12_NEW_STANDEES_BY_WORLD[world];
+      const trailingThree = worldStandees.slice(2);
+      expect(
+        trailingThree.map((r) => r.id),
+        `World ${world} Wave 12 standee order (Core +2, Bonus +1)`,
+      ).toEqual(expectedNew.map(([id]) => id));
+
+      for (const [id, en, de] of expectedNew) {
+        const recipe = getRecipeById(id);
+        expect(recipe?.name.en, `${id} EN name`).toBe(en);
+        expect(recipe?.name.de, `${id} DE name`).toBe(de);
+      }
     }
 
-    for (const id of EXPECTED_95_IDS) {
+    for (const id of EXPECTED_125_IDS) {
       const recipe = getRecipeById(id);
       expect(recipe, `Missing recipe ${id}`).toBeDefined();
       expect(recipe?.name.en.trim().length).toBeGreaterThan(0);
@@ -372,7 +486,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (95 Recipes across 10 Worlds)', () =>
     }
   });
 
-  it('uses matte gouache L* >= 55 colors across all 95 recipes and 10 curated palettes', () => {
+  it('uses matte gouache L* >= 55 colors across all 125 recipes and 10 curated palettes', () => {
     expect(CURATED_SWATCH_PALETTES).toHaveLength(10);
     expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('cozy-cocoa-snow');
     expect(CURATED_SWATCH_PALETTES.map((p) => p.id)).toContain('polar-aurora');
@@ -541,7 +655,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (95 Recipes across 10 Worlds)', () =>
     }
   });
 
-  it('passes verifyScene, scissors-safe, and 0 interior cutouts on 160 gsm and 250 gsm for all 95 recipes', () => {
+  it('passes verifyScene, scissors-safe, and 0 interior cutouts on 160 gsm and 250 gsm for all 125 recipes', () => {
     for (const recipe of ALL_RECIPES) {
       const [minScale, maxScale] = recipe.safeScaleRange;
       for (const stock of ['school-160', 'cardstock-250'] as const) {
@@ -660,7 +774,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (95 Recipes across 10 Worlds)', () =>
       expect((svg.match(/<clipPath /g) ?? []).length, `${id} clipPaths`).toBeGreaterThanOrEqual(2);
     }
 
-    // Offset tower buildings must visibly shift upper tier to the right of lower center
+      // Offset tower buildings must visibly shift upper tier to the right of lower center
     for (const offsetId of ['autumn-barn-vfold', 'ocean-harbor-beacon'] as const) {
       const recipe = getRecipeById(offsetId)!;
       const svg = renderRecipeThumbnailSvg(recipe);
@@ -670,6 +784,145 @@ describe('Foldorio CC0-1.0 Modular Catalog (95 Recipes across 10 Worlds)', () =>
         upperCenterX - lowerCenterX,
         `${offsetId} upper tower must be offset right of lower tier center`,
       ).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('validates all 50 standees (front+back art, 14 mm floorFlap, topBridge >= 12.0/12.2 mm, warm high-L* trim, and valid thumbnails)', () => {
+    const allStandees = ALL_RECIPES.filter((r) => r.primitive === 'standee');
+    expect(allStandees).toHaveLength(50);
+
+    for (const recipe of allStandees) {
+      expect(recipe.allowedZones, `${recipe.id} allowedZones`).toEqual(['floor-standee']);
+      const isNewWave12 = WAVE12_NEW_STANDEE_IDS.has(recipe.id);
+      const trimHex = recipe.defaultPalette.trim.toLowerCase();
+      expect(
+        hexToCieLightness(trimHex),
+        `${recipe.id} trim (${trimHex}) must be high-L* warm cream/white`,
+      ).toBeGreaterThanOrEqual(90);
+      if (isNewWave12) {
+        expect(trimHex, `${recipe.id} Wave 12 protective halo trim must be #faf7f0`).toBe('#faf7f0');
+      }
+
+      const [minScale, maxScale] = recipe.safeScaleRange;
+      for (const scale of [minScale, 1.0, maxScale]) {
+        const sizeMm = {
+          widthMm: recipe.nominalSizeMm.widthMm * scale,
+          heightMm: recipe.nominalSizeMm.heightMm * scale,
+          depthMm: recipe.nominalSizeMm.depthMm * scale,
+        };
+        const spec = recipe.buildProfile(sizeMm, recipe.defaultPalette, {
+          stageWidthMm: 180,
+          stageHalfDepthMm: 63,
+        });
+        expect(spec.primitive).toBe('standee');
+        if (spec.primitive !== 'standee') continue;
+
+        expect(spec.floorFlapMm, `${recipe.id} scale=${scale} floorFlapMm`).toBe(14);
+        expect(
+          spec.topBridgeWidthMm,
+          `${recipe.id} scale=${scale} topBridgeWidthMm >= 12.0 mm`,
+        ).toBeGreaterThanOrEqual(12.0);
+        if (isNewWave12) {
+          expect(
+            spec.topBridgeWidthMm,
+            `${recipe.id} scale=${scale} Wave 12 topBridgeWidthMm >= 12.2 mm`,
+          ).toBeGreaterThanOrEqual(12.2);
+        }
+        expect(spec.frontArt.length, `${recipe.id} frontArt non-empty`).toBeGreaterThan(0);
+        expect(spec.backArt?.length ?? 0, `${recipe.id} backArt non-empty`).toBeGreaterThan(0);
+      }
+
+      // Verify compiled scene expands non-empty 'standee-front' and 'standee-back' decals
+      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      expect(compiled.standees).toHaveLength(1);
+      const compiledStandee = compiled.standees[0]!;
+      const frontDecals = compiledStandee.frontDecals ?? [];
+      const backDecals = compiledStandee.backDecals ?? [];
+      expect(frontDecals.length, `${recipe.id} compiled standee-front decals`).toBeGreaterThan(0);
+      expect(backDecals.length, `${recipe.id} compiled standee-back decals`).toBeGreaterThan(0);
+      expect(
+        frontDecals.every((d) => d.panel === 'standee-front'),
+        `${recipe.id} frontDecals panel`,
+      ).toBe(true);
+      expect(
+        backDecals.every((d) => d.panel === 'standee-back'),
+        `${recipe.id} backDecals panel`,
+      ).toBe(true);
+
+      // Verify clean SVG thumbnail rendering
+      const thumbSvg = renderRecipeThumbnailSvg(recipe);
+      expect(thumbSvg.startsWith('<svg '), `${recipe.id} thumbnail starts with <svg`).toBe(true);
+      expect(thumbSvg.endsWith('</svg>'), `${recipe.id} thumbnail ends with </svg>`).toBe(true);
+      expect(thumbSvg, `${recipe.id} thumbnail must not contain NaN`).not.toContain('NaN');
+      expect(thumbSvg, `${recipe.id} thumbnail must not contain undefined`).not.toContain(
+        'undefined',
+      );
+    }
+  });
+
+  it('enforces B&W Coloring-Page art hygiene across all 125 recipes (no opaque stroke:none blobs; glows/shadows/cheeks/halos keep opacity < 0.999)', () => {
+    const assertPanelHygiene = (
+      recipeId: string,
+      panel: string,
+      art: readonly ArtPrimitive[] | undefined,
+    ): void => {
+      if (!art) return;
+      for (let i = 0; i < art.length; i += 1) {
+        const prim = art[i]!;
+        if (prim.kind !== 'polyline' && prim.stroke === 'none') {
+          expect(
+            prim.opacity,
+            `${recipeId} [${panel}#${i}] (${prim.kind}, role=${prim.role}) uses stroke:'none' without opacity < 0.999 (would render as an opaque black-outlined blob in B&W Coloring-Page mode)`,
+          ).toBeDefined();
+          expect(
+            prim.opacity ?? 1,
+            `${recipeId} [${panel}#${i}] stroke:'none' opacity must be < 0.999 for B&W skip`,
+          ).toBeLessThan(0.999);
+          expect(
+            prim.opacity ?? 0,
+            `${recipeId} [${panel}#${i}] stroke:'none' opacity must be > 0`,
+          ).toBeGreaterThan(0);
+          expect(
+            prim.bwFill,
+            `${recipeId} [${panel}#${i}] stroke:'none' should declare bwFill:'white'`,
+          ).toBe('white');
+        }
+      }
+    };
+
+    for (const recipe of ALL_RECIPES) {
+      const [minScale, maxScale] = recipe.safeScaleRange;
+      for (const scale of [minScale, 1.0, maxScale]) {
+        const sizeMm = {
+          widthMm: recipe.nominalSizeMm.widthMm * scale,
+          heightMm: recipe.nominalSizeMm.heightMm * scale,
+          depthMm: recipe.nominalSizeMm.depthMm * scale,
+        };
+        const spec = recipe.buildProfile(sizeMm, recipe.defaultPalette, {
+          stageWidthMm: 180,
+          stageHalfDepthMm: 63,
+        });
+        if (spec.primitive === 'tiered-stage') {
+          assertPanelHygiene(recipe.id, 'lower:stage-riser', spec.lower.artByPanel['stage-riser']);
+          assertPanelHygiene(recipe.id, 'lower:stage-deck', spec.lower.artByPanel['stage-deck']);
+          assertPanelHygiene(recipe.id, 'upper:stage-riser', spec.upper.artByPanel['stage-riser']);
+          assertPanelHygiene(recipe.id, 'upper:stage-deck', spec.upper.artByPanel['stage-deck']);
+        } else if (spec.primitive === 'parallel-stage') {
+          assertPanelHygiene(recipe.id, 'stage-riser', spec.artByPanel['stage-riser']);
+          assertPanelHygiene(recipe.id, 'stage-deck', spec.artByPanel['stage-deck']);
+        } else if (spec.primitive === 'v-fold') {
+          assertPanelHygiene(recipe.id, 'v-front-wing', spec.artByPanel['v-front-wing']);
+          assertPanelHygiene(recipe.id, 'v-back-wing', spec.artByPanel['v-back-wing']);
+        } else if (spec.primitive === 'cross-bridge') {
+          assertPanelHygiene(recipe.id, 'cross-bridge', spec.artByPanel['cross-bridge']);
+        } else if (spec.primitive === 'standee') {
+          assertPanelHygiene(recipe.id, 'standee-front', spec.frontArt);
+          assertPanelHygiene(recipe.id, 'standee-back', spec.backArt);
+        } else if (spec.primitive === 'decal') {
+          assertPanelHygiene(recipe.id, 'decal', spec.art);
+        }
+      }
     }
   });
 });
@@ -819,7 +1072,7 @@ describe('Foldorio 10 Verified 1-Sheet Starter Scenes', () => {
       if (used) polishedWorldRecipes += 1;
     }
 
-    expect(polishedWorldRecipes).toBeGreaterThanOrEqual(55);
+    expect(polishedWorldRecipes).toBeGreaterThanOrEqual(90);
 
     for (const stamp of SURFACE_STAMPS) {
       const spec = stamp.buildProfile(stamp.nominalSizeMm, stamp.defaultPalette);

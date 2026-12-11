@@ -1,12 +1,15 @@
 /**
  * Foldorio CC0-1.0 Catalog — World 9: Cherry Blossom Garden (Kirschblütengarten)
- * 9 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
+ * 12 cohesive modular pop-up pieces, decals, and closed-base A-frame standees.
  * All palettes honor matte gouache L* >= 55 and crisp B&W Coloring-Page line hierarchy.
  */
 
 import type { ArtPrimitive, CatalogRecipe, ColorRole } from '../core/types.ts';
 import {
   aFrameSilhouette,
+  blossomFlowerPrimitives,
+  bridgeRailingCrest,
+  characterFacePrimitives,
   gableHouse,
   ovalPolygon,
   pagodaEaveCrest,
@@ -15,6 +18,7 @@ import {
   safeCrestHeight,
   safeRidgeWidth,
   scallopWave,
+  standeeStickerBacking,
   timberPlanks,
   vFoldWingPt,
 } from './primitives.ts';
@@ -98,6 +102,33 @@ const SPRING_SHIBA_PALETTE: Readonly<Record<ColorRole, string>> = {
   foliage: '#a0c89c',   // Spring meadow patch base
   accent: '#f4dc86',    // Shiny golden collar bell
   trim: '#faf4ea',      // Fluffy cream cheeks & belly
+};
+
+const SPRING_BUNNY_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#f4ebe2',   // Warm ivory-cream bunny fur
+  secondary: '#f0bcc8', // Sakura pink pinafore dress & inner ears
+  roof: '#e698a6',      // Blossom petals & rosy cheeks
+  foliage: '#9ec8a4',   // Spring meadow sash & bow sage
+  accent: '#f4dc88',    // Blossom pollen & apron buttons gold
+  trim: '#faf7f0',      // Warm cream sticker halo & apron
+};
+
+const SPRING_CAT_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#f6f0e6',   // Lucky calico cream-white fur
+  secondary: '#e8b482', // Apricot-ginger calico patches
+  roof: '#e4968c',      // Lucky coral-red collar & cheeks
+  foliage: '#98a6b6',   // Soft slate-charcoal calico patches
+  accent: '#f4d67c',    // Shiny golden collar bell
+  trim: '#faf7f0',      // Warm cream protective sticker halo
+};
+
+const SPRING_CRANE_PALETTE: Readonly<Record<ColorRole, string>> = {
+  primary: '#f4f2ec',   // Snowy garden crane plumage
+  secondary: '#96a4b4', // Ink-slate wingtip feathers
+  roof: '#e4928a',      // Red-crowned crane crest patch
+  foliage: '#9cc8a4',   // Spring pond reeds & moss base
+  accent: '#f0ce7c',    // Slender golden beak & legs
+  trim: '#faf7f0',      // Warm cream protective sticker halo
 };
 
 export const SPRING_RECIPES: readonly CatalogRecipe[] = [
@@ -661,7 +692,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 3. Cherry Blossom Grove (Starter Parallel-Stage Prop, hosts children)
+  // 3. Cherry Blossom Grove (Tier B Polish — Starter Parallel-Stage Prop, hosts children)
   {
     id: 'spring-blossom-grove',
     world: 'spring-garden',
@@ -677,43 +708,24 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const H = sizeMm.heightMm;
       const D = sizeMm.depthMm;
       const crestH = safeCrestHeight(8.0, D);
+      const s = Math.min(W / 42, H / 30);
+
       const riserArt: ArtPrimitive[] = [
-        // Twin cherry tree trunks rising from spring moss
-        {
-          kind: 'rect',
-          x: round2(W * 0.23),
-          y: 0.6,
-          w: round2(W * 0.13),
-          h: round2(H * 0.36),
-          rx: 1.0,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'rect',
-          x: round2(W * 0.64),
-          y: 0.6,
-          w: round2(W * 0.13),
-          h: round2(H * 0.34),
-          rx: 1.0,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Spring grass mound along base
+        // Soft ground shadow beneath mossy garden stones (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.08, W * 0.44, H * 0.09, 12),
+          points: ovalPolygon(W * 0.5, H * 0.06, W * 0.44, H * 0.05, 12),
           role: 'foliage',
-          stroke: 'major',
+          stroke: 'none',
           bwFill: 'white',
+          shade: -0.22,
+          opacity: 0.26,
           smooth: true,
         },
-        // Lower pastel sakura canopy cloud
+        // Lush pastel sakura foliage clouds behind forked branches
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.28, H * 0.54, W * 0.24, H * 0.24, 12),
+          points: ovalPolygon(W * 0.27, H * 0.59, W * 0.24, H * 0.23, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -721,16 +733,16 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.72, H * 0.52, W * 0.24, H * 0.23, 12),
+          points: ovalPolygon(W * 0.73, H * 0.57, W * 0.24, H * 0.22, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Canopy shade wash beneath central crown
+        // Canopy shade wash beneath central blossom crown (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.48, W * 0.26, H * 0.12, 10),
+          points: ovalPolygon(W * 0.5, H * 0.52, W * 0.28, H * 0.12, 12),
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
@@ -738,91 +750,211 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           opacity: 0.26,
           smooth: true,
         },
-        // Upper central sunlit cherry blossom crown
+        // Tall sunlit central cherry blossom canopy cloud
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.72, W * 0.29, H * 0.23, 12),
+          points: ovalPolygon(W * 0.5, H * 0.74, W * 0.3, H * 0.22, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Sunlit petal highlight puff on top crown
+        // Sunlit petal highlight puff along upper crown (B&W-safe)
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.48, H * 0.8, W * 0.17, H * 0.09, 10),
+          points: ovalPolygon(W * 0.49, H * 0.82, W * 0.18, H * 0.08, 10),
           role: 'trim',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.18,
-          opacity: 0.42,
+          opacity: 0.4,
           smooth: true,
         },
-        // Cheerful cherry blossom flowers with golden centers
+        // Graceful forked left sakura tree trunk & spreading boughs
         {
-          kind: 'circle',
-          cx: round2(W * 0.34),
-          cy: round2(H * 0.62),
-          r: 2.3,
-          role: 'trim',
+          kind: 'poly',
+          points: [
+            pt(W * 0.21, H * 0.08),
+            pt(W * 0.35, H * 0.08),
+            pt(W * 0.33, H * 0.34),
+            pt(W * 0.45, H * 0.52),
+            pt(W * 0.41, H * 0.55),
+            pt(W * 0.29, H * 0.4),
+            pt(W * 0.18, H * 0.54),
+            pt(W * 0.14, H * 0.5),
+            pt(W * 0.24, H * 0.33),
+          ],
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.34),
-          cy: round2(H * 0.62),
-          r: 0.9,
-          role: 'accent',
-          stroke: 'none',
-          bwFill: 'white',
+          kind: 'polyline',
+          points: [pt(W * 0.28, H * 0.14), pt(W * 0.28, H * 0.34), pt(W * 0.37, H * 0.47)],
+          role: 'roof',
+          stroke: 'detail',
         },
+        // Graceful forked right sakura tree trunk & spreading boughs
         {
-          kind: 'circle',
-          cx: round2(W * 0.66),
-          cy: round2(H * 0.58),
-          r: 2.3,
-          role: 'trim',
+          kind: 'poly',
+          points: [
+            pt(W * 0.65, H * 0.08),
+            pt(W * 0.79, H * 0.08),
+            pt(W * 0.76, H * 0.32),
+            pt(W * 0.86, H * 0.49),
+            pt(W * 0.82, H * 0.53),
+            pt(W * 0.71, H * 0.39),
+            pt(W * 0.58, H * 0.54),
+            pt(W * 0.54, H * 0.5),
+            pt(W * 0.67, H * 0.33),
+          ],
+          role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.66),
-          cy: round2(H * 0.58),
-          r: 0.9,
-          role: 'accent',
-          stroke: 'none',
-          bwFill: 'white',
+          kind: 'polyline',
+          points: [pt(W * 0.72, H * 0.14), pt(W * 0.71, H * 0.34), pt(W * 0.61, H * 0.47)],
+          role: 'roof',
+          stroke: 'detail',
         },
-      ];
-      const deckArt: ArtPrimitive[] = [
+        // Mossy spring garden mound & rounded zen garden stones at base
         {
-          kind: 'circle',
-          cx: round2(W * 0.3),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(3.8, D * 0.28)),
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, H * 0.1, W * 0.44, H * 0.095, 14),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.48, H * 0.11, W * 0.11, H * 0.065, 10),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.16, H * 0.11, W * 0.075, H * 0.05, 10),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
+          smooth: true,
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.54),
-          cy: round2(D * 0.44),
-          r: round2(Math.min(2.8, D * 0.22)),
+          kind: 'poly',
+          points: ovalPolygon(W * 0.84, H * 0.1, W * 0.075, H * 0.048, 10),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Real 5-petal sakura blossoms adorning the forked branches & crown
+        ...blossomFlowerPrimitives(W * 0.24, H * 0.63, 3.3 * s, {
+          petalRole: 'trim',
+          centerRole: 'accent',
+          stamenRole: 'roof',
+          glowRole: 'roof',
+          rotationDeg: 78,
+          glow: true,
+        }),
+        ...blossomFlowerPrimitives(W * 0.5, H * 0.78, 3.6 * s, {
+          petalRole: 'trim',
+          centerRole: 'accent',
+          stamenRole: 'roof',
+          glowRole: 'roof',
+          rotationDeg: 90,
+          glow: true,
+        }),
+        ...blossomFlowerPrimitives(W * 0.76, H * 0.62, 3.3 * s, {
+          petalRole: 'trim',
+          centerRole: 'accent',
+          stamenRole: 'roof',
+          glowRole: 'roof',
+          rotationDeg: 105,
+          glow: true,
+        }),
+        ...blossomFlowerPrimitives(W * 0.39, H * 0.61, 2.7 * s, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'secondary',
+          rotationDeg: 62,
+          glow: false,
+        }),
+        ...blossomFlowerPrimitives(W * 0.62, H * 0.6, 2.7 * s, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'secondary',
+          rotationDeg: 118,
+          glow: false,
+        }),
+        // Delicate drifting cherry blossom petals floating down to the moss
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.45, H * 0.32, 1.45 * s, 0.8 * s, 8),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.54, H * 0.24, 1.35 * s, 0.75 * s, 8),
           role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
+          smooth: true,
         },
         {
-          kind: 'circle',
-          cx: round2(W * 0.72),
-          cy: round2(D * 0.56),
-          r: round2(Math.min(3.6, D * 0.26)),
+          kind: 'poly',
+          points: ovalPolygon(W * 0.14, H * 0.34, 1.3 * s, 0.72 * s, 8),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.87, H * 0.31, 1.3 * s, 0.72 * s, 8),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+      const deckArt: ArtPrimitive[] = [
+        // Mossy spring garden canopy top & stepping stones with real sakura blossoms
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.4, Math.max(3.2, D * 0.34), 14),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...blossomFlowerPrimitives(W * 0.3, D * 0.5, Math.min(3.2, D * 0.25), {
+          petalRole: 'trim',
+          centerRole: 'accent',
+          stamenRole: 'roof',
+          glow: false,
+          rotationDeg: 84,
+        }),
+        ...blossomFlowerPrimitives(W * 0.7, D * 0.52, Math.min(3.1, D * 0.24), {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'secondary',
+          glow: false,
+          rotationDeg: 102,
+        }),
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.5, D * 0.48, 2.2, 1.4, 8),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
         },
       ];
       return {
@@ -1065,7 +1197,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 5. Koi Pond Footbridge (Cross-Bridge, H=22mm for >=20mm hinge)
+  // 5. Koi Pond Footbridge (Tier C Cross-Bridge Upgrade, H=22mm for >=20mm hinge)
   {
     id: 'spring-koi-bridge',
     world: 'spring-garden',
@@ -1079,9 +1211,14 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
     buildProfile: (sizeMm) => {
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
+      const crestH = round2(Math.min(4.8, H * 0.22));
+      const postXs = [W * 0.2, W * 0.8];
+      const balusterFs = [0.1, 0.3, 0.4, 0.6, 0.7, 0.9];
+
       const art: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, H - 6, 4, 'secondary'),
-        // Arched koi pond opening beneath footbridge
+        // Hinoki cedar deck planks along lower bridge fascia
+        ...timberPlanks(1.8, 1.6, W - 3.6, H - 5.6, 4, 'secondary'),
+        // Arched koi pond tunnel opening beneath footbridge
         {
           kind: 'arch',
           cx: round2(W * 0.5),
@@ -1092,12 +1229,29 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Top railing cast shadow
+        // Gentle pond ripple lines inside arch water
+        {
+          kind: 'polyline',
+          points: [pt(W * 0.38, H * 0.16), pt(W * 0.5, H * 0.12), pt(W * 0.62, H * 0.16)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Vertical wooden garden balustrade posts along bridge rail
+        ...balusterFs.map(
+          (f): ArtPrimitive => ({
+            kind: 'polyline',
+            points: [pt(W * f, H - 4.4), pt(W * f, H + crestH * Math.sin(Math.PI * f) - 1.2)],
+            role: 'secondary',
+            stroke: 'detail',
+          }),
+        ),
+        // Top railing cast shadow (B&W-safe)
         {
           kind: 'rect',
-          x: 2,
+          x: 2.0,
           y: round2(H - 6.0),
-          w: round2(W - 4),
+          w: round2(W - 4.0),
           h: 2.0,
           role: 'primary',
           stroke: 'none',
@@ -1105,49 +1259,102 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.2,
           opacity: 0.26,
         },
-        // Curved vermilion top handrail
-        {
-          kind: 'rect',
-          x: 2,
-          y: round2(H - 4.4),
-          w: round2(W - 4),
-          h: 3.0,
-          rx: 1.1,
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Twin golden bridge post lanterns
-        {
-          kind: 'circle',
-          cx: round2(W * 0.22),
-          cy: round2(H * 0.54),
-          r: 2.6,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.78),
-          cy: round2(H * 0.54),
-          r: 2.6,
-          role: 'accent',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Floating lily pad emblem on bridge arch
+        // Curved arched garden top rail echoing the 'arch' topProfile crest
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, H * 0.68, 4.4, 2.1, 10),
-          role: 'foliage',
+          points: [
+            pt(1.8, H - 3.6),
+            pt(W * 0.25, H - 1.4 + crestH * 0.55),
+            pt(W * 0.5, H - 0.8 + crestH * 0.78),
+            pt(W * 0.75, H - 1.4 + crestH * 0.55),
+            pt(W - 1.8, H - 3.6),
+            pt(W - 1.8, H - 1.4),
+            pt(W * 0.75, H + 0.6 + crestH * 0.55),
+            pt(W * 0.5, H + 1.1 + crestH * 0.78),
+            pt(W * 0.25, H + 0.6 + crestH * 0.55),
+            pt(1.8, H - 1.4),
+          ],
+          role: 'roof',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
+        // Twin carved hinoki garden lantern posts with glowing golden lanterns
+        ...postXs.flatMap((px): ArtPrimitive[] => [
+          {
+            kind: 'rect',
+            x: round2(px - 1.6),
+            y: 1.4,
+            w: 3.2,
+            h: round2(H * 0.62),
+            rx: 0.6,
+            role: 'secondary',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'circle',
+            cx: round2(px),
+            cy: round2(H * 0.56),
+            r: 3.5,
+            role: 'accent',
+            stroke: 'none',
+            bwFill: 'white',
+            shade: 0.2,
+            opacity: 0.34,
+          },
+          {
+            kind: 'rect',
+            x: round2(px - 2.3),
+            y: round2(H * 0.45),
+            w: 4.6,
+            h: 4.4,
+            rx: 1.1,
+            role: 'accent',
+            stroke: 'major',
+            bwFill: 'white',
+          },
+          {
+            kind: 'rect',
+            x: round2(px - 2.7),
+            y: round2(H * 0.64),
+            w: 5.4,
+            h: 1.3,
+            rx: 0.5,
+            role: 'secondary',
+            stroke: 'detail',
+            bwFill: 'white',
+          },
+        ]),
+        // Floating pond lily pads beside bridge abutments
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.36, H * 0.24, 2.8, 1.4, 10),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(W * 0.64, H * 0.22, 2.6, 1.3, 10),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Real 5-petal sakura blossom medallion crowning bridge arch keystone
+        ...blossomFlowerPrimitives(W * 0.5, H * 0.72, 2.7, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'secondary',
+          glow: true,
+          rotationDeg: 90,
+        }),
       ];
       return {
         primitive: 'cross-bridge',
+        topProfile: bridgeRailingCrest(W, H, crestH, 'arch'),
         artByPanel: {
           'cross-bridge': art,
         },
@@ -1155,7 +1362,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 6. Paper Lanterns & Butterflies (Mounted Child Compact V-Fold Topper)
+  // 6. Paper Lanterns & Butterflies (Tier A Full Redraw — Mounted Child Compact V-Fold Topper)
   {
     id: 'spring-lantern-butterflies',
     world: 'spring-garden',
@@ -1170,51 +1377,243 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
       const beta = 55;
       const wingLen = Math.max(20, sizeMm.widthMm * 0.5);
       const ridgeLen = sizeMm.heightMm;
-      const lanternPt = vFoldWingPt(wingLen, ridgeLen, beta, 0.34, 0.24);
-      const bflyL = vFoldWingPt(wingLen, ridgeLen, beta, 0.2, 0.54);
-      const bflyR = vFoldWingPt(wingLen, ridgeLen, beta, 0.28, 0.5);
+      const s = Math.min(wingLen, ridgeLen) / 20;
+      const wpt = (u: number, v: number) => vFoldWingPt(wingLen, ridgeLen, beta, u, v);
+
+      const butterflyPrimitives = (
+        bx: number,
+        by: number,
+        r: number,
+        rotDeg: number,
+        wingRole: ColorRole,
+        spotRole: ColorRole,
+      ): ArtPrimitive[] => {
+        const rad = (rotDeg * Math.PI) / 180;
+        const cosA = Math.cos(rad);
+        const sinA = Math.sin(rad);
+        const bpt = (lx: number, ly: number) =>
+          pt(bx + (lx * cosA - ly * sinA) * r, by + (lx * sinA + ly * cosA) * r);
+        const wingSide = (sign: 1 | -1): ArtPrimitive[] => [
+          // Upper forewing
+          {
+            kind: 'poly',
+            points: [
+              bpt(sign * 0.08, 0.14),
+              bpt(sign * 0.56, 0.86),
+              bpt(sign * 0.96, 0.52),
+              bpt(sign * 0.86, 0.02),
+              bpt(sign * 0.12, -0.02),
+            ],
+            role: wingRole,
+            stroke: 'major',
+            bwFill: 'white',
+            smooth: true,
+          },
+          // Lower hindwing
+          {
+            kind: 'poly',
+            points: [
+              bpt(sign * 0.1, -0.04),
+              bpt(sign * 0.72, -0.08),
+              bpt(sign * 0.74, -0.58),
+              bpt(sign * 0.34, -0.82),
+              bpt(sign * 0.08, -0.34),
+            ],
+            role: wingRole,
+            stroke: 'major',
+            bwFill: 'white',
+            smooth: true,
+          },
+          // Decorative wing spot on upper forewing
+          {
+            kind: 'circle',
+            cx: bpt(sign * 0.58, 0.38).x,
+            cy: bpt(sign * 0.58, 0.38).y,
+            r: round2(Math.max(0.45, r * 0.19)),
+            role: spotRole,
+            stroke: 'detail',
+            bwFill: 'white',
+          },
+          // Graceful curved antenna
+          {
+            kind: 'polyline',
+            points: [bpt(sign * 0.06, 0.42), bpt(sign * 0.24, 0.8), bpt(sign * 0.36, 0.92)],
+            role: 'foliage',
+            stroke: 'detail',
+            smooth: true,
+          },
+        ];
+        return [
+          ...wingSide(-1),
+          ...wingSide(1),
+          // Slender butterfly body
+          {
+            kind: 'poly',
+            points: [
+              bpt(-0.11, 0.44),
+              bpt(0.11, 0.44),
+              bpt(0.09, -0.62),
+              bpt(0, -0.74),
+              bpt(-0.09, -0.62),
+            ],
+            role: 'foliage',
+            stroke: 'detail',
+            bwFill: 'white',
+            smooth: true,
+          },
+        ];
+      };
+
+      const lanternC = wpt(0.37, 0.31);
+      const bflyHero = wpt(0.24, 0.53);
+      const bflySmall = wpt(0.62, 0.18);
+      const bloomL = wpt(0.16, 0.23);
+      const bloomR = wpt(0.55, 0.29);
+
       const wingArt: ArtPrimitive[] = [
-        // Warm glow halo behind paper lantern
+        // Soft warm golden glow halo radiating behind paper garden lantern (B&W-safe)
         {
           kind: 'circle',
-          cx: lanternPt.x,
-          cy: lanternPt.y,
-          r: 3.8,
+          cx: lanternC.x,
+          cy: lanternC.y,
+          r: round2(3.85 * s),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.2,
-          opacity: 0.32,
+          opacity: 0.34,
         },
-        // Hanging round coral paper lantern
+        // Slender lantern hanging cord & blossom twig above lantern
         {
-          kind: 'circle',
-          cx: lanternPt.x,
-          cy: lanternPt.y,
-          r: 2.8,
+          kind: 'polyline',
+          points: [
+            pt(lanternC.x, lanternC.y + 2.5 * s),
+            pt(lanternC.x, lanternC.y + 3.7 * s),
+          ],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        // Hanging silk tassel below bottom wooden lantern cap
+        {
+          kind: 'polyline',
+          points: [
+            pt(lanternC.x, lanternC.y - 2.6 * s),
+            pt(lanternC.x, lanternC.y - 3.3 * s),
+          ],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(lanternC.x - 0.3 * s, lanternC.y - 3.2 * s),
+            pt(lanternC.x + 0.3 * s, lanternC.y - 3.2 * s),
+            pt(lanternC.x + 0.72 * s, lanternC.y - 4.25 * s),
+            pt(lanternC.x - 0.72 * s, lanternC.y - 4.25 * s),
+          ],
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Top & bottom carved wooden lantern caps
+        {
+          kind: 'rect',
+          x: round2(lanternC.x - 1.3 * s),
+          y: round2(lanternC.y + 2.05 * s),
+          w: round2(2.6 * s),
+          h: round2(0.72 * s),
+          rx: 0.3,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(lanternC.x - 1.25 * s),
+          y: round2(lanternC.y - 2.72 * s),
+          w: round2(2.5 * s),
+          h: round2(0.72 * s),
+          rx: 0.3,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Glowing ribbed oval paper garden lantern body
+        {
+          kind: 'poly',
+          points: ovalPolygon(lanternC.x, lanternC.y, 2.5 * s, 2.25 * s, 14),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Fluttering sakura butterfly wings
+        // Warm glowing candle core wash inside paper lantern (B&W-safe)
         {
           kind: 'circle',
-          cx: bflyL.x,
-          cy: bflyL.y,
-          r: 2.1,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: bflyR.x,
-          cy: bflyR.y,
-          r: 1.8,
+          cx: lanternC.x,
+          cy: lanternC.y,
+          r: round2(1.4 * s),
           role: 'accent',
-          stroke: 'major',
+          stroke: 'none',
           bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.44,
         },
+        // Curved vertical bamboo lantern ribs & horizontal waist rib
+        {
+          kind: 'polyline',
+          points: [
+            pt(lanternC.x - 0.55 * s, lanternC.y - 2.0 * s),
+            pt(lanternC.x - 1.25 * s, lanternC.y),
+            pt(lanternC.x - 0.55 * s, lanternC.y + 2.0 * s),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(lanternC.x + 0.55 * s, lanternC.y - 2.0 * s),
+            pt(lanternC.x + 1.25 * s, lanternC.y),
+            pt(lanternC.x + 0.55 * s, lanternC.y + 2.0 * s),
+          ],
+          role: 'trim',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(lanternC.x, lanternC.y - 2.05 * s), pt(lanternC.x, lanternC.y + 2.05 * s)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(lanternC.x - 2.35 * s, lanternC.y), pt(lanternC.x + 2.35 * s, lanternC.y)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        // 5-petal sakura blossoms framing the glowing lantern
+        ...blossomFlowerPrimitives(bloomL.x, bloomL.y, 1.85 * s, {
+          petalRole: 'secondary',
+          centerRole: 'accent',
+          stamenRole: 'roof',
+          glowRole: 'secondary',
+          rotationDeg: 74,
+          glow: true,
+        }),
+        ...blossomFlowerPrimitives(bloomR.x, bloomR.y, 1.75 * s, {
+          petalRole: 'trim',
+          centerRole: 'accent',
+          stamenRole: 'roof',
+          glowRole: 'secondary',
+          rotationDeg: 108,
+          glow: true,
+        }),
+        // Graceful symmetric 4-wing butterflies with decorative wing spots
+        ...butterflyPrimitives(bflyHero.x, bflyHero.y, 2.3 * s, -16, 'secondary', 'accent'),
+        ...butterflyPrimitives(bflySmall.x, bflySmall.y, 1.75 * s, 18, 'accent', 'roof'),
       ];
       return {
         primitive: 'v-fold',
@@ -1675,13 +2074,14 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Fluffy cream shiba cheek mask
+        // Fluffy cream shiba cheek mask (B&W-safe soft fur mask)
         {
           kind: 'poly',
           points: ovalPolygon(cx, H * 0.66, W * 0.18, H * 0.09, 10),
           role: 'trim',
           stroke: 'none',
           bwFill: 'white',
+          opacity: 0.94,
           smooth: true,
         },
         // Soft rosy pup cheeks
@@ -1773,6 +2173,894 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
         },
       ];
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 10. Blossom Bunny (Core Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'spring-bunny-standee',
+    world: 'spring-garden',
+    name: { en: 'Blossom Bunny', de: 'Frühlingshase' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 33, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPRING_BUNNY_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Cute rounded bunny feet at base
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.16, H * 0.11, W * 0.105, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.16, H * 0.11, W * 0.105, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Pastel sakura-pink bunny dress
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.28, H * 0.14),
+            pt(cx + W * 0.28, H * 0.14),
+            pt(cx + W * 0.21, H * 0.48),
+            pt(cx - W * 0.21, H * 0.48),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Crisp cream pinafore apron & shoulder straps
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.16),
+          y: round2(H * 0.16),
+          w: round2(W * 0.32),
+          h: round2(H * 0.29),
+          rx: 1.4,
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sage waist sash ribbon & apron buttons
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.34),
+          w: round2(W * 0.44),
+          h: round2(H * 0.06),
+          rx: 0.8,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.08),
+          cy: round2(H * 0.42),
+          r: round2(W * 0.028),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.08),
+          cy: round2(H * 0.42),
+          r: round2(W * 0.028),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Cozy tucked bunny paws at sides
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.24, H * 0.36, W * 0.068, H * 0.062, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.24, H * 0.36, W * 0.068, H * 0.062, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Tall rounded bunny ears framed safely inside warm cream halo
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.125, H * 0.81, W * 0.082, H * 0.125, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.125, H * 0.8, W * 0.042, H * 0.085, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.125, H * 0.81, W * 0.082, H * 0.125, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.125, H * 0.8, W * 0.042, H * 0.085, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Plump bunny head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.61, W * 0.23, H * 0.145, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Expressive storybook bunny face
+        ...characterFacePrimitives(cx, H * 0.605, W * 0.175, {
+          eyeRole: 'roof',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'cat',
+          eyeStyle: 'round',
+          showCheeks: true,
+          showSparkle: true,
+        }),
+        // Real 5-petal sakura blossom tucked beside bunny's right ear
+        ...blossomFlowerPrimitives(cx + W * 0.17, H * 0.72, W * 0.095, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'secondary',
+          glowRole: 'secondary',
+          rotationDeg: 85,
+          glow: true,
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Bunny feet back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.16, H * 0.11, W * 0.105, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.16, H * 0.11, W * 0.105, H * 0.048, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sakura dress back with sage bow ribbon
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.28, H * 0.14),
+            pt(cx + W * 0.28, H * 0.14),
+            pt(cx + W * 0.21, H * 0.48),
+            pt(cx - W * 0.21, H * 0.48),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.34),
+          w: round2(W * 0.44),
+          h: round2(H * 0.065),
+          rx: 0.9,
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Fluffy cotton-ball bunny tail on back
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.24),
+          r: round2(W * 0.13),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.25),
+          r: round2(W * 0.075),
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Tall bunny ears & head back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.125, H * 0.81, W * 0.082, H * 0.125, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.125, H * 0.81, W * 0.082, H * 0.125, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.61, W * 0.23, H * 0.145, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 11. Lucky Calico Cat (Core Standee +2 — Closed-Base A-Frame Standee)
+  {
+    id: 'spring-cat-standee',
+    world: 'spring-garden',
+    name: { en: 'Lucky Calico Cat', de: 'Glückskatze' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 32, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPRING_CAT_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Seated plump calico cat body
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.32, W * 0.29, H * 0.22, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Apricot-ginger & soft-slate calico body patches
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.15, H * 0.27, W * 0.11, H * 0.085, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.15, H * 0.23, W * 0.1, H * 0.075, 10),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Seated base paws
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.16, H * 0.12, W * 0.095, H * 0.05, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.16, H * 0.12, W * 0.095, H * 0.05, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Raised lucky waving paw (maneki-neko pose) on right
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.16, H * 0.42),
+            pt(cx + W * 0.34, H * 0.54),
+            pt(cx + W * 0.33, H * 0.67),
+            pt(cx + W * 0.2, H * 0.64),
+            pt(cx + W * 0.18, H * 0.5),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cute pink paw pad on waving paw
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.27),
+          cy: round2(H * 0.61),
+          r: round2(W * 0.036),
+          role: 'roof',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Resting left paw tucked on belly
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.14, H * 0.35, W * 0.075, H * 0.065, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Lucky coral-red collar & gleaming golden bell
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.47),
+          w: round2(W * 0.44),
+          h: round2(H * 0.07),
+          rx: 1.2,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.46),
+          r: round2(W * 0.095),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.3,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: round2(H * 0.46),
+          r: round2(W * 0.07),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.045, H * 0.455), pt(cx + W * 0.045, H * 0.455)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Mismatched calico pointed ears framed safely inside warm cream halo
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.22, H * 0.76),
+            pt(cx - W * 0.16, H * 0.92),
+            pt(cx - W * 0.05, H * 0.8),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.22, H * 0.76),
+            pt(cx + W * 0.16, H * 0.92),
+            pt(cx + W * 0.05, H * 0.8),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Plump calico cat head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.68, W * 0.235, H * 0.155, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Signature apricot forehead calico patch
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.11, H * 0.77, W * 0.095, H * 0.052, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Happy smiling lucky cat face
+        ...characterFacePrimitives(cx, H * 0.675, W * 0.175, {
+          eyeRole: 'foliage',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'cat',
+          eyeStyle: 'happy',
+          showCheeks: true,
+        }),
+        // Crisp cat whiskers (left & right)
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.14, H * 0.66), pt(cx - W * 0.26, H * 0.68)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.14, H * 0.63), pt(cx - W * 0.25, H * 0.62)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.14, H * 0.66), pt(cx + W * 0.26, H * 0.68)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.14, H * 0.63), pt(cx + W * 0.25, H * 0.62)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Seated calico body back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.32, W * 0.29, H * 0.22, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Bold calico back patches (ginger & slate)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.11, H * 0.38, W * 0.13, H * 0.095, 10),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.11, H * 0.27, W * 0.12, H * 0.085, 10),
+          role: 'foliage',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Graceful curled calico tail sweeping up across back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.04, H * 0.14),
+            pt(cx + W * 0.14, H * 0.18),
+            pt(cx + W * 0.28, H * 0.33),
+            pt(cx + W * 0.22, H * 0.43),
+            pt(cx + W * 0.14, H * 0.4),
+            pt(cx + W * 0.18, H * 0.32),
+            pt(cx + W * 0.06, H * 0.22),
+            pt(cx - W * 0.05, H * 0.2),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Red collar back
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.47),
+          w: round2(W * 0.44),
+          h: round2(H * 0.07),
+          rx: 1.2,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Mismatched ears & head back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.22, H * 0.76),
+            pt(cx - W * 0.16, H * 0.92),
+            pt(cx - W * 0.05, H * 0.8),
+          ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.22, H * 0.76),
+            pt(cx + W * 0.16, H * 0.92),
+            pt(cx + W * 0.05, H * 0.8),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.68, W * 0.235, H * 0.155, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
+      return {
+        primitive: 'standee',
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
+        topBridgeWidthMm: topBridge,
+        floorFlapMm: 14,
+        frontArt,
+        backArt,
+      };
+    },
+  },
+
+  // 12. Garden Crane (Bonus Standee +1 — Closed-Base A-Frame Standee)
+  {
+    id: 'spring-crane-standee',
+    world: 'spring-garden',
+    name: { en: 'Garden Crane', de: 'Kranich' },
+    primitive: 'standee',
+    allowedZones: ['floor-standee'],
+    canHostChildren: false,
+    nominalSizeMm: { widthMm: 28, heightMm: 34, depthMm: 14 },
+    safeScaleRange: [0.85, 1.15],
+    defaultPalette: SPRING_CRANE_PALETTE,
+    buildProfile: (sizeMm) => {
+      const W = sizeMm.widthMm;
+      const H = sizeMm.heightMm;
+      const topBridge = round2(Math.max(12.2, W * 0.58));
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge);
+
+      const frontArt: ArtPrimitive[] = [
+        ...backing,
+        // Tranquil spring pond moss patch at feet
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.1, W * 0.34, H * 0.055, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Slender poised crane legs standing on pond bank
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.07, H * 0.1), pt(cx - W * 0.06, H * 0.3)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.07, H * 0.1), pt(cx + W * 0.08, H * 0.22), pt(cx + W * 0.04, H * 0.3)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        // Dark slate bustle tail feathers tucked behind snowy body
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.06, H * 0.34),
+            pt(cx + W * 0.34, H * 0.28),
+            pt(cx + W * 0.31, H * 0.42),
+            pt(cx + W * 0.14, H * 0.46),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Graceful snowy crane body & layered wing feathers
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.01, H * 0.42, W * 0.27, H * 0.155, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Layered wing feather fan with slate secondary tips
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.46),
+            pt(cx + W * 0.18, H * 0.5),
+            pt(cx + W * 0.29, H * 0.38),
+            pt(cx + W * 0.06, H * 0.31),
+            pt(cx - W * 0.16, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.08, H * 0.41), pt(cx + W * 0.2, H * 0.41)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.04, H * 0.36), pt(cx + W * 0.22, H * 0.36)],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Elegant curving crane neck safely inside warm cream halo
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.48),
+            pt(cx - W * 0.02, H * 0.48),
+            pt(cx + W * 0.04, H * 0.78),
+            pt(cx - W * 0.07, H * 0.78),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Signature ink-slate throat stripe along crane neck
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.08, H * 0.56),
+            pt(cx - W * 0.01, H * 0.56),
+            pt(cx + W * 0.01, H * 0.76),
+            pt(cx - W * 0.05, H * 0.76),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Slender golden crane beak pointing left
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.08, H * 0.81),
+            pt(cx - W * 0.24, H * 0.79),
+            pt(cx - W * 0.08, H * 0.76),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Poised snowy crane head & signature red crown patch
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.81, W * 0.115, H * 0.072, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.01, H * 0.865, W * 0.075, H * 0.036, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Friendly eye with sparkle & soft cheek
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.035),
+          cy: round2(H * 0.815),
+          r: round2(W * 0.032),
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          shade: -0.32,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.043),
+          cy: round2(H * 0.824),
+          r: round2(W * 0.012),
+          role: 'trim',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.9,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.025),
+          cy: round2(H * 0.79),
+          r: round2(W * 0.032),
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          opacity: 0.4,
+        },
+        // Tiny sakura bloom accent beside pond moss
+        ...blossomFlowerPrimitives(cx - W * 0.24, H * 0.17, W * 0.075, {
+          petalRole: 'roof',
+          centerRole: 'accent',
+          stamenRole: 'secondary',
+          glow: false,
+        }),
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Pond moss & legs back
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.1, W * 0.34, H * 0.055, 12),
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.07, H * 0.1), pt(cx - W * 0.06, H * 0.3)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.07, H * 0.1), pt(cx + W * 0.06, H * 0.3)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        // Layered tail plumage & folded back wings
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.35),
+            pt(cx + W * 0.18, H * 0.35),
+            pt(cx + W * 0.22, H * 0.22),
+            pt(cx, H * 0.19),
+            pt(cx - W * 0.22, H * 0.22),
+          ],
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.43, W * 0.28, H * 0.165, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.27), pt(cx, H * 0.56)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.18, H * 0.42), pt(cx - W * 0.04, H * 0.34)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.18, H * 0.42), pt(cx + W * 0.04, H * 0.34)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // Neck & head back with red crown patch
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.06, H * 0.54),
+            pt(cx + W * 0.06, H * 0.54),
+            pt(cx + W * 0.055, H * 0.78),
+            pt(cx - W * 0.055, H * 0.78),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.81, W * 0.115, H * 0.072, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.865, W * 0.075, H * 0.036, 10),
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+      ];
+
       return {
         primitive: 'standee',
         silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.88),
