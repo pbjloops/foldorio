@@ -4023,3 +4023,152 @@ button:disabled {
   border: 1px dashed var(--f-birch-deep);
   background: var(--f-surface-alt);
 }
+
+/* ── PBJLoops Studio About Modal ──────────────────────────────────────────── */
+
+.f-about-modal {
+  max-width: 540px;
+}
+
+.f-about-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.f-about-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface-alt);
+}
+
+.f-about-lang-btn {
+  min-height: 34px;
+  min-width: 38px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.f-about-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.f-about-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid rgba(46, 139, 111, 0.35);
+  background: var(--f-sage-soft);
+}
+
+.f-about-offline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--f-ink);
+}
+
+.f-about-offline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--f-sage);
+  flex: 0 0 auto;
+}
+
+.f-about-status-card[data-offline-state='local-only'] .f-about-offline-dot {
+  background: var(--f-marigold);
+}
+
+.f-about-privacy-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--f-ink-muted);
+}
+
+.f-about-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.f-about-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.f-about-actions-grid .f-btn {
+  flex: 1 1 150px;
+  font-size: 12.5px;
+}
+
+.f-about-license {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--f-ink);
+}
+
+.f-about-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.f-about-link {
+  flex: 1 1 180px;
+  text-decoration: none;
+  color: var(--f-ink);
+  font-size: 13px;
+}
+
+.f-about-link-support {
+  border-color: rgba(230, 162, 60, 0.65);
+  background: var(--f-marigold-soft);
+}
+
+.f-about-link-support:hover {
+  background: rgba(230, 162, 60, 0.28);
+}
+
+.f-about-support-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--f-ink-muted);
+}
+
+.f-about-studio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--f-birch);
+}
+
+.f-about-studio-link {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--f-sage);
+  text-decoration: none;
+}
+
+.f-about-studio-link:hover {
+  text-decoration: underline;
+}

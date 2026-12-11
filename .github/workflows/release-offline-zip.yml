@@ -1,0 +1,88 @@
+name: Release Offline School ZIP Bundle
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag label for manual bundle build (e.g. v1.2.0)'
+        required: false
+        default: 'manual'
+
+permissions:
+  contents: write
+
+jobs:
+  build-offline-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint, typecheck, unit tests, and production build
+        run: ./dev check
+
+      - name: Build subpath-portable static dist/ for IServ / Moodle / USB
+        run: npx vite build --base=./
+
+      - name: Assemble static offline school ZIP bundle
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          BUNDLE_DIR="foldorio-offline-${TAG}"
+          rm -rf "${BUNDLE_DIR}" "foldorio-offline-${TAG}.zip"
+          mkdir -p "${BUNDLE_DIR}"
+          cp -R dist/. "${BUNDLE_DIR}/"
+          cat > "${BUNDLE_DIR}/README-OFFLINE.txt" <<'EOF'
+          Foldorio — Static Offline School Bundle (PBJLoops Studio)
+          =========================================================
+          100% self-hosted, zero external fonts/CDNs, zero accounts, zero tracking.
+
+          Hosting on IServ / Moodle / School Intranet:
+          - Upload the contents of this folder to a static web root or course folder
+            and open index.html via HTTPS or http://localhost.
+
+          Running locally from a USB stick (no internet required):
+          - macOS / Linux:   python3 -m http.server 5175
+          - Windows / Node:  npx serve -l 5175 .
+          Then open http://localhost:5175 in Chrome, Edge, Firefox, or Safari.
+
+          More info: https://foldorio.pbjloops.org  |  https://pbjloops.org/f
+          Source:    https://github.com/pbjloops/foldorio
+          License:   GPL-3.0-or-later (app) · MIT (core math) · CC0-1.0 (templates & exports)
+          EOF
+          zip -r "foldorio-offline-${TAG}.zip" "${BUNDLE_DIR}"
+          sha256sum "foldorio-offline-${TAG}.zip" > "foldorio-offline-${TAG}.zip.sha256"
+          echo "ZIP_FILE=foldorio-offline-${TAG}.zip" >> "${GITHUB_ENV}"
+          echo "SHA_FILE=foldorio-offline-${TAG}.zip.sha256" >> "${GITHUB_ENV}"
+
+      - name: Upload offline ZIP workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: foldorio-offline-zip
+          path: |
+            ${{ env.ZIP_FILE }}
+            ${{ env.SHA_FILE }}
+
+      - name: Attach static offline ZIP bundle to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ${{ env.ZIP_FILE }}
+            ${{ env.SHA_FILE }}

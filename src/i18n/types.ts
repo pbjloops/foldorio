@@ -405,6 +405,23 @@ export interface I18nDictionary {
   readonly backupImportError: string;
   readonly printAttributionToggle: string;
   readonly printAttributionHint: string;
+
+  // PBJLoops Studio About Modal
+  readonly btnAbout: string;
+  readonly aboutTitle: string;
+  readonly aboutSubtitle: string;
+  readonly aboutOfflineReady: string;
+  readonly aboutOfflineActive: string;
+  readonly aboutOfflineLocal: string;
+  readonly aboutPrivacyNote: string;
+  readonly aboutDataHeading: string;
+  readonly aboutOpenSourceHeading: string;
+  readonly aboutLicenseSummary: string;
+  readonly aboutLinkGithub: string;
+  readonly aboutLinkSupport: string;
+  readonly aboutSupportNote: string;
+  readonly aboutLinkImpressum: string;
+  readonly aboutLinkPrivacy: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

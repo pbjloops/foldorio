@@ -22,6 +22,7 @@ export interface TopBarCallbacks {
   readonly onAutoTidy: () => void;
   readonly onToggleFullscreen?: () => void;
   readonly onTriggerInstall?: () => void;
+  readonly onOpenAbout?: () => void;
 }
 
 export interface TopBarComponent {
@@ -159,6 +160,13 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   });
   btnLocale.addEventListener('click', () => callbacks.onToggleLocale());
 
+  const btnAbout = el('button', 'f-icon-btn f-btn-about', {
+    type: 'button',
+    'data-testid': 'btn-about',
+  });
+  btnAbout.innerHTML = ICONS.info;
+  btnAbout.addEventListener('click', () => callbacks.onOpenAbout?.());
+
   const btnCraftPro = el('button', 'f-btn f-btn-pro', {
     type: 'button',
     'data-testid': 'btn-craft-pro',
@@ -174,6 +182,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     btnMute,
     btnFullscreen,
     btnLocale,
+    btnAbout,
     btnCraftPro,
   );
   root.append(left, center, right);
@@ -320,6 +329,11 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
         ? `<span class="is-curr">EN</span><span class="f-sep">|</span><span>DE</span>`
         : `<span>EN</span><span class="f-sep">|</span><span class="is-curr">DE</span>`;
     btnLocale.setAttribute('aria-label', loc === 'en' ? 'Switch to German' : 'Auf Englisch wechseln');
+
+    // About Studio Info
+    const aboutLabel = t(loc, 'btnAbout');
+    btnAbout.title = aboutLabel;
+    btnAbout.setAttribute('aria-label', aboutLabel);
 
     // Craft Pro
     btnCraftPro.innerHTML = `${ICONS.wrench}<span>${t(loc, 'btnCraftPro')}</span>`;

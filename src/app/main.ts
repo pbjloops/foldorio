@@ -122,6 +122,7 @@ import type {
   StageMoodId,
   StageSelectionHit,
 } from './scene/index.ts';
+import type { AboutModalComponent } from './ui/aboutModal.ts';
 import type { BatchPrintModalComponent } from './ui/batchPrintModal.ts';
 import { createBookSpreadBar } from './ui/bookSpreadBar.ts';
 import { createCraftProDrawer } from './ui/craftPro.ts';
@@ -709,6 +710,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     printView.update(state);
     craftPro.update(state);
     pwaHelper.update(state.pwaStatus, state.locale);
+    aboutModalInstance?.update(state.locale, state.pwaStatus);
     buildView.classList.toggle('hidden', activeTab !== 'build');
   }
 
@@ -2283,6 +2285,51 @@ function bootstrap(overrideBootState?: InitialBootState): void {
 
   let shareModalInstance: ShareModalComponent | null = null;
   let shareModalPromise: Promise<ShareModalComponent> | null = null;
+  let aboutModalInstance: AboutModalComponent | null = null;
+  let aboutModalPromise: Promise<AboutModalComponent> | null = null;
+
+  function applyLocale(nextLocale: LocaleId): void {
+    if (locale === nextLocale) {
+      return;
+    }
+    audio.playButtonClick();
+    locale = nextLocale;
+    saveLocaleToStorage(locale);
+    document.documentElement.lang = locale;
+    if (book) {
+      applyBookPrintPatch({ locale });
+    }
+    const doc = history.current();
+    const synced: FoldorioDocument = {
+      ...doc,
+      print: { ...doc.print, locale },
+    };
+    history.push(synced);
+    recomputeFromDocument(synced, { checkBudgetToasts: false, persist: true });
+  }
+
+  function getAboutModal(): Promise<AboutModalComponent> {
+    if (aboutModalInstance) {
+      return Promise.resolve(aboutModalInstance);
+    }
+    if (!aboutModalPromise) {
+      aboutModalPromise = import('./ui/aboutModal.ts').then(({ createAboutModal }) => {
+        const modal = createAboutModal({
+          onSelectLocale: applyLocale,
+          onTriggerInstall: triggerInstallHelper,
+          onExportBackup: handleExportWorkspaceBackup,
+          onImportBackup: handleOpenJson,
+          onClose() {
+            audio.playButtonClick();
+          },
+        });
+        aboutModalInstance = modal;
+        shell.append(modal.root);
+        return modal;
+      });
+    }
+    return aboutModalPromise;
+  }
   function getShareModal(): Promise<ShareModalComponent> {
     if (!shareModalPromise) {
       shareModalPromise = import('./ui/shareModal.ts')
@@ -2405,19 +2452,13 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     },
     onTriggerInstall: triggerInstallHelper,
     onToggleLocale() {
+      applyLocale(locale === 'en' ? 'de' : 'en');
+    },
+    onOpenAbout() {
       audio.playButtonClick();
-      locale = locale === 'en' ? 'de' : 'en';
-      saveLocaleToStorage(locale);
-      if (book) {
-        applyBookPrintPatch({ locale });
-      }
-      const doc = history.current();
-      const synced: FoldorioDocument = {
-        ...doc,
-        print: { ...doc.print, locale },
-      };
-      history.push(synced);
-      recomputeFromDocument(synced, { checkBudgetToasts: false, persist: true });
+      const loc = locale;
+      const status = pwaController.getStatus();
+      void getAboutModal().then((modal) => modal.open(loc, status));
     },
     onToggleCraftPro() {
       audio.playButtonClick();
@@ -3116,6 +3157,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       }
       if (pwaHelper.isGuideOpen()) {
         pwaHelper.closeGuide();
+        return;
+      }
+      if (aboutModalInstance?.isOpen()) {
+        aboutModalInstance.close();
         return;
       }
       if (activeDragSession || isActivelyResizing) {

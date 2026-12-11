@@ -407,4 +407,24 @@ export const DE_MESSAGES: I18nDictionary = {
   backupImportError: 'Backup-Datei konnte nicht gelesen werden. Bitte eine Foldorio-Backup-Datei (.json) wählen.',
   printAttributionToggle: 'pbjloops.org/f-QR-Fußzeile drucken',
   printAttributionHint: 'Dezenter QR-Code & Link in der Fußzeile',
+
+  // PBJLoops Studio Über-Dialog
+  btnAbout: 'Über Foldorio',
+  aboutTitle: 'Über Foldorio',
+  aboutSubtitle: 'Kostenloses Offline-Studio für 3D-Pop-up-Welten & Bastelbögen von PBJLoops.',
+  aboutOfflineReady: 'Offline bereit · Für den Flugmodus gespeichert',
+  aboutOfflineActive: 'Offline-Modus aktiv · Läuft 100 % lokal',
+  aboutOfflineLocal: 'Läuft 100 % lokal im Browser',
+  aboutPrivacyNote:
+    'Schuldatenschutz-freundlich (DSGVO): keine Konten, kein Tracking, keine externen Schriftarten oder CDNs. Alle Welten bleiben auf deinem Gerät.',
+  aboutDataHeading: 'App & Lokale Backups',
+  aboutOpenSourceHeading: 'Open Source & Freiwillige Unterstützung',
+  aboutLicenseSummary:
+    'App: GPL-3.0-or-later · Rechen- & Export-Kern: MIT · Vorlagen & eigene Exporte: CC0-1.0 (gemeinfrei).',
+  aboutLinkGithub: 'Quellcode auf GitHub',
+  aboutLinkSupport: 'Auf Patreon unterstützen',
+  aboutSupportNote:
+    'Foldorio ist dauerhaft kostenlos und werbefrei. Freiwillige Unterstützung hilft bei Pflege und Weiterentwicklung der offenen PBJLoops-Werkzeuge.',
+  aboutLinkImpressum: 'Impressum',
+  aboutLinkPrivacy: 'Datenschutz',
 };

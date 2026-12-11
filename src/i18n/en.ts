@@ -404,4 +404,24 @@ export const EN_MESSAGES: I18nDictionary = {
   backupImportError: 'Could not read that backup file. Please choose a Foldorio backup (.json).',
   printAttributionToggle: 'Include pbjloops.org/f QR footer',
   printAttributionHint: 'Subtle attribution QR & link in sheet footer',
+
+  // PBJLoops Studio About Modal
+  btnAbout: 'About Foldorio',
+  aboutTitle: 'About Foldorio',
+  aboutSubtitle: 'Free, offline-first 3D pop-up world & paper playset studio by PBJLoops.',
+  aboutOfflineReady: 'Offline Ready · Cached for Airplane Mode',
+  aboutOfflineActive: 'Offline Mode Active · Running 100% locally',
+  aboutOfflineLocal: 'Runs 100% locally in your browser',
+  aboutPrivacyNote:
+    'Classroom & school-privacy friendly: zero accounts, zero tracking, zero external fonts or CDNs. All worlds stay on your device.',
+  aboutDataHeading: 'App & Local Backups',
+  aboutOpenSourceHeading: 'Open Source & Voluntary Support',
+  aboutLicenseSummary:
+    'App: GPL-3.0-or-later · Core Math & Export Kernel: MIT · Templates & Your Exports: CC0-1.0 (Public Domain).',
+  aboutLinkGithub: 'Source on GitHub',
+  aboutLinkSupport: 'Support on Patreon',
+  aboutSupportNote:
+    'Foldorio is 100% free and ad-free. Voluntary support helps maintain PBJLoops open-source craft tools.',
+  aboutLinkImpressum: 'Imprint',
+  aboutLinkPrivacy: 'Privacy',
 };
