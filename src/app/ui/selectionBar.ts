@@ -276,7 +276,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   const backdropRow = el('div', 'f-sel-backdrop-row hidden', {
     'data-testid': 'standee-backdrop-row',
   });
-  const backdropLabel = el('span', 'f-sel-sublabel');
+  const backdropLabel = el('span', 'f-sel-backdrop-label');
   const backdropSwatchesWrap = el('div', 'f-sel-backdrop-swatches');
   const backdropBtns: { readonly id: string; readonly hex: string; readonly btn: HTMLButtonElement }[] = [];
   for (const sw of STANDEE_BACKDROP_SWATCHES) {
@@ -299,6 +299,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   const customBackdropDot = el('span', 'f-backdrop-swatch-dot f-backdrop-custom-dot', {
     'aria-hidden': 'true',
   });
+  customBackdropDot.textContent = '+';
   const customBackdropInput = el('input', 'f-backdrop-color-input', {
     type: 'color',
     value: DEFAULT_STANDEE_BACKGROUND_COLOR,
@@ -307,7 +308,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   customBackdropInput.addEventListener('input', () => {
     const hex = customBackdropInput.value;
     if (/^#[0-9a-f]{6}$/i.test(hex)) {
-      customBackdropDot.style.backgroundColor = hex;
+      customBackdropDot.style.background = hex;
       callbacks.onSetStandeeBackgroundColor(hex);
     }
   });
@@ -326,7 +327,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
     maxlength: String(SCISSORS_SAFE_CONSTANTS.CAPTION_TITLE_MAX_CHARS),
     'data-testid': 'caption-title-input',
   });
-  const captionAuthorInput = el('input', 'f-input f-sel-caption-input f-sel-caption-subinput', {
+  const captionAuthorInput = el('input', 'f-input f-sel-caption-input', {
     type: 'text',
     maxlength: String(SCISSORS_SAFE_CONSTANTS.CAPTION_AUTHOR_MAX_CHARS),
     'data-testid': 'caption-author-input',
@@ -357,7 +358,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   fontGroup.append(btnFontDown, fontReadout, btnFontUp);
 
   // Style toggle (Ribbon / Text Only)
-  const styleGroup = el('div', 'f-sel-group f-caption-style-group', {
+  const styleGroup = el('div', 'f-sel-group', {
     role: 'group',
   });
   const btnStyleRibbon = el('button', 'f-sel-btn f-sel-text-btn', {
@@ -374,7 +375,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   const captionSwatchesRow = el('div', 'f-sel-caption-swatches');
   const captionSwatchBtns: { readonly opt: CaptionSwatchOption; readonly btn: HTMLButtonElement }[] = [];
   for (const opt of CAPTION_SWATCHES) {
-    const btn = el('button', 'f-backdrop-swatch-btn f-caption-swatch-btn', {
+    const btn = el('button', 'f-backdrop-swatch-btn', {
       type: 'button',
       'data-testid': `caption-swatch-${opt.id}`,
       title: opt.labelEn,
@@ -735,7 +736,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
       const customLbl = t(loc, 'standeeBackdropCustom');
       customBackdropWrap.title = customLbl;
       customBackdropInput.setAttribute('aria-label', customLbl);
-      customBackdropDot.style.backgroundColor = standeeBgHex;
+      customBackdropDot.style.background = matchedPreset ? '' : standeeBgHex;
       if (document.activeElement !== customBackdropInput) {
         customBackdropInput.value = /^#[0-9a-f]{6}$/i.test(standeeBgHex)
           ? standeeBgHex

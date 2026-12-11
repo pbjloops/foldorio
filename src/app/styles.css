@@ -615,14 +615,21 @@ button:disabled {
 
 .f-title-plate-icon {
   flex: 0 0 auto;
-  width: 34px;
+  width: 60px;
   height: 34px;
+  padding: 3px;
   border-radius: var(--f-radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--f-sage-soft);
   color: var(--f-sage);
+}
+
+.f-title-plate-icon svg {
+  display: block;
+  width: 54px;
+  height: 24px;
 }
 
 .f-title-plate-text {
@@ -633,7 +640,7 @@ button:disabled {
   gap: 2px;
 }
 
-.f-title-plate-title {
+.f-title-plate-label {
   font-size: 13px;
   font-weight: 800;
   line-height: 1.2;
@@ -817,39 +824,61 @@ button:disabled {
   height: 44px;
   min-width: 44px;
   min-height: 44px;
-  padding: 7px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  border: 2.5px solid var(--f-surface);
-  box-shadow: 0 0 0 1.5px var(--f-birch-deep);
-  background-clip: content-box;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
 }
 
-.f-swatch-btn.is-active {
+.f-swatch-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--f-surface);
+  box-shadow: 0 0 0 1.5px var(--f-birch-deep);
+  display: block;
+  transition: transform 110ms ease, box-shadow 110ms ease;
+}
+
+.f-swatch-btn:hover .f-swatch-dot {
+  transform: scale(1.08);
+}
+
+.f-swatch-btn.is-active .f-swatch-dot {
   box-shadow: 0 0 0 2.5px var(--f-sage);
 }
 
-.f-swatch-reset {
-  padding: 0;
+.f-swatch-reset-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--f-birch-deep);
   background: var(--f-surface-alt);
-  background-clip: border-box;
   color: var(--f-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
-}
-
-.f-swatch-reset:hover {
-  background: var(--f-sage-soft);
-  color: var(--f-sage);
-}
-
-.f-swatch-reset-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+  transition: transform 110ms ease, box-shadow 110ms ease, background 110ms ease, color 110ms ease;
+}
+
+.f-swatch-reset:hover .f-swatch-reset-dot {
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+  transform: scale(1.08);
+}
+
+.f-swatch-reset.is-active .f-swatch-reset-dot {
+  border-color: var(--f-sage);
+  box-shadow: 0 0 0 2.5px var(--f-sage);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
 }
 
 /* R18: Standee Backdrop Color Row (>= 44px touch targets) */
@@ -933,10 +962,7 @@ button:disabled {
   margin: 0;
 }
 
-.f-backdrop-custom-ring {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+.f-backdrop-custom-dot {
   border: 2px dashed var(--f-birch-deep);
   display: inline-flex;
   align-items: center;
@@ -955,7 +981,7 @@ button:disabled {
   );
 }
 
-.f-backdrop-custom-wrap.is-active .f-backdrop-custom-ring {
+.f-backdrop-custom-wrap.is-active .f-backdrop-custom-dot {
   border-style: solid;
   border-color: var(--f-sage);
   box-shadow: 0 0 0 2.5px var(--f-sage);
@@ -995,12 +1021,31 @@ button:disabled {
   gap: 6px 8px;
 }
 
+.f-caption-font-stepper {
+  gap: 0;
+  border-radius: var(--f-radius-sm);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface);
+  overflow: hidden;
+}
+
+.f-caption-font-stepper .f-sel-btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
 .f-font-step-btn {
   min-width: 44px;
   min-height: 44px;
   padding: 0 8px;
   font-size: 13px;
   font-weight: 800;
+}
+
+.f-font-step-btn:hover:not(:disabled) {
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
 }
 
 .f-font-readout {
@@ -1027,34 +1072,11 @@ button:disabled {
   white-space: nowrap;
 }
 
-.f-caption-swatch-btn {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
+.f-sel-caption-swatches {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.f-caption-swatch-dot {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid var(--f-birch-deep);
-  transition: transform 110ms ease, box-shadow 110ms ease, border-color 110ms ease;
-}
-
-.f-caption-swatch-btn:hover .f-caption-swatch-dot {
-  transform: scale(1.08);
-}
-
-.f-caption-swatch-btn.is-active .f-caption-swatch-dot {
-  border-color: var(--f-sage);
-  box-shadow: 0 0 0 2.5px var(--f-sage);
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 @media (max-width: 680px) {
