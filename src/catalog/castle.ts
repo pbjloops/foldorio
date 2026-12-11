@@ -21,6 +21,9 @@ import {
   safeCrestHeight,
   safeRidgeWidth,
   shieldPolygon,
+  SKIN_CARAMEL,
+  SKIN_HONEY,
+  SKIN_PEACH,
   standeeStickerBacking,
   starPolygon,
   steppedBattlementCrest,
@@ -1279,151 +1282,427 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
-      const cx = W / 2;
+      const cx = W * 0.5;
+      const headR = round2(Math.min(W * 0.22, H * 0.175));
+      const headY = round2(H * 0.69);
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.9,
+      });
+
       const frontArt: ArtPrimitive[] = [
-        // Subtle grounding shadow beneath knight boots
+        ...backing,
+        // Royal cape peeking behind armored shoulders & legs
         {
           kind: 'poly',
-          points: ovalPolygon(cx, 2.4, W * 0.34, 1.4, 10),
-          role: 'foliage',
-          stroke: 'none',
+          points: [
+            pt(cx - W * 0.24, H * 0.54),
+            pt(cx + W * 0.24, H * 0.54),
+            pt(cx + W * 0.31, H * 0.13),
+            pt(cx - W * 0.31, H * 0.13),
+          ],
+          role: 'roof',
+          stroke: 'major',
           bwFill: 'white',
-          shade: -0.22,
-          opacity: 0.28,
           smooth: true,
         },
-        // Tunic body
+        // Armored greaves & boots grounded on shadow
         {
           kind: 'rect',
-          x: round2(cx - W * 0.28),
-          y: 2.5,
-          w: round2(W * 0.56),
-          h: round2(H * 0.44),
-          rx: 2,
+          x: round2(cx - W * 0.21),
+          y: round2(H * 0.095),
+          w: round2(W * 0.15),
+          h: round2(H * 0.17),
+          rx: 1.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.06),
+          y: round2(H * 0.095),
+          w: round2(W * 0.15),
+          h: round2(H * 0.17),
+          rx: 1.2,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Armored boot cuffs / sabatons
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.09),
+          w: round2(W * 0.16),
+          h: round2(H * 0.055),
+          rx: 0.9,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.06),
+          y: round2(H * 0.09),
+          w: round2(W * 0.16),
+          h: round2(H * 0.055),
+          rx: 0.9,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Knight tunic & breastplate torso
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.23),
+          w: round2(W * 0.46),
+          h: round2(H * 0.33),
+          rx: 2.0,
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Tunic shoulder highlight
+        // Tunic shoulder highlight (omitted in B&W Coloring-Page)
         {
           kind: 'rect',
-          x: round2(cx - W * 0.24),
-          y: round2(H * 0.38),
-          w: round2(W * 0.48),
-          h: round2(H * 0.07),
-          rx: 1.2,
+          x: round2(cx - W * 0.19),
+          y: round2(H * 0.47),
+          w: round2(W * 0.38),
+          h: round2(H * 0.06),
+          rx: 1.0,
           role: 'secondary',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.2,
           opacity: 0.36,
         },
-        // Friendly helmet & visor
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.68),
-          r: round2(W * 0.24),
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Metallic cream sheen on top-left of helmet
-        {
-          kind: 'circle',
-          cx: round2(cx - W * 0.08),
-          cy: round2(H * 0.74),
-          r: round2(W * 0.09),
-          role: 'primary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.24,
-          opacity: 0.45,
-        },
+        // Waist belt & golden heraldic buckle
         {
           kind: 'rect',
-          x: round2(cx - W * 0.16),
-          y: round2(H * 0.65),
-          w: round2(W * 0.32),
-          h: 2.6,
-          rx: 1,
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        // Bright friendly eyes peeking through visor
-        {
-          kind: 'circle',
-          cx: round2(cx - 1.8),
-          cy: round2(H * 0.69),
-          r: 0.7,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          shade: -0.25,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 1.8),
-          cy: round2(H * 0.69),
-          r: 0.7,
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          shade: -0.25,
-        },
-        // Plume crest
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.89, W * 0.18, 2.4, 10),
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        // Open heraldic coloring shield
-        {
-          kind: 'poly',
-          points: shieldPolygon(cx + W * 0.16, H * 0.34, W * 0.34, H * 0.32),
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'poly',
-          points: starPolygon(cx + W * 0.16, H * 0.35, 2.4, 1.1),
+          x: round2(cx - W * 0.23),
+          y: round2(H * 0.32),
+          w: round2(W * 0.46),
+          h: round2(H * 0.05),
+          rx: 0.6,
           role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
-      ];
-      const backArt: ArtPrimitive[] = [
-        // Flowing royal cape on back panel
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.06),
+          y: round2(H * 0.315),
+          w: round2(W * 0.12),
+          h: round2(H * 0.06),
+          rx: 0.6,
+          role: 'trim',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Pennant lance held cleanly by left armored arm
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.34, H * 0.16), pt(cx - W * 0.34, H * 0.72)],
+          role: 'accent',
+          stroke: 'major',
+        },
         {
           kind: 'poly',
           points: [
-            pt(cx - W * 0.24, H * 0.62),
-            pt(cx + W * 0.24, H * 0.62),
-            pt(cx + W * 0.34, 3),
-            pt(cx - W * 0.34, 3),
+            pt(cx - W * 0.34, H * 0.71),
+            pt(cx - W * 0.19, H * 0.65),
+            pt(cx - W * 0.34, H * 0.58),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
+        // Left armored shoulder pauldron, arm & gauntlet gripping pennant staff
         {
           kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.72),
-          r: round2(W * 0.21),
+          cx: round2(cx - W * 0.24),
+          cy: round2(H * 0.5),
+          r: round2(W * 0.085),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.27, H * 0.48),
+            pt(cx - W * 0.19, H * 0.45),
+            pt(cx - W * 0.29, H * 0.35),
+            pt(cx - W * 0.36, H * 0.39),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.33),
+          cy: round2(H * 0.39),
+          r: round2(W * 0.06),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Right armored shoulder pauldron & arm curving into shield grip
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.24),
+          cy: round2(H * 0.5),
+          r: round2(W * 0.085),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.2, H * 0.47),
+            pt(cx + W * 0.29, H * 0.47),
+            pt(cx + W * 0.3, H * 0.36),
+            pt(cx + W * 0.21, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Heraldic shield held by right armored gauntlet
+        {
+          kind: 'poly',
+          points: shieldPolygon(cx + W * 0.21, H * 0.32, W * 0.32, H * 0.28),
+          role: 'trim',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx + W * 0.21, H * 0.33, W * 0.08, W * 0.036),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Right armored gauntlet thumb/knuckles gripping shield edge
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.06),
+          cy: round2(H * 0.35),
+          r: round2(W * 0.055),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Flowing helmet plume crest safely inside top bridge
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.85),
+            pt(cx - W * 0.06, H * 0.95),
+            pt(cx + W * 0.1, H * 0.94),
+            pt(cx + W * 0.18, H * 0.86),
+            pt(cx + W * 0.04, H * 0.84),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Rounded silver knight helmet shell
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Metallic sheen on top-left of helmet
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.07),
+          cy: round2(H * 0.77),
+          r: round2(W * 0.07),
+          role: 'primary',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.24,
+          opacity: 0.44,
+        },
+        // Warm smiling face framed inside open helmet visor (fixedHex skin!)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, headY - headR * 0.06, headR * 0.74, headR * 0.56, 12),
+          role: 'trim',
+          fixedHex: SKIN_HONEY,
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Curved helmet visor brow ridge
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx - headR * 0.82, headY + headR * 0.26),
+            pt(cx, headY + headR * 0.42),
+            pt(cx + headR * 0.82, headY + headR * 0.26),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          smooth: true,
+        },
+        ...characterFacePrimitives(cx, headY - headR * 0.06, headR * 0.72, {
+          eyeRole: 'secondary',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'round',
+        }),
       ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Back of armored greaves & boots
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.095),
+          w: round2(W * 0.14),
+          h: round2(H * 0.16),
+          rx: 1.1,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.06),
+          y: round2(H * 0.095),
+          w: round2(W * 0.14),
+          h: round2(H * 0.16),
+          rx: 1.1,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Pennant staff peeking behind right shoulder on back view
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.32, H * 0.2), pt(cx + W * 0.32, H * 0.7)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        // Armored back pauldrons
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.24),
+          cy: round2(H * 0.52),
+          r: round2(W * 0.085),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.24),
+          cy: round2(H * 0.52),
+          r: round2(W * 0.085),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Full sweeping royal knight cape
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.24, H * 0.56),
+            pt(cx + W * 0.24, H * 0.56),
+            pt(cx + W * 0.34, H * 0.14),
+            pt(cx, H * 0.11),
+            pt(cx - W * 0.34, H * 0.14),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Cape fold drape lines & golden hem emblem
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.52), pt(cx - W * 0.17, H * 0.18)],
+          role: 'roof',
+          stroke: 'detail',
+          shade: -0.22,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.1, H * 0.52), pt(cx + W * 0.17, H * 0.18)],
+          role: 'roof',
+          stroke: 'detail',
+          shade: -0.22,
+        },
+        // Back belt strap & heraldic star emblem
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.25),
+          y: round2(H * 0.34),
+          w: round2(W * 0.5),
+          h: round2(H * 0.045),
+          rx: 0.6,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx, H * 0.23, W * 0.075, W * 0.034),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Back helmet plume crest & silver helmet shell
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.16, H * 0.86),
+            pt(cx - W * 0.08, H * 0.94),
+            pt(cx + W * 0.08, H * 0.95),
+            pt(cx + W * 0.15, H * 0.85),
+            pt(cx, H * 0.82),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, headY + headR * 0.85), pt(cx, headY - headR * 0.85)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+      ];
+
       return {
         primitive: 'standee',
-        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.9, 0.88),
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
         topBridgeWidthMm: topBridge,
         floorFlapMm: 14,
         frontArt,
@@ -1447,169 +1726,406 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
-      const cx = W / 2;
+      const cx = W * 0.5;
+      const headR = round2(Math.min(W * 0.22, H * 0.175));
+      const headY = round2(H * 0.67);
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.94,
+        waistRatio: 0.9,
+      });
+
       const frontArt: ArtPrimitive[] = [
-        // Wide scalloped wings
+        ...backing,
+        // Curled playful dragon tail sweeping out to the right
         {
           kind: 'poly',
           points: [
-            pt(cx - W * 0.14, H * 0.48),
-            pt(cx - W * 0.42, H * 0.64),
-            pt(cx - W * 0.38, H * 0.32),
-            pt(cx - W * 0.14, H * 0.28),
+            pt(cx + W * 0.14, H * 0.24),
+            pt(cx + W * 0.34, H * 0.2),
+            pt(cx + W * 0.4, H * 0.3),
+            pt(cx + W * 0.33, H * 0.34),
+            pt(cx + W * 0.26, H * 0.26),
+            pt(cx + W * 0.14, H * 0.16),
           ],
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: [
-            pt(cx + W * 0.14, H * 0.48),
-            pt(cx + W * 0.42, H * 0.64),
-            pt(cx + W * 0.38, H * 0.32),
-            pt(cx + W * 0.14, H * 0.28),
-          ],
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        // Friendly round dragon belly
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.33, W * 0.24, H * 0.23, 12),
-          role: 'secondary',
-          stroke: 'major',
-          bwFill: 'white',
-          smooth: true,
-        },
-        // Warm belly sheen
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.14, H * 0.12, 10),
-          role: 'secondary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.2,
-          opacity: 0.38,
-          smooth: true,
-        },
-        // Smiling dragon head
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.68),
-          r: round2(W * 0.23),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
-        // Soft rosy dragon cheeks
         {
-          kind: 'circle',
-          cx: round2(cx - 3.4),
-          cy: round2(H * 0.64),
-          r: 1.3,
-          role: 'roof',
-          stroke: 'none',
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.35, H * 0.34),
+            pt(cx + W * 0.41, H * 0.39),
+            pt(cx + W * 0.4, H * 0.29),
+          ],
+          role: 'accent',
+          stroke: 'detail',
           bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.45,
         },
+        // Wide scalloped storybook wings with rib lines
         {
-          kind: 'circle',
-          cx: round2(cx + 3.4),
-          cy: round2(H * 0.64),
-          r: 1.3,
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.13, H * 0.48),
+            pt(cx - W * 0.41, H * 0.63),
+            pt(cx - W * 0.38, H * 0.38),
+            pt(cx - W * 0.26, H * 0.41),
+            pt(cx - W * 0.14, H * 0.32),
+          ],
           role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.45,
-        },
-        // Cute eyes & happy smile
-        {
-          kind: 'circle',
-          cx: round2(cx - 2.2),
-          cy: round2(H * 0.72),
-          r: 1.1,
-          role: 'trim',
           stroke: 'major',
           bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.2),
-          cy: round2(H * 0.72),
-          r: 1.1,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'polyline',
-          points: [pt(cx - 2.0, H * 0.63), pt(cx, H * 0.6), pt(cx + 2.0, H * 0.63)],
-          role: 'foliage',
+          points: [pt(cx - W * 0.16, H * 0.47), pt(cx - W * 0.35, H * 0.56)],
+          role: 'accent',
           stroke: 'detail',
-          smooth: true,
         },
-        // Golden tiny crown
         {
           kind: 'poly',
           points: [
-            pt(cx - 3.2, H * 0.87),
-            pt(cx - 2.0, H * 0.94),
+            pt(cx + W * 0.13, H * 0.48),
+            pt(cx + W * 0.41, H * 0.63),
+            pt(cx + W * 0.38, H * 0.38),
+            pt(cx + W * 0.26, H * 0.41),
+            pt(cx + W * 0.14, H * 0.32),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.16, H * 0.47), pt(cx + W * 0.35, H * 0.56)],
+          role: 'accent',
+          stroke: 'detail',
+        },
+        // Stubby grounded dragon feet with cute toes
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.16, H * 0.14, W * 0.1, H * 0.065, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.16, H * 0.14, W * 0.1, H * 0.065, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.2, H * 0.11), pt(cx - W * 0.19, H * 0.15)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.13, H * 0.11), pt(cx - W * 0.13, H * 0.15)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.13, H * 0.11), pt(cx + W * 0.13, H * 0.15)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.2, H * 0.11), pt(cx + W * 0.19, H * 0.15)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Plump green dragon body & ribbed belly plates
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.34, W * 0.25, H * 0.21, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.33, W * 0.16, H * 0.16, 12),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.11, H * 0.38), pt(cx + W * 0.11, H * 0.38)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.12, H * 0.31), pt(cx + W * 0.12, H * 0.31)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.09, H * 0.24), pt(cx + W * 0.09, H * 0.24)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        // Attached little front dragon arms & cute claws
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.23, H * 0.45),
+            pt(cx - W * 0.14, H * 0.44),
+            pt(cx - W * 0.12, H * 0.34),
+            pt(cx - W * 0.24, H * 0.35),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.14, H * 0.44),
+            pt(cx + W * 0.23, H * 0.45),
+            pt(cx + W * 0.24, H * 0.35),
+            pt(cx + W * 0.12, H * 0.34),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.17, H * 0.35), pt(cx - W * 0.14, H * 0.32)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.17, H * 0.35), pt(cx + W * 0.14, H * 0.32)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Horned brow horns & golden tiny crown
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.78),
+            pt(cx - W * 0.22, H * 0.91),
+            pt(cx - W * 0.09, H * 0.83),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.09, H * 0.83),
+            pt(cx + W * 0.22, H * 0.91),
+            pt(cx + W * 0.18, H * 0.78),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.1, H * 0.85),
+            pt(cx - W * 0.06, H * 0.94),
             pt(cx, H * 0.89),
-            pt(cx + 2.0, H * 0.94),
-            pt(cx + 3.2, H * 0.87),
+            pt(cx + W * 0.06, H * 0.94),
+            pt(cx + W * 0.1, H * 0.85),
           ],
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-      ];
-      const backArt: ArtPrimitive[] = [
+        // Friendly rounded dragon head
         {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.38, W * 0.26, H * 0.26, 12),
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Dorsal scale bumps down the back
+        // Soft sunlit forehead sheen (omitted in B&W Coloring-Page)
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.62),
-          r: 2.2,
-          role: 'accent',
-          stroke: 'detail',
+          kind: 'poly',
+          points: ovalPolygon(cx, headY + headR * 0.45, headR * 0.45, headR * 0.2, 10),
+          role: 'primary',
+          stroke: 'none',
           bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+          smooth: true,
         },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.44),
-          r: 2.2,
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.26),
-          r: 2.0,
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
+        // Pupiled sparkling eyes, rosy cheeks & friendly smile
+        ...characterFacePrimitives(cx, headY - headR * 0.06, headR * 0.92, {
+          eyeRole: 'foliage',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'wide',
+          showBrows: true,
+        }),
       ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Full matching scalloped wings on back
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.12, H * 0.5),
+            pt(cx - W * 0.41, H * 0.63),
+            pt(cx - W * 0.38, H * 0.36),
+            pt(cx - W * 0.14, H * 0.31),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.12, H * 0.5),
+            pt(cx + W * 0.41, H * 0.63),
+            pt(cx + W * 0.38, H * 0.36),
+            pt(cx + W * 0.14, H * 0.31),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Back stubby feet
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.16, H * 0.14, W * 0.1, H * 0.065, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.16, H * 0.14, W * 0.1, H * 0.065, 10),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Curled dragon tail on back (mirrored to left)
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.1, H * 0.24),
+            pt(cx - W * 0.34, H * 0.2),
+            pt(cx - W * 0.4, H * 0.3),
+            pt(cx - W * 0.32, H * 0.34),
+            pt(cx - W * 0.24, H * 0.26),
+            pt(cx - W * 0.08, H * 0.16),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.35, H * 0.34),
+            pt(cx - W * 0.41, H * 0.39),
+            pt(cx - W * 0.4, H * 0.29),
+          ],
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Dragon back torso & head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.35, W * 0.25, H * 0.22, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Back horns & head
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.78),
+            pt(cx - W * 0.21, H * 0.9),
+            pt(cx - W * 0.09, H * 0.83),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.09, H * 0.83),
+            pt(cx + W * 0.21, H * 0.9),
+            pt(cx + W * 0.18, H * 0.78),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx),
+          cy: headY,
+          r: headR,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Dorsal spine ridge diamonds running down back
+        ...[0.72, 0.56, 0.42, 0.29].map(
+          (yf, idx): ArtPrimitive => ({
+            kind: 'poly',
+            points: [
+              pt(cx, H * (yf + 0.055)),
+              pt(cx + W * (0.075 - idx * 0.008), H * yf),
+              pt(cx, H * (yf - 0.045)),
+              pt(cx - W * (0.075 - idx * 0.008), H * yf),
+            ],
+            role: 'accent',
+            stroke: 'detail',
+            bwFill: 'white',
+          }),
+        ),
+      ];
+
       return {
         primitive: 'standee',
-        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.94, 0.88),
+        silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.94, 0.9),
         topBridgeWidthMm: topBridge,
         floorFlapMm: 14,
         frontArt,
@@ -1947,11 +2463,12 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
 
       const frontArt: ArtPrimitive[] = [
         ...backing,
-        // Flowing honey-gold hair framing shoulders behind gown
+        // Flowing honey-gold hair framing shoulders behind gown (fixedHex so swatches keep natural hair)
         {
           kind: 'poly',
           points: ovalPolygon(cx, H * 0.67, W * 0.26, H * 0.18, 12),
           role: 'roof',
+          fixedHex: '#e6c280',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
@@ -2008,10 +2525,85 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           smooth: true,
         },
+        // Graceful left arm & hand resting naturally on ballgown skirt
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.25, H * 0.48),
+            pt(cx - W * 0.17, H * 0.46),
+            pt(cx - W * 0.14, H * 0.36),
+            pt(cx - W * 0.21, H * 0.35),
+          ],
+          role: 'foliage',
+          fixedHex: SKIN_PEACH,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.17),
+          cy: round2(H * 0.35),
+          r: round2(W * 0.052),
+          role: 'foliage',
+          fixedHex: SKIN_PEACH,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Graceful right arm & hand holding a charming flower-star wand
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.17, H * 0.48),
+            pt(cx + W * 0.25, H * 0.48),
+            pt(cx + W * 0.33, H * 0.38),
+            pt(cx + W * 0.25, H * 0.36),
+          ],
+          role: 'foliage',
+          fixedHex: SKIN_PEACH,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Flower-star wand stem & radiant bloom held firmly in right hand
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.33),
+          cy: round2(H * 0.56),
+          r: round2(W * 0.09),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.3,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.29, H * 0.36), pt(cx + W * 0.33, H * 0.54)],
+          role: 'accent',
+          stroke: 'major',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx + W * 0.33, H * 0.56, W * 0.08, W * 0.036),
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.29),
+          cy: round2(H * 0.38),
+          r: round2(W * 0.052),
+          role: 'foliage',
+          fixedHex: SKIN_PEACH,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
         // Puffed royal gown sleeves
         {
           kind: 'circle',
-          cx: round2(cx - W * 0.2),
+          cx: round2(cx - W * 0.21),
           cy: round2(H * 0.51),
           r: round2(W * 0.085),
           role: 'primary',
@@ -2020,7 +2612,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'circle',
-          cx: round2(cx + W * 0.2),
+          cx: round2(cx + W * 0.21),
           cy: round2(H * 0.51),
           r: round2(W * 0.085),
           role: 'primary',
@@ -2061,17 +2653,30 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        // Warm friendly face
+        // Neck & warm friendly face (locked warm skin via fixedHex!)
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.05),
+          y: round2(H * 0.54),
+          w: round2(W * 0.1),
+          h: round2(H * 0.06),
+          rx: 0.6,
+          role: 'foliage',
+          fixedHex: SKIN_PEACH,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
         {
           kind: 'circle',
           cx: round2(cx),
           cy: headY,
           r: headR,
           role: 'foliage',
+          fixedHex: SKIN_PEACH,
           stroke: 'major',
           bwFill: 'white',
         },
-        // Parted honey-gold hair bangs framing forehead
+        // Parted honey-gold hair bangs framing forehead (fixedHex!)
         {
           kind: 'poly',
           points: [
@@ -2085,6 +2690,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
             pt(cx - headR * 0.72, headY + headR * 0.95),
           ],
           role: 'roof',
+          fixedHex: '#e6c280',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
@@ -2126,6 +2732,25 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
 
       const backArt: ArtPrimitive[] = [
         ...backing,
+        // Puffed sleeves visible from back
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.21),
+          cy: round2(H * 0.51),
+          r: round2(W * 0.085),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.21),
+          cy: round2(H * 0.51),
+          r: round2(W * 0.085),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
         // Back of flared princess ballgown
         {
           kind: 'poly',
@@ -2189,13 +2814,14 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Back of honey-gold hair crown & long braided plait
+        // Back of honey-gold hair crown & long braided plait (fixedHex!)
         {
           kind: 'circle',
           cx: round2(cx),
           cy: headY,
           r: round2(headR * 1.06),
           role: 'roof',
+          fixedHex: '#e6c280',
           stroke: 'major',
           bwFill: 'white',
         },
@@ -2204,6 +2830,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
             kind: 'poly',
             points: ovalPolygon(cx, H * yf, W * (0.095 - idx * 0.01), H * 0.045, 10),
             role: 'roof',
+            fixedHex: '#e6c280',
             stroke: 'major',
             bwFill: 'white',
             smooth: true,
@@ -2300,24 +2927,80 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         // Crescent moon & golden stars embroidered on wizard cloak
         {
           kind: 'poly',
-          points: crescentMoonPolygon(cx - W * 0.14, H * 0.27, W * 0.095, 0.58, 22, 10),
+          points: crescentMoonPolygon(cx - W * 0.12, H * 0.24, W * 0.085, 0.58, 22, 10),
           role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
         {
           kind: 'poly',
-          points: starPolygon(cx + W * 0.14, H * 0.24, W * 0.075, W * 0.034),
+          points: starPolygon(cx + W * 0.14, H * 0.23, W * 0.072, W * 0.032),
           role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
+        // Left flared wizard robe sleeve + hand cradling a mini spellbook
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.5),
+            pt(cx - W * 0.36, H * 0.42),
+            pt(cx - W * 0.32, H * 0.31),
+            pt(cx - W * 0.18, H * 0.37),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.37),
+          y: round2(H * 0.34),
+          w: round2(W * 0.14),
+          h: round2(H * 0.14),
+          rx: 0.9,
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'poly',
+          points: starPolygon(cx - W * 0.3, H * 0.41, W * 0.045, W * 0.02),
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.28),
+          cy: round2(H * 0.35),
+          r: round2(W * 0.052),
+          role: 'foliage',
+          fixedHex: SKIN_CARAMEL,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Right flared wizard robe sleeve + hand gripping carved magic wand
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.18, H * 0.5),
+            pt(cx + W * 0.36, H * 0.43),
+            pt(cx + W * 0.32, H * 0.32),
+            pt(cx + W * 0.18, H * 0.37),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
         // Carved magic wand held on right side with soft golden magic glow
         {
           kind: 'circle',
-          cx: round2(cx + W * 0.31),
-          cy: round2(H * 0.55),
-          r: round2(W * 0.11),
+          cx: round2(cx + W * 0.33),
+          cy: round2(H * 0.56),
+          r: round2(W * 0.1),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -2326,28 +3009,39 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'polyline',
-          points: [pt(cx + W * 0.18, H * 0.36), pt(cx + W * 0.31, H * 0.54)],
+          points: [pt(cx + W * 0.26, H * 0.36), pt(cx + W * 0.33, H * 0.55)],
           role: 'roof',
           stroke: 'major',
         },
         {
           kind: 'poly',
-          points: starPolygon(cx + W * 0.31, H * 0.55, W * 0.085, W * 0.038),
+          points: starPolygon(cx + W * 0.33, H * 0.56, W * 0.082, W * 0.036),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Friendly warm wizard face
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.29),
+          cy: round2(H * 0.41),
+          r: round2(W * 0.052),
+          role: 'foliage',
+          fixedHex: SKIN_CARAMEL,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        // Friendly warm wizard face (fixedHex skin!)
         {
           kind: 'circle',
           cx: round2(cx),
           cy: headY,
           r: headR,
           role: 'foliage',
+          fixedHex: SKIN_CARAMEL,
           stroke: 'major',
           bwFill: 'white',
         },
-        // Long fluffy scalloped snowy wizard beard
+        // Long fluffy scalloped snowy wizard beard (fixedHex white beard!)
         {
           kind: 'poly',
           points: [
@@ -2358,6 +3052,7 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
             pt(cx - headR * 0.72, H * 0.38),
           ],
           role: 'trim',
+          fixedHex: '#f8f4ec',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
@@ -2429,6 +3124,33 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
 
       const backArt: ArtPrimitive[] = [
         ...backing,
+        // Flared wizard sleeves visible on back silhouette
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.2, H * 0.52),
+            pt(cx - W * 0.36, H * 0.43),
+            pt(cx - W * 0.32, H * 0.32),
+            pt(cx - W * 0.2, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.2, H * 0.52),
+            pt(cx + W * 0.36, H * 0.43),
+            pt(cx + W * 0.32, H * 0.32),
+            pt(cx + W * 0.2, H * 0.36),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
         // Flowing starry wizard cape on back panel
         {
           kind: 'poly',
@@ -2439,6 +3161,16 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
             pt(cx - W * 0.35, H * 0.1),
           ],
           role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Snowy elder hair peeking under back brim of wizard hat
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.64, W * 0.2, H * 0.08, 10),
+          role: 'trim',
+          fixedHex: '#f8f4ec',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
@@ -2583,6 +3315,55 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
+        },
+        // Subtle hind-leg hints tucked behind front legs for 3D-grounded unicorn stance
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.29),
+          y: round2(H * 0.115),
+          w: round2(W * 0.11),
+          h: round2(H * 0.16),
+          rx: 1.1,
+          role: 'primary',
+          shade: -0.08,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.29),
+          y: round2(H * 0.11),
+          w: round2(W * 0.11),
+          h: round2(H * 0.048),
+          rx: 0.8,
+          role: 'roof',
+          shade: -0.08,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.18),
+          y: round2(H * 0.115),
+          w: round2(W * 0.11),
+          h: round2(H * 0.16),
+          rx: 1.1,
+          role: 'primary',
+          shade: -0.08,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.18),
+          y: round2(H * 0.11),
+          w: round2(W * 0.11),
+          h: round2(H * 0.048),
+          rx: 0.8,
+          role: 'roof',
+          shade: -0.08,
+          stroke: 'detail',
+          bwFill: 'white',
         },
         // Plump storybook unicorn torso & front legs
         {

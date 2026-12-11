@@ -17,6 +17,7 @@ import {
   round2,
   safeCrestHeight,
   safeRidgeWidth,
+  SKIN_HONEY,
   standeeStickerBacking,
   timberPlanks,
   vFoldWingBowProfile,
@@ -1340,56 +1341,170 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
-      const cx = W / 2;
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.9,
+      });
+
       const frontArt: ArtPrimitive[] = [
-        // Sturdy T-Rex body & tail curve
+        ...backing,
+        // Playful curling T-Rex tail sweeping to the left
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.04, H * 0.34, W * 0.3, H * 0.25, 12),
+          points: [
+            pt(cx - W * 0.14, H * 0.34),
+            pt(cx - W * 0.36, H * 0.36),
+            pt(cx - W * 0.41, H * 0.24),
+            pt(cx - W * 0.32, H * 0.16),
+            pt(cx - W * 0.14, H * 0.2),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Soft cream belly patch
+        // Sturdy clawed T-Rex legs grounded on shadow
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.22),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.17),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.04),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.17),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cute T-Rex foot claws
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.17, H * 0.1), pt(cx - W * 0.17, H * 0.14)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.11, H * 0.1), pt(cx - W * 0.11, H * 0.14)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.09, H * 0.1), pt(cx + W * 0.09, H * 0.14)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.15, H * 0.1), pt(cx + W * 0.15, H * 0.14)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Sturdy rounded T-Rex torso
         {
           kind: 'poly',
-          points: ovalPolygon(cx + W * 0.02, H * 0.31, W * 0.18, H * 0.18, 12),
-          role: 'secondary',
+          points: ovalPolygon(cx - W * 0.02, H * 0.36, W * 0.26, H * 0.21, 14),
+          role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Playful back spots
+        // Soft striped cream belly patch
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.02, H * 0.34, W * 0.16, H * 0.16, 12),
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.1, H * 0.4), pt(cx + W * 0.14, H * 0.4)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.11, H * 0.33), pt(cx + W * 0.15, H * 0.33)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.08, H * 0.26), pt(cx + W * 0.12, H * 0.26)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+        // Playful coral spots along hip
         {
           kind: 'circle',
-          cx: round2(cx - W * 0.22),
-          cy: round2(H * 0.42),
-          r: 1.5,
+          cx: round2(cx - W * 0.18),
+          cy: round2(H * 0.41),
+          r: round2(W * 0.052),
           role: 'roof',
-          stroke: 'none',
+          stroke: 'detail',
           bwFill: 'white',
-          opacity: 0.72,
+        },
+        // Left waving little T-Rex arm with tiny claw detail
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.14, H * 0.47),
+            pt(cx - W * 0.29, H * 0.51),
+            pt(cx - W * 0.31, H * 0.43),
+            pt(cx - W * 0.15, H * 0.4),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Right waving little T-Rex arm with tiny claw detail
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.15, H * 0.47),
+            pt(cx + W * 0.33, H * 0.52),
+            pt(cx + W * 0.35, H * 0.44),
+            pt(cx + W * 0.17, H * 0.4),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
         },
         // Big cheerful rounded T-Rex head
         {
           kind: 'rect',
           x: round2(cx - W * 0.24),
-          y: round2(H * 0.58),
-          w: round2(W * 0.56),
-          h: round2(H * 0.28),
+          y: round2(H * 0.57),
+          w: round2(W * 0.54),
+          h: round2(H * 0.3),
           rx: 3.2,
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Sunlit brow highlight
+        // Sunlit brow highlight (omitted cleanly in B&W Coloring-Page)
         {
           kind: 'rect',
-          x: round2(cx - W * 0.18),
-          y: round2(H * 0.79),
-          w: round2(W * 0.38),
-          h: 1.8,
+          x: round2(cx - W * 0.17),
+          y: round2(H * 0.81),
+          w: round2(W * 0.36),
+          h: round2(H * 0.048),
           rx: 0.8,
           role: 'primary',
           stroke: 'none',
@@ -1397,75 +1512,94 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           shade: 0.22,
           opacity: 0.4,
         },
-        // Warm rosy cheek glow
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.16),
-          cy: round2(H * 0.67),
-          r: 1.6,
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.08,
-          opacity: 0.45,
-        },
-        // Friendly eye & happy smile
-        {
-          kind: 'circle',
-          cx: round2(cx + W * 0.06),
-          cy: round2(H * 0.74),
-          r: 1.5,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'polyline',
-          points: [pt(cx + W * 0.04, H * 0.64), pt(cx + W * 0.14, H * 0.62), pt(cx + W * 0.24, H * 0.65)],
-          role: 'foliage',
-          stroke: 'detail',
-          smooth: true,
-        },
-        // Cute tiny T-Rex waving arm
-        {
-          kind: 'rect',
-          x: round2(cx + W * 0.18),
-          y: round2(H * 0.42),
-          w: round2(W * 0.18),
-          h: 3.0,
-          rx: 1.2,
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
+        // Pupiled sparkling eyes, rosy cheeks & cute friendly grin
+        ...characterFacePrimitives(cx + W * 0.03, H * 0.71, W * 0.21, {
+          eyeRole: 'foliage',
+          scleraRole: 'trim',
+          cheekRole: 'roof',
+          mouthRole: 'roof',
+          mouthStyle: 'smile',
+          eyeStyle: 'wide',
+        }),
       ];
+
       const backArt: ArtPrimitive[] = [
+        ...backing,
+        // Curling tail on back (mirrored right)
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.42, W * 0.28, H * 0.32, 12),
+          points: [
+            pt(cx + W * 0.14, H * 0.34),
+            pt(cx + W * 0.36, H * 0.36),
+            pt(cx + W * 0.41, H * 0.24),
+            pt(cx + W * 0.32, H * 0.16),
+            pt(cx + W * 0.14, H * 0.2),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Sturdy back legs
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.2),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.17),
+          rx: 1.4,
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.62),
-          r: 2.2,
-          role: 'roof',
-          stroke: 'detail',
+          kind: 'rect',
+          x: round2(cx + W * 0.04),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.17),
+          rx: 1.4,
+          role: 'primary',
+          stroke: 'major',
           bwFill: 'white',
+        },
+        // T-Rex back body & head
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.38, W * 0.27, H * 0.23, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
         },
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.4),
-          r: 2.4,
-          role: 'roof',
-          stroke: 'detail',
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.57),
+          w: round2(W * 0.48),
+          h: round2(H * 0.3),
+          rx: 3.0,
+          role: 'primary',
+          stroke: 'major',
           bwFill: 'white',
         },
+        // Coral dorsal ridge plates running down head & back
+        ...[0.77, 0.62, 0.48, 0.34, 0.22].map(
+          (yf, idx): ArtPrimitive => ({
+            kind: 'poly',
+            points: [
+              pt(cx, H * (yf + 0.05)),
+              pt(cx + W * (0.08 - idx * 0.006), H * yf),
+              pt(cx, H * (yf - 0.04)),
+              pt(cx - W * (0.08 - idx * 0.006), H * yf),
+            ],
+            role: 'roof',
+            stroke: 'detail',
+            bwFill: 'white',
+          }),
+        ),
       ];
+
       return {
         primitive: 'standee',
         silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
@@ -1492,72 +1626,124 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       const W = sizeMm.widthMm;
       const H = sizeMm.heightMm;
       const topBridge = round2(Math.max(12.2, W * 0.56));
-      const cx = W / 2;
+      const cx = W * 0.5;
+      const backing = standeeStickerBacking(W, H, topBridge, {
+        shoulderRatio: 0.92,
+        waistRatio: 0.9,
+      });
+
       const frontArt: ArtPrimitive[] = [
-        // Sturdy Triceratops body
+        ...backing,
+        // 4 sturdy Triceratops legs (hind legs tucked behind front legs)
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.33),
+          y: round2(H * 0.115),
+          w: round2(W * 0.13),
+          h: round2(H * 0.17),
+          rx: 1.2,
+          role: 'primary',
+          shade: -0.1,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.2),
+          y: round2(H * 0.115),
+          w: round2(W * 0.13),
+          h: round2(H * 0.17),
+          rx: 1.2,
+          role: 'primary',
+          shade: -0.1,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.19),
+          rx: 1.3,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.19),
+          rx: 1.3,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Cute toenail details on front legs
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.19, H * 0.1), pt(cx - W * 0.19, H * 0.135)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx - W * 0.13, H * 0.1), pt(cx - W * 0.13, H * 0.135)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.13, H * 0.1), pt(cx + W * 0.13, H * 0.135)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx + W * 0.19, H * 0.1), pt(cx + W * 0.19, H * 0.135)],
+          role: 'trim',
+          stroke: 'detail',
+        },
+        // Sturdy Triceratops torso
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.3, W * 0.32, H * 0.22, 12),
+          points: ovalPolygon(cx, H * 0.34, W * 0.31, H * 0.2, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Broad scalloped crest frill behind head
+        // Broad scalloped crest frill behind head with decorative rim spots
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.66),
-          r: round2(W * 0.34),
+          r: round2(W * 0.33),
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Sunlit frill rim highlight
-        {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.82, W * 0.22, H * 0.06, 10),
-          role: 'secondary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.2,
-          opacity: 0.4,
-          smooth: true,
-        },
-        // Cheerful Triceratops face
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.6),
-          r: round2(W * 0.22),
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Soft rosy cheeks on Triceratops
-        {
-          kind: 'circle',
-          cx: round2(cx - 3.4),
-          cy: round2(H * 0.56),
-          r: 1.2,
-          role: 'primary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: -0.18,
-          opacity: 0.42,
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx + 3.4),
-          cy: round2(H * 0.56),
-          r: 1.2,
-          role: 'primary',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: -0.18,
-          opacity: 0.42,
-        },
-        // Three cute stubby horns
+        // Scalloped decorative spots ringing the frill crown
+        ...[
+          [-0.24, 0.72],
+          [-0.14, 0.83],
+          [0.0, 0.86],
+          [0.14, 0.83],
+          [0.24, 0.72],
+        ].map(
+          ([dx, yf]): ArtPrimitive => ({
+            kind: 'circle',
+            cx: round2(cx + W * dx!),
+            cy: round2(H * yf!),
+            r: round2(W * 0.042),
+            role: 'accent',
+            stroke: 'detail',
+            bwFill: 'white',
+          }),
+        ),
+        // Twin stubby brow horns
         {
           kind: 'poly',
           points: [
@@ -1582,53 +1768,155 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Friendly eyes
+        // Cheerful Triceratops face
         {
           kind: 'circle',
-          cx: round2(cx - 2.4),
-          cy: round2(H * 0.62),
-          r: 1.1,
-          role: 'trim',
+          cx: round2(cx),
+          cy: round2(H * 0.59),
+          r: round2(W * 0.22),
+          role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        {
-          kind: 'circle',
-          cx: round2(cx + 2.4),
-          cy: round2(H * 0.62),
-          r: 1.1,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Tasty green fern leaf snack
+        // Pupiled sparkling eyes, rosy cheeks & happy smile
+        ...characterFacePrimitives(cx, H * 0.58, W * 0.19, {
+          eyeRole: 'foliage',
+          scleraRole: 'trim',
+          cheekRole: 'primary',
+          mouthRole: 'primary',
+          mouthStyle: 'smile',
+          eyeStyle: 'wide',
+        }),
+        // 3rd cute stubby nose horn right on snout bridge!
         {
           kind: 'poly',
-          points: ovalPolygon(cx + W * 0.24, H * 0.44, 3.4, 2.0, 10),
+          points: [
+            pt(cx - W * 0.055, H * 0.55),
+            pt(cx, H * 0.64),
+            pt(cx + W * 0.055, H * 0.55),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Tasty green fern leaf snack tucked into happy munching smile
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx + W * 0.19, H * 0.49, W * 0.13, H * 0.058, 10),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-      ];
-      const backArt: ArtPrimitive[] = [
         {
-          kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.3, H * 0.24, 12),
+          kind: 'polyline',
+          points: [pt(cx + W * 0.07, H * 0.5), pt(cx + W * 0.29, H * 0.48)],
+          role: 'foliage',
+          stroke: 'detail',
+        },
+      ];
+
+      const backArt: ArtPrimitive[] = [
+        ...backing,
+        // 4 sturdy back legs
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.24),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.19),
+          rx: 1.3,
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
         {
+          kind: 'rect',
+          x: round2(cx + W * 0.08),
+          y: round2(H * 0.095),
+          w: round2(W * 0.16),
+          h: round2(H * 0.19),
+          rx: 1.3,
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Back of scalloped crest frill with horn tips & radiating frill details
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.16, H * 0.74),
+            pt(cx - W * 0.21, H * 0.9),
+            pt(cx - W * 0.07, H * 0.78),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.07, H * 0.78),
+            pt(cx + W * 0.21, H * 0.9),
+            pt(cx + W * 0.16, H * 0.74),
+          ],
+          role: 'accent',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
           kind: 'circle',
           cx: round2(cx),
-          cy: round2(H * 0.68),
-          r: round2(W * 0.3),
+          cy: round2(H * 0.67),
+          r: round2(W * 0.32),
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.56), pt(cx, H * 0.87)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.58), pt(cx - W * 0.2, H * 0.78)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.58), pt(cx + W * 0.2, H * 0.78)],
+          role: 'primary',
+          stroke: 'detail',
+        },
+        // Triceratops back torso & stubby curled tail
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.35, W * 0.31, H * 0.21, 14),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.08, H * 0.29),
+            pt(cx + W * 0.18, H * 0.27),
+            pt(cx + W * 0.26, H * 0.16),
+            pt(cx + W * 0.06, H * 0.17),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
       ];
+
       return {
         primitive: 'standee',
         silhouetteOutline: aFrameSilhouette(W, H, topBridge, 0.92, 0.9),
@@ -1672,7 +1960,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
           smooth: true,
         },
-        // Sturdy pillar sauropod legs
+        // Sturdy pillar sauropod legs with cute toenail arcs
         {
           kind: 'rect',
           x: round2(cx - W * 0.26),
@@ -1695,6 +1983,23 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Dainty rounded Bronto toenail arcs
+        ...[
+          [-0.22, 0.102],
+          [-0.18, 0.102],
+          [-0.14, 0.102],
+          [0.08, 0.102],
+          [0.12, 0.102],
+          [0.16, 0.102],
+        ].map(
+          ([dx, yf]): ArtPrimitive => ({
+            kind: 'poly',
+            points: ovalPolygon(cx + W * dx!, H * yf!, W * 0.02, H * 0.016, 8),
+            role: 'trim',
+            stroke: 'detail',
+            bwFill: 'white',
+          }),
+        ),
         // Plump friendly sauropod body
         {
           kind: 'poly',
@@ -1990,7 +2295,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
         // Arched plump Stegosaurus body
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.42, W * 0.32, H * 0.23, 14),
+          points: ovalPolygon(cx + W * 0.04, H * 0.41, W * 0.3, H * 0.22, 14),
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
@@ -1998,26 +2303,41 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.36, W * 0.19, H * 0.12, 10),
+          points: ovalPolygon(cx + W * 0.04, H * 0.35, W * 0.18, H * 0.11, 10),
           role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
           smooth: true,
         },
-        // Friendly Stegosaurus head perched forward
+        // Short curved neck extending forward-left so Stego head profile pops clearly
         {
           kind: 'poly',
-          points: ovalPolygon(cx - W * 0.04, H * 0.48, W * 0.22, H * 0.15, 12),
+          points: [
+            pt(cx - W * 0.1, H * 0.5),
+            pt(cx - W * 0.24, H * 0.53),
+            pt(cx - W * 0.26, H * 0.4),
+            pt(cx - W * 0.09, H * 0.36),
+          ],
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        ...characterFacePrimitives(cx - W * 0.04, H * 0.48, Math.min(W * 0.17, H * 0.12), {
+        // Friendly Stegosaurus head perched forward-left on short neck
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx - W * 0.22, H * 0.48, W * 0.18, H * 0.135, 12),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        ...characterFacePrimitives(cx - W * 0.22, H * 0.48, Math.min(W * 0.145, H * 0.105), {
           eyeRole: 'foliage',
           cheekRole: 'roof',
           mouthRole: 'roof',
           mouthStyle: 'smile',
+          eyeStyle: 'wide',
         }),
         // Little fern leaf at feet
         {
@@ -2151,7 +2471,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Field shorts
+        // Field shorts with leg split
         {
           kind: 'rect',
           x: round2(cx - W * 0.24),
@@ -2162,6 +2482,78 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(cx, H * 0.18), pt(cx, H * 0.27)],
+          role: 'roof',
+          stroke: 'detail',
+        },
+        // Left rolled khaki safari sleeve, forearm & hand resting on hip
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.22, H * 0.56),
+            pt(cx - W * 0.35, H * 0.48),
+            pt(cx - W * 0.3, H * 0.41),
+            pt(cx - W * 0.21, H * 0.45),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.34, H * 0.44),
+            pt(cx - W * 0.27, H * 0.42),
+            pt(cx - W * 0.25, H * 0.34),
+            pt(cx - W * 0.32, H * 0.35),
+          ],
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'circle',
+          cx: round2(cx - W * 0.28),
+          cy: round2(H * 0.35),
+          r: round2(W * 0.052),
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Right rolled khaki safari sleeve, forearm & hand gripping magnifying glass
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.22, H * 0.56),
+            pt(cx + W * 0.35, H * 0.49),
+            pt(cx + W * 0.3, H * 0.42),
+            pt(cx + W * 0.21, H * 0.45),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.26, H * 0.45),
+            pt(cx + W * 0.34, H * 0.46),
+            pt(cx + W * 0.32, H * 0.39),
+            pt(cx + W * 0.24, H * 0.39),
+          ],
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
         },
         // Khaki safari vest with buttoned field pockets
         {
@@ -2215,10 +2607,10 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Gleaming field magnifying glass held on right
+        // Gleaming field magnifying glass gripped cleanly in right hand
         {
           kind: 'polyline',
-          points: [pt(cx + W * 0.18, H * 0.44), pt(cx + W * 0.27, H * 0.54)],
+          points: [pt(cx + W * 0.28, H * 0.42), pt(cx + W * 0.29, H * 0.54)],
           role: 'roof',
           stroke: 'major',
         },
@@ -2242,15 +2634,65 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           shade: 0.22,
           opacity: 0.82,
         },
-        // Cheerful explorer face
+        {
+          kind: 'circle',
+          cx: round2(cx + W * 0.29),
+          cy: round2(H * 0.44),
+          r: round2(W * 0.052),
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Warm natural hair tufts peeking out under safari hat (fixedHex!)
+        {
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.72, W * 0.24, H * 0.125, 12),
+          role: 'roof',
+          fixedHex: '#b48262',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        // Neck & cheerful explorer face (fixedHex warm skin!)
+        {
+          kind: 'rect',
+          x: round2(cx - W * 0.055),
+          y: round2(H * 0.57),
+          w: round2(W * 0.11),
+          h: round2(H * 0.055),
+          rx: 0.6,
+          role: 'secondary',
+          fixedHex: SKIN_HONEY,
+          stroke: 'detail',
+          bwFill: 'white',
+        },
         {
           kind: 'circle',
           cx: round2(cx),
           cy: round2(H * 0.7),
           r: round2(Math.min(W * 0.2, H * 0.14)),
           role: 'secondary',
+          fixedHex: SKIN_HONEY,
           stroke: 'major',
           bwFill: 'white',
+        },
+        // Chestnut bangs tufts peeking beneath hat brim
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.18, H * 0.74),
+            pt(cx - W * 0.05, H * 0.78),
+            pt(cx + W * 0.04, H * 0.74),
+            pt(cx + W * 0.18, H * 0.75),
+            pt(cx + W * 0.14, H * 0.81),
+            pt(cx - W * 0.14, H * 0.81),
+          ],
+          role: 'roof',
+          fixedHex: '#b48262',
+          stroke: 'detail',
+          bwFill: 'white',
+          smooth: true,
         },
         ...characterFacePrimitives(cx, H * 0.69, Math.min(W * 0.18, H * 0.125), {
           eyeRole: 'foliage',
@@ -2325,6 +2767,33 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
+        // Rolled khaki safari sleeves visible on back silhouette
+        {
+          kind: 'poly',
+          points: [
+            pt(cx - W * 0.22, H * 0.55),
+            pt(cx - W * 0.35, H * 0.48),
+            pt(cx - W * 0.3, H * 0.41),
+            pt(cx - W * 0.21, H * 0.45),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
+        {
+          kind: 'poly',
+          points: [
+            pt(cx + W * 0.22, H * 0.55),
+            pt(cx + W * 0.35, H * 0.48),
+            pt(cx + W * 0.3, H * 0.41),
+            pt(cx + W * 0.21, H * 0.45),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+          smooth: true,
+        },
         // Expedition terracotta backpack with twin buckles & rolled sage bedroll on top
         {
           kind: 'rect',
@@ -2371,15 +2840,15 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'detail',
         },
-        // Back of head & wide-brimmed safari hat
+        // Back of natural chestnut hair tufts under wide-brimmed safari hat (fixedHex!)
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.72),
-          r: round2(Math.min(W * 0.19, H * 0.13)),
-          role: 'secondary',
+          kind: 'poly',
+          points: ovalPolygon(cx, H * 0.72, W * 0.22, H * 0.125, 12),
+          role: 'roof',
+          fixedHex: '#b48262',
           stroke: 'major',
           bwFill: 'white',
+          smooth: true,
         },
         {
           kind: 'poly',
