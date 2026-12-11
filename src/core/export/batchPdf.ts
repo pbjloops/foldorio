@@ -107,7 +107,7 @@ function getBatchCopy(locale: LocaleId): BatchCopy {
             ? 'Knifflig'
             : 'Bastel-Profi',
       pageRangesLabel: 'Druck-Reihenfolge:',
-      foldGuidesRange: (range) => `Faltanleitungen (S/W 80 g/m²): ${formatPageRange(range, 'S.')}`,
+      foldGuidesRange: (range) => `Faltanleitungen: ${formatPageRange(range, 'S.')}`,
       cutoutsRange: (range) => `Ausschneidebogen: ${formatPageRange(range, 'S.')}`,
       noneLabel: 'keine',
       footerNote: (totalPages) => `Foldorio · 100 % Offline Klassenpaket · Bogen 1 / ${totalPages}`,

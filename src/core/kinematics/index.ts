@@ -29,7 +29,7 @@ import type {
   Vec3,
   VFoldMechanism,
 } from '../types.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import { DEFAULT_STANDEE_BACKGROUND_COLOR, SCISSORS_SAFE_CONSTANTS } from '../types.ts';
 import {
   buildCrossBridgePolygon2D,
   buildTrapezoidTab2D,
@@ -1657,13 +1657,15 @@ function solveStandee3D(
     }
   }
 
+  const standeeBgColor = standee.backgroundColor?.trim() || DEFAULT_STANDEE_BACKGROUND_COLOR;
+
   const frontPanel: SolvedPanel3D = {
     id: `${standee.id}-front`,
     mechanismId: standee.id,
     role: 'standee-front',
     vertices: frontVerts,
     normal: frontNormal,
-    color: standee.color,
+    color: standeeBgColor,
     thicknessMm,
     ...(frontDecals.length > 0 ? { decals: frontDecals } : {}),
     ...(frontCustomArtwork !== undefined ? { customArtwork: frontCustomArtwork } : {}),
@@ -1675,7 +1677,7 @@ function solveStandee3D(
     role: 'standee-back',
     vertices: backVerts,
     normal: backNormal,
-    color: standee.secondaryColor ?? standee.color,
+    color: standeeBgColor,
     thicknessMm,
     ...(backDecals.length > 0 ? { decals: backDecals } : {}),
     ...(backCustomArtwork !== undefined ? { customArtwork: backCustomArtwork } : {}),
@@ -1687,7 +1689,7 @@ function solveStandee3D(
     role: 'standee-base',
     vertices: baseVerts,
     normal: vec3(0, 1, 0),
-    color: standee.secondaryColor ?? standee.color,
+    color: standeeBgColor,
     thicknessMm: thicknessMm * 2,
   };
 
@@ -1731,6 +1733,11 @@ function solveSceneCaption3D(
       placement: 'backdrop-header',
       style: caption.style,
       color: caption.color,
+      ...(caption.xMm !== undefined ? { xMm: caption.xMm } : {}),
+      ...(caption.yMm !== undefined ? { yMm: caption.yMm } : {}),
+      ...(caption.widthMm !== undefined ? { widthMm: caption.widthMm } : {}),
+      ...(caption.heightMm !== undefined ? { heightMm: caption.heightMm } : {}),
+      ...(caption.fontSizePt !== undefined ? { fontSizePt: caption.fontSizePt } : {}),
       quad,
       normal,
     };
@@ -1755,6 +1762,11 @@ function solveSceneCaption3D(
     placement: 'front-apron',
     style: caption.style,
     color: caption.color,
+    ...(caption.xMm !== undefined ? { xMm: caption.xMm } : {}),
+    ...(caption.yMm !== undefined ? { yMm: caption.yMm } : {}),
+    ...(caption.widthMm !== undefined ? { widthMm: caption.widthMm } : {}),
+    ...(caption.heightMm !== undefined ? { heightMm: caption.heightMm } : {}),
+    ...(caption.fontSizePt !== undefined ? { fontSizePt: caption.fontSizePt } : {}),
     quad,
     normal,
   };

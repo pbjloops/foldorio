@@ -23,6 +23,18 @@ export const DEFAULT_STAGE_WIDTH_MM = 180;
 /** Default classroom 1-sheet stage total unfolded height in mm (2 * 63 mm half-depth). */
 export const DEFAULT_STAGE_HEIGHT_MM = 126;
 
+/** Default warm cream card backdrop color for standee characters (R18). */
+export const DEFAULT_STANDEE_BACKGROUND_COLOR = '#FAF5E8';
+
+/** Canonical defaults & bounds for free-placed resizable title plates (R17). */
+export const DEFAULT_CAPTION_FONT_SIZE_PT = 11.5;
+export const CAPTION_MIN_FONT_SIZE_PT = 8;
+export const CAPTION_MAX_FONT_SIZE_PT = 24;
+export const CAPTION_MIN_WIDTH_MM = 36;
+export const CAPTION_MIN_HEIGHT_MM = 10;
+export const CAPTION_STAGE_MARGIN_MM = 1.5;
+export const SCENE_CAPTION_TARGET_ID = 'scene-caption';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Basic Geometric Primitives (Exact mm / deg)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -279,6 +291,8 @@ export interface StandeeCharacter {
   readonly yawDeg: number;
   readonly scale: number;
   readonly customColors?: PaletteOverride;
+  /** Optional card backdrop hex color (defaults to Warm Cream '#FAF5E8'; '#FFFFFF' in B&W Coloring-Page). */
+  readonly backgroundColor?: string;
 }
 
 export interface SurfaceDecal {
@@ -299,6 +313,16 @@ export interface SceneCaption {
   readonly placement: 'front-apron' | 'backdrop-header';
   readonly style: 'ribbon' | 'minimal';
   readonly color?: string;
+  /** Stage-centered X coordinate in [-W/2, +W/2] mm (default 0). */
+  readonly xMm?: number;
+  /** Distance from center spine in [0, H/2] mm on the `placement` half-page (default legacy outer edge). */
+  readonly yMm?: number;
+  /** Plate width in [36, W - 4] mm. */
+  readonly widthMm?: number;
+  /** Plate height in [10, H/2 - 4] mm. */
+  readonly heightMm?: number;
+  /** Title font size in [8, 24] pt (default 11.5; author scales 0.68x and stays auto-clamped). */
+  readonly fontSizePt?: number;
 }
 
 export interface PrintOptions {
@@ -407,6 +431,8 @@ export type ArtPrimitive =
       readonly kind: 'poly';
       readonly points: Polygon2D;
       readonly role: ColorRole;
+      /** Optional fixed hex color overriding palette[role] in Color mode (B&W print remains #FFFFFF/#222222). */
+      readonly fixedHex?: string;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
       /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
@@ -424,6 +450,8 @@ export type ArtPrimitive =
       readonly h: number;
       readonly rx?: number;
       readonly role: ColorRole;
+      /** Optional fixed hex color overriding palette[role] in Color mode (B&W print remains #FFFFFF/#222222). */
+      readonly fixedHex?: string;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
       /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
@@ -437,6 +465,8 @@ export type ArtPrimitive =
       readonly cy: number;
       readonly r: number;
       readonly role: ColorRole;
+      /** Optional fixed hex color overriding palette[role] in Color mode (B&W print remains #FFFFFF/#222222). */
+      readonly fixedHex?: string;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
       /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
@@ -451,6 +481,8 @@ export type ArtPrimitive =
       readonly w: number;
       readonly h: number;
       readonly role: ColorRole;
+      /** Optional fixed hex color overriding palette[role] in Color mode (B&W print remains #FFFFFF/#222222). */
+      readonly fixedHex?: string;
       readonly stroke?: ArtStrokeTier;
       readonly bwFill?: ArtBwFill;
       /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
@@ -462,6 +494,8 @@ export type ArtPrimitive =
       readonly kind: 'polyline';
       readonly points: readonly Vec2[];
       readonly role: ColorRole;
+      /** Optional fixed hex color overriding palette[role] in Color mode (B&W print remains #FFFFFF/#222222). */
+      readonly fixedHex?: string;
       readonly stroke: 'major' | 'detail';
       /** Optional deterministic tonal shift in [-0.35, +0.35] (negative = warm shadow, positive = cream tint). */
       readonly shade?: number;
@@ -718,6 +752,8 @@ export interface ResolvedStandee {
   readonly silhouetteOutline: Polygon2D;
   readonly color: string;
   readonly secondaryColor?: string;
+  /** Resolved card backdrop hex color (defaults to Warm Cream '#FAF5E8'). */
+  readonly backgroundColor?: string;
   readonly frontDecals: readonly PanelDecal[];
   readonly backDecals: readonly PanelDecal[];
   readonly customAssetId?: string;
@@ -738,6 +774,16 @@ export interface ResolvedCaption {
   readonly placement: 'front-apron' | 'backdrop-header';
   readonly style: 'ribbon' | 'minimal';
   readonly color: string;
+  /** Stage-centered X coordinate in [-W/2, +W/2] mm. */
+  readonly xMm?: number;
+  /** Distance from center spine in [0, H/2] mm on the `placement` half-page. */
+  readonly yMm?: number;
+  /** Plate width in mm. */
+  readonly widthMm?: number;
+  /** Plate height in mm. */
+  readonly heightMm?: number;
+  /** Title font size in [8, 24] pt (default 11.5). */
+  readonly fontSizePt?: number;
   /** Bounds in target base-panel local mm coords (x in [0..W], y in [0..H/2]). */
   readonly rectLocalMm: AABB2D;
 }
@@ -790,14 +836,19 @@ export interface DragPreviewResult {
   readonly zMm: number;
   readonly depthSlot?: 'near' | 'mid' | 'far' | number;
   readonly zone?: SnapZoneId;
+  /** Target half-page when dragging a free-placed title plate ('caption'). */
+  readonly captionPlacement?: 'front-apron' | 'backdrop-header';
+  /** Non-blocking advisory flag when a dragged title plate overlaps a stage-base glue target zone. */
+  readonly overlapsGlueZone?: boolean;
   readonly deltaWorldMm: Vec3;
   readonly reason?: string;
 }
 
 export interface DragSession {
   readonly targetId: string;
-  readonly kind: 'object' | 'standee' | 'decal';
+  readonly kind: 'object' | 'standee' | 'decal' | 'caption';
   readonly decalTarget?: 'stage-floor' | 'stage-backdrop';
+  readonly captionPlacement?: 'front-apron' | 'backdrop-header';
   readonly initialXMm: number;
   readonly initialZMm: number;
   readonly initialPosWorldMm: Vec3;
@@ -817,6 +868,9 @@ export interface DragSession {
     readonly minZ: number;
     readonly maxZ: number;
   }[];
+  /** Precomputed stage-base glue target polygons (panel-local [0..W]x[0..H/2]) for O(1) caption overlap cues. */
+  readonly glueZonesFront?: readonly Polygon2D[];
+  readonly glueZonesBack?: readonly Polygon2D[];
   /** Optional precomputed internal hints for O(1) previewDrag evaluation. */
   readonly primitive?: CatalogPrimitiveKind;
   readonly tabClearanceMm?: number;
@@ -833,7 +887,7 @@ export interface DragSession {
 
 export interface ResizeBoundsResult {
   readonly objectId: string;
-  readonly kind: 'popup' | 'standee' | 'decal';
+  readonly kind: 'popup' | 'standee' | 'decal' | 'caption';
   readonly allowWidth: boolean;
   readonly allowHeight: boolean;
   readonly current: {
@@ -967,6 +1021,11 @@ export interface SolvedCaption3D {
   readonly placement: 'front-apron' | 'backdrop-header';
   readonly style: 'ribbon' | 'minimal';
   readonly color: string;
+  readonly xMm?: number;
+  readonly yMm?: number;
+  readonly widthMm?: number;
+  readonly heightMm?: number;
+  readonly fontSizePt?: number;
   /** Four 3D corners in mm world coords (bottom-left, bottom-right, top-right, top-left). */
   readonly quad: readonly [Vec3, Vec3, Vec3, Vec3];
   readonly normal: Vec3;
@@ -1037,6 +1096,7 @@ export type DiagnosticCode =
   | 'STANDEE_OUT_OF_BOUNDS'
   | 'STANDEE_COLLISION'
   | 'CAPTION_OUT_OF_BOUNDS'
+  | 'CAPTION_GLUE_ZONE_OVERLAP'
   | 'CONCAVE_NOTCH_TOO_NARROW'
   | 'TAB_TOO_SMALL'
   | 'CUSTOM_ASSET_MISSING'
@@ -1136,6 +1196,11 @@ export interface FlatCaption2D {
   readonly placement: 'front-apron' | 'backdrop-header';
   readonly style: 'ribbon' | 'minimal';
   readonly color: string;
+  readonly xMm?: number;
+  readonly yMm?: number;
+  readonly widthMm?: number;
+  readonly heightMm?: number;
+  readonly fontSizePt?: number;
   readonly rectMm: AABB2D;
 }
 

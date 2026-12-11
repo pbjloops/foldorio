@@ -12,7 +12,17 @@ import {
   exportPrintablePdf,
 } from '../../src/core/export/index.ts';
 import { encodeBase64, encodeZlibStored } from '../../src/core/export/imageCodec.ts';
-import { MM_TO_PT, TAB_HINGE_LINE_WIDTH_MM, isStrictWinAnsi } from '../../src/core/export/shared.ts';
+import {
+  FOLD_GUIDE_ART_STROKE_HEX,
+  FOLD_GUIDE_CREASE_WIDTH_MM,
+  FOLD_GUIDE_MOUNTAIN_HEX,
+  FOLD_GUIDE_MOUNTAIN_RGB,
+  FOLD_GUIDE_VALLEY_HEX,
+  FOLD_GUIDE_VALLEY_RGB,
+  MM_TO_PT,
+  TAB_HINGE_LINE_WIDTH_MM,
+  isStrictWinAnsi,
+} from '../../src/core/export/shared.ts';
 import {
   createBlankStageDocument,
   parseDocument,
@@ -41,34 +51,76 @@ function extractPdfContentStreams(pdfText: string): readonly string[] {
   return streams;
 }
 
-function assertStreamStrictlyMonochrome(stream: string): void {
+function rgbMatches(
+  r: number,
+  g: number,
+  b: number,
+  target: readonly [number, number, number],
+): boolean {
+  return (
+    Math.abs(r - target[0]) < 2e-3 &&
+    Math.abs(g - target[1]) < 2e-3 &&
+    Math.abs(b - target[2]) < 2e-3
+  );
+}
+
+/**
+ * R16 Low-Ink Fold-Guide palette check: every color in a Fold-Guide PDF stream MUST be
+ * pure monochrome grayscale OR exact Mountain (#C83E2B) / Valley (#1D5FA7) fold-line ink.
+ */
+function assertStreamFoldGuideLowInkPalette(stream: string): void {
   const rgbRegex = /([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+(rg|RG)\b/g;
   let match: RegExpExecArray | null;
   let count = 0;
+  let sawMountain = false;
+  let sawValley = false;
   while ((match = rgbRegex.exec(stream)) !== null) {
     const r = Number.parseFloat(match[1]!);
     const g = Number.parseFloat(match[2]!);
     const b = Number.parseFloat(match[3]!);
-    expect(Math.abs(r - g), `Expected monochrome RGB (${match[0]})`).toBeLessThan(1e-3);
-    expect(Math.abs(g - b), `Expected monochrome RGB (${match[0]})`).toBeLessThan(1e-3);
+    const isGray = Math.abs(r - g) < 1e-3 && Math.abs(g - b) < 1e-3;
+    const isMountain = rgbMatches(r, g, b, FOLD_GUIDE_MOUNTAIN_RGB);
+    const isValley = rgbMatches(r, g, b, FOLD_GUIDE_VALLEY_RGB);
+    if (isMountain) sawMountain = true;
+    if (isValley) sawValley = true;
+    expect(
+      isGray || isMountain || isValley,
+      `Expected monochrome or M/V fold RGB (${match[0]})`,
+    ).toBe(true);
     count++;
   }
   expect(count).toBeGreaterThan(0);
+  expect(sawMountain).toBe(true);
+  expect(sawValley).toBe(true);
 }
 
-function assertSvgStrictlyMonochrome(svg: string): void {
+/**
+ * R16 Low-Ink Fold-Guide palette check for SVG: every fill/stroke hex MUST be
+ * pure monochrome grayscale OR exact Mountain (#C83E2B) / Valley (#1D5FA7).
+ */
+function assertSvgFoldGuideLowInkPalette(svg: string): void {
   const hexRegex = /(?:fill|stroke)="(#[0-9a-fA-F]{6})"/g;
   let match: RegExpExecArray | null;
   let count = 0;
+  let sawMountain = false;
+  let sawValley = false;
   while ((match = hexRegex.exec(svg)) !== null) {
-    const hex = match[1]!.slice(1);
+    const raw = match[1]!.toUpperCase();
+    const hex = raw.slice(1);
     const r = Number.parseInt(hex.slice(0, 2), 16);
     const g = Number.parseInt(hex.slice(2, 4), 16);
     const b = Number.parseInt(hex.slice(4, 6), 16);
-    expect(r === g && g === b, `Expected monochrome hex ${match[1]}`).toBe(true);
+    const isGray = r === g && g === b;
+    const isMountain = raw === FOLD_GUIDE_MOUNTAIN_HEX;
+    const isValley = raw === FOLD_GUIDE_VALLEY_HEX;
+    if (isMountain) sawMountain = true;
+    if (isValley) sawValley = true;
+    expect(isGray || isMountain || isValley, `Expected monochrome or M/V hex ${raw}`).toBe(true);
     count++;
   }
   expect(count).toBeGreaterThan(0);
+  expect(sawMountain).toBe(true);
+  expect(sawValley).toBe(true);
 }
 
 function createMinimalPngDataUrl(): string {
@@ -140,14 +192,41 @@ describe('Wave 11: Clean Cut-Out Sheets Default & Model/Share Compatibility (R12
     }
   });
 
-  it('emits ZERO mountain/valley fold lines over artwork in BOTH Color & B&W Clean Cut-Out PDF + SVG, with subtle 0.22 mm tab-boundary hinges only', () => {
+  it('emits ZERO mountain/valley fold lines, ZERO tab-hinge lines, and ZERO guide paths in BOTH Color & B&W Clean Cut-Out PDF + SVG (R15)', () => {
     const castle = STARTER_SCENES.find((s) => s.worldThemeId === 'storybook-castle')!;
     const compiled = compileScene(castle, CATALOG_BY_ID);
-    const flat = unfoldScene(compiled, { pageSize: 'A4', locale: 'en' });
-    const expectedTabCount = flat.pieces.reduce((sum, p) => sum + p.glueTabs.length, 0);
+    const rawFlat = unfoldScene(compiled, { pageSize: 'A4', locale: 'en' });
+    // Inject a synthetic 'guide' path on the first popup piece to verify R15 strips guide paths in clean mode
+    const flat = {
+      ...rawFlat,
+      sheets: rawFlat.sheets.map((sh) => ({
+        ...sh,
+        placements: sh.placements.map((pl, idx) =>
+          idx === 1
+            ? {
+                ...pl,
+                piece: {
+                  ...pl.piece,
+                  paths: [
+                    ...pl.piece.paths,
+                    {
+                      kind: 'guide' as const,
+                      points: [
+                        { x: 2, y: 2 },
+                        { x: 14, y: 14 },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : pl,
+        ),
+      })),
+    };
+    const expectedTabCount = rawFlat.pieces.reduce((sum, p) => sum + p.glueTabs.length, 0);
     expect(expectedTabCount).toBeGreaterThan(0);
 
-    const expectedHingeWidthPt = Math.round(TAB_HINGE_LINE_WIDTH_MM * MM_TO_PT * 10000) / 10000;
+    const forbiddenHingeWidthPt = Math.round(TAB_HINGE_LINE_WIDTH_MM * MM_TO_PT * 10000) / 10000;
 
     for (const colorMode of ['color', 'coloring-page'] as const) {
       // Preview SVG in default 'clean' mode
@@ -167,11 +246,9 @@ describe('Wave 11: Clean Cut-Out Sheets Default & Model/Share Compatibility (R12
       expect(valleyLayer![1]!.trim()).toBe('');
       expect(svg).not.toContain('stroke-dasharray="5 1.8 1.2 1.8"');
       expect(svg).not.toContain('stroke-dasharray="2.2 2.2"');
-
-      // Subtle 0.22 mm #666666 tab-boundary hinges present for every glue tab
-      const hingeMatches = svg.match(/data-kind="tab-hinge"/g) ?? [];
-      expect(hingeMatches).toHaveLength(expectedTabCount);
-      expect(svg).toContain('stroke="#666666" stroke-width="0.22" data-kind="tab-hinge"');
+      // R15: ZERO tab-hinge lines and ZERO guide paths on clean Cut-Out sheets
+      expect(svg).not.toContain('data-kind="tab-hinge"');
+      expect(svg).not.toContain('stroke-dasharray="1.5 1.5"');
 
       // Cut-out essentials + Fold-Guide strip cue preserved
       expect(svg).toContain('Fold lines -&gt; See Fold-Guide Sheet');
@@ -189,10 +266,61 @@ describe('Wave 11: Clean Cut-Out Sheets Default & Model/Share Compatibility (R12
       expect(pdfText.trimEnd().endsWith('%%EOF')).toBe(true);
       expect(pdfText).not.toContain('[14.1732 5.1024 3.4016 5.1024] 0 d');
       expect(pdfText).not.toContain('[6.2362 6.2362] 0 d');
-      expect(pdfText).toContain(`${expectedHingeWidthPt} w`);
+      // R15: ZERO 0.22 mm #666666 tab-hinge strokes and ZERO guide paths on clean Cut-Outs
+      expect(pdfText).not.toContain(`0.4 0.4 0.4 RG\n${forbiddenHingeWidthPt} w\n[] 0 d`);
+      if (colorMode === 'coloring-page') {
+        expect(pdfText).not.toContain(`${forbiddenHingeWidthPt} w`);
+      }
+      expect(pdfText).not.toContain('[4.252 4.252] 0 d');
       expect(pdfText).toContain('Faltlinien -> siehe Faltanleitung');
       expect(pdfText).toContain('141.7323 pt');
     }
+  });
+
+  it('honors FlatCaption2D.fontSizePt and StandeeCharacter.backgroundColor in Cut-Out PDF and SVG', () => {
+    const castle = STARTER_SCENES.find((s) => s.worldThemeId === 'storybook-castle')!;
+    const customDoc: FoldorioDocument = {
+      ...castle,
+      standees: castle.standees.map((st, idx) =>
+        idx === 0 ? { ...st, backgroundColor: '#D8EBF6' } : st,
+      ),
+      caption: {
+        title: 'Dragon Bay',
+        author: 'Maya',
+        placement: 'backdrop-header',
+        style: 'ribbon',
+        xMm: 12,
+        yMm: 42,
+        widthMm: 110,
+        heightMm: 22,
+        fontSizePt: 18,
+      },
+    };
+    const compiled = compileScene(customDoc, CATALOG_BY_ID);
+    const flat = unfoldScene(compiled, { pageSize: 'A4', locale: 'en' });
+
+    const colorSvg = exportPreviewSvgPages(compiled, flat, {
+      pageSize: 'A4',
+      colorMode: 'color',
+      locale: 'en',
+    })[0]!.svg;
+    expect(colorSvg).toContain('fill="#D8EBF6"');
+    const expectedFontMm = Math.round((18 / MM_TO_PT) * 10000) / 10000;
+    expect(colorSvg).toContain(`font-size="${expectedFontMm}"`);
+
+    // B&W Coloring-Page overrides standee backgroundColor to #FFFFFF
+    const bwSvg = exportPreviewSvgPages(compiled, flat, {
+      pageSize: 'A4',
+      colorMode: 'coloring-page',
+      locale: 'en',
+    })[0]!.svg;
+    expect(bwSvg).not.toContain('#D8EBF6');
+
+    const colorPdf = decodeLatin1(
+      exportPrintablePdf(compiled, flat, { pageSize: 'A4', colorMode: 'color', locale: 'en' }),
+    );
+    expect(colorPdf).toContain('/F2 18 Tf');
+    expect(colorPdf).toContain('(Dragon Bay) Tj');
   });
 
   it('preserves solid un-dashed #score-mountain and #score-valley layers in 96-DPI Cricut SVG regardless of foldGuideStyle: clean', () => {
@@ -218,13 +346,16 @@ describe('Wave 11: Clean Cut-Out Sheets Default & Model/Share Compatibility (R12
     expect(valleyLayer![0]).not.toContain('stroke-dasharray');
     expect(mountainLayer![1]).toContain('<path d="');
     expect(valleyLayer![1]).toContain('<path d="');
+    expect(mountainLayer![0]).toContain(`stroke="${FOLD_GUIDE_MOUNTAIN_HEX}"`);
+    expect(valleyLayer![0]).toContain(`stroke="${FOLD_GUIDE_VALLEY_HEX}"`);
     expect(svg).not.toContain('data-kind="tab-hinge"');
   });
 });
 
-describe('Wave 11: Compact Monochrome B&W Fold-Guide Sheet (PDF & SVG)', () => {
-  it('fits ALL 10 real catalog starters onto 1 pure monochrome B&W WinAnsi page on BOTH A4 and US Letter', () => {
+describe('Wave 11 + v1.1.01 R16: Low-Ink Colored M/V Fold-Guide Without Base (PDF & SVG)', () => {
+  it('fits ALL 10 real catalog starters onto 1 low-ink Fold-Guide page (omitting Hero BASE, B&W interior art + colored #C83E2B/#1D5FA7 M/V) on A4 & Letter', () => {
     expect(STARTER_SCENES).toHaveLength(10);
+    const foldWidthPt = Math.round(FOLD_GUIDE_CREASE_WIDTH_MM * MM_TO_PT * 10000) / 10000;
 
     for (const starter of STARTER_SCENES) {
       const compiled = compileScene(starter, CATALOG_BY_ID);
@@ -232,33 +363,64 @@ describe('Wave 11: Compact Monochrome B&W Fold-Guide Sheet (PDF & SVG)', () => {
       for (const pageSize of ['A4', 'LETTER'] as const) {
         const flat = unfoldScene(compiled, { pageSize, marginMm: 10, locale: 'en' });
 
-        // SVG Fold-Guide: strictly 1 page, pure monochrome, all 4 zones
+        // SVG Fold-Guide: strictly 1 page, omits Hero BASE, B&W interior art + colored M/V creases
         const svgPages = exportFoldGuideSvgPages(compiled, flat, { pageSize, locale: 'en' });
         expect(svgPages, `${starter.id} (${pageSize}) Fold-Guide SVG must fit on 1 page`).toHaveLength(1);
         const svg = svgPages[0]!.svg;
-        assertSvgStrictlyMonochrome(svg);
+        assertSvgFoldGuideLowInkPalette(svg);
         expect(svg).toContain('data-sheet-kind="fold-guide"');
         expect(svg).toContain('DO NOT CUT - FOLD &amp; GLUE REFERENCE ONLY');
-        expect(svg).toContain('data-fold-arrow="up"');
-        expect(svg).toContain('data-fold-arrow="down"');
-        expect(svg).toContain('data-base-hero="true"');
-        expect(svg).toContain('BASE · Center valley spine (90°)');
+        expect(svg).toContain(`stroke="${FOLD_GUIDE_MOUNTAIN_HEX}" stroke-width="0.48" stroke-dasharray="4.5 1.5 1 1.5"`);
+        expect(svg).toContain(`stroke="${FOLD_GUIDE_VALLEY_HEX}" stroke-width="0.48" stroke-dasharray="2.2 1.8"`);
+        expect(svg).toContain(`fill="${FOLD_GUIDE_MOUNTAIN_HEX}" stroke="none" data-fold-arrow="up"`);
+        expect(svg).toContain(`fill="${FOLD_GUIDE_VALLEY_HEX}" stroke="none" data-fold-arrow="down"`);
+        // B&W interior artwork strokes present (#6E6E6E 0.20 mm)
+        expect(svg).toContain(`stroke="${FOLD_GUIDE_ART_STROKE_HEX}" stroke-width="0.2"`);
+        expect(svg).toContain('data-kind="fg-art"');
+        // Hero BASE diagram completely omitted; Step 1 text reminder preserved in Assembly Steps
+        expect(svg).not.toContain('data-base-hero="true"');
+        expect(svg).not.toContain('BASE · Center valley spine (90°)');
+        expect(svg).toContain('1. [S0]');
         expect(svg).toContain('Test fold flat (0°) after each piece!');
 
-        // PDF Fold-Guide: strictly 1 page, pure monochrome, WinAnsi EN & DE
+        // PDF Fold-Guide: strictly 1 page, low-ink colored M/V + B&W art, WinAnsi EN & DE
         const pdfBytes = exportFoldGuidePdf(compiled, flat, { pageSize, locale: 'de' });
         const pdfText = decodeLatin1(pdfBytes);
         expect(pdfText.startsWith('%PDF-1.4\n')).toBe(true);
         expect(pdfText.trimEnd().endsWith('%%EOF')).toBe(true);
         expect(pdfText).toContain('/Count 1 >>');
         expect(pdfText).toContain('NICHT AUSSCHNEIDEN - NUR FALT- & KLEBEANLEITUNG');
+        expect(pdfText).toContain('1. [S0]');
+        expect(pdfText).toContain(`${foldWidthPt} w`);
         expect(pdfText).toContain('Nach jedem Teil kurz flach zuklappen \\(0');
 
         const streams = extractPdfContentStreams(pdfText);
         expect(streams).toHaveLength(1);
-        assertStreamStrictlyMonochrome(streams[0]!);
+        assertStreamFoldGuideLowInkPalette(streams[0]!);
       }
     }
+  });
+
+  it('returns [] cleanly for an empty stage (0 non-base pieces) in Fold-Guide SVG and Batch PDF', () => {
+    const blank = createBlankStageDocument({ title: 'Empty Craft Table' });
+    const compiled = compileScene(blank, CATALOG_BY_ID);
+    const flat = unfoldScene(compiled, { pageSize: 'A4', locale: 'en' });
+
+    expect(exportFoldGuideSvgPages(compiled, flat, { pageSize: 'A4', locale: 'en' })).toEqual([]);
+
+    const batchRes = exportClassroomBatchPdf(
+      [{ studentName: 'Empty Desk', document: blank, copies: 1 }],
+      CATALOG_BY_ID,
+      {
+        locale: 'en',
+        foldGuideCopies: 2,
+        includeTeacherSummarySheet: true,
+      },
+    );
+    expect(batchRes.totalFoldGuidePages).toBe(0);
+    expect(batchRes.foldGuidePageRange).toBeNull();
+    expect(batchRes.totalStudentSheets).toBe(1);
+    expect(batchRes.totalPages).toBe(2); // 1 summary + 1 cutout
   });
 
   it('auto-paginates when a scene has > 12 pieces and embeds optional grayscale 3D preview', () => {
@@ -302,7 +464,7 @@ describe('Wave 11: Compact Monochrome B&W Fold-Guide Sheet (PDF & SVG)', () => {
     const streams = extractPdfContentStreams(pdfText);
     expect(streams).toHaveLength(svgPages.length);
     for (const st of streams) {
-      assertStreamStrictlyMonochrome(st);
+      assertStreamFoldGuideLowInkPalette(st);
     }
   });
 
@@ -381,7 +543,7 @@ describe('Wave 11: Contiguous Batch PDF [Summary -> Fold-Guides -> Cut-Outs] & B
     expect(streams[0]).toContain('Castle Workshop');
     for (let i = 1; i <= 5; i++) {
       expect(streams[i]).toContain('DO NOT CUT');
-      assertStreamStrictlyMonochrome(streams[i]!);
+      assertStreamFoldGuideLowInkPalette(streams[i]!);
     }
     for (let i = 6; i <= 15; i++) {
       expect(streams[i]).toContain('50mm calibration ruler');
@@ -404,8 +566,7 @@ describe('Wave 11: Contiguous Batch PDF [Summary -> Fold-Guides -> Cut-Outs] & B
     expect(guidesOnly.cutoutPageRange).toBeNull();
     expect(guidesOnly.totalPages).toBe(5);
     const deText = decodeLatin1(guidesOnly.pdfBytes);
-    expect(deText).toContain('Faltanleitungen \\(S/W 80 g/m');
-    expect(deText).toContain('S. 2-5');
+    expect(deText).toContain('Faltanleitungen: S. 2-5');
   });
 
   it('appends compact monochrome B&W Fold-Guide sheet(s) per spread in exportBookPdf when includeFoldGuide is true', () => {
@@ -437,8 +598,8 @@ describe('Wave 11: Contiguous Batch PDF [Summary -> Fold-Guides -> Cut-Outs] & B
     expect(streams).toHaveLength(5);
     expect(streams[3]).toContain('NICHT AUSSCHNEIDEN');
     expect(streams[4]).toContain('NICHT AUSSCHNEIDEN');
-    assertStreamStrictlyMonochrome(streams[3]!);
-    assertStreamStrictlyMonochrome(streams[4]!);
+    assertStreamFoldGuideLowInkPalette(streams[3]!);
+    assertStreamFoldGuideLowInkPalette(streams[4]!);
     expect(isStrictWinAnsi('NICHT AUSSCHNEIDEN - NUR FALT- & KLEBEANLEITUNG')).toBe(true);
   });
 });

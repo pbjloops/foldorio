@@ -30,8 +30,6 @@ import {
   MM_TO_PT,
   MM_TO_PX_96,
   TAB_BADGE_RADIUS_MM,
-  TAB_HINGE_LINE_HEX,
-  TAB_HINGE_LINE_WIDTH_MM,
   computeDiagonalHatchSegments,
   computeOutsidePieceCodePos,
   computeSheetMarginTicks,
@@ -42,6 +40,7 @@ import {
   parseHexRgb,
   resolveArtStroke,
   resolveCaptionColors,
+  resolveCaptionFontSizes,
   resolveEffectiveFoldStyle,
   resolveLocalizedCaption,
   resolveSceneTitle,
@@ -379,6 +378,7 @@ function renderSheetSvg(
     }
 
     // 2. Bare white glue tabs under artwork (stops bleed at hinges) + 45° vector hatch in #annotations
+    // R15: Clean Cut-Out mode omits tab-hinge lines so kids never accidentally snip tabs off.
     for (const tab of piece.glueTabs) {
       const sheetPoly = tab.polygon.map(mapPt);
       const tabD = pointsToSvgPath(sheetPoly, true, scale);
@@ -386,16 +386,6 @@ function renderSheetSvg(
         artworkEls.push(`    <path d="${tabD}" fill="#FFFFFF" stroke="none" />`);
       }
       renderSvgHatchedPolygon(annotationEls, sheetPoly, scale, colorMode, false);
-      if (isCleanFoldStyle) {
-        const hStart = mapPt(tab.hingeSegment.start);
-        const hEnd = mapPt(tab.hingeSegment.end);
-        const hingeD = pointsToSvgPath([hStart, hEnd], false, scale);
-        if (hingeD) {
-          annotationEls.push(
-            `    <path d="${hingeD}" fill="none" stroke="${TAB_HINGE_LINE_HEX}" stroke-width="${s(TAB_HINGE_LINE_WIDTH_MM)}" data-kind="tab-hinge" />`,
-          );
-        }
-      }
     }
 
     // 3. Hosted glue target zones (#FFFFFF + 45° hatch + dashed border) -> #annotations
@@ -437,10 +427,18 @@ function renderSheetSvg(
         }
 
         const boxW = Math.max(20, r.maxX - r.minX - 6);
+        const boxH = Math.max(8, r.maxY - r.minY);
         const cxLocal = (r.minX + r.maxX) * 0.5;
         const cyLocal = (r.minY + r.maxY) * 0.5;
         const isRot90 = placement.rotationDeg === 90;
         const textFill = capColors.textHex;
+        const fontSizes = resolveCaptionFontSizes(
+          piece.caption,
+          localized.title,
+          localized.author,
+          boxW,
+          boxH,
+        );
 
         const emitCaptionLine = (
           localPt: Vec2,
@@ -459,25 +457,20 @@ function renderSheetSvg(
 
         if (localized.title && localized.author) {
           emitCaptionLine(
-            { x: cxLocal, y: cyLocal - 2.2 },
+            { x: cxLocal, y: cyLocal - fontSizes.titleOffsetMm },
             localized.title,
-            fitTextFontSizePt(localized.title, 11.5, boxW, 6.5),
+            fontSizes.titlePt,
             true,
           );
           emitCaptionLine(
-            { x: cxLocal, y: cyLocal + 3.0 },
+            { x: cxLocal, y: cyLocal + fontSizes.authorOffsetMm },
             localized.author,
-            fitTextFontSizePt(localized.author, 7.6, boxW, 5.2),
+            fontSizes.authorPt,
             false,
           );
         } else {
           const single = localized.title || localized.author || '';
-          emitCaptionLine(
-            { x: cxLocal, y: cyLocal },
-            single,
-            fitTextFontSizePt(single, 12.0, boxW, 6.5),
-            true,
-          );
+          emitCaptionLine({ x: cxLocal, y: cyLocal }, single, fontSizes.titlePt, true);
         }
       }
     }
@@ -501,6 +494,8 @@ function renderSheetSvg(
         }
         valleyEls.push(`    <path d="${d}" />`);
       } else if (path.kind === 'guide') {
+        // R15: Strip guide paths in clean Cut-Out mode
+        if (isCleanFoldStyle) continue;
         const d = pointsToSvgPath(path.points.map(mapPt), Boolean(path.closed), scale);
         if (!d) continue;
         const st = getLineStyle('guide', colorMode);

@@ -23,7 +23,11 @@ import type {
   VerificationReport,
   VFoldMechanism,
 } from '../types.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import {
+  CAPTION_STAGE_MARGIN_MM,
+  SCENE_CAPTION_TARGET_ID,
+  SCISSORS_SAFE_CONSTANTS,
+} from '../types.ts';
 import {
   aabbOverlap3D,
   buildCrossBridgePolygon2D,
@@ -1721,10 +1725,10 @@ function verifyStandeesAndCaption(
     }
   }
 
-  // Caption bounds
+  // Caption bounds & non-blocking glue-zone overlap advisory warning
   if (scene.caption) {
     const r = scene.caption.rectLocalMm;
-    const capMargin = 1.5;
+    const capMargin = CAPTION_STAGE_MARGIN_MM;
     if (
       r.minX < capMargin - BOUNDS_TOL_MM ||
       r.maxX > stage.widthMm - capMargin + BOUNDS_TOL_MM ||
@@ -1736,10 +1740,34 @@ function verifyStandeesAndCaption(
       diagnostics.push({
         code: 'CAPTION_OUT_OF_BOUNDS',
         severity: 'error',
-        objectId: 'scene-caption',
+        objectId: SCENE_CAPTION_TARGET_ID,
         messageKey: 'diag.CAPTION_OUT_OF_BOUNDS',
         message: `Scene caption extends outside the stage ${scene.caption.placement} area.`,
       });
+    }
+
+    const hostTabs =
+      scene.caption.placement === 'backdrop-header'
+        ? (tabsBySurface.get('stage-base::back') ?? [])
+        : frontTabs;
+    const capPoly: Polygon2D = [
+      { x: r.minX - halfW, y: r.minY },
+      { x: r.maxX - halfW, y: r.minY },
+      { x: r.maxX - halfW, y: r.maxY },
+      { x: r.minX - halfW, y: r.maxY },
+    ];
+    for (const tab of hostTabs) {
+      if (polygonsOverlap2D(capPoly, tab.polygon, 0)) {
+        diagnostics.push({
+          code: 'CAPTION_GLUE_ZONE_OVERLAP',
+          severity: 'warning',
+          objectId: SCENE_CAPTION_TARGET_ID,
+          otherObjectId: tab.mechanismId,
+          messageKey: 'diag.CAPTION_GLUE_ZONE_OVERLAP',
+          message: `Title plate overlaps glue zone of "${tab.mechanismId}" on stage ${scene.caption.placement === 'backdrop-header' ? 'backdrop' : 'floor'}.`,
+        });
+        break;
+      }
     }
   }
 }

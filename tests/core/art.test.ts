@@ -419,4 +419,83 @@ describe('core/geometry storybook gouache art engine', () => {
     expect(bwSvg).toContain('stroke="#222222" stroke-width="0.38"');
     expect(bwSvg).toContain('stroke="#222222" stroke-width="0.3"');
   });
+
+  it('honors ArtPrimitive.fixedHex across all 5 primitive variants while preserving shade, harmonized strokes, and B&W output (R20)', () => {
+    const palette: Record<ColorRole, string> = {
+      primary: '#4A8E62', // intentionally green so fixedHex override is unambiguous
+      secondary: '#3A74B8',
+      roof: '#D96B52',
+      foliage: '#2D9B5E',
+      accent: '#E8B84B',
+      trim: '#FAF5E8',
+    };
+
+    const prims: readonly ArtPrimitive[] = [
+      {
+        kind: 'poly',
+        points: [
+          { x: 2, y: 2 },
+          { x: 10, y: 2 },
+          { x: 6, y: 10 },
+        ],
+        role: 'foliage',
+        fixedHex: '#F4D5BC',
+        stroke: 'major',
+      },
+      {
+        kind: 'rect',
+        x: 4,
+        y: 4,
+        w: 6,
+        h: 4,
+        role: 'secondary',
+        fixedHex: '#E8BE96',
+        shade: -0.15,
+        stroke: 'detail',
+      },
+      {
+        kind: 'circle',
+        cx: 6,
+        cy: 6,
+        r: 1.2,
+        role: 'trim',
+        fixedHex: '#3C2E26',
+        stroke: 'none',
+      },
+      {
+        kind: 'arch',
+        cx: 8,
+        y: 2,
+        w: 4,
+        h: 6,
+        role: 'primary',
+        fixedHex: '#D4A27C',
+        stroke: 'detail',
+      },
+      {
+        kind: 'polyline',
+        points: [
+          { x: 3, y: 5 },
+          { x: 7, y: 5 },
+        ],
+        role: 'foliage',
+        fixedHex: '#6B3F36',
+        stroke: 'detail',
+      },
+    ];
+
+    const expanded = prims.map((p, idx) =>
+      expandArtPrimitiveToDecal(p, `fx-${idx}`, 'standee-front', palette),
+    );
+    expect(expanded[0]!.fill).toBe('#F4D5BC');
+    expect(expanded[0]!.colorStroke).toBe(computeHarmonizedStrokeColor('#F4D5BC', 'major'));
+    expect(expanded[1]!.fill).toBe(applyColorShade('#E8BE96', -0.15));
+    expect(expanded[1]!.colorStroke).toBe(computeHarmonizedStrokeColor(expanded[1]!.fill, 'detail'));
+    expect(expanded[2]!.fill).toBe('#3C2E26');
+    expect(expanded[2]!.stroke).toBeUndefined();
+    expect(expanded[3]!.fill).toBe('#D4A27C');
+    expect(expanded[4]!.fill).toBe('none');
+    expect(expanded[4]!.stroke).toBe('#6B3F36');
+    expect(expanded[4]!.colorStroke).toBe('#6B3F36');
+  });
 });

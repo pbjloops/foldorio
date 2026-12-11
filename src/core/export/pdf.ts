@@ -31,8 +31,6 @@ import {
   MARGIN_TICK_WIDTH_MM,
   MM_TO_PT,
   TAB_BADGE_RADIUS_MM,
-  TAB_HINGE_LINE_RGB,
-  TAB_HINGE_LINE_WIDTH_MM,
   WINANSI_EXTRA_MAP,
   computeDiagonalHatchSegments,
   computeOutsidePieceCodePos,
@@ -44,6 +42,7 @@ import {
   parseHexRgb,
   resolveArtStroke,
   resolveCaptionColors,
+  resolveCaptionFontSizes,
   resolveEffectiveFoldStyle,
   resolveLocalizedCaption,
   resolveSceneTitle,
@@ -763,23 +762,10 @@ export function renderSheetContentStream(
     }
 
     // 2. Bare white glue tabs with vector-clipped 45° diagonal hatch (overwrites bleed cleanly!)
+    // R15: Clean Cut-Out mode omits tab-hinge lines so kids never accidentally snip tabs off.
     for (const tab of piece.glueTabs) {
       const sheetPoly = tab.polygon.map((pt) => mapSheetPt(pt, placement));
       drawVectorHatchedPolygon(s, sheetPoly, pageH, colorMode, false);
-      if (isCleanFoldStyle) {
-        // Subtle 0.22 mm #666666 tab-boundary hinge line along tab.hingeSegment ONLY (never crosses artwork)
-        s.setStrokeRgb(
-          TAB_HINGE_LINE_RGB[0],
-          TAB_HINGE_LINE_RGB[1],
-          TAB_HINGE_LINE_RGB[2],
-          TAB_HINGE_LINE_WIDTH_MM * MM_TO_PT,
-          [],
-        );
-        s.polyline(
-          [mapPt(tab.hingeSegment.start, placement), mapPt(tab.hingeSegment.end, placement)],
-          false,
-        );
-      }
     }
 
     // 3. Hosted glue target zones (#FFFFFF + 45° diagonal hatch + [2.0, 1.5] dashed border)
@@ -827,43 +813,48 @@ export function renderSheetContentStream(
         }
 
         const boxW = Math.max(20, r.maxX - r.minX - 6);
+        const boxH = Math.max(8, r.maxY - r.minY);
         const cxLocal = (r.minX + r.maxX) * 0.5;
         const cyLocal = (r.minY + r.maxY) * 0.5;
         const rotDeg: 0 | -90 = placement.rotationDeg === 90 ? -90 : 0;
+        const fontSizes = resolveCaptionFontSizes(
+          piece.caption,
+          localized.title,
+          localized.author,
+          boxW,
+          boxH,
+        );
         s.setFillRgb(capColors.textRgb[0], capColors.textRgb[1], capColors.textRgb[2]);
 
         if (localized.title && localized.author) {
-          const titlePtSize = fitTextFontSizePt(localized.title, 11.5, boxW, 6.5);
-          const authorPtSize = fitTextFontSizePt(localized.author, 7.6, boxW, 5.2);
-          const titlePos = mapPt({ x: cxLocal, y: cyLocal - 2.2 }, placement);
-          const authorPos = mapPt({ x: cxLocal, y: cyLocal + 3.0 }, placement);
+          const titlePos = mapPt({ x: cxLocal, y: cyLocal - fontSizes.titleOffsetMm }, placement);
+          const authorPos = mapPt({ x: cxLocal, y: cyLocal + fontSizes.authorOffsetMm }, placement);
           s.text(
             titlePos.x,
-            titlePos.y - (rotDeg === 0 ? titlePtSize * 0.32 : 0),
+            titlePos.y - (rotDeg === 0 ? fontSizes.titlePt * 0.32 : 0),
             localized.title,
-            titlePtSize,
+            fontSizes.titlePt,
             true,
             'center',
             rotDeg,
           );
           s.text(
             authorPos.x,
-            authorPos.y - (rotDeg === 0 ? authorPtSize * 0.32 : 0),
+            authorPos.y - (rotDeg === 0 ? fontSizes.authorPt * 0.32 : 0),
             localized.author,
-            authorPtSize,
+            fontSizes.authorPt,
             false,
             'center',
             rotDeg,
           );
         } else {
           const single = localized.title || localized.author || '';
-          const fontPtSize = fitTextFontSizePt(single, 12.0, boxW, 6.5);
           const pos = mapPt({ x: cxLocal, y: cyLocal }, placement);
           s.text(
             pos.x,
-            pos.y - (rotDeg === 0 ? fontPtSize * 0.32 : 0),
+            pos.y - (rotDeg === 0 ? fontSizes.titlePt * 0.32 : 0),
             single,
-            fontPtSize,
+            fontSizes.titlePt,
             true,
             'center',
             rotDeg,
@@ -892,13 +883,16 @@ export function renderSheetContentStream(
       }
     }
 
-    for (const path of piece.paths) {
-      if (path.kind !== 'guide') continue;
-      s.setStrokeStyle('guide', colorMode);
-      s.polyline(
-        path.points.map((pt) => mapPt(pt, placement)),
-        Boolean(path.closed),
-      );
+    // R15: Strip guide paths in clean Cut-Out mode (keep only in on-piece / margin-ticks Craft Pro modes)
+    if (!isCleanFoldStyle) {
+      for (const path of piece.paths) {
+        if (path.kind !== 'guide') continue;
+        s.setStrokeStyle('guide', colorMode);
+        s.polyline(
+          path.points.map((pt) => mapPt(pt, placement)),
+          Boolean(path.closed),
+        );
+      }
     }
 
     // 6. Outer cut outlines (0.50 mm solid) + open die-cut ridge-crest slits

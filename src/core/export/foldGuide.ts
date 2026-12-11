@@ -1,16 +1,16 @@
 /**
- * Compact Monochrome B&W Fold-Guide Sheet Exporter (PDF 1.4 & SVG) (MIT License).
+ * Low-Ink Fold-Guide Sheet Exporter (PDF 1.4 & SVG) (MIT License).
  * Zero Three.js, zero DOM, zero browser APIs, zero network, zero TTS.
  *
- * Produces a photocopier-sharp, zero-color-ink reference sheet paired with Clean
- * Cut-Out Sheets:
+ * Produces a photocopier-sharp, low-ink reference sheet paired with Clean Cut-Out Sheets (R16):
  * - Zone 1: Header + bold "DO NOT CUT - FOLD & GLUE REFERENCE ONLY" banner + optional grayscale 3D preview
- * - Zone 2: High-contrast R4 vector legend (Cut, Mountain ▲, Valley ▼, 45°-hatched Glue Tab (1))
- * - Zone 3: Scaled uncolored piece diagrams (Hero BASE + 2-column grid of pure white silhouettes with
- *           bold Mountain/Valley creases, inline vector ▲/▼ cues, hatched tabs, circled tab badges & step pills)
+ * - Zone 2: Colorblind-safe vector legend (Cut, Vermilion Mountain #C83E2B ▲, Cobalt Valley #1D5FA7 ▼, Glue Tab (1))
+ * - Zone 3: Scaled B&W linework piece diagrams (omitting Hero BASE so pieces scale ~0.70-0.85x;
+ *           #FFFFFF fills + #6E6E6E 0.20 mm interior artwork strokes underneath colored Mountain/Valley
+ *           creases, colored ▲/▼ cues on white halo, hatched tabs, circled tab badges & step pills)
  * - Zone 4: Readable 7.5-8.5 pt numbered back-to-front assembly steps from buildAssemblyGuide() + flat-fold tip
  *
- * Fits all pieces on 1 compact page for <= 12 pieces; auto-paginates only when piece scale < 0.35x or > 12 pieces.
+ * Returns `[]` cleanly when a scene has 0 non-base pieces; fits <= 12 pieces on 1 compact page.
  */
 
 import type {
@@ -18,6 +18,7 @@ import type {
   AssemblyGuideStep,
   CompiledScene,
   ExportOptions,
+  FlatCustomArtwork2D,
   FlatNetResult,
   FlatPiece2D,
   LocaleId,
@@ -39,15 +40,24 @@ import {
   type PdfPageSpec,
 } from './pdf.ts';
 import {
+  FOLD_GUIDE_ART_STROKE_HEX,
+  FOLD_GUIDE_ART_STROKE_RGB,
+  FOLD_GUIDE_ART_STROKE_WIDTH_MM,
+  FOLD_GUIDE_CREASE_WIDTH_MM,
+  FOLD_GUIDE_MOUNTAIN_DASH_MM,
+  FOLD_GUIDE_MOUNTAIN_HEX,
+  FOLD_GUIDE_MOUNTAIN_RGB,
+  FOLD_GUIDE_VALLEY_DASH_MM,
+  FOLD_GUIDE_VALLEY_HEX,
+  FOLD_GUIDE_VALLEY_RGB,
   GLUE_HATCH_HEX,
   GLUE_HATCH_WIDTH_MM,
   MM_TO_PT,
-  MOUNTAIN_DASH_MM,
-  VALLEY_DASH_MM,
   computeDiagonalHatchSegments,
   fitTextFontSizePt,
   getExportCopy,
   getFoldGuideCopy,
+  parseHexRgb,
   resolveSceneTitle,
   sanitizeWinAnsi,
 } from './shared.ts';
@@ -56,9 +66,8 @@ const PAGE_MARGIN_MM = 10.0;
 const MIN_PIECE_SCALE = 0.35;
 const MAX_SINGLE_PAGE_PIECES = 12;
 const FOLD_GUIDE_HATCH_PITCH_MM = 2.2;
-const FOLD_GUIDE_MOUNTAIN_DASH_MM: readonly number[] = [4.2, 1.5, 1.0, 1.5];
-const FOLD_GUIDE_VALLEY_DASH_MM: readonly number[] = [2.0, 1.8];
 const FOLD_GUIDE_GLUE_DASH_MM: readonly number[] = [1.8, 1.4];
+const FOLD_GUIDE_HALO_WIDTH_MM = 0.8;
 
 interface PieceCardLayout {
   readonly piece: FlatPiece2D;
@@ -71,7 +80,6 @@ interface PieceCardLayout {
   readonly originXMm: number;
   readonly originYMm: number;
   readonly stepNumber: number | null;
-  readonly isBaseHero: boolean;
 }
 
 interface FoldGuidePagePlan {
@@ -84,7 +92,6 @@ interface FoldGuidePagePlan {
   readonly headerHeightMm: number;
   readonly legendTopMm: number;
   readonly legendHeightMm: number;
-  readonly baseCard: PieceCardLayout | null;
   readonly pieceCards: readonly PieceCardLayout[];
   readonly stepsBox: {
     readonly topMm: number;
@@ -182,6 +189,19 @@ function fitPieceInBox(
   const originYMm = boxY + (boxH - drawnH) * 0.5;
 
   return { scale, rotated90, originXMm, originYMm };
+}
+
+function mapAssetPointToPiece(pt: Vec2, art: FlatCustomArtwork2D): Vec2 {
+  const rw = Math.max(1e-4, art.rectMm.maxX - art.rectMm.minX);
+  const rh = Math.max(1e-4, art.rectMm.maxY - art.rectMm.minY);
+  const u = art.widthMm > 0 ? pt.x / art.widthMm : 0;
+  const v = art.heightMm > 0 ? pt.y / art.heightMm : 0;
+  const ux = art.flipX ? 1 - u : u;
+  const vy = art.flipY ? v : 1 - v;
+  return {
+    x: art.rectMm.minX + ux * rw,
+    y: art.rectMm.minY + vy * rh,
+  };
 }
 
 function mapPiecePtToCard(pt: Vec2, card: PieceCardLayout): Vec2 {
@@ -288,7 +308,7 @@ function layoutGridCards(
   const colGap = 3.5;
   const rowGap = 3.0;
   const cardW = cols === 1 ? availW : (availW - colGap) * 0.5;
-  const cardH = Math.min(54.0, (availH - rowGap * (rows - 1)) / rows);
+  const cardH = Math.min(96.0, (availH - rowGap * (rows - 1)) / rows);
   const cards: PieceCardLayout[] = [];
 
   for (let i = 0; i < pieces.length; i++) {
@@ -304,7 +324,7 @@ function layoutGridCards(
     const innerY = yMm + headerH + 1.0;
     const innerW = Math.max(10, cardW - padX * 2);
     const innerH = Math.max(8, cardH - headerH - padBot - 1.0);
-    const fit = fitPieceInBox(piece, innerX, innerY, innerW, innerH, true, 0.92);
+    const fit = fitPieceInBox(piece, innerX, innerY, innerW, innerH, true, 0.95);
     const stepNum =
       stepByObjectId.get(piece.objectId) ??
       (piece.kind === 'standee' ? standeeStep : null);
@@ -320,7 +340,6 @@ function layoutGridCards(
       originXMm: fit.originXMm,
       originYMm: fit.originYMm,
       stepNumber: stepNum,
-      isBaseHero: false,
     });
   }
   return cards;
@@ -343,9 +362,11 @@ function planFoldGuidePages(
   const guide = buildAssemblyGuide(scene, flatNet);
   const { byObjectId: stepByObjectId, standeeStep } = buildStepLookup(guide);
 
-  const basePiece = flatNet.pieces.find((p) => p.kind === 'stage-base') ?? null;
+  // R16: Omit Hero BASE diagram completely; return [] cleanly when scene has 0 non-base pieces
   const otherPieces = orderNonBasePieces(flatNet.pieces, stepByObjectId);
-  const totalPieceCount = (basePiece ? 1 : 0) + otherPieces.length;
+  if (otherPieces.length === 0) {
+    return { pages: [], guide };
+  }
 
   const headerTopMm = PAGE_MARGIN_MM;
   const headerHeightMm = 17.5;
@@ -355,76 +376,21 @@ function planFoldGuidePages(
 
   const stepsSpec = computeStepsBoxSpec(guide.steps);
   const stepsTopMm = bottomLimitY - stepsSpec.heightMm;
-  const zone3Page1AvailH = Math.max(60, stepsTopMm - 2.2 - zone3TopMm);
+  const grid1TopMm = zone3TopMm;
+  const grid1AvailH = Math.max(60, stepsTopMm - 2.2 - grid1TopMm);
 
-  // Hero BASE box dimensions (~45-55% scale for standard/1-sheet stage)
-  let baseBoxH = 0;
-  let baseCard: PieceCardLayout | null = null;
-  if (basePiece) {
-    const ext = getPieceExtents(basePiece);
-    const maxBaseBoxH =
-      otherPieces.length === 0
-        ? Math.min(115, zone3Page1AvailH)
-        : otherPieces.length <= 4
-          ? Math.min(74, zone3Page1AvailH * 0.42)
-          : Math.min(67, zone3Page1AvailH * 0.37);
-    const headerH = 5.6;
-    const innerPadY = 2.4;
-    const innerMaxH = Math.max(24, maxBaseBoxH - headerH - innerPadY * 2);
-    const innerMaxW = usableW - 10.0;
-    const targetMaxScale = 0.54;
-    const fit = fitPieceInBox(
-      basePiece,
-      PAGE_MARGIN_MM + 5.0,
-      zone3TopMm + headerH + innerPadY,
-      innerMaxW,
-      innerMaxH,
-      false,
-      targetMaxScale,
-    );
-    const actualDrawnH = ext.height * fit.scale;
-    baseBoxH = Math.min(maxBaseBoxH, Math.max(40, actualDrawnH + headerH + innerPadY * 2 + 2.0));
-    const centeredFit = fitPieceInBox(
-      basePiece,
-      PAGE_MARGIN_MM + 5.0,
-      zone3TopMm + headerH + 1.4,
-      innerMaxW,
-      baseBoxH - headerH - 3.2,
-      false,
-      targetMaxScale,
-    );
-    baseCard = {
-      piece: basePiece,
-      xMm: PAGE_MARGIN_MM,
-      yMm: zone3TopMm,
-      wMm: usableW,
-      hMm: baseBoxH,
-      scale: centeredFit.scale,
-      rotated90: false,
-      originXMm: centeredFit.originXMm,
-      originYMm: centeredFit.originYMm,
-      stepNumber: stepByObjectId.get('stage-base') ?? 1,
-      isBaseHero: true,
-    };
-  }
-
-  const grid1TopMm = baseCard ? zone3TopMm + baseBoxH + 2.6 : zone3TopMm;
-  const grid1AvailH = Math.max(28, stepsTopMm - 2.2 - grid1TopMm);
-
-  // Check if all pieces fit on 1 compact page (<= 12 pieces AND minScale >= 0.35)
+  // Check if all non-base pieces fit on 1 compact page (<= 12 pieces AND minScale >= 0.35)
   const allMinScale = computeGridMinScale(otherPieces, usableW, grid1AvailH);
   const fitsSinglePage =
-    totalPieceCount <= MAX_SINGLE_PAGE_PIECES && allMinScale >= MIN_PIECE_SCALE;
+    otherPieces.length <= MAX_SINGLE_PAGE_PIECES && allMinScale >= MIN_PIECE_SCALE;
 
   const rawPages: Array<{
-    readonly baseCard: PieceCardLayout | null;
     readonly pieceCards: readonly PieceCardLayout[];
     readonly stepsBox: FoldGuidePagePlan['stepsBox'];
   }> = [];
 
   if (fitsSinglePage) {
     rawPages.push({
-      baseCard,
       pieceCards: layoutGridCards(
         otherPieces,
         PAGE_MARGIN_MM,
@@ -442,11 +408,11 @@ function planFoldGuidePages(
       },
     });
   } else {
-    // Auto-paginate cleanly: pick maximum even count (or all remaining) per page keeping scale >= 0.35x
+    // Auto-paginate cleanly: pick maximum even count per page keeping scale >= 0.35x
     let cursor = 0;
 
-    // Page 1 slice (with Hero BASE + Assembly Steps at bottom)
-    let page1Count = Math.min(otherPieces.length, MAX_SINGLE_PAGE_PIECES - (baseCard ? 1 : 0));
+    // Page 1 slice (with Assembly Steps including Step 1 Base reminder at bottom)
+    let page1Count = Math.min(otherPieces.length, MAX_SINGLE_PAGE_PIECES);
     while (page1Count > 2) {
       const slice = otherPieces.slice(0, page1Count);
       if (computeGridMinScale(slice, usableW, grid1AvailH) >= MIN_PIECE_SCALE) {
@@ -457,7 +423,6 @@ function planFoldGuidePages(
     const page1Slice = otherPieces.slice(0, page1Count);
     cursor += page1Slice.length;
     rawPages.push({
-      baseCard,
       pieceCards: layoutGridCards(
         page1Slice,
         PAGE_MARGIN_MM,
@@ -489,7 +454,6 @@ function planFoldGuidePages(
       const slice = otherPieces.slice(cursor, cursor + take);
       cursor += slice.length;
       rawPages.push({
-        baseCard: null,
         pieceCards: layoutGridCards(
           slice,
           PAGE_MARGIN_MM,
@@ -515,7 +479,6 @@ function planFoldGuidePages(
     headerHeightMm,
     legendTopMm,
     legendHeightMm,
-    baseCard: p.baseCard,
     pieceCards: p.pieceCards,
     stepsBox: p.stepsBox,
   }));
@@ -546,13 +509,6 @@ function getInlineTrianglePoints(
   ];
 }
 
-function getBaseSpineTriangleCenters(a: Vec2, b: Vec2): readonly Vec2[] {
-  return [
-    { x: a.x + (b.x - a.x) * 0.14, y: a.y + (b.y - a.y) * 0.14 },
-    { x: a.x + (b.x - a.x) * 0.86, y: a.y + (b.y - a.y) * 0.86 },
-  ];
-}
-
 function formatStepLine(step: AssemblyGuideStep, locale: LocaleId): string {
   const title = sanitizeWinAnsi(locale === 'de' ? step.titleDe : step.titleEn, 44);
   const cue = sanitizeWinAnsi(locale === 'de' ? step.cueDe : step.cueEn, 96);
@@ -560,7 +516,7 @@ function formatStepLine(step: AssemblyGuideStep, locale: LocaleId): string {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Pure Monochrome B&W PDF Renderer
+// Low-Ink Colored M/V + B&W Linework PDF Renderer
 // ─────────────────────────────────────────────────────────────────────────────
 
 function drawPdfMonoRect(
@@ -594,6 +550,7 @@ function drawPdfTriangle(
   cxMm: number,
   cyMm: number,
   direction: 'up' | 'down',
+  rgb: readonly [number, number, number],
   pageH: number,
   halfW = 1.05,
   halfH = 0.9,
@@ -605,7 +562,7 @@ function drawPdfTriangle(
     halfW,
     halfH,
   );
-  s.setFillRgb(0, 0, 0);
+  s.setFillRgb(rgb[0], rgb[1], rgb[2]);
   s.fillPolygon(
     pts.map((p) => sheetToPdfPoint(p, pageH)),
     false,
@@ -634,6 +591,8 @@ function drawPdfPieceCard(
   card: PieceCardLayout,
   pageH: number,
   locale: LocaleId,
+  imageRegistry: PdfImageRegistry,
+  usedXObjects: Set<string>,
 ): void {
   const copy = getFoldGuideCopy(locale);
   const piece = card.piece;
@@ -643,20 +602,16 @@ function drawPdfPieceCard(
   drawPdfMonoRect(s, card.xMm, card.yMm, card.wMm, card.hMm, pageH, 1, 0.25, 0.25);
   drawPdfMonoRect(s, card.xMm, card.yMm, card.wMm, headerH, pageH, 0.95, 0.25, 0.22);
 
-  // Header left: piece code + localized title (or Hero BASE title)
+  // Header left: piece code + localized title
   const rawName = sanitizeWinAnsi(
     locale === 'de' && piece.labelDe ? piece.labelDe : piece.label,
     34,
   );
-  const cardTitle = card.isBaseHero
-    ? copy.baseHeroTitle
-    : sanitizeWinAnsi(`${piece.pieceCode} · ${rawName}`, 38);
+  const cardTitle = sanitizeWinAnsi(`${piece.pieceCode} · ${rawName}`, 38);
 
   const badgeText = card.stepNumber !== null ? copy.stepBadge(card.stepNumber) : '';
   const badgeW = badgeText.length > 0 ? Math.max(15.5, badgeText.length * 1.45 + 4.5) : 0;
-  const scaleText = card.isBaseHero ? copy.scaleNote(Math.round(card.scale * 100)) : '';
-  const scaleReserve = scaleText.length > 0 ? 34.0 : 0;
-  const titleMaxW = Math.max(24, card.wMm - badgeW - scaleReserve - 6.0);
+  const titleMaxW = Math.max(24, card.wMm - badgeW - 6.0);
 
   const titlePt = sheetToPdfPoint({ x: card.xMm + 2.4, y: card.yMm + 3.9 }, pageH);
   s.setFillRgb(0.06, 0.06, 0.06);
@@ -669,16 +624,6 @@ function drawPdfPieceCard(
     'left',
   );
 
-  // Optional scale note on Hero BASE header
-  if (scaleText.length > 0) {
-    const scPt = sheetToPdfPoint(
-      { x: card.xMm + card.wMm - badgeW - 3.6, y: card.yMm + 3.85 },
-      pageH,
-    );
-    s.setFillRgb(0.32, 0.32, 0.32);
-    s.text(scPt.x, scPt.y, scaleText, 5.8, false, 'right');
-  }
-
   // Right-aligned monochrome Step badge pill
   if (badgeText.length > 0) {
     const bx = card.xMm + card.wMm - badgeW - 1.6;
@@ -690,7 +635,7 @@ function drawPdfPieceCard(
     s.text(bp.x, bp.y, badgeText, fitTextFontSizePt(badgeText, 6.0, badgeW - 2.0, 4.8), true, 'center');
   }
 
-  // 1. Pure white uncolored silhouette fill (ZERO artwork clutter!)
+  // 1. Pure white uncolored silhouette fill
   for (const outline of piece.cutOutlines) {
     const sheetPoly = outline.map((pt) => mapPiecePtToCard(pt, card));
     s.setFillRgb(1, 1, 1);
@@ -698,6 +643,83 @@ function drawPdfPieceCard(
       sheetPoly.map((p) => sheetToPdfPoint(p, pageH)),
       false,
     );
+  }
+
+  // 1b. R16 B&W interior piece linework (#FFFFFF fills, crisp #6E6E6E 0.20 mm strokes; skips unstroked translucent washes)
+  for (const fp of piece.fillPolygons) {
+    if (fp.layer !== 'decal') continue;
+    if (
+      !fp.isPolyline &&
+      fp.strokeTier === 'none' &&
+      fp.opacity !== undefined &&
+      fp.opacity < 0.999
+    ) {
+      continue;
+    }
+    if (fp.points.length < (fp.isPolyline ? 2 : 3)) continue;
+    const ptsPdf = fp.points.map((pt) => sheetToPdfPoint(mapPiecePtToCard(pt, card), pageH));
+    s.setStrokeRgb(
+      FOLD_GUIDE_ART_STROKE_RGB[0],
+      FOLD_GUIDE_ART_STROKE_RGB[1],
+      FOLD_GUIDE_ART_STROKE_RGB[2],
+      FOLD_GUIDE_ART_STROKE_WIDTH_MM * MM_TO_PT,
+      [],
+    );
+    if (fp.isPolyline) {
+      s.polyline(ptsPdf, false);
+    } else {
+      s.setFillRgb(1, 1, 1);
+      s.fillPolygon(ptsPdf, true);
+    }
+  }
+
+  if (piece.customArtworks && piece.customArtworks.length > 0) {
+    for (const art of piece.customArtworks) {
+      s.line('q');
+      if (art.clipPolygonMm.length >= 3) {
+        s.clipPolygon(
+          art.clipPolygonMm.map((pt) => sheetToPdfPoint(mapPiecePtToCard(pt, card), pageH)),
+        );
+      }
+      if (art.bwOutlineDataUrl) {
+        const reg = imageRegistry.register(art.bwOutlineDataUrl);
+        if (reg) {
+          usedXObjects.add(reg.name);
+          const blPt = sheetToPdfPoint(
+            mapPiecePtToCard(mapAssetPointToPiece({ x: 0, y: 0 }, art), card),
+            pageH,
+          );
+          const brPt = sheetToPdfPoint(
+            mapPiecePtToCard(mapAssetPointToPiece({ x: art.widthMm, y: 0 }, art), card),
+            pageH,
+          );
+          const tlPt = sheetToPdfPoint(
+            mapPiecePtToCard(mapAssetPointToPiece({ x: 0, y: art.heightMm }, art), card),
+            pageH,
+          );
+          s.drawImageXObject(reg.name, blPt, brPt, tlPt);
+        }
+      }
+      if (art.vectorStrokes && art.vectorStrokes.length > 0) {
+        for (const st of art.vectorStrokes) {
+          if (st.points.length < 2) continue;
+          const [sr, sg, sb] = parseHexRgb(st.color);
+          const isWhiteEraser = sr > 0.94 && sg > 0.94 && sb > 0.94;
+          const ptsPdf = st.points.map((pt) =>
+            sheetToPdfPoint(mapPiecePtToCard(mapAssetPointToPiece(pt, art), card), pageH),
+          );
+          const rgb = isWhiteEraser ? ([1, 1, 1] as const) : FOLD_GUIDE_ART_STROKE_RGB;
+          s.setStrokeRgb(rgb[0], rgb[1], rgb[2], FOLD_GUIDE_ART_STROKE_WIDTH_MM * MM_TO_PT, []);
+          if (st.closed && st.fill && ptsPdf.length >= 3) {
+            s.setFillRgb(1, 1, 1);
+            s.fillPolygon(ptsPdf, true);
+          } else {
+            s.polyline(ptsPdf, Boolean(st.closed));
+          }
+        }
+      }
+      s.line('Q');
+    }
   }
 
   // 2. 45°-hatched glue tabs (bare white + monochrome hatch)
@@ -744,7 +766,7 @@ function drawPdfPieceCard(
     s.polyline(polyPt, true);
   }
 
-  // 4. Bold Mountain & Valley creases + inline vector ▲ / ▼ cues
+  // 4. R16 Colorblind-safe low-ink Mountain (#C83E2B ▲) & Valley (#1D5FA7 ▼) creases on white halo
   const mDashPt = FOLD_GUIDE_MOUNTAIN_DASH_MM.map((d) => d * MM_TO_PT);
   const vDashPt = FOLD_GUIDE_VALLEY_DASH_MM.map((d) => d * MM_TO_PT);
 
@@ -753,32 +775,34 @@ function drawPdfPieceCard(
     if (path.points.length < 2) continue;
     const mapped = path.points.map((pt) => mapPiecePtToCard(pt, card));
     const ptsPdf = mapped.map((p) => sheetToPdfPoint(p, pageH));
-    s.setStrokeRgb(0.08, 0.08, 0.08, 0.4 * MM_TO_PT, path.kind === 'mountain' ? mDashPt : vDashPt);
+    const isMountain = path.kind === 'mountain';
+    const foldRgb = isMountain ? FOLD_GUIDE_MOUNTAIN_RGB : FOLD_GUIDE_VALLEY_RGB;
+
+    // White halo underneath crease so colored fold lines pop crisply over B&W interior artwork
+    s.setStrokeRgb(1, 1, 1, FOLD_GUIDE_HALO_WIDTH_MM * MM_TO_PT, []);
+    s.polyline(ptsPdf, Boolean(path.closed));
+
+    s.setStrokeRgb(
+      foldRgb[0],
+      foldRgb[1],
+      foldRgb[2],
+      FOLD_GUIDE_CREASE_WIDTH_MM * MM_TO_PT,
+      isMountain ? mDashPt : vDashPt,
+    );
     s.polyline(ptsPdf, Boolean(path.closed));
 
     const first = mapped[0]!;
     const last = mapped[mapped.length - 1]!;
     const segLen = Math.hypot(last.x - first.x, last.y - first.y);
     if (segLen >= 7.0) {
-      const dir = path.kind === 'mountain' ? 'up' : 'down';
-      if (card.isBaseHero && segLen >= 40) {
-        for (const c of getBaseSpineTriangleCenters(first, last)) {
-          // Subtle white halo behind triangle so it reads sharply over the crease
-          s.setFillRgb(1, 1, 1);
-          s.setStrokeRgb(1, 1, 1, 0.1 * MM_TO_PT, []);
-          const cPdf = sheetToPdfPoint(c, pageH);
-          s.circle(cPdf.x, cPdf.y, 1.55 * MM_TO_PT, true);
-          drawPdfTriangle(s, c.x, c.y, dir, pageH, 1.15, 0.95);
-        }
-      } else {
-        const midX = (first.x + last.x) * 0.5;
-        const midY = (first.y + last.y) * 0.5;
-        s.setFillRgb(1, 1, 1);
-        s.setStrokeRgb(1, 1, 1, 0.1 * MM_TO_PT, []);
-        const mPdf = sheetToPdfPoint({ x: midX, y: midY }, pageH);
-        s.circle(mPdf.x, mPdf.y, 1.35 * MM_TO_PT, true);
-        drawPdfTriangle(s, midX, midY, dir, pageH, 0.95, 0.8);
-      }
+      const dir = isMountain ? 'up' : 'down';
+      const midX = (first.x + last.x) * 0.5;
+      const midY = (first.y + last.y) * 0.5;
+      s.setFillRgb(1, 1, 1);
+      s.setStrokeRgb(1, 1, 1, 0.1 * MM_TO_PT, []);
+      const mPdf = sheetToPdfPoint({ x: midX, y: midY }, pageH);
+      s.circle(mPdf.x, mPdf.y, 1.45 * MM_TO_PT, true);
+      drawPdfTriangle(s, midX, midY, dir, foldRgb, pageH, 1.0, 0.85);
     }
   }
 
@@ -810,7 +834,7 @@ function drawPdfPieceCard(
   }
 
   // 6. Legible circled ASCII tab badges (1)..(N) on glue zones and glue tabs
-  const badgeR = card.isBaseHero ? 2.25 : 2.05;
+  const badgeR = 2.05;
   for (const zone of piece.glueZones) {
     drawPdfFoldGuideTabBadge(s, mapPiecePtToCard(zone.labelPos, card), zone.tabNumber, pageH, badgeR);
   }
@@ -828,7 +852,7 @@ function renderFoldGuidePagePdfStream(
   headerTag?: string,
 ): PdfPageSpec {
   const s = new PdfStreamBuilder();
-  const usedXObjects: string[] = [];
+  const usedXObjects = new Set<string>();
   const pageW = page.pageWidthMm;
   const pageH = page.pageHeightMm;
   const usableW = pageW - PAGE_MARGIN_MM * 2;
@@ -838,7 +862,7 @@ function renderFoldGuidePagePdfStream(
   const cleanTag = headerTag ? sanitizeWinAnsi(headerTag, 32) : '';
 
   s.line('1 J 1 j');
-  s.line('% Foldorio Compact Monochrome B&W Fold-Guide Sheet');
+  s.line('% Foldorio Low-Ink Colored M/V Fold-Guide Sheet');
 
   // ── Zone 1: Header + DO NOT CUT Banner + Optional Grayscale 3D Thumbnail ──
   const registeredPreview =
@@ -846,7 +870,7 @@ function renderFoldGuidePagePdfStream(
       ? imageRegistry.register(previewImageDataUrl)
       : null;
   if (registeredPreview) {
-    usedXObjects.push(registeredPreview.name);
+    usedXObjects.add(registeredPreview.name);
   }
 
   const previewW = registeredPreview ? 28.0 : 0;
@@ -960,14 +984,20 @@ function renderFoldGuidePagePdfStream(
     'left',
   );
 
-  // Col 2: Mountain Dash-Dot + Vector ▲
+  // Col 2: Mountain Dash-Dot (#C83E2B) + Vector ▲
   const c2x = PAGE_MARGIN_MM + colW + 2.4;
-  s.setStrokeRgb(0, 0, 0, 0.38 * MM_TO_PT, MOUNTAIN_DASH_MM.map((d) => d * MM_TO_PT));
+  s.setStrokeRgb(
+    FOLD_GUIDE_MOUNTAIN_RGB[0],
+    FOLD_GUIDE_MOUNTAIN_RGB[1],
+    FOLD_GUIDE_MOUNTAIN_RGB[2],
+    FOLD_GUIDE_CREASE_WIDTH_MM * MM_TO_PT,
+    FOLD_GUIDE_MOUNTAIN_DASH_MM.map((d) => d * MM_TO_PT),
+  );
   s.polyline([
     sheetToPdfPoint({ x: c2x, y: lineY }, pageH),
     sheetToPdfPoint({ x: c2x + 11.0, y: lineY }, pageH),
   ]);
-  drawPdfTriangle(s, c2x + 13.0, lineY, 'up', pageH, 1.15, 0.95);
+  drawPdfTriangle(s, c2x + 13.0, lineY, 'up', FOLD_GUIDE_MOUNTAIN_RGB, pageH, 1.15, 0.95);
   const c2TopPt = sheetToPdfPoint({ x: c2x + 15.2, y: lineY + 0.9 }, pageH);
   s.setFillRgb(0, 0, 0);
   s.text(
@@ -989,14 +1019,20 @@ function renderFoldGuidePagePdfStream(
     'left',
   );
 
-  // Col 3: Valley Short-Dash + Vector ▼
+  // Col 3: Valley Short-Dash (#1D5FA7) + Vector ▼
   const c3x = PAGE_MARGIN_MM + colW * 2 + 2.4;
-  s.setStrokeRgb(0, 0, 0, 0.38 * MM_TO_PT, VALLEY_DASH_MM.map((d) => d * MM_TO_PT));
+  s.setStrokeRgb(
+    FOLD_GUIDE_VALLEY_RGB[0],
+    FOLD_GUIDE_VALLEY_RGB[1],
+    FOLD_GUIDE_VALLEY_RGB[2],
+    FOLD_GUIDE_CREASE_WIDTH_MM * MM_TO_PT,
+    FOLD_GUIDE_VALLEY_DASH_MM.map((d) => d * MM_TO_PT),
+  );
   s.polyline([
     sheetToPdfPoint({ x: c3x, y: lineY }, pageH),
     sheetToPdfPoint({ x: c3x + 11.0, y: lineY }, pageH),
   ]);
-  drawPdfTriangle(s, c3x + 13.0, lineY, 'down', pageH, 1.15, 0.95);
+  drawPdfTriangle(s, c3x + 13.0, lineY, 'down', FOLD_GUIDE_VALLEY_RGB, pageH, 1.15, 0.95);
   const c3TopPt = sheetToPdfPoint({ x: c3x + 15.2, y: lineY + 0.9 }, pageH);
   s.setFillRgb(0, 0, 0);
   s.text(
@@ -1049,12 +1085,9 @@ function renderFoldGuidePagePdfStream(
     'left',
   );
 
-  // ── Zone 3: Scaled Uncolored Piece Diagrams (Hero BASE + 2-Column Grid) ──
-  if (page.baseCard) {
-    drawPdfPieceCard(s, page.baseCard, pageH, locale);
-  }
+  // ── Zone 3: Scaled B&W Linework Piece Diagrams (Hero BASE omitted per R16) ──
   for (const card of page.pieceCards) {
-    drawPdfPieceCard(s, card, pageH, locale);
+    drawPdfPieceCard(s, card, pageH, locale, imageRegistry, usedXObjects);
   }
 
   // ── Zone 4: Assembly Steps + Flat-Fold Closing Tip ──
@@ -1134,7 +1167,7 @@ function renderFoldGuidePagePdfStream(
     widthMm: pageW,
     heightMm: pageH,
     streamBytes: s.toBytes(),
-    xObjectNames: usedXObjects,
+    xObjectNames: Array.from(usedXObjects),
   };
 }
 
@@ -1192,7 +1225,7 @@ export function exportFoldGuidePdf(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Pure Monochrome B&W SVG Renderer (1:1 Layout Parity with PDF)
+// Low-Ink Colored M/V + B&W Linework SVG Renderer (1:1 Layout Parity with PDF)
 // ─────────────────────────────────────────────────────────────────────────────
 
 function renderSvgTriangle(
@@ -1200,6 +1233,7 @@ function renderSvgTriangle(
   cxMm: number,
   cyMm: number,
   direction: 'up' | 'down',
+  fillHex: string,
   halfW = 1.05,
   halfH = 0.9,
 ): void {
@@ -1211,7 +1245,9 @@ function renderSvgTriangle(
     halfH,
   );
   const d = pointsToSvgPath(pts, true);
-  out.push(`    <path d="${d}" fill="#000000" stroke="none" data-fold-arrow="${direction}" />`);
+  out.push(
+    `    <path d="${d}" fill="${escapeXml(fillHex)}" stroke="none" data-fold-arrow="${direction}" />`,
+  );
 }
 
 function renderSvgFoldGuideTabBadge(
@@ -1233,15 +1269,16 @@ function renderSvgFoldGuideTabBadge(
 
 function renderSvgPieceCard(
   out: string[],
+  defsOut: string[],
   card: PieceCardLayout,
   locale: LocaleId,
+  clipCounter: { value: number },
 ): void {
   const copy = getFoldGuideCopy(locale);
   const piece = card.piece;
   const headerH = 5.6;
 
-  const heroAttr = card.isBaseHero ? ' data-base-hero="true"' : '';
-  out.push(`  <g class="fold-guide-card" data-piece-code="${escapeXml(piece.pieceCode)}"${heroAttr}>`);
+  out.push(`  <g class="fold-guide-card" data-piece-code="${escapeXml(piece.pieceCode)}">`);
   out.push(
     `    <rect x="${fmtSvg(card.xMm)}" y="${fmtSvg(card.yMm)}" width="${fmtSvg(card.wMm)}" height="${fmtSvg(card.hMm)}" fill="#FFFFFF" stroke="#404040" stroke-width="0.25" />`,
   );
@@ -1253,26 +1290,16 @@ function renderSvgPieceCard(
     locale === 'de' && piece.labelDe ? piece.labelDe : piece.label,
     34,
   );
-  const cardTitle = card.isBaseHero
-    ? copy.baseHeroTitle
-    : sanitizeWinAnsi(`${piece.pieceCode} · ${rawName}`, 38);
+  const cardTitle = sanitizeWinAnsi(`${piece.pieceCode} · ${rawName}`, 38);
 
   const badgeText = card.stepNumber !== null ? copy.stepBadge(card.stepNumber) : '';
   const badgeW = badgeText.length > 0 ? Math.max(15.5, badgeText.length * 1.45 + 4.5) : 0;
-  const scaleText = card.isBaseHero ? copy.scaleNote(Math.round(card.scale * 100)) : '';
-  const scaleReserve = scaleText.length > 0 ? 34.0 : 0;
-  const titleMaxW = Math.max(24, card.wMm - badgeW - scaleReserve - 6.0);
+  const titleMaxW = Math.max(24, card.wMm - badgeW - 6.0);
   const titleFontPt = fitTextFontSizePt(cardTitle, 7.2, titleMaxW, 5.2);
 
   out.push(
     `    <text x="${fmtSvg(card.xMm + 2.4)}" y="${fmtSvg(card.yMm + 3.9)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(titleFontPt / MM_TO_PT)}" font-weight="bold" fill="#111111">${escapeXml(cardTitle)}</text>`,
   );
-
-  if (scaleText.length > 0) {
-    out.push(
-      `    <text x="${fmtSvg(card.xMm + card.wMm - badgeW - 3.6)}" y="${fmtSvg(card.yMm + 3.85)}" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(5.8 / MM_TO_PT)}" fill="#525252">${escapeXml(scaleText)}</text>`,
-    );
-  }
 
   if (badgeText.length > 0) {
     const bx = card.xMm + card.wMm - badgeW - 1.6;
@@ -1295,6 +1322,94 @@ function renderSvgPieceCard(
     );
     if (d) {
       out.push(`    <path d="${d}" fill="#FFFFFF" stroke="none" />`);
+    }
+  }
+
+  // 1b. R16 B&W interior piece linework (#FFFFFF fills, #6E6E6E 0.20 mm strokes; skips unstroked translucent washes)
+  for (const fp of piece.fillPolygons) {
+    if (fp.layer !== 'decal') continue;
+    if (
+      !fp.isPolyline &&
+      fp.strokeTier === 'none' &&
+      fp.opacity !== undefined &&
+      fp.opacity < 0.999
+    ) {
+      continue;
+    }
+    if (fp.points.length < (fp.isPolyline ? 2 : 3)) continue;
+    const d = pointsToSvgPath(
+      fp.points.map((pt) => mapPiecePtToCard(pt, card)),
+      !fp.isPolyline,
+    );
+    if (!d) continue;
+    if (fp.isPolyline) {
+      out.push(
+        `    <path d="${d}" fill="none" stroke="${FOLD_GUIDE_ART_STROKE_HEX}" stroke-width="${fmtSvg(FOLD_GUIDE_ART_STROKE_WIDTH_MM)}" stroke-linecap="round" stroke-linejoin="round" data-kind="fg-art" />`,
+      );
+    } else {
+      out.push(
+        `    <path d="${d}" fill="#FFFFFF" stroke="${FOLD_GUIDE_ART_STROKE_HEX}" stroke-width="${fmtSvg(FOLD_GUIDE_ART_STROKE_WIDTH_MM)}" stroke-linejoin="round" data-kind="fg-art" />`,
+      );
+    }
+  }
+
+  if (piece.customArtworks && piece.customArtworks.length > 0) {
+    for (const art of piece.customArtworks) {
+      const clipId = `fg-custom-clip-${++clipCounter.value}`;
+      const clipD =
+        art.clipPolygonMm.length >= 3
+          ? pointsToSvgPath(
+              art.clipPolygonMm.map((pt) => mapPiecePtToCard(pt, card)),
+              true,
+            )
+          : '';
+      if (clipD) {
+        defsOut.push(`    <clipPath id="${clipId}"><path d="${clipD}" /></clipPath>`);
+      }
+
+      const innerEls: string[] = [];
+      if (art.bwOutlineDataUrl) {
+        const tl = mapPiecePtToCard(mapAssetPointToPiece({ x: 0, y: art.heightMm }, art), card);
+        const tr = mapPiecePtToCard(
+          mapAssetPointToPiece({ x: art.widthMm, y: art.heightMm }, art),
+          card,
+        );
+        const bl = mapPiecePtToCard(mapAssetPointToPiece({ x: 0, y: 0 }, art), card);
+        const a = tr.x - tl.x;
+        const b = tr.y - tl.y;
+        const c = bl.x - tl.x;
+        const d = bl.y - tl.y;
+        innerEls.push(
+          `      <image x="0" y="0" width="1" height="1" preserveAspectRatio="none" href="${escapeXml(art.bwOutlineDataUrl)}" filter="url(#fg-grayscale)" transform="matrix(${fmtSvg(a)} ${fmtSvg(b)} ${fmtSvg(c)} ${fmtSvg(d)} ${fmtSvg(tl.x)} ${fmtSvg(tl.y)})" />`,
+        );
+      }
+
+      if (art.vectorStrokes && art.vectorStrokes.length > 0) {
+        for (const st of art.vectorStrokes) {
+          if (st.points.length < 2) continue;
+          const [sr, sg, sb] = parseHexRgb(st.color);
+          const isWhiteEraser = sr > 0.94 && sg > 0.94 && sb > 0.94;
+          const strokeD = pointsToSvgPath(
+            st.points.map((pt) => mapPiecePtToCard(mapAssetPointToPiece(pt, art), card)),
+            Boolean(st.closed),
+          );
+          if (!strokeD) continue;
+          const strokeHex = isWhiteEraser ? '#FFFFFF' : FOLD_GUIDE_ART_STROKE_HEX;
+          const fillHex = st.closed && st.fill ? '#FFFFFF' : 'none';
+          innerEls.push(
+            `      <path d="${strokeD}" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${fmtSvg(FOLD_GUIDE_ART_STROKE_WIDTH_MM)}" stroke-linecap="round" stroke-linejoin="round" data-kind="fg-art" />`,
+          );
+        }
+      }
+
+      if (innerEls.length > 0) {
+        const clipAttr = clipD ? ` clip-path="url(#${clipId})"` : '';
+        out.push(
+          `    <g data-custom-asset="${escapeXml(art.assetId)}"${clipAttr}>`,
+          ...innerEls,
+          `    </g>`,
+        );
+      }
     }
   }
 
@@ -1342,7 +1457,7 @@ function renderSvgPieceCard(
     }
   }
 
-  // 4. Bold Mountain & Valley creases + inline vector ▲ / ▼ cues
+  // 4. R16 Colorblind-safe low-ink Mountain (#C83E2B ▲) & Valley (#1D5FA7 ▼) creases on white halo
   const mDash = FOLD_GUIDE_MOUNTAIN_DASH_MM.map(fmtSvg).join(' ');
   const vDash = FOLD_GUIDE_VALLEY_DASH_MM.map(fmtSvg).join(' ');
   for (const path of piece.paths) {
@@ -1351,31 +1466,28 @@ function renderSvgPieceCard(
     const mapped = path.points.map((pt) => mapPiecePtToCard(pt, card));
     const d = pointsToSvgPath(mapped, Boolean(path.closed));
     if (!d) continue;
-    const dash = path.kind === 'mountain' ? mDash : vDash;
+    const isMountain = path.kind === 'mountain';
+    const foldHex = isMountain ? FOLD_GUIDE_MOUNTAIN_HEX : FOLD_GUIDE_VALLEY_HEX;
+    const dash = isMountain ? mDash : vDash;
+
     out.push(
-      `    <path d="${d}" fill="none" stroke="#141414" stroke-width="0.4" stroke-dasharray="${dash}" stroke-linecap="round" data-fold-kind="${path.kind}" />`,
+      `    <path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${fmtSvg(FOLD_GUIDE_HALO_WIDTH_MM)}" stroke-linecap="round" />`,
+    );
+    out.push(
+      `    <path d="${d}" fill="none" stroke="${foldHex}" stroke-width="${fmtSvg(FOLD_GUIDE_CREASE_WIDTH_MM)}" stroke-dasharray="${dash}" stroke-linecap="round" data-fold-kind="${path.kind}" />`,
     );
 
     const first = mapped[0]!;
     const last = mapped[mapped.length - 1]!;
     const segLen = Math.hypot(last.x - first.x, last.y - first.y);
     if (segLen >= 7.0) {
-      const dir = path.kind === 'mountain' ? 'up' : 'down';
-      if (card.isBaseHero && segLen >= 40) {
-        for (const c of getBaseSpineTriangleCenters(first, last)) {
-          out.push(
-            `    <circle cx="${fmtSvg(c.x)}" cy="${fmtSvg(c.y)}" r="1.55" fill="#FFFFFF" stroke="none" />`,
-          );
-          renderSvgTriangle(out, c.x, c.y, dir, 1.15, 0.95);
-        }
-      } else {
-        const midX = (first.x + last.x) * 0.5;
-        const midY = (first.y + last.y) * 0.5;
-        out.push(
-          `    <circle cx="${fmtSvg(midX)}" cy="${fmtSvg(midY)}" r="1.35" fill="#FFFFFF" stroke="none" />`,
-        );
-        renderSvgTriangle(out, midX, midY, dir, 0.95, 0.8);
-      }
+      const dir = isMountain ? 'up' : 'down';
+      const midX = (first.x + last.x) * 0.5;
+      const midY = (first.y + last.y) * 0.5;
+      out.push(
+        `    <circle cx="${fmtSvg(midX)}" cy="${fmtSvg(midY)}" r="1.45" fill="#FFFFFF" stroke="none" />`,
+      );
+      renderSvgTriangle(out, midX, midY, dir, foldHex, 1.0, 0.85);
     }
   }
 
@@ -1421,7 +1533,7 @@ function renderSvgPieceCard(
   }
 
   // 6. Legible circled ASCII tab badges
-  const badgeR = card.isBaseHero ? 2.25 : 2.05;
+  const badgeR = 2.05;
   for (const zone of piece.glueZones) {
     renderSvgFoldGuideTabBadge(out, mapPiecePtToCard(zone.labelPos, card), zone.tabNumber, badgeR);
   }
@@ -1445,21 +1557,17 @@ function renderFoldGuidePageSvg(
   const exportCopy = getExportCopy(locale);
   const title = resolveSceneTitle(scene, locale);
   const hasPreview = Boolean(page.pageIndex === 0 && previewImageDataUrl);
-
-  const out: string[] = [
-    `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${fmtSvg(pageW)}mm" height="${fmtSvg(pageH)}mm" viewBox="0 0 ${fmtSvg(pageW)} ${fmtSvg(pageH)}" data-sheet-kind="fold-guide" data-width-mm="${fmtSvg(pageW)}" data-height-mm="${fmtSvg(pageH)}">`,
-  ];
-
-  if (hasPreview) {
-    out.push(
-      `  <defs>`,
-      `    <filter id="fg-grayscale"><feColorMatrix type="saturate" values="0" /></filter>`,
-      `  </defs>`,
-    );
+  const hasCustomRaster = page.pieceCards.some(
+    (card) => card.piece.customArtworks?.some((art) => Boolean(art.bwOutlineDataUrl)) ?? false,
+  );
+  const defsOut: string[] = [];
+  if (hasPreview || hasCustomRaster) {
+    defsOut.push(`    <filter id="fg-grayscale"><feColorMatrix type="saturate" values="0" /></filter>`);
   }
 
-  out.push(`  <rect x="0" y="0" width="${fmtSvg(pageW)}" height="${fmtSvg(pageH)}" fill="#FFFFFF" />`);
+  const bodyOut: string[] = [];
+  bodyOut.push(`  <rect x="0" y="0" width="${fmtSvg(pageW)}" height="${fmtSvg(pageH)}" fill="#FFFFFF" />`);
+  const out = bodyOut;
 
   // ── Zone 1: Header + DO NOT CUT Banner + Optional Grayscale 3D Preview ──
   const previewW = hasPreview ? 28.0 : 0;
@@ -1540,12 +1648,12 @@ function renderFoldGuidePageSvg(
     `    <text x="${fmtSvg(c1x)}" y="${fmtSvg(subY)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(fitTextFontSizePt(exportCopy.legendCut, 5.8, colW - 4.5, 4.8) / MM_TO_PT)}" fill="#525252">${escapeXml(exportCopy.legendCut)}</text>`,
   );
 
-  // Col 2: Mountain Dash-Dot + Vector ▲
+  // Col 2: Mountain Dash-Dot (#C83E2B) + Vector ▲
   const c2x = PAGE_MARGIN_MM + colW + 2.4;
   out.push(
-    `    <line x1="${fmtSvg(c2x)}" y1="${fmtSvg(lineY)}" x2="${fmtSvg(c2x + 11.0)}" y2="${fmtSvg(lineY)}" stroke="#000000" stroke-width="0.38" stroke-dasharray="${MOUNTAIN_DASH_MM.map(fmtSvg).join(' ')}" />`,
+    `    <line x1="${fmtSvg(c2x)}" y1="${fmtSvg(lineY)}" x2="${fmtSvg(c2x + 11.0)}" y2="${fmtSvg(lineY)}" stroke="${FOLD_GUIDE_MOUNTAIN_HEX}" stroke-width="${fmtSvg(FOLD_GUIDE_CREASE_WIDTH_MM)}" stroke-dasharray="${FOLD_GUIDE_MOUNTAIN_DASH_MM.map(fmtSvg).join(' ')}" />`,
   );
-  renderSvgTriangle(out, c2x + 13.0, lineY, 'up', 1.15, 0.95);
+  renderSvgTriangle(out, c2x + 13.0, lineY, 'up', FOLD_GUIDE_MOUNTAIN_HEX, 1.15, 0.95);
   out.push(
     `    <text x="${fmtSvg(c2x + 15.2)}" y="${fmtSvg(lineY + 0.9)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(fitTextFontSizePt(exportCopy.legendMountain, 6.8, colW - 18, 5.2) / MM_TO_PT)}" font-weight="bold" fill="#000000">${escapeXml(exportCopy.legendMountain)}</text>`,
   );
@@ -1553,12 +1661,12 @@ function renderFoldGuidePageSvg(
     `    <text x="${fmtSvg(c2x)}" y="${fmtSvg(subY)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(fitTextFontSizePt(copy.legendMountain, 5.8, colW - 4.5, 4.6) / MM_TO_PT)}" fill="#3D3D3D">${escapeXml(copy.legendMountain)}</text>`,
   );
 
-  // Col 3: Valley Short-Dash + Vector ▼
+  // Col 3: Valley Short-Dash (#1D5FA7) + Vector ▼
   const c3x = PAGE_MARGIN_MM + colW * 2 + 2.4;
   out.push(
-    `    <line x1="${fmtSvg(c3x)}" y1="${fmtSvg(lineY)}" x2="${fmtSvg(c3x + 11.0)}" y2="${fmtSvg(lineY)}" stroke="#000000" stroke-width="0.38" stroke-dasharray="${VALLEY_DASH_MM.map(fmtSvg).join(' ')}" />`,
+    `    <line x1="${fmtSvg(c3x)}" y1="${fmtSvg(lineY)}" x2="${fmtSvg(c3x + 11.0)}" y2="${fmtSvg(lineY)}" stroke="${FOLD_GUIDE_VALLEY_HEX}" stroke-width="${fmtSvg(FOLD_GUIDE_CREASE_WIDTH_MM)}" stroke-dasharray="${FOLD_GUIDE_VALLEY_DASH_MM.map(fmtSvg).join(' ')}" />`,
   );
-  renderSvgTriangle(out, c3x + 13.0, lineY, 'down', 1.15, 0.95);
+  renderSvgTriangle(out, c3x + 13.0, lineY, 'down', FOLD_GUIDE_VALLEY_HEX, 1.15, 0.95);
   out.push(
     `    <text x="${fmtSvg(c3x + 15.2)}" y="${fmtSvg(lineY + 0.9)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(fitTextFontSizePt(exportCopy.legendValley, 6.8, colW - 18, 5.2) / MM_TO_PT)}" font-weight="bold" fill="#000000">${escapeXml(exportCopy.legendValley)}</text>`,
   );
@@ -1600,12 +1708,10 @@ function renderFoldGuidePageSvg(
   );
   out.push(`  </g>`);
 
-  // ── Zone 3: Scaled Uncolored Piece Diagrams ──
-  if (page.baseCard) {
-    renderSvgPieceCard(out, page.baseCard, locale);
-  }
+  // ── Zone 3: Scaled B&W Linework Piece Diagrams (Hero BASE omitted per R16) ──
+  const clipCounter = { value: 0 };
   for (const card of page.pieceCards) {
-    renderSvgPieceCard(out, card, locale);
+    renderSvgPieceCard(out, defsOut, card, locale, clipCounter);
   }
 
   // ── Zone 4: Assembly Steps + Closing Flat-Fold Tip ──
@@ -1664,8 +1770,16 @@ function renderFoldGuidePageSvg(
   out.push(
     `  <text x="${fmtSvg(PAGE_MARGIN_MM)}" y="${fmtSvg(pageH - 6.5)}" font-family="Helvetica, Arial, sans-serif" font-size="${fmtSvg(5.5 / MM_TO_PT)}" fill="#616161">${escapeXml(`Foldorio · ${copy.doNotCutBanner}`)}</text>`,
   );
-  out.push(`</svg>`);
-  return out.join('\n');
+
+  const finalLines: string[] = [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${fmtSvg(pageW)}mm" height="${fmtSvg(pageH)}mm" viewBox="0 0 ${fmtSvg(pageW)} ${fmtSvg(pageH)}" data-sheet-kind="fold-guide" data-width-mm="${fmtSvg(pageW)}" data-height-mm="${fmtSvg(pageH)}">`,
+  ];
+  if (defsOut.length > 0) {
+    finalLines.push(`  <defs>`, ...defsOut, `  </defs>`);
+  }
+  finalLines.push(...bodyOut, `</svg>`);
+  return finalLines.join('\n');
 }
 
 /**

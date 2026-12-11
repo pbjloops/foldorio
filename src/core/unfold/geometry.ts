@@ -19,7 +19,7 @@ import type {
   Vec2,
   VFoldMechanism,
 } from '../types.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import { DEFAULT_STANDEE_BACKGROUND_COLOR, SCISSORS_SAFE_CONSTANTS } from '../types.ts';
 import {
   degToRad,
   vec2Add,
@@ -1864,6 +1864,8 @@ export function unfoldAFrameStandeeInternal(
     mapDecalToFillPolygon(d, d.points.map(mapBack)),
   );
 
+  const standeeBgColor = standee.backgroundColor?.trim() || DEFAULT_STANDEE_BACKGROUND_COLOR;
+
   const fillPolygons: FlatFillPolygon2D[] = [
     {
       points: floorPoly,
@@ -1873,14 +1875,14 @@ export function unfoldAFrameStandeeInternal(
     {
       points: frontPoly,
       bleedPoints: computeOuterCutBleedPolygon(frontPoly, frontBleedFlags, bleedMm),
-      fill: standee.color,
+      fill: standeeBgColor,
       layer: 'panel',
     },
     ...frontDecalFills,
     {
       points: backPoly,
       bleedPoints: computeOuterCutBleedPolygon(backPoly, backBleedFlags, bleedMm),
-      fill: standee.secondaryColor ?? standee.color,
+      fill: standeeBgColor,
       layer: 'panel',
     },
     ...backDecalFills,
@@ -2058,6 +2060,11 @@ export function buildStageBasePiece(
       placement: cap.placement,
       style: cap.style,
       color: cap.color,
+      ...(cap.xMm !== undefined ? { xMm: cap.xMm } : {}),
+      ...(cap.yMm !== undefined ? { yMm: cap.yMm } : {}),
+      ...(cap.widthMm !== undefined ? { widthMm: cap.widthMm } : {}),
+      ...(cap.heightMm !== undefined ? { heightMm: cap.heightMm } : {}),
+      ...(cap.fontSizePt !== undefined ? { fontSizePt: cap.fontSizePt } : {}),
       rectMm,
     };
   }

@@ -28,6 +28,8 @@ import type {
   WorldThemeId,
 } from '../types.ts';
 import {
+  DEFAULT_CAPTION_FONT_SIZE_PT,
+  DEFAULT_STANDEE_BACKGROUND_COLOR,
   FOLDORIO_SCHEMA_VERSION,
   SCISSORS_SAFE_CONSTANTS,
   STAGE_PRESETS,
@@ -429,6 +431,13 @@ function packDocumentToWire(
       if (Math.abs(st.scale - 1) > 1e-6) s.sc = roundScale(st.scale);
       const cc = packPalette(st.customColors);
       if (cc) s.cc = cc;
+      if (
+        st.backgroundColor !== undefined &&
+        st.backgroundColor.trim().length > 0 &&
+        st.backgroundColor.trim().toLowerCase() !== DEFAULT_STANDEE_BACKGROUND_COLOR.toLowerCase()
+      ) {
+        s.bg = st.backgroundColor.trim();
+      }
       return s;
     });
   }
@@ -501,6 +510,24 @@ function packDocumentToWire(
     if (doc.caption.placement === 'backdrop-header') cp.p = 1;
     if (doc.caption.style === 'minimal') cp.s = 1;
     if (doc.caption.color !== undefined) cp.c = doc.caption.color;
+    if (doc.caption.xMm !== undefined && Math.abs(doc.caption.xMm) > 1e-6) {
+      cp.x = roundMm(doc.caption.xMm);
+    }
+    if (doc.caption.yMm !== undefined) {
+      cp.y = roundMm(doc.caption.yMm);
+    }
+    if (doc.caption.widthMm !== undefined) {
+      cp.w = roundMm(doc.caption.widthMm);
+    }
+    if (doc.caption.heightMm !== undefined) {
+      cp.h = roundMm(doc.caption.heightMm);
+    }
+    if (
+      doc.caption.fontSizePt !== undefined &&
+      Math.abs(doc.caption.fontSizePt - DEFAULT_CAPTION_FONT_SIZE_PT) > 1e-6
+    ) {
+      cp.fs = roundMm(doc.caption.fontSizePt);
+    }
     wire.cp = cp;
   }
 
@@ -588,6 +615,7 @@ function unpackWireToDocument(raw: unknown): {
           yawDeg: typeof s.y === 'number' ? s.y : 0,
           scale: typeof s.sc === 'number' ? s.sc : 1,
           ...(cc ? { customColors: cc } : {}),
+          ...(typeof s.bg === 'string' && s.bg.trim().length > 0 ? { backgroundColor: s.bg } : {}),
         };
       })
     : [];
@@ -652,6 +680,11 @@ function unpackWireToDocument(raw: unknown): {
       placement: cp.p === 1 ? 'backdrop-header' : 'front-apron',
       style: cp.s === 1 ? 'minimal' : 'ribbon',
       ...(typeof cp.c === 'string' ? { color: cp.c } : {}),
+      ...(typeof cp.x === 'number' ? { xMm: cp.x } : {}),
+      ...(typeof cp.y === 'number' ? { yMm: cp.y } : {}),
+      ...(typeof cp.w === 'number' ? { widthMm: cp.w } : {}),
+      ...(typeof cp.h === 'number' ? { heightMm: cp.h } : {}),
+      ...(typeof cp.fs === 'number' ? { fontSizePt: cp.fs } : {}),
     };
   }
 

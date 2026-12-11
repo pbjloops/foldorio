@@ -411,4 +411,42 @@ describe('Pure-TS ISO/IEC 18004 QR Code Encoder & SVG Renderer (Wave 3)', () => 
       expect(decoded.document.caption).toEqual(starter.caption);
     }
   });
+
+  it('round-trips StandeeCharacter.backgroundColor (bg) and free SceneCaption fields (x, y, w, h, fs) with 0-byte legacy overhead', () => {
+    const base = createSamplePlaysetDocument();
+    const legacyEncoded = encodeSceneToShareHash(base);
+
+    // Explicitly passing default backgroundColor (#FAF5E8) & default caption xMm=0, fontSizePt=11.5 adds 0 wire bytes
+    const withDefaults: FoldorioDocument = {
+      ...base,
+      standees: base.standees.map((st) => ({ ...st, backgroundColor: '#faf5e8' })),
+      caption: { ...base.caption!, xMm: 0, fontSizePt: 11.5 },
+    };
+    const defaultsEncoded = encodeSceneToShareHash(withDefaults);
+    expect(defaultsEncoded.rawBytes).toBe(legacyEncoded.rawBytes);
+    expect(defaultsEncoded.hash).toBe(legacyEncoded.hash);
+
+    // Custom standee backgroundColor & free-placed caption fields round-trip accurately
+    const customDoc: FoldorioDocument = {
+      ...base,
+      standees: base.standees.map((st, idx) =>
+        idx === 0 ? { ...st, backgroundColor: '#E5DDF4' } : st,
+      ),
+      caption: {
+        ...base.caption!,
+        placement: 'backdrop-header',
+        xMm: -22.5,
+        yMm: 44.25,
+        widthMm: 108,
+        heightMm: 20,
+        fontSizePt: 16.5,
+      },
+    };
+    const encoded = encodeSceneToShareHash(customDoc);
+    expect(encoded.qrFits).toBe(true);
+    const decoded = decodeSceneFromShareHash(encoded.hash);
+    expect(decoded.document.standees[0]!.backgroundColor).toBe('#E5DDF4');
+    expect(decoded.document.standees[1]!.backgroundColor).toBeUndefined();
+    expect(decoded.document.caption).toEqual(customDoc.caption);
+  });
 });

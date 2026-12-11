@@ -556,4 +556,77 @@ describe('Wave 9 core: computeSafeResizeBounds & verified safe resize commits', 
     const avgMs = (performance.now() - t0) / runs;
     expect(avgMs).toBeLessThan(0.5);
   });
+
+  it('supports free SceneCaption dragging across base-front & base-back with spine/edge clamping, glue-zone cue, and independent resize bounds (R17)', () => {
+    const doc = createSamplePlaysetDocument();
+    const session = createDragSession(doc, 'scene-caption', EXTENDED_CATALOG);
+    expect(session).not.toBeNull();
+    expect(session!.kind).toBe('caption');
+    expect(session!.captionPlacement).toBe('front-apron');
+
+    // Attempt to drag past the center spine (z = 0) & past right edge -> strictly clamped >= 1.5 mm from spine & edges
+    const spineClamp = previewDrag(session!, { x: 200, z: 0.2, captionPlacement: 'front-apron' });
+    expect(spineClamp.valid).toBe(true);
+    expect(spineClamp.snapped).toBe(true);
+    expect(spineClamp.captionPlacement).toBe('front-apron');
+    expect(spineClamp.zMm - session!.footprintDepthMm * 0.5).toBeGreaterThanOrEqual(1.5 - 1e-3);
+    expect(spineClamp.xMm + session!.footprintWidthMm * 0.5).toBeLessThanOrEqual(
+      doc.stage.widthMm * 0.5 - 1.5 + 1e-3,
+    );
+
+    // Drag onto backdrop-header (both via explicit captionPlacement and via negative signed z)
+    const backPreview = previewDrag(session!, { x: -12, z: 42, captionPlacement: 'backdrop-header' });
+    expect(backPreview.valid).toBe(true);
+    expect(backPreview.captionPlacement).toBe('backdrop-header');
+    expect(backPreview.xMm).toBe(-12);
+    expect(backPreview.zMm).toBe(42);
+
+    const signedBackPreview = previewDrag(session!, { x: 8, z: -38 });
+    expect(signedBackPreview.valid).toBe(true);
+    expect(signedBackPreview.captionPlacement).toBe('backdrop-header');
+    expect(signedBackPreview.xMm).toBe(8);
+    expect(signedBackPreview.zMm).toBe(38);
+
+    // Drag over stage-base front glue zone -> non-blocking valid=true + overlapsGlueZone=true
+    const overGlue = previewDrag(session!, { x: 0, z: 14, captionPlacement: 'front-apron' });
+    expect(overGlue.valid).toBe(true);
+    expect(overGlue.overlapsGlueZone).toBe(true);
+
+    // Commit drag to backdrop-header
+    const movedDoc = applyDragPreviewToDocument(doc, 'scene-caption', backPreview);
+    expect(movedDoc.caption?.placement).toBe('backdrop-header');
+    expect(movedDoc.caption?.xMm).toBe(-12);
+    expect(movedDoc.caption?.yMm).toBe(42);
+    expect(verifyScene(compileScene(movedDoc, EXTENDED_CATALOG)).valid).toBe(true);
+
+    // Independent width + height resize bounds (allowWidth: true, allowHeight: true)
+    const bounds = computeSafeResizeBounds(movedDoc, 'scene-caption', EXTENDED_CATALOG);
+    expect(bounds).not.toBeNull();
+    expect(bounds!.kind).toBe('caption');
+    expect(bounds!.allowWidth).toBe(true);
+    expect(bounds!.allowHeight).toBe(true);
+    expect(bounds!.safe.minWidthMm).toBe(36);
+    expect(bounds!.safe.maxWidthMm).toBe(doc.stage.widthMm - 4);
+    expect(bounds!.safe.minHeightMm).toBe(10);
+    expect(bounds!.safe.maxHeightMm).toBe(doc.stage.heightMm * 0.5 - 4);
+
+    // Apply min/max width & height resize patches and confirm verifyScene passes cleanly
+    const wideResized = applyResizeToDocument(movedDoc, 'scene-caption', {
+      scale: 1,
+      scaleX: bounds!.safe.maxScaleX,
+      scaleY: bounds!.safe.maxScaleY,
+    });
+    expect(wideResized.caption?.widthMm).toBeGreaterThanOrEqual(170);
+    expect(wideResized.caption?.heightMm).toBeGreaterThanOrEqual(55);
+    expect(verifyScene(compileScene(wideResized, EXTENDED_CATALOG)).valid).toBe(true);
+
+    const narrowResized = applyResizeToDocument(movedDoc, 'scene-caption', {
+      scale: 1,
+      scaleX: bounds!.safe.minScaleX,
+      scaleY: bounds!.safe.minScaleY,
+    });
+    expect(narrowResized.caption?.widthMm).toBeCloseTo(36, 0);
+    expect(narrowResized.caption?.heightMm).toBeCloseTo(10, 0);
+    expect(verifyScene(compileScene(narrowResized, EXTENDED_CATALOG)).valid).toBe(true);
+  });
 });

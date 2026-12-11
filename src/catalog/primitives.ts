@@ -1878,12 +1878,94 @@ export function coniferTreePrimitives(
 
 export type CharacterMouthStyle = 'smile' | 'cat' | 'beak' | 'snout' | 'open' | 'none';
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Inclusive Storybook Skin Tones (L* >= 58) & Standee Backdrop Pastels (L* >= 78)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Inclusive print-safe (`L* >= 58`) storybook skin tones for `ArtPrimitive.fixedHex`. */
+export const SKIN_PEACH = '#f4d5bc';
+export const SKIN_HONEY = '#e8be96';
+export const SKIN_CARAMEL = '#d4a27c';
+export const SKIN_CHESTNUT = '#bd8a68';
+
+export interface StandeeBackdropSwatch {
+  readonly id: string;
+  readonly hex: string;
+  readonly labelEn: string;
+  readonly labelDe: string;
+}
+
+/** Default warm-cream standee card backdrop (`L* >= 95`). */
+export const DEFAULT_STANDEE_BACKDROP_HEX = '#faf5e8';
+
+/** Curated print-safe (`L* >= 78`) pastel backdrop swatches for A-frame standees. */
+export const STANDEE_BACKDROP_SWATCHES: readonly StandeeBackdropSwatch[] = [
+  {
+    id: 'warm-cream',
+    hex: '#faf5e8',
+    labelEn: 'Warm Cream',
+    labelDe: 'Warmes Creme',
+  },
+  {
+    id: 'sky-mist',
+    hex: '#d8ebf6',
+    labelEn: 'Sky Mist',
+    labelDe: 'Himmelblau',
+  },
+  {
+    id: 'meadow-mint',
+    hex: '#d9eedf',
+    labelEn: 'Meadow Mint',
+    labelDe: 'Wiesenminze',
+  },
+  {
+    id: 'blossom-blush',
+    hex: '#f7dce2',
+    labelEn: 'Blossom Blush',
+    labelDe: 'Blütenrosa',
+  },
+  {
+    id: 'sunbeam-butter',
+    hex: '#f9ecc6',
+    labelEn: 'Sunbeam Butter',
+    labelDe: 'Sonnengelb',
+  },
+  {
+    id: 'lavender-cloud',
+    hex: '#e5ddf4',
+    labelEn: 'Lavender Cloud',
+    labelDe: 'Lavendelwolke',
+  },
+  {
+    id: 'apricot-sand',
+    hex: '#f5e2cc',
+    labelEn: 'Apricot Sand',
+    labelDe: 'Aprikosensand',
+  },
+];
+
+const DEFAULT_FACE_PUPIL_HEX = '#3c2e26';
+const DEFAULT_FACE_SCLERA_HEX = '#fffdf9';
+const DEFAULT_FACE_CHEEK_HEX = '#f0a49e';
+const DEFAULT_FACE_SMILE_HEX = '#6b3f36';
+
 export interface CharacterFaceOptions {
   readonly eyeRole?: ColorRole;
   readonly scleraRole?: ColorRole;
   readonly cheekRole?: ColorRole;
   readonly mouthRole?: ColorRole;
   readonly snoutRole?: ColorRole;
+  /** Fixed hex for pupils, brows, happy-eyes & snout nose (default espresso `'#3c2e26'`; pass `null` to follow `eyeRole`). */
+  readonly eyeHex?: string | null;
+  /** Fixed hex for sclera & sparkle catchlight (default warm white `'#fffdf9'`; pass `null` to follow `scleraRole`). */
+  readonly scleraHex?: string | null;
+  /** Fixed hex for soft rosy cheeks (default `'#f0a49e'`; pass `null` to follow `cheekRole`). */
+  readonly cheekHex?: string | null;
+  /** Fixed hex for smiles/open/cat mouths & snout grins (default `'#6b3f36'`; pass `null` to follow `mouthRole`). For `'beak'`, only applied when explicitly specified. */
+  readonly mouthHex?: string | null;
+  /** Optional fixed hex for animal muzzle oval in `'snout'` mode (defaults to `snoutRole`). */
+  readonly snoutHex?: string | null;
+  readonly cheekOpacity?: number;
   readonly mouthStyle?: CharacterMouthStyle;
   readonly eyeStyle?: 'round' | 'happy' | 'wide';
   readonly eyeSpacingRatio?: number;
@@ -1896,8 +1978,9 @@ export interface CharacterFaceOptions {
 
 /**
  * Builds a charming, cohesive storybook character face centered at `(cx, cy)` within `faceRadiusMm`:
- * friendly eyes with white sparkle catchlights, rosy cheeks (`stroke: 'none'` + `opacity < 0.999`
- * so B&W Coloring-Page skips them cleanly), and smile / cat / beak / snout / open mouth variants.
+ * warm espresso pupils (`#3c2e26`), crisp white sclera & sparkle catchlights (`#fffdf9`),
+ * soft rosy cheeks (`#f0a49e`, `stroke: 'none'`, `opacity: 0.42` so B&W Coloring-Page skips them cleanly),
+ * and warm smiles (`#6b3f36`) locked via `fixedHex` so faces stay friendly under every swatch palette.
  */
 export function characterFacePrimitives(
   cx: number,
@@ -1911,6 +1994,13 @@ export function characterFacePrimitives(
   const cheekRole: ColorRole = options?.cheekRole ?? 'roof';
   const mouthRole: ColorRole = options?.mouthRole ?? 'roof';
   const snoutRole: ColorRole = options?.snoutRole ?? 'trim';
+  const eyeHex = options?.eyeHex === undefined ? DEFAULT_FACE_PUPIL_HEX : options.eyeHex;
+  const scleraHex = options?.scleraHex === undefined ? DEFAULT_FACE_SCLERA_HEX : options.scleraHex;
+  const cheekHex = options?.cheekHex === undefined ? DEFAULT_FACE_CHEEK_HEX : options.cheekHex;
+  const mouthHex = options?.mouthHex === undefined ? DEFAULT_FACE_SMILE_HEX : options.mouthHex;
+  const explicitBeakHex = typeof options?.mouthHex === 'string' ? options.mouthHex : undefined;
+  const snoutHex = typeof options?.snoutHex === 'string' ? options.snoutHex : undefined;
+  const cheekOpacity = clampVal(options?.cheekOpacity ?? 0.42, 0.05, 0.95);
   const mouthStyle: CharacterMouthStyle = options?.mouthStyle ?? 'smile';
   const eyeStyle = options?.eyeStyle ?? 'round';
   const eyeSpacing = r * (options?.eyeSpacingRatio ?? 0.4);
@@ -1927,6 +2017,7 @@ export function characterFacePrimitives(
     const cheekR = round2(clampVal(r * 0.21, 0.7, 2.0));
     const cheekX = r * 0.56;
     const cheekY = round2(cy - r * 0.14);
+    const cheekColorFields = cheekHex ? { fixedHex: cheekHex } : { shade: 0.06 };
     out.push(
       {
         kind: 'circle',
@@ -1934,10 +2025,10 @@ export function characterFacePrimitives(
         cy: cheekY,
         r: cheekR,
         role: cheekRole,
+        ...cheekColorFields,
         stroke: 'none',
         bwFill: 'white',
-        shade: 0.06,
-        opacity: 0.42,
+        opacity: cheekOpacity,
       },
       {
         kind: 'circle',
@@ -1945,10 +2036,10 @@ export function characterFacePrimitives(
         cy: cheekY,
         r: cheekR,
         role: cheekRole,
+        ...cheekColorFields,
         stroke: 'none',
         bwFill: 'white',
-        shade: 0.06,
-        opacity: 0.42,
+        opacity: cheekOpacity,
       },
     );
   }
@@ -1975,31 +2066,32 @@ export function characterFacePrimitives(
           pt(ep.x + baseEyeR * 1.05, ep.y - baseEyeR * 0.18),
         ],
         role: eyeRole,
+        ...(eyeHex ? { fixedHex: eyeHex } : { shade: -0.32 }),
         stroke: 'major',
-        shade: -0.32,
         smooth: true,
       });
     } else {
-      // Crisp outer sclera / eye contour
+      // Crisp white sclera / eye contour
       out.push({
         kind: 'circle',
         cx: ep.x,
         cy: ep.y,
         r: round2(baseEyeR),
         role: scleraRole,
+        ...(scleraHex ? { fixedHex: scleraHex } : {}),
         stroke: 'major',
         bwFill: 'white',
       });
-      // Warm-dark storybook pupil
+      // Warm espresso storybook pupil (omit shade when fixedHex is set so dark espresso stays crisp)
       out.push({
         kind: 'circle',
         cx: ep.x,
         cy: round2(ep.y - baseEyeR * 0.04),
         r: round2(Math.max(0.4, baseEyeR * 0.56)),
         role: eyeRole,
+        ...(eyeHex ? { fixedHex: eyeHex } : { shade: -0.35 }),
         stroke: 'detail',
         bwFill: 'white',
-        shade: -0.35,
       });
       // Glossy white sparkle catchlight (skipped cleanly in B&W Coloring-Page)
       if (showSparkle) {
@@ -2009,9 +2101,9 @@ export function characterFacePrimitives(
           cy: round2(ep.y + baseEyeR * 0.26),
           r: round2(Math.max(0.24, baseEyeR * 0.26)),
           role: scleraRole,
+          ...(scleraHex ? { fixedHex: scleraHex } : { shade: 0.25 }),
           stroke: 'none',
           bwFill: 'white',
-          shade: 0.25,
           opacity: 0.92,
         });
       }
@@ -2026,8 +2118,8 @@ export function characterFacePrimitives(
           pt(ep.x + baseEyeR * 0.85, ep.y + baseEyeR * 1.35),
         ],
         role: eyeRole,
+        ...(eyeHex ? { fixedHex: eyeHex } : { shade: -0.25 }),
         stroke: 'detail',
-        shade: -0.25,
         smooth: true,
       });
     }
@@ -2043,8 +2135,8 @@ export function characterFacePrimitives(
         pt(cx + r * 0.3, cy - r * 0.22),
       ],
       role: mouthRole,
+      ...(mouthHex ? { fixedHex: mouthHex } : { shade: -0.22 }),
       stroke: 'detail',
-      shade: -0.22,
       smooth: true,
     });
   } else if (mouthStyle === 'open') {
@@ -2058,12 +2150,13 @@ export function characterFacePrimitives(
         pt(cx - r * 0.18, cy - r * 0.44),
       ],
       role: mouthRole,
+      ...(mouthHex ? { fixedHex: mouthHex } : {}),
       stroke: 'detail',
       bwFill: 'white',
       smooth: true,
     });
   } else if (mouthStyle === 'cat') {
-    // Tiny cute triangular button nose + 'w' smile
+    // Tiny cute triangular button nose + warm 'w' smile
     out.push({
       kind: 'poly',
       points: [
@@ -2072,6 +2165,7 @@ export function characterFacePrimitives(
         pt(cx, cy - r * 0.22),
       ],
       role: mouthRole,
+      ...(mouthHex ? { fixedHex: mouthHex } : {}),
       stroke: 'detail',
       bwFill: 'white',
     });
@@ -2085,8 +2179,8 @@ export function characterFacePrimitives(
         pt(cx + r * 0.3, cy - r * 0.26),
       ],
       role: eyeRole,
+      ...(mouthHex ? { fixedHex: mouthHex } : { shade: -0.25 }),
       stroke: 'detail',
-      shade: -0.25,
       smooth: true,
     });
   } else if (mouthStyle === 'beak') {
@@ -2099,6 +2193,7 @@ export function characterFacePrimitives(
         pt(cx - r * 0.24, cy - r * 0.14),
       ],
       role: mouthRole,
+      ...(explicitBeakHex ? { fixedHex: explicitBeakHex } : {}),
       stroke: 'major',
       bwFill: 'white',
     });
@@ -2106,15 +2201,16 @@ export function characterFacePrimitives(
       kind: 'polyline',
       points: [pt(cx - r * 0.18, cy - r * 0.16), pt(cx + r * 0.18, cy - r * 0.16)],
       role: eyeRole,
+      ...(eyeHex ? { fixedHex: eyeHex } : { shade: -0.25 }),
       stroke: 'detail',
-      shade: -0.25,
     });
   } else if (mouthStyle === 'snout') {
-    // Cozy rounded animal muzzle + button nose + friendly grin
+    // Cozy rounded animal muzzle + espresso button nose + warm friendly grin
     out.push({
       kind: 'poly',
       points: ovalPolygon(cx, cy - r * 0.28, r * 0.44, r * 0.32, 12),
       role: snoutRole,
+      ...(snoutHex ? { fixedHex: snoutHex } : {}),
       stroke: 'detail',
       bwFill: 'white',
       smooth: true,
@@ -2123,9 +2219,9 @@ export function characterFacePrimitives(
       kind: 'poly',
       points: ovalPolygon(cx, cy - r * 0.16, r * 0.18, r * 0.12, 10),
       role: eyeRole,
+      ...(eyeHex ? { fixedHex: eyeHex } : { shade: -0.32 }),
       stroke: 'detail',
       bwFill: 'white',
-      shade: -0.32,
     });
     out.push({
       kind: 'polyline',
@@ -2135,8 +2231,8 @@ export function characterFacePrimitives(
         pt(cx + r * 0.22, cy - r * 0.34),
       ],
       role: eyeRole,
+      ...(mouthHex ? { fixedHex: mouthHex } : { shade: -0.25 }),
       stroke: 'detail',
-      shade: -0.25,
       smooth: true,
     });
   }
@@ -2291,17 +2387,27 @@ export interface StandeeStickerBackingOptions {
   readonly waistRatio?: number;
   readonly haloRole?: ColorRole;
   readonly shadowRole?: ColorRole;
+  /** Optional subtle translucent inner halo glow behind the character (default `false` so `StandeeCharacter.backgroundColor` shows edge-to-edge). */
   readonly includeHalo?: boolean;
+  /** Optional fixed hex for the subtle inner halo glow (default `'#fffdf9'`). */
+  readonly haloFixedHex?: string;
+  /** Optional opacity for the subtle inner halo glow (default `0.24`, clamped `< 0.99` for B&W Coloring-Page skip). */
+  readonly haloOpacity?: number;
   readonly includeGroundShadow?: boolean;
   readonly groundShadowYRatio?: number;
+  /** Optional opacity for the grounded feet shadow oval (default `0.24`, clamped `< 0.99` for B&W Coloring-Page skip). */
+  readonly shadowOpacity?: number;
 }
 
 /**
- * Builds the optional warm-cream protective sticker halo (`#faf7f0` via `trim` role) and soft
- * grounded contact shadow oval for A-frame standee front/back panels.
- * Both overlays use `stroke: 'none'` + `opacity < 0.999` + `bwFill: 'white'` so B&W Coloring-Page
- * mode omits them cleanly while Color Print gets a die-cut sticker border & grounded feet shadow.
- * Every vertex stays strictly inside `aFrameSilhouette(widthMm, heightMm, topBridgeWidthMm, ...)`.
+ * Builds the soft grounded contact shadow oval (`opacity: 0.24`) and an optional subtle
+ * translucent inner halo glow (`fixedHex: '#fffdf9'`, `opacity: 0.24`) for A-frame standee
+ * front/back panels.
+ *
+ * The card itself renders `StandeeCharacter.backgroundColor` cleanly edge-to-edge (no opaque
+ * full-card cover polygon). Both overlays use `stroke: 'none'` + `opacity < 0.999` + `bwFill: 'white'`
+ * so B&W Coloring-Page mode omits them cleanly. Every vertex stays strictly inside
+ * `aFrameSilhouette(widthMm, heightMm, topBridgeWidthMm, ...)`.
  */
 export function standeeStickerBacking(
   widthMm: number,
@@ -2315,9 +2421,12 @@ export function standeeStickerBacking(
   const waistRatio = options?.waistRatio ?? 0.88;
   const haloRole: ColorRole = options?.haloRole ?? 'trim';
   const shadowRole: ColorRole = options?.shadowRole ?? 'secondary';
-  const includeHalo = options?.includeHalo ?? true;
+  const includeHalo = options?.includeHalo ?? false;
+  const haloFixedHex = options?.haloFixedHex ?? '#fffdf9';
+  const haloOpacity = clampVal(options?.haloOpacity ?? 0.24, 0.05, 0.95);
   const includeGroundShadow = options?.includeGroundShadow ?? true;
   const shadowYRatio = options?.groundShadowYRatio ?? 0.085;
+  const shadowOpacity = clampVal(options?.shadowOpacity ?? 0.24, 0.05, 0.95);
 
   const out: ArtPrimitive[] = [];
 
@@ -2325,9 +2434,9 @@ export function standeeStickerBacking(
     const outer = aFrameSilhouette(w, h, topBridgeWidthMm, shoulderRatio, waistRatio);
     const cx = w * 0.5;
     const cy = h * 0.5;
-    // Shrink strictly inward toward centroid (inset >= 1.1 mm) so decals never cross silhouette cutline
-    const scaleX = Math.max(0.75, (w - 2.4) / w);
-    const scaleY = Math.max(0.8, (h - 2.4) / h);
+    // Shrink strictly inward toward centroid so the subtle glow frames the character inside the pastel card backdrop
+    const scaleX = Math.max(0.68, Math.min(0.82, (w - 4.4) / w));
+    const scaleY = Math.max(0.72, Math.min(0.82, (h - 4.8) / h));
     const insetPoly: Vec2[] = outer.map((p) =>
       pt(cx + (p.x - cx) * scaleX, cy + (p.y - cy) * scaleY),
     );
@@ -2335,9 +2444,10 @@ export function standeeStickerBacking(
       kind: 'poly',
       points: insetPoly,
       role: haloRole,
+      fixedHex: haloFixedHex,
       stroke: 'none',
       bwFill: 'white',
-      opacity: 0.94,
+      opacity: haloOpacity,
       smooth: true,
     });
   }
@@ -2353,7 +2463,7 @@ export function standeeStickerBacking(
       stroke: 'none',
       bwFill: 'white',
       shade: -0.22,
-      opacity: 0.28,
+      opacity: shadowOpacity,
       smooth: true,
     });
   }

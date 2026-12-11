@@ -329,18 +329,19 @@ describe('Classroom Pack Multi-Page Batch PDF Exporter (Wave 2)', () => {
     expect(res.entriesCount).toBe(3);
     expect(res.rows).toHaveLength(3);
     expect(res.totalStudentSheets).toBe(4); // 2 + 1 + 1
-    expect(res.totalFoldGuidePages).toBe(3); // Mode 2 default: 1 B&W Fold-Guide per unique student world
-    expect(res.foldGuidePageRange).toEqual([2, 4]);
-    expect(res.cutoutPageRange).toEqual([5, 8]);
-    expect(res.totalPages).toBe(8); // 1 summary + 3 fold-guides + 4 student sheets
+    // R16: doc1 has non-base pieces (1 Fold-Guide); doc2 & doc3 are blank stages (0 Fold-Guides)
+    expect(res.totalFoldGuidePages).toBe(1);
+    expect(res.foldGuidePageRange).toEqual([2, 2]);
+    expect(res.cutoutPageRange).toEqual([3, 6]);
+    expect(res.totalPages).toBe(6); // 1 summary + 1 fold-guide + 4 student sheets
     expect(res.allScissorsSafe).toBe(true);
 
     const text = pdfToLatin1(res.pdfBytes);
     expect(text.startsWith('%PDF-1.4\n')).toBe(true);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
-    expect(text).toContain('/Count 8 >>');
-    expect(text).toContain('Fold-Guides: pp. 2-4');
-    expect(text).toContain('Cut-Outs: pp. 5-8');
+    expect(text).toContain('/Count 6 >>');
+    expect(text).toContain('Fold-Guides: pp. 2');
+    expect(text).toContain('Cut-Outs: pp. 3-6');
     expect(text).toContain('Grade 4 Storybook Dioramas');
     expect(text).toContain('Class 4B');
     expect(text).toContain('Ms. Rivera');

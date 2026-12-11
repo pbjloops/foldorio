@@ -409,11 +409,11 @@ export function expandArtPrimitiveToDecal(
   panel: DecalTargetPanel,
   palette: Readonly<Record<ColorRole, string>>,
 ): PanelDecal {
-  const roleColor = palette[prim.role] ?? '#888888';
+  const baseColor = prim.fixedHex ?? palette[prim.role] ?? '#888888';
   const opacity = normalizeArtOpacity(prim.opacity);
 
   if (prim.kind === 'polyline') {
-    const shadedStroke = applyColorShade(roleColor, prim.shade, 0);
+    const shadedStroke = applyColorShade(baseColor, prim.shade, 0);
     const points = prim.smooth ? smoothPolylineChaikin(prim.points) : prim.points;
     const isMajor = prim.stroke === 'major';
     return {
@@ -450,7 +450,7 @@ export function expandArtPrimitiveToDecal(
   const areaMm2 = polygonArea2D(points);
   const isBroadFill = areaMm2 >= BROAD_FILL_AREA_MM2 && (opacity === undefined || opacity >= 0.85);
   const minLightnessL = isBroadFill ? PRINT_SAFE_MIN_L_FILL : PRINT_SAFE_MIN_L_ACCENT;
-  const fillHex = applyColorShade(roleColor, prim.shade, minLightnessL);
+  const fillHex = applyColorShade(baseColor, prim.shade, minLightnessL);
 
   const strokeTier = prim.stroke ?? 'detail';
   const hasStroke = strokeTier !== 'none';

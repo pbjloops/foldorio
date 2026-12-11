@@ -19,6 +19,10 @@ import type {
   WorldThemeId,
 } from '../types.ts';
 import {
+  CAPTION_MAX_FONT_SIZE_PT,
+  CAPTION_MIN_FONT_SIZE_PT,
+  CAPTION_MIN_HEIGHT_MM,
+  CAPTION_MIN_WIDTH_MM,
   FOLDORIO_SCHEMA_VERSION,
   PAPER_STOCK_PRESETS,
   SCISSORS_SAFE_CONSTANTS,
@@ -454,6 +458,9 @@ export function validateDocumentSchema(
       if (st.customColors !== undefined) {
         validatePaletteOverride(st.customColors, `${p}.customColors`, errors);
       }
+      if (st.backgroundColor !== undefined && !isNonEmptyString(st.backgroundColor)) {
+        errors.push(`${p}.backgroundColor must be a non-empty string`);
+      }
     }
   }
 
@@ -651,6 +658,34 @@ export function validateDocumentSchema(
       if (cap.color !== undefined && !isNonEmptyString(cap.color)) {
         errors.push('caption.color must be a non-empty string');
       }
+      if (cap.xMm !== undefined && !isFiniteNumber(cap.xMm)) {
+        errors.push('caption.xMm must be a finite number');
+      }
+      if (cap.yMm !== undefined && (!isFiniteNumber(cap.yMm) || cap.yMm < 0)) {
+        errors.push('caption.yMm must be a non-negative finite number');
+      }
+      if (
+        cap.widthMm !== undefined &&
+        (!isFiniteNumber(cap.widthMm) || cap.widthMm < CAPTION_MIN_WIDTH_MM || cap.widthMm > 420)
+      ) {
+        errors.push(`caption.widthMm must be a finite number in [${CAPTION_MIN_WIDTH_MM}, 420]`);
+      }
+      if (
+        cap.heightMm !== undefined &&
+        (!isFiniteNumber(cap.heightMm) || cap.heightMm < CAPTION_MIN_HEIGHT_MM || cap.heightMm > 150)
+      ) {
+        errors.push(`caption.heightMm must be a finite number in [${CAPTION_MIN_HEIGHT_MM}, 150]`);
+      }
+      if (
+        cap.fontSizePt !== undefined &&
+        (!isFiniteNumber(cap.fontSizePt) ||
+          cap.fontSizePt < CAPTION_MIN_FONT_SIZE_PT ||
+          cap.fontSizePt > CAPTION_MAX_FONT_SIZE_PT)
+      ) {
+        errors.push(
+          `caption.fontSizePt must be a finite number in [${CAPTION_MIN_FONT_SIZE_PT}, ${CAPTION_MAX_FONT_SIZE_PT}]`,
+        );
+      }
     }
   }
 
@@ -667,7 +702,7 @@ export function canonicalizeValue(value: unknown, keyHint?: string, parentKey?: 
       return roundDeg(value);
     }
     if (
-      (keyHint && (keyHint.endsWith('Mm') || keyHint === 'depthSlot')) ||
+      (keyHint && (keyHint.endsWith('Mm') || keyHint.endsWith('Pt') || keyHint === 'depthSlot')) ||
       parentKey === 'stagePosMm' ||
       parentKey === 'posMm' ||
       parentKey === 'outlineMm' ||

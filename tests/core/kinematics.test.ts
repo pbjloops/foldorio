@@ -123,5 +123,36 @@ describe('core/kinematics', () => {
     const k0 = pose0.standees[0]!;
     expect(k0.trayProgress).toBe(1);
     expect(k0.footCenterWorldMm.z).toBeGreaterThan(doc.stage.heightMm * 0.5 + 10);
+
+    // R18: Standee backgroundColor defaults to Warm Cream '#FAF5E8' and propagates custom hex to front/back/base panels
+    expect(k90.frontPanel.color).toBe('#FAF5E8');
+    expect(k90.backPanel.color).toBe('#FAF5E8');
+    expect(k90.basePanel.color).toBe('#FAF5E8');
+
+    const customBgDoc = {
+      ...doc,
+      standees: doc.standees.map((st, idx) =>
+        idx === 0 ? { ...st, backgroundColor: '#D9EEDF' } : st,
+      ),
+      caption: {
+        ...doc.caption!,
+        placement: 'backdrop-header' as const,
+        xMm: 15,
+        yMm: 40,
+        widthMm: 90,
+        heightMm: 18,
+        fontSizePt: 15,
+      },
+    };
+    const customPose = solveStagePose(compileScene(customBgDoc, TEST_CATALOG), 90);
+    expect(customPose.standees[0]!.frontPanel.color).toBe('#D9EEDF');
+    expect(customPose.standees[0]!.backPanel.color).toBe('#D9EEDF');
+    expect(customPose.standees[0]!.basePanel.color).toBe('#D9EEDF');
+    expect(customPose.standees[1]!.frontPanel.color).toBe('#FAF5E8');
+    expect(customPose.caption?.xMm).toBe(15);
+    expect(customPose.caption?.yMm).toBe(40);
+    expect(customPose.caption?.widthMm).toBe(90);
+    expect(customPose.caption?.heightMm).toBe(18);
+    expect(customPose.caption?.fontSizePt).toBe(15);
   });
 });

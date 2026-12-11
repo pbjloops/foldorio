@@ -14,7 +14,12 @@ import type {
   SheetPlacement,
   Vec2,
 } from '../types.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import {
+  CAPTION_MAX_FONT_SIZE_PT,
+  CAPTION_MIN_FONT_SIZE_PT,
+  DEFAULT_CAPTION_FONT_SIZE_PT,
+  SCISSORS_SAFE_CONSTANTS,
+} from '../types.ts';
 import {
   BW_STROKE_WIDTH_DETAIL_MM,
   BW_STROKE_WIDTH_MAJOR_MM,
@@ -86,6 +91,21 @@ export const MOUNTAIN_DASH_MM: readonly number[] = [5.0, 1.8, 1.2, 1.8];
 export const VALLEY_DASH_MM: readonly number[] = [2.2, 2.2];
 export const GLUE_BORDER_DASH_MM: readonly number[] = [2.0, 1.5];
 
+/** Colorblind-safe low-ink Fold-Guide & Color-mode crease palette (R15/R16). */
+export const FOLD_GUIDE_MOUNTAIN_HEX = '#C83E2B';
+export const FOLD_GUIDE_MOUNTAIN_RGB: readonly [number, number, number] =
+  parseHexRgb(FOLD_GUIDE_MOUNTAIN_HEX);
+export const FOLD_GUIDE_VALLEY_HEX = '#1D5FA7';
+export const FOLD_GUIDE_VALLEY_RGB: readonly [number, number, number] =
+  parseHexRgb(FOLD_GUIDE_VALLEY_HEX);
+export const FOLD_GUIDE_CREASE_WIDTH_MM = 0.48;
+export const FOLD_GUIDE_MOUNTAIN_DASH_MM: readonly number[] = [4.5, 1.5, 1.0, 1.5];
+export const FOLD_GUIDE_VALLEY_DASH_MM: readonly number[] = [2.2, 1.8];
+export const FOLD_GUIDE_ART_STROKE_HEX = '#6E6E6E';
+export const FOLD_GUIDE_ART_STROKE_RGB: readonly [number, number, number] =
+  parseHexRgb(FOLD_GUIDE_ART_STROKE_HEX);
+export const FOLD_GUIDE_ART_STROKE_WIDTH_MM = 0.2;
+
 export const COLOR_LINE_STYLES: Readonly<Record<LineKind, StrokeStyleSpec>> = {
   cut: {
     hex: '#1A1E22',
@@ -100,14 +120,14 @@ export const COLOR_LINE_STYLES: Readonly<Record<LineKind, StrokeStyleSpec>> = {
     dashMm: [],
   },
   mountain: {
-    hex: '#C84B31',
-    rgb: parseHexRgb('#C84B31'),
+    hex: FOLD_GUIDE_MOUNTAIN_HEX,
+    rgb: FOLD_GUIDE_MOUNTAIN_RGB,
     widthMm: 0.32,
     dashMm: MOUNTAIN_DASH_MM,
   },
   valley: {
-    hex: '#1F7A63',
-    rgb: parseHexRgb('#1F7A63'),
+    hex: FOLD_GUIDE_VALLEY_HEX,
+    rgb: FOLD_GUIDE_VALLEY_RGB,
     widthMm: 0.32,
     dashMm: VALLEY_DASH_MM,
   },
@@ -585,6 +605,50 @@ export function fitTextFontSizePt(
   if (text.length === 0) return preferredPt;
   const maxPt = (maxWidthMm * MM_TO_PT) / (text.length * CHAR_WIDTH_RATIO);
   return Math.max(minPt, Math.min(preferredPt, maxPt));
+}
+
+export function resolveCaptionFontSizes(
+  caption: { readonly fontSizePt?: number },
+  title: string,
+  author: string | undefined,
+  boxWidthMm: number,
+  boxHeightMm: number,
+): {
+  readonly titlePt: number;
+  readonly authorPt: number;
+  readonly titleOffsetMm: number;
+  readonly authorOffsetMm: number;
+} {
+  const rawPt =
+    caption.fontSizePt !== undefined && Number.isFinite(caption.fontSizePt)
+      ? caption.fontSizePt
+      : DEFAULT_CAPTION_FONT_SIZE_PT;
+  const preferredTitlePt = Math.max(
+    CAPTION_MIN_FONT_SIZE_PT,
+    Math.min(CAPTION_MAX_FONT_SIZE_PT, rawPt),
+  );
+  const safeW = Math.max(20, boxWidthMm);
+  const safeH = Math.max(8, boxHeightMm);
+
+  if (title && author) {
+    const maxTitleByH = safeH * 0.46 * MM_TO_PT;
+    const titlePt = fitTextFontSizePt(title, Math.min(preferredTitlePt, maxTitleByH), safeW, 6.0);
+    const preferredAuthorPt = preferredTitlePt * 0.68;
+    const authorPt = fitTextFontSizePt(
+      author,
+      Math.min(preferredAuthorPt, maxTitleByH * 0.68),
+      safeW,
+      4.8,
+    );
+    const titleOffsetMm = Math.min(safeH * 0.24, Math.max(1.8, (authorPt / MM_TO_PT) * 0.78));
+    const authorOffsetMm = Math.min(safeH * 0.28, Math.max(2.4, (titlePt / MM_TO_PT) * 0.72));
+    return { titlePt, authorPt, titleOffsetMm, authorOffsetMm };
+  }
+
+  const single = title || author || '';
+  const maxSingleByH = safeH * 0.68 * MM_TO_PT;
+  const titlePt = fitTextFontSizePt(single, Math.min(preferredTitlePt, maxSingleByH), safeW, 6.0);
+  return { titlePt, authorPt: 0, titleOffsetMm: 0, authorOffsetMm: 0 };
 }
 
 export function formatGlueStepText(step: GlueOrderStep, locale: LocaleId): string {

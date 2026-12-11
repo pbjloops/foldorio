@@ -39,7 +39,17 @@ import type {
   Vec2,
   VFoldMechanism,
 } from '../types.ts';
-import { SCISSORS_SAFE_CONSTANTS } from '../types.ts';
+import {
+  CAPTION_MAX_FONT_SIZE_PT,
+  CAPTION_MIN_FONT_SIZE_PT,
+  CAPTION_MIN_HEIGHT_MM,
+  CAPTION_MIN_WIDTH_MM,
+  CAPTION_STAGE_MARGIN_MM,
+  DEFAULT_CAPTION_FONT_SIZE_PT,
+  DEFAULT_STANDEE_BACKGROUND_COLOR,
+  SCENE_CAPTION_TARGET_ID,
+  SCISSORS_SAFE_CONSTANTS,
+} from '../types.ts';
 import {
   clamp,
   degToRad,
@@ -377,6 +387,81 @@ function resolveParallelStageDepthMm(
   return roundMm(Math.min(nominalDepthMm, maxSafeDepth));
 }
 
+function isCaptionTargetId(targetId: string): boolean {
+  return targetId === SCENE_CAPTION_TARGET_ID || targetId === 'caption';
+}
+
+function resolveCaptionGeometry(doc: FoldorioDocument):
+  | {
+      readonly xMm: number;
+      readonly yMm: number;
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly fontSizePt: number;
+      readonly nominalWidthMm: number;
+      readonly nominalHeightMm: number;
+      readonly rectLocalMm: AABB2D;
+    }
+  | undefined {
+  const cap = doc.caption;
+  if (!cap) return undefined;
+
+  const stageW = doc.stage.widthMm;
+  const halfW = stageW * 0.5;
+  const halfH = doc.stage.heightMm * 0.5;
+  const margin = CAPTION_STAGE_MARGIN_MM;
+
+  const targetW = cap.placement === 'backdrop-header' ? 130 : 120;
+  const nominalWidthMm = Math.min(targetW, Math.max(40, stageW - 12));
+  const nominalHeightMm = Math.min(16, Math.max(10, halfH * 0.28));
+
+  const maxW = Math.max(CAPTION_MIN_WIDTH_MM, stageW - 4);
+  const maxH = Math.max(CAPTION_MIN_HEIGHT_MM, halfH - 4);
+
+  const rawW = cap.widthMm !== undefined && Number.isFinite(cap.widthMm) ? cap.widthMm : nominalWidthMm;
+  const rawH = cap.heightMm !== undefined && Number.isFinite(cap.heightMm) ? cap.heightMm : nominalHeightMm;
+  const widthMm = roundMm(clamp(rawW, CAPTION_MIN_WIDTH_MM, maxW));
+  const heightMm = roundMm(clamp(rawH, CAPTION_MIN_HEIGHT_MM, maxH));
+
+  const maxCenterX = Math.max(0, halfW - margin - widthMm * 0.5);
+  const rawX = cap.xMm !== undefined && Number.isFinite(cap.xMm) ? cap.xMm : 0;
+  const xMm = roundMm(clamp(rawX, -maxCenterX, maxCenterX));
+
+  const defaultMaxY = roundMm(halfH - 2);
+  const defaultMinY = roundMm(Math.max(2, defaultMaxY - heightMm));
+  const defaultCenterY = (defaultMinY + defaultMaxY) * 0.5;
+  const minCenterY = margin + heightMm * 0.5;
+  const maxCenterY = Math.max(minCenterY, halfH - margin - heightMm * 0.5);
+  const rawY = cap.yMm !== undefined && Number.isFinite(cap.yMm) ? cap.yMm : defaultCenterY;
+  const yMm = roundMm(clamp(rawY, minCenterY, maxCenterY));
+
+  const minX = roundMm(clamp(halfW + xMm - widthMm * 0.5, margin, Math.max(margin, stageW - margin - widthMm)));
+  const maxX = roundMm(minX + widthMm);
+  const minY = roundMm(clamp(yMm - heightMm * 0.5, margin, Math.max(margin, halfH - margin - heightMm)));
+  const maxY = roundMm(minY + heightMm);
+
+  const fontSizePt = roundMm(
+    clamp(
+      cap.fontSizePt !== undefined && Number.isFinite(cap.fontSizePt)
+        ? cap.fontSizePt
+        : DEFAULT_CAPTION_FONT_SIZE_PT,
+      CAPTION_MIN_FONT_SIZE_PT,
+      CAPTION_MAX_FONT_SIZE_PT,
+    ),
+  );
+
+  return {
+    xMm: roundMm((minX + maxX) * 0.5 - halfW),
+    yMm: roundMm((minY + maxY) * 0.5),
+    widthMm,
+    heightMm,
+    fontSizePt,
+    nominalWidthMm,
+    nominalHeightMm,
+    rectLocalMm: { minX, minY, maxX, maxY },
+  };
+}
+
 function resolveSceneCaption(doc: FoldorioDocument): ResolvedCaption | undefined {
   const cap = doc.caption;
   if (!cap) return undefined;
@@ -395,16 +480,8 @@ function resolveSceneCaption(doc: FoldorioDocument): ResolvedCaption | undefined
     return undefined;
   }
 
-  const stageW = doc.stage.widthMm;
-  const halfH = doc.stage.heightMm * 0.5;
-  const targetW = cap.placement === 'backdrop-header' ? 130 : 120;
-  const w = Math.min(targetW, Math.max(40, stageW - 12));
-  const h = Math.min(16, Math.max(10, halfH * 0.28));
-  const minX = roundMm((stageW - w) * 0.5);
-  const maxX = roundMm(minX + w);
-  const maxY = roundMm(halfH - 2);
-  const minY = roundMm(Math.max(2, maxY - h));
-  const rectLocalMm: AABB2D = { minX, minY, maxX, maxY };
+  const geom = resolveCaptionGeometry(doc);
+  if (!geom) return undefined;
 
   return {
     title,
@@ -414,7 +491,12 @@ function resolveSceneCaption(doc: FoldorioDocument): ResolvedCaption | undefined
     placement: cap.placement,
     style: cap.style,
     color: cap.color ?? '#25292E',
-    rectLocalMm,
+    xMm: geom.xMm,
+    yMm: geom.yMm,
+    widthMm: geom.widthMm,
+    heightMm: geom.heightMm,
+    fontSizePt: geom.fontSizePt,
+    rectLocalMm: geom.rectLocalMm,
   };
 }
 
@@ -1053,6 +1135,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       silhouetteOutline: profile.silhouetteOutline,
       color: palette.primary,
       secondaryColor: palette.secondary,
+      backgroundColor: st.backgroundColor?.trim() || DEFAULT_STANDEE_BACKGROUND_COLOR,
       frontDecals,
       backDecals,
       ...(customAsset ? { customAssetId: customAsset.id } : {}),
@@ -2494,6 +2577,48 @@ export function createDragSession(
     };
   }
 
+  // 4. Free-placed SceneCaption (drags freely on both base-front and base-back)
+  if (isCaptionTargetId(targetId) && doc.caption) {
+    const geom = resolveCaptionGeometry(doc);
+    if (!geom) return null;
+    const compiled = compileScene(doc, catalog);
+    const tabs = computeMechanismTabFootprints(compiled);
+    const glueZonesFront = tabs
+      .filter((tb) => tb.hostPieceId === 'stage-base' && tb.hostPage === 'front')
+      .map((tb) => tb.polygon);
+    const glueZonesBack = tabs
+      .filter((tb) => tb.hostPieceId === 'stage-base' && tb.hostPage === 'back')
+      .map((tb) => tb.polygon);
+
+    const openRad = degToRad(clamp(doc.defaultAngleDeg, 0, 180));
+    const initialPosWorldMm =
+      doc.caption.placement === 'backdrop-header'
+        ? vec3(geom.xMm, roundMm(geom.yMm * Math.sin(openRad)), roundMm(geom.yMm * Math.cos(openRad)))
+        : vec3(geom.xMm, 0, geom.yMm);
+
+    return {
+      targetId: SCENE_CAPTION_TARGET_ID,
+      kind: 'caption',
+      captionPlacement: doc.caption.placement,
+      initialXMm: geom.xMm,
+      initialZMm: geom.yMm,
+      initialPosWorldMm,
+      footprintWidthMm: geom.widthMm,
+      footprintDepthMm: geom.heightMm,
+      heightMm: geom.heightMm,
+      zone: 'surface-decal',
+      stageWidthMm,
+      stageHalfDepthMm,
+      edgeMarginMm: CAPTION_STAGE_MARGIN_MM,
+      thicknessMm,
+      siblingIntervals: [],
+      glueZonesFront,
+      glueZonesBack,
+      tabClearanceMm,
+      openAngleDeg: doc.defaultAngleDeg,
+    };
+  }
+
   return null;
 }
 
@@ -2503,7 +2628,11 @@ export function createDragSession(
  */
 export function previewDrag(
   session: DragSession,
-  rawPosMm: { readonly x: number; readonly z: number },
+  rawPosMm: {
+    readonly x: number;
+    readonly z: number;
+    readonly captionPlacement?: 'front-apron' | 'backdrop-header';
+  },
 ): DragPreviewResult {
   const halfW = session.stageWidthMm * 0.5;
   const halfDepth = session.stageHalfDepthMm;
@@ -2511,6 +2640,68 @@ export function previewDrag(
   const sep = session.tabClearanceMm ?? SCISSORS_SAFE_CONSTANTS.TAB_SEPARATION_MM;
   const rx = Number.isFinite(rawPosMm.x) ? rawPosMm.x : session.initialXMm;
   const rz = Number.isFinite(rawPosMm.z) ? rawPosMm.z : session.initialZMm;
+
+  // 0. Free-placed SceneCaption (drags freely on base-front 'front-apron' & base-back 'backdrop-header')
+  if (session.kind === 'caption') {
+    const capMargin = CAPTION_STAGE_MARGIN_MM;
+    const hw = session.footprintWidthMm * 0.5;
+    const hh = session.footprintDepthMm * 0.5;
+    const targetPlacement: 'front-apron' | 'backdrop-header' =
+      rawPosMm.captionPlacement !== undefined
+        ? rawPosMm.captionPlacement
+        : rz < -1e-6
+          ? 'backdrop-header'
+          : (session.captionPlacement ?? 'front-apron');
+    const rawDistFromSpine = rawPosMm.captionPlacement !== undefined ? Math.abs(rz) : Math.abs(rz);
+
+    const maxCenterX = Math.max(0, halfW - capMargin - hw);
+    const minCenterY = capMargin + hh;
+    const maxCenterY = Math.max(minCenterY, halfDepth - capMargin - hh);
+
+    const xMm = roundMm(clamp(rx, -maxCenterX, maxCenterX));
+    const yMm = roundMm(clamp(rawDistFromSpine, minCenterY, maxCenterY));
+    const snapped = Math.abs(xMm - rx) > 0.05 || Math.abs(yMm - rawDistFromSpine) > 0.05;
+
+    const capPoly: Polygon2D = [
+      { x: xMm - hw, y: yMm - hh },
+      { x: xMm + hw, y: yMm - hh },
+      { x: xMm + hw, y: yMm + hh },
+      { x: xMm - hw, y: yMm + hh },
+    ];
+    const hostZones =
+      targetPlacement === 'backdrop-header'
+        ? (session.glueZonesBack ?? [])
+        : (session.glueZonesFront ?? []);
+    let overlapsGlueZone = false;
+    for (let i = 0; i < hostZones.length; i++) {
+      if (polygonsOverlap2D(capPoly, hostZones[i]!, 0)) {
+        overlapsGlueZone = true;
+        break;
+      }
+    }
+
+    const openRad = degToRad(clamp(session.openAngleDeg ?? 90, 0, 180));
+    const nextWorld =
+      targetPlacement === 'backdrop-header'
+        ? vec3(xMm, roundMm(yMm * Math.sin(openRad)), roundMm(yMm * Math.cos(openRad)))
+        : vec3(xMm, 0, yMm);
+    const deltaWorldMm = vec3(
+      roundMm(nextWorld.x - session.initialPosWorldMm.x),
+      roundMm(nextWorld.y - session.initialPosWorldMm.y),
+      roundMm(nextWorld.z - session.initialPosWorldMm.z),
+    );
+
+    return {
+      valid: true,
+      snapped,
+      xMm,
+      zMm: yMm,
+      captionPlacement: targetPlacement,
+      overlapsGlueZone,
+      zone: 'surface-decal',
+      deltaWorldMm,
+    };
+  }
 
   // 1. Surface decals (floor or hinged backdrop)
   if (session.kind === 'decal') {
@@ -3879,6 +4070,65 @@ export function computeSafeResizeBounds(
     };
   }
 
+  // 4. Free-placed SceneCaption (independent width + height + uniform resize)
+  if (isCaptionTargetId(targetId) && doc.caption) {
+    const geom = resolveCaptionGeometry(doc);
+    if (!geom) return null;
+
+    const nomW = Math.max(1, geom.nominalWidthMm);
+    const nomH = Math.max(1, geom.nominalHeightMm);
+    const minW = CAPTION_MIN_WIDTH_MM;
+    const maxW = roundMm(Math.max(minW, stageW - 4));
+    const minH = CAPTION_MIN_HEIGHT_MM;
+    const maxH = roundMm(Math.max(minH, halfDepth - 4));
+
+    const minScaleX = ceilScale3(minW / nomW);
+    const maxScaleX = floorScale3(maxW / nomW);
+    const minScaleY = ceilScale3(minH / nomH);
+    const maxScaleY = floorScale3(maxH / nomH);
+    const maxScale = Math.max(minScaleX, Math.min(maxScaleX, maxScaleY));
+    const minScale = Math.min(maxScale, Math.max(minScaleX, minScaleY));
+
+    const curScaleX = roundScale3(geom.widthMm / nomW);
+    const curScaleY = roundScale3(geom.heightMm / nomH);
+    const curScale = roundScale3(Math.sqrt(Math.max(1e-4, curScaleX * curScaleY)));
+
+    const boundsBlock = {
+      minScale,
+      maxScale,
+      minScaleX,
+      maxScaleX,
+      minScaleY,
+      maxScaleY,
+      minWidthMm: minW,
+      maxWidthMm: maxW,
+      minHeightMm: minH,
+      maxHeightMm: maxH,
+    };
+
+    return {
+      objectId: SCENE_CAPTION_TARGET_ID,
+      kind: 'caption',
+      allowWidth: true,
+      allowHeight: true,
+      current: {
+        scale: curScale,
+        scaleX: curScaleX,
+        scaleY: curScaleY,
+        widthMm: geom.widthMm,
+        heightMm: geom.heightMm,
+        depthMm: geom.heightMm,
+      },
+      safe: boundsBlock,
+      pro: boundsBlock,
+      limitReasons: {
+        maxHeight: 'stage-height',
+        maxWidth: 'stage-edge',
+        minSize: 'recipe-min',
+      },
+    };
+  }
+
   return null;
 }
 
@@ -3951,19 +4201,77 @@ export function applyDragPreviewToDocument(
     };
   }
 
+  if (isCaptionTargetId(targetId) && doc.caption) {
+    const nextPlacement = preview.captionPlacement ?? doc.caption.placement;
+    const nextDoc: FoldorioDocument = {
+      ...doc,
+      caption: {
+        ...doc.caption,
+        placement: nextPlacement,
+        xMm: roundMm(preview.xMm),
+        yMm: roundMm(preview.zMm),
+      },
+    };
+    const clamped = resolveCaptionGeometry(nextDoc);
+    if (!clamped) return nextDoc;
+    return {
+      ...nextDoc,
+      caption: {
+        ...nextDoc.caption!,
+        xMm: clamped.xMm,
+        yMm: clamped.yMm,
+      },
+    };
+  }
+
   return doc;
 }
 
 /**
  * Atomically applies a continuous resize patch (`scale`, optional `scaleX`/`scaleY`) to a
- * `PlacedObject`, `StandeeCharacter`, or `SurfaceDecal`. Omits `scaleX`/`scaleY` when uniform
- * (within 1e-4 of `scale`) to keep documents and QR payloads compact.
+ * `PlacedObject`, `StandeeCharacter`, `SurfaceDecal`, or free-placed `SceneCaption`.
+ * Omits `scaleX`/`scaleY` when uniform (within 1e-4 of `scale`) to keep documents and QR payloads compact.
  */
 export function applyResizeToDocument(
   doc: FoldorioDocument,
   targetId: string,
   patch: { readonly scale: number; readonly scaleX?: number; readonly scaleY?: number },
 ): FoldorioDocument {
+  if (isCaptionTargetId(targetId) && doc.caption) {
+    const geom = resolveCaptionGeometry(doc);
+    if (!geom) return doc;
+    const stageW = doc.stage.widthMm;
+    const halfDepth = doc.stage.heightMm * 0.5;
+    const sx = Number.isFinite(patch.scaleX) ? patch.scaleX! : patch.scale;
+    const sy = Number.isFinite(patch.scaleY) ? patch.scaleY! : patch.scale;
+    const nextW = roundMm(
+      clamp(geom.nominalWidthMm * sx, CAPTION_MIN_WIDTH_MM, Math.max(CAPTION_MIN_WIDTH_MM, stageW - 4)),
+    );
+    const nextH = roundMm(
+      clamp(geom.nominalHeightMm * sy, CAPTION_MIN_HEIGHT_MM, Math.max(CAPTION_MIN_HEIGHT_MM, halfDepth - 4)),
+    );
+    const draft: FoldorioDocument = {
+      ...doc,
+      caption: {
+        ...doc.caption,
+        widthMm: nextW,
+        heightMm: nextH,
+      },
+    };
+    const clamped = resolveCaptionGeometry(draft);
+    if (!clamped) return draft;
+    return {
+      ...draft,
+      caption: {
+        ...draft.caption!,
+        xMm: clamped.xMm,
+        yMm: clamped.yMm,
+        widthMm: clamped.widthMm,
+        heightMm: clamped.heightMm,
+      },
+    };
+  }
+
   const sc = roundScale3(clamp(patch.scale, SCHEMA_MIN_SCALE, SCHEMA_MAX_SCALE));
 
   if (doc.objects.some((o) => o.id === targetId)) {

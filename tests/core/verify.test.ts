@@ -235,4 +235,27 @@ describe('core/verify', () => {
     expect(budgetBw.coloringNoteMinutes).toBe(10);
     expect(budgetBw.minutes).toBe(budgetColor.minutes);
   });
+
+  it('emits a non-blocking CAPTION_GLUE_ZONE_OVERLAP warning when a free-placed title plate overlaps a stage-base glue zone (R17)', () => {
+    const doc = createSamplePlaysetDocument();
+    // Place caption right over the mid-stage keep/tower front glue tabs near spine
+    const overlappingDoc = {
+      ...doc,
+      caption: {
+        title: 'Overlap Test',
+        placement: 'front-apron' as const,
+        style: 'ribbon' as const,
+        xMm: 0,
+        yMm: 14,
+        widthMm: 100,
+        heightMm: 16,
+      },
+    };
+    const report = verifyScene(compileScene(overlappingDoc, TEST_CATALOG));
+    expect(report.valid).toBe(true); // Non-blocking advisory warning only!
+    const warn = report.diagnostics.find((d) => d.code === 'CAPTION_GLUE_ZONE_OVERLAP');
+    expect(warn).toBeDefined();
+    expect(warn!.severity).toBe('warning');
+    expect(warn!.objectId).toBe('scene-caption');
+  });
 });

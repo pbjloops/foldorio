@@ -79,4 +79,62 @@ describe('core/model', () => {
     const wrongVer = JSON.stringify({ ...doc, schemaVersion: 2 });
     expect(() => parseDocument(wrongVer)).toThrow(/schema/i);
   });
+
+  it('validates and deterministically rounds StandeeCharacter.backgroundColor and free SceneCaption fields (R17, R18)', () => {
+    const doc = createSamplePlaysetDocument();
+    const extended = {
+      ...doc,
+      standees: doc.standees.map((st, idx) =>
+        idx === 0 ? { ...st, backgroundColor: '#D8EBF6' } : st,
+      ),
+      caption: {
+        ...doc.caption!,
+        xMm: 14.567,
+        yMm: 28.124,
+        widthMm: 96.456,
+        heightMm: 18.234,
+        fontSizePt: 15.756,
+      },
+    };
+    expect(validateDocumentSchema(extended).valid).toBe(true);
+    const parsed = parseDocument(serializeDocument(extended));
+    expect(parsed.standees[0]!.backgroundColor).toBe('#D8EBF6');
+    expect(parsed.caption?.xMm).toBe(14.57);
+    expect(parsed.caption?.yMm).toBe(28.12);
+    expect(parsed.caption?.widthMm).toBe(96.46);
+    expect(parsed.caption?.heightMm).toBe(18.23);
+    expect(parsed.caption?.fontSizePt).toBe(15.76);
+
+    // Reject empty backgroundColor and out-of-range caption dimensions / fontSizePt
+    expect(
+      validateDocumentSchema({
+        ...extended,
+        standees: [{ ...extended.standees[0]!, backgroundColor: '   ' }],
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateDocumentSchema({
+        ...extended,
+        caption: { ...extended.caption!, widthMm: 20 },
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateDocumentSchema({
+        ...extended,
+        caption: { ...extended.caption!, heightMm: 5 },
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateDocumentSchema({
+        ...extended,
+        caption: { ...extended.caption!, fontSizePt: 30 },
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateDocumentSchema({
+        ...extended,
+        caption: { ...extended.caption!, yMm: -2 },
+      }).valid,
+    ).toBe(false);
+  });
 });
