@@ -34,9 +34,27 @@ export function detectDefaultLocale(): I18nLocale {
   }
 
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.language === 'string') {
-      if (navigator.language.toLowerCase().startsWith('de')) {
-        return 'de';
+    if (typeof navigator !== 'undefined') {
+      const candidates: string[] = [];
+      if (Array.isArray(navigator.languages)) {
+        for (const entry of navigator.languages) {
+          if (typeof entry === 'string' && entry.trim().length > 0) {
+            candidates.push(entry);
+          }
+        }
+      }
+      if (typeof navigator.language === 'string' && navigator.language.trim().length > 0) {
+        candidates.push(navigator.language);
+      }
+
+      for (const candidate of candidates) {
+        const primary = candidate.trim().toLowerCase().split(/[-_]/)[0];
+        if (primary === 'de') {
+          return 'de';
+        }
+        if (primary === 'en') {
+          return 'en';
+        }
       }
     }
   } catch {

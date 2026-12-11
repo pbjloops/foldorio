@@ -1460,6 +1460,49 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     expect(detectDefaultPageSize('de')).toBe('A4');
     expect(['A4', 'LETTER']).toContain(detectDefaultPageSize('en'));
   });
+
+  it('matches the first supported language in navigator.languages priority order', () => {
+    const origNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    const origLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+
+    try {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: { getItem: () => null },
+      });
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { language: 'fr-CH', languages: ['fr-CH', 'de-CH', 'en-US'] },
+      });
+      expect(detectDefaultLocale()).toBe('de');
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { language: 'en-US', languages: ['en-US', 'de-DE'] },
+      });
+      expect(detectDefaultLocale()).toBe('en');
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { language: 'es-ES', languages: ['es-ES', 'fr-FR'] },
+      });
+      expect(detectDefaultLocale()).toBe('en');
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { language: 'de-AT' },
+      });
+      expect(detectDefaultLocale()).toBe('de');
+    } finally {
+      if (origNavigator) {
+        Object.defineProperty(globalThis, 'navigator', origNavigator);
+      }
+      if (origLocalStorage) {
+        Object.defineProperty(globalThis, 'localStorage', origLocalStorage);
+      }
+    }
+  });
 });
 
 describe('Foldorio Procedural Paper SFX Engine (Zero TTS)', () => {
