@@ -522,8 +522,12 @@ describe('Live Integration Gate: All 10 Real Catalog Starter Scenes (compileScen
       const hasTiered = compiled.mechanisms.some(
         (m) => m.kind === 'parallel-stage' && m.tierRole === 'upper',
       );
-      const expectedPieceCount = 1 + compiled.mechanisms.length + compiled.standees.length;
-      expect(expectedPieceCount).toBe(hasTiered ? 7 : 6);
+      const topperCount = compiled.mechanisms.filter(
+        (m) => m.kind === 'parallel-stage' && Boolean(m.riserTopper),
+      ).length;
+      const expectedPieceCount =
+        1 + compiled.mechanisms.length + topperCount + compiled.standees.length;
+      expect(expectedPieceCount).toBe((hasTiered ? 7 : 6) + topperCount);
 
       for (const pageSize of ['A4', 'LETTER'] as const) {
         const flat = unfoldScene(compiled, { pageSize, marginMm: 10 });

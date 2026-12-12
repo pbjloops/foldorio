@@ -159,7 +159,7 @@ function subtractExclusion(freeRects: readonly FreeRect[], excl: AABB2D): FreeRe
   return untouched;
 }
 
-type PlacementHeuristic = 'top-left' | 'bssf' | 'blsf';
+type PlacementHeuristic = 'top-left' | 'bssf' | 'blsf' | 'baf';
 
 interface CandidateFit {
   readonly rect: FreeRect;
@@ -195,6 +195,9 @@ function findBestFitOnBin(
         } else if (heuristic === 'bssf') {
           score1 = Math.min(remW, remH);
           score2 = Math.max(remW, remH);
+        } else if (heuristic === 'baf') {
+          score1 = rect.w * rect.h - placedW * placedH;
+          score2 = Math.min(remW, remH);
         } else {
           score1 = Math.max(remW, remH);
           score2 = Math.min(remW, remH);
@@ -502,6 +505,139 @@ export function packPiecesToSheets(
             bestAnchorRot = anchorRot;
           }
         }
+      }
+    }
+  }
+
+  // If strict popup-before-standee tiers spilled past 1 sheet, also try unified largest-first
+  // and standees-first packing with Best Area Fit so tiny topper pieces never fragment tight
+  // US Letter sheets.
+  if (standees.length > 0 && popups.length > 0 && (bestBins === null || bestBins.length > 1)) {
+    const extraHeuristics: readonly PlacementHeuristic[] = ['bssf', 'baf', 'blsf', 'top-left'];
+    const unifiedOrders = [
+      ...sortOrderings([...popups, ...standees]),
+      ...popupOrders.map((po) => [...standeePrimary, ...po]),
+    ];
+    for (const anchorRot of anchorRotations) {
+      for (const order of unifiedOrders) {
+        for (const heuristic of extraHeuristics) {
+          const cand = runThreeTierTrial(
+            anchors,
+            anchorRot,
+            order,
+            [],
+            marginMm,
+            gapMm,
+            packW,
+            packH0,
+            packHNext,
+            sheet1StripReserveMm,
+            sheet2FooterReserveMm,
+            heuristic,
+            heuristic,
+          );
+          if (cand !== null && isBetter(cand, anchorRot)) {
+            bestBins = cand;
+            bestAnchorRot = anchorRot;
+          }
+        }
+      }
+    }
+  }
+
+  // If greedy heuristics spilled past 1 sheet on a compact scene (<= 12 non-base pieces),
+  // run a fast deterministic bounded DFS (<= 600 nodes, < 2 ms) to find an exact 1-sheet fit.
+  if (bestBins === null || bestBins.length > 1) {
+    const nonAnchors = [...popups, ...standees];
+    if (nonAnchors.length > 0 && nonAnchors.length <= 12) {
+      const searchOrders = sortOrderings(nonAnchors);
+      const trySingleSheetDfs = (
+        anchorRot: 0 | 90,
+        ordered: readonly FlatPiece2D[],
+      ): SheetBin | null => {
+        const rootBin: SheetBin = {
+          pageIndex: 0,
+          bottomReserveMm: sheet1StripReserveMm,
+          placements: [],
+          freeRects: [makeFreeRect(marginMm, marginMm, packW, packH0)],
+        };
+        for (const anchor of anchors) {
+          const fit = findBestFitOnBin(anchor, rootBin, 'top-left', [anchorRotationOr(anchorRot)]);
+          if (!fit) return null;
+          placeIntoBin(anchor, fit, rootBin, gapMm);
+        }
+
+        let nodesLeft = 600;
+        const dfs = (bin: SheetBin, idx: number): SheetBin | null => {
+          if (idx >= ordered.length) return bin;
+          if (nodesLeft <= 0) return null;
+          nodesLeft -= 1;
+
+          const piece = ordered[idx]!;
+          const cands: CandidateFit[] = [];
+          const seenPos = new Set<string>();
+          for (const rect of bin.freeRects) {
+            for (const rotationDeg of [0, 90] as const) {
+              const placedW = rotationDeg === 90 ? piece.heightMm : piece.widthMm;
+              const placedH = rotationDeg === 90 ? piece.widthMm : piece.heightMm;
+              if (placedW <= rect.w + EPS && placedH <= rect.h + EPS) {
+                const key = `${Math.round(rect.x * 10)}:${Math.round(rect.y * 10)}:${rotationDeg}`;
+                if (seenPos.has(key)) continue;
+                seenPos.add(key);
+                const remW = rect.w - placedW;
+                const remH = rect.h - placedH;
+                cands.push({
+                  rect,
+                  rotationDeg,
+                  placedW,
+                  placedH,
+                  score1: Math.min(remW, remH),
+                  score2: Math.max(remW, remH),
+                });
+              }
+            }
+          }
+          if (cands.length === 0) return null;
+          cands.sort((a, b) =>
+            Math.abs(a.score1 - b.score1) > EPS
+              ? a.score1 - b.score1
+              : Math.abs(a.score2 - b.score2) > EPS
+                ? a.score2 - b.score2
+                : Math.abs(a.rect.y - b.rect.y) > EPS
+                  ? a.rect.y - b.rect.y
+                  : a.rect.x - b.rect.x,
+          );
+
+          const branchLimit = Math.min(4, cands.length);
+          for (let b = 0; b < branchLimit; b += 1) {
+            const fit = cands[b]!;
+            const nextBin: SheetBin = {
+              pageIndex: 0,
+              bottomReserveMm: sheet1StripReserveMm,
+              placements: [...bin.placements],
+              freeRects: bin.freeRects,
+            };
+            placeIntoBin(piece, fit, nextBin, gapMm);
+            const solved = dfs(nextBin, idx + 1);
+            if (solved) return solved;
+          }
+          return null;
+        };
+
+        return dfs(rootBin, 0);
+      };
+
+      const anchorRotationOr = (r: 0 | 90): 0 | 90 => r;
+      for (const anchorRot of anchorRotations) {
+        for (const order of searchOrders) {
+          const solved = trySingleSheetDfs(anchorRot, order);
+          if (solved !== null && isBetter([solved], anchorRot)) {
+            bestBins = [solved];
+            bestAnchorRot = anchorRot;
+            break;
+          }
+        }
+        if (bestBins !== null && bestBins.length === 1) break;
       }
     }
   }

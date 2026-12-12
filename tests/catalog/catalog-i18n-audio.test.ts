@@ -39,6 +39,7 @@ import {
   STANDEE_BACKDROP_SWATCHES,
 } from '../../src/catalog/primitives.ts';
 import {
+  buildAssemblyGuide,
   compileScene,
   computePrintBudget,
   createBlankStageDocument,
@@ -1080,6 +1081,9 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
         } else if (spec.primitive === 'parallel-stage') {
           assertPanelHygiene(recipe.id, 'stage-riser', spec.artByPanel['stage-riser']);
           assertPanelHygiene(recipe.id, 'stage-deck', spec.artByPanel['stage-deck']);
+          if (spec.riserTopper?.art) {
+            assertPanelHygiene(recipe.id, 'stage-crest', spec.riserTopper.art);
+          }
         } else if (spec.primitive === 'v-fold') {
           assertPanelHygiene(recipe.id, 'v-front-wing', spec.artByPanel['v-front-wing']);
           assertPanelHygiene(recipe.id, 'v-back-wing', spec.artByPanel['v-back-wing']);
@@ -1093,6 +1097,121 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
         }
       }
     }
+  });
+
+  it('builds Launch Pad Rocket with a separate pointed glue-on nose cone piece (zero flat top circle, 0°-180° fold-flat, P1a/P1b unfold & Build Guide)', () => {
+    const rocketRecipe = getRecipeById('space-rocket-stage')!;
+    expect(rocketRecipe).toBeDefined();
+
+    // 1. Profile has riserTopper and no flat circle on stage-deck
+    const spec = rocketRecipe.buildProfile(rocketRecipe.nominalSizeMm, rocketRecipe.defaultPalette, {
+      stageWidthMm: 180,
+      stageHalfDepthMm: 63,
+    });
+    expect(spec.primitive).toBe('parallel-stage');
+    if (spec.primitive !== 'parallel-stage') return;
+    expect(spec.riserTopper).toBeDefined();
+    expect(spec.riserTopper?.name).toEqual({ en: 'Nose Cone', de: 'Spitze' });
+    expect(spec.artByPanel['stage-deck']?.some((a) => a.kind === 'circle')).toBe(false);
+
+    // 2. Compile, verify & solve 0°..180° kinematics on both 160 & 250 gsm
+    for (const stock of ['school-160', 'cardstock-250'] as const) {
+      const base = createBlankStageDocument({ preset: 'classroom-1sheet', paperStockId: stock });
+      const doc: FoldorioDocument = {
+        ...base,
+        objects: [
+          {
+            id: 'rocket-1',
+            source: 'catalog',
+            recipeId: 'space-rocket-stage',
+            zone: 'mid-stage',
+            xMm: 0,
+            depthSlot: 'mid',
+            scale: 1,
+          },
+        ],
+      };
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      expect(compiled.mechanisms).toHaveLength(1);
+      const mech = compiled.mechanisms[0]!;
+      expect(mech.kind).toBe('parallel-stage');
+      if (mech.kind !== 'parallel-stage') continue;
+      expect(mech.riserTopper?.id).toBe('rocket-1__topper');
+      expect(mech.riserTopper?.xCenterMm).toBeGreaterThan(0);
+
+      const report = verifyScene(compiled);
+      expect(report.valid, `${stock} verify errors`).toBe(true);
+      expect(report.diagnostics.filter((d) => d.severity === 'warning')).toHaveLength(0);
+
+      // 3D pose includes pointed stage-crest panel standing at ~44 mm at 90° and flat at 0° & 180°
+      const pose90 = solveStagePose(compiled, 90);
+      const rocketPose90 = pose90.mechanisms[0]!;
+      const crest90 = rocketPose90.panels.find((p) => p.role === 'stage-crest');
+      expect(crest90).toBeDefined();
+      expect(rocketPose90.boundingBox.maxY).toBeGreaterThan(43);
+
+      const pose0 = solveStagePose(compiled, 0);
+      const pose180 = solveStagePose(compiled, 180);
+      expect(pose0.mechanisms[0]!.boundingBox.maxY).toBeLessThan(0.5);
+      expect(pose180.mechanisms[0]!.boundingBox.maxY).toBeLessThan(0.5);
+      expect(pose0.mechanisms[0]!.boundingBox.maxZ).toBeLessThanOrEqual(
+        63 - 3 - compiled.paperStock.thicknessMm + 1e-3,
+      );
+
+      // Unfold produces P1a (rocket body) + P1b (separate glue-on nose cone)
+      const flat = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+      const bodyPiece = flat.pieces.find((p) => p.objectId === 'rocket-1')!;
+      const nosePiece = flat.pieces.find((p) => p.objectId === 'rocket-1__topper')!;
+      expect(bodyPiece.pieceCode).toBe('P1a');
+      expect(nosePiece.pieceCode).toBe('P1b');
+      expect(nosePiece.label).toBe('Launch Pad Rocket (Nose Cone)');
+      expect(nosePiece.labelDe).toBe('Startrampe (Spitze)');
+      expect(nosePiece.cutOutlines).toHaveLength(1);
+      expect(hasInteriorCutPath(nosePiece)).toBe(false);
+      expect(nosePiece.glueTabs).toHaveLength(1);
+      expect(nosePiece.glueTabs[0]!.targetPieceId).toBe('piece-rocket-1');
+      // No fold creases on the flat glue-on nose cone, and no opaque white zone covering rocket front art
+      expect(nosePiece.paths.filter((p) => p.kind === 'mountain' || p.kind === 'valley')).toHaveLength(0);
+      expect(bodyPiece.glueZones).toHaveLength(0);
+      expect(bodyPiece.paths.some((p) => p.kind === 'glue-slot')).toBe(true);
+
+      // Build Guide emits dedicated EN+DE glue-on-top step right after rocket body
+      const guide = buildAssemblyGuide(compiled, flat);
+      const mechSteps = guide.steps.filter((s) => s.kind === 'mechanism');
+      expect(mechSteps.map((s) => s.pieceLabel)).toEqual(['P1a', 'P1b']);
+      expect(mechSteps[1]!.titleEn).toBe('Launch Pad Rocket (Nose Cone)');
+      expect(mechSteps[1]!.titleDe).toBe('Startrampe (Spitze)');
+      expect(mechSteps[1]!.cueEn).toContain('behind the top edge');
+      expect(mechSteps[1]!.cueDe).toContain('hinter die Oberkante');
+    }
+
+    // 3. flipX mirrors topper offset cleanly across center and passes verification
+    const flippedDoc: FoldorioDocument = {
+      ...createBlankStageDocument({ preset: 'classroom-1sheet', paperStockId: 'cardstock-250' }),
+      objects: [
+        {
+          id: 'rocket-flip',
+          source: 'catalog',
+          recipeId: 'space-rocket-stage',
+          zone: 'mid-stage',
+          xMm: 0,
+          depthSlot: 'mid',
+          scale: 1,
+          flipX: true,
+        },
+      ],
+    };
+    const flippedCompiled = compileScene(flippedDoc, CATALOG_BY_ID);
+    const flippedMech = flippedCompiled.mechanisms[0]!;
+    if (flippedMech.kind === 'parallel-stage') {
+      expect(flippedMech.riserTopper?.xCenterMm).toBeLessThan(0);
+    }
+    expect(verifyScene(flippedCompiled).valid).toBe(true);
+
+    // 4. Thumbnail SVG renders both riser and topper layers cleanly
+    const thumbSvg = renderRecipeThumbnailSvg(rocketRecipe);
+    expect((thumbSvg.match(/<clipPath /g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(thumbSvg).not.toContain('NaN');
   });
 });
 
