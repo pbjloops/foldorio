@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detectPwaPlatform, resolvePwaInstallMode } from '../../src/app/pwa.ts';
 
@@ -83,5 +85,58 @@ describe('app/pwa platform detection & install helper routing', () => {
     expect(redditAndroid.isInAppBrowser).toBe(true);
     expect(redditAndroid.inAppName).toBe('Reddit');
     expect(resolvePwaInstallMode(redditAndroid, false)).toBe('in-app');
+  });
+});
+
+describe('Cloudflare Pages _headers & PWA Service Worker caching hygiene', () => {
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  it('keeps immutable caching strictly on content-hashed /assets/* and revalidates all unhashed files', () => {
+    const raw = readFileSync(path.join(rootDir, 'public/_headers'), 'utf8');
+    const blocks = new Map<string, string[]>();
+    let currentPath: string | null = null;
+
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      if (rawLine.startsWith(' ') || rawLine.startsWith('\t')) {
+        if (currentPath) {
+          blocks.get(currentPath)!.push(line);
+        }
+      } else {
+        currentPath = line;
+        if (!blocks.has(currentPath)) {
+          blocks.set(currentPath, []);
+        }
+      }
+    }
+
+    // Broad default revalidates all unhashed static assets (HTML, manifest, icons, previews, PDFs)
+    expect(blocks.get('/*')).toContain('Cache-Control: public, max-age=0, must-revalidate');
+
+    // Service Worker script explicitly detaches & revalidates
+    expect(blocks.get('/sw.js')).toContain('! Cache-Control');
+    expect(blocks.get('/sw.js')).toContain('Cache-Control: public, max-age=0, must-revalidate');
+
+    // Only /assets/* uses immutable 1-year caching and detaches prior Cache-Control to avoid duplicates
+    expect(blocks.get('/assets/*')).toContain('! Cache-Control');
+    expect(blocks.get('/assets/*')).toContain('Cache-Control: public, max-age=31536000, immutable');
+
+    for (const [route, headers] of blocks.entries()) {
+      const hasImmutable = headers.some((h) => /immutable/i.test(h));
+      if (route === '/assets/*') {
+        expect(hasImmutable).toBe(true);
+      } else {
+        expect(hasImmutable, `Unhashed route ${route} must not use immutable caching`).toBe(false);
+      }
+    }
+  });
+
+  it('reloads unhashed shell URLs on SW install, skips /sw.js in fetch, and never touches user save storage', () => {
+    const sw = readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
+    expect(sw).toContain("cache: 'reload'");
+    expect(sw).toContain("url.pathname === '/sw.js'");
+    expect(sw).toContain("k.startsWith('foldorio-offline-') && k !== CACHE_NAME");
+    expect(sw).not.toMatch(/localStorage|indexedDB/i);
   });
 });

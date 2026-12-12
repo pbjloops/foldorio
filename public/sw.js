@@ -1,4 +1,4 @@
-/* global self, caches, fetch, URL, Response */
+/* global self, caches, fetch, URL, Request, Response */
 /* Foldorio Offline-First Service Worker (Zero external calls, cache-first shell + lazy chunks) */
 const CACHE_VERSION = 'dev';
 const CACHE_NAME = `foldorio-offline-${CACHE_VERSION}`;
@@ -18,9 +18,13 @@ const BUILD_ASSETS = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll([...SHELL_URLS, ...BUILD_ASSETS])),
+    caches.open(CACHE_NAME).then((cache) => {
+      // Bypass browser HTTP cache for unhashed shell/icon/manifest files during SW install
+      // so every new deploy precaches fresh Cloudflare Pages responses, while hashed
+      // /assets/* bundles reuse immutable browser cache normally.
+      const shellRequests = SHELL_URLS.map((url) => new Request(url, { cache: 'reload' }));
+      return cache.addAll([...shellRequests, ...BUILD_ASSETS]);
+    }),
   );
 });
 
@@ -51,9 +55,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   const url = new URL(req.url);
-  // Skip cross-origin requests and Vite dev HMR endpoints
+  // Skip cross-origin requests, the SW script itself, and Vite dev HMR endpoints
   if (
     url.origin !== self.location.origin ||
+    url.pathname === '/sw.js' ||
     url.pathname.startsWith('/@vite') ||
     url.pathname.startsWith('/@fs') ||
     url.pathname.startsWith('/node_modules')

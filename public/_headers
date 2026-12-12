@@ -1,0 +1,20 @@
+# Cloudflare Pages HTTP Caching & Security Headers
+# Note: Cloudflare Pages appends headers across matching rules unless detached with `!`.
+
+# Default for all unhashed static files (HTML, manifest, icons, previews, PDFs, public/*):
+# Always revalidate via ETag so updates go live immediately without stale caches.
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Service Worker script: never cache across deploys.
+/sw.js
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+  Service-Worker-Allowed: /
+
+# Content-hashed Vite build outputs (/assets/<name>-<hash>.<ext>): immutable long-term cache.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

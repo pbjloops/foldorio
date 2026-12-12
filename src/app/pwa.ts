@@ -254,16 +254,40 @@ export function createPwaController(options?: { readonly isDevServer?: boolean }
       });
     };
 
+    let swRegistration: ServiceWorkerRegistration | null = null;
+    let lastUpdateCheckMs = 0;
+    const checkForSwUpdate = (): void => {
+      if (!swRegistration || navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastUpdateCheckMs < 60_000) return;
+      lastUpdateCheckMs = now;
+      swRegistration.update().catch(() => {
+        // Ignore transient offline/network errors during background update check
+      });
+    };
+
     const registerSw = (): void => {
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .then((reg) => {
+          swRegistration = reg;
+          lastUpdateCheckMs = Date.now();
           trackRegistration(reg);
         })
         .catch(() => {
           // Ignore SW registration errors in restricted webviews
         });
     };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkForSwUpdate();
+      }
+    });
+
+    window.addEventListener('online', () => {
+      checkForSwUpdate();
+    });
 
     if (document.readyState === 'complete') {
       registerSw();

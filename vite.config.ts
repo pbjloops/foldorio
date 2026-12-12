@@ -46,11 +46,35 @@ function foldorioOfflineSwPrecache(): Plugin {
     async closeBundle() {
       const swPath = path.resolve(rootDir, outDir, 'sw.js');
       try {
+        // Also fold unhashed shell assets (index.html, manifest, icons) into CACHE_VERSION
+        // so deploys that only update HTML, manifest, or icons still trigger a clean SW update.
+        const shellHash = createHash('sha256');
+        shellHash.update(buildHash);
+        const shellStaticFiles = [
+          'index.html',
+          'manifest.webmanifest',
+          'icons/icon.svg',
+          'icons/icon-192.png',
+          'icons/icon-512.png',
+          'icons/icon-maskable-192.png',
+          'icons/icon-maskable-512.png',
+          'icons/apple-touch-icon.png',
+        ];
+        for (const relPath of shellStaticFiles) {
+          try {
+            const bytes = await readFile(path.resolve(rootDir, outDir, relPath));
+            shellHash.update(relPath);
+            shellHash.update(bytes);
+          } catch {
+            // Optional file absent in custom test builds
+          }
+        }
+        const finalHash = shellHash.digest('hex').slice(0, 10);
         const raw = await readFile(swPath, 'utf8');
         const injected = raw
           .replace(
             "const CACHE_VERSION = 'dev';",
-            `const CACHE_VERSION = '${buildHash}';`,
+            `const CACHE_VERSION = '${finalHash}';`,
           )
           .replace(
             'const BUILD_ASSETS = [];',
