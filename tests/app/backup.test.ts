@@ -63,4 +63,44 @@ describe('data durability: version: 1 project files & workspace backups', () => 
     const badKind = JSON.stringify({ ...JSON.parse(backupJson), kind: 'other' });
     expect(() => parseWorkspaceBackup(badKind)).toThrow(/kind/i);
   });
+
+  it('strips external/non-raster thumbnail URLs on backup import and rejects non-hex document colors', () => {
+    const castle = getStarterScene('storybook-castle');
+    const maliciousEntry = {
+      ...createLibraryEntryFromDocument(castle, '', 'en'),
+      thumbnailDataUrl: 'https://attacker.example/pixel.png',
+    };
+    const svgEntry = {
+      ...createLibraryEntryFromDocument(castle, '', 'en'),
+      id: 'svg-thumb-entry',
+      thumbnailDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+    };
+    const validPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const goodEntry = {
+      ...createLibraryEntryFromDocument(castle, '', 'en'),
+      id: 'good-thumb-entry',
+      thumbnailDataUrl: validPng,
+    };
+
+    const backupJson = serializeWorkspaceBackup({
+      activeDocument: castle,
+      activeBook: null,
+      library: [maliciousEntry, svgEntry, goodEntry],
+      exportedAt: '2026-12-12T08:00:00.000Z',
+    });
+
+    const parsed = parseWorkspaceBackup(backupJson);
+    const byId = new Map(parsed.library.map((e) => [e.id, e]));
+    expect(byId.get(maliciousEntry.id)?.thumbnailDataUrl).toBe('');
+    expect(byId.get('svg-thumb-entry')?.thumbnailDataUrl).toBe('');
+    expect(byId.get('good-thumb-entry')?.thumbnailDataUrl).toBe(validPng);
+
+    // Reject arbitrary strings in color fields
+    const badColorDoc = {
+      ...castle,
+      stage: { ...castle.stage, floorColor: '" onload="alert(1)' },
+    };
+    expect(() => parseDocument(JSON.stringify(badColorDoc))).toThrow(/hex color/i);
+  });
 });

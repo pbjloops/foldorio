@@ -38,13 +38,21 @@ jobs:
 
       - name: Assemble static offline school ZIP bundle
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
           fi
-          BUNDLE_DIR="foldorio-offline-${TAG}"
-          rm -rf "${BUNDLE_DIR}" "foldorio-offline-${TAG}.zip"
+          SAFE_TAG="$(printf '%s' "${TAG}" | tr -cs 'A-Za-z0-9._-' '-')"
+          SAFE_TAG="${SAFE_TAG#-}"
+          SAFE_TAG="${SAFE_TAG%-}"
+          if [ -z "${SAFE_TAG}" ]; then
+            SAFE_TAG="manual"
+          fi
+          BUNDLE_DIR="foldorio-offline-${SAFE_TAG}"
+          rm -rf "${BUNDLE_DIR}" "foldorio-offline-${SAFE_TAG}.zip"
           mkdir -p "${BUNDLE_DIR}"
           cp -R dist/. "${BUNDLE_DIR}/"
           cat > "${BUNDLE_DIR}/README-OFFLINE.txt" <<'EOF'
@@ -65,10 +73,10 @@ jobs:
           Source:    https://github.com/pbjloops/foldorio
           License:   GPL-3.0-or-later (app) · MIT (core math) · CC0-1.0 (templates & exports)
           EOF
-          zip -r "foldorio-offline-${TAG}.zip" "${BUNDLE_DIR}"
-          sha256sum "foldorio-offline-${TAG}.zip" > "foldorio-offline-${TAG}.zip.sha256"
-          echo "ZIP_FILE=foldorio-offline-${TAG}.zip" >> "${GITHUB_ENV}"
-          echo "SHA_FILE=foldorio-offline-${TAG}.zip.sha256" >> "${GITHUB_ENV}"
+          zip -r "foldorio-offline-${SAFE_TAG}.zip" "${BUNDLE_DIR}"
+          sha256sum "foldorio-offline-${SAFE_TAG}.zip" > "foldorio-offline-${SAFE_TAG}.zip.sha256"
+          echo "ZIP_FILE=foldorio-offline-${SAFE_TAG}.zip" >> "${GITHUB_ENV}"
+          echo "SHA_FILE=foldorio-offline-${SAFE_TAG}.zip.sha256" >> "${GITHUB_ENV}"
 
       - name: Upload offline ZIP workflow artifact
         uses: actions/upload-artifact@v4

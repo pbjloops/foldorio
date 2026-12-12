@@ -22,6 +22,20 @@ const STORAGE_KEYS = {
 export const LIBRARY_DB_NAME = 'foldorio-library-v1';
 export const LIBRARY_STORE_NAME = 'entries';
 export const LIBRARY_MAX_ENTRIES = 24;
+export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB safety cap for local JSON imports
+const MAX_THUMBNAIL_DATA_URL_BYTES = 512 * 1024;
+const SAFE_THUMBNAIL_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=\s]{8,}$/i;
+
+function sanitizeThumbnailDataUrl(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    return '';
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_THUMBNAIL_DATA_URL_BYTES) {
+    return '';
+  }
+  return SAFE_THUMBNAIL_DATA_URL_RE.test(trimmed) ? trimmed : '';
+}
 
 function safeGetItem(key: string): string | null {
   try {
@@ -220,6 +234,9 @@ export type FileImportResult =
 
 export async function readAndParseDocumentFile(file: File): Promise<DocumentImportResult> {
   try {
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      return { ok: false, error: 'File exceeds maximum supported size (10 MB)' };
+    }
     const text = await file.text();
     const document = parseDocument(text);
     return { ok: true, document };
@@ -233,6 +250,14 @@ export async function readAndParseAnyFile(file: File): Promise<FileImportResult>
   const lowerName = file.name.toLowerCase();
   let isBookFile = lowerName.endsWith('.foldorio-book.json');
   try {
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      return {
+        ok: false,
+        isBookFile,
+        isBackupFile: lowerName.includes('backup'),
+        error: 'File exceeds maximum supported size (10 MB)',
+      };
+    }
     const text = await file.text();
     const parsed: unknown = JSON.parse(text);
     if (
@@ -543,7 +568,7 @@ function normalizeEntry(raw: unknown): SavedLibraryEntry | null {
   const savedAt = typeof obj.savedAt === 'number' && Number.isFinite(obj.savedAt) ? obj.savedAt : Date.now();
   const updatedAt =
     typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : savedAt;
-  const thumbnailDataUrl = typeof obj.thumbnailDataUrl === 'string' ? obj.thumbnailDataUrl : '';
+  const thumbnailDataUrl = sanitizeThumbnailDataUrl(obj.thumbnailDataUrl);
   const titleDe = typeof obj.titleDe === 'string' && obj.titleDe.length > 0 ? obj.titleDe : undefined;
   const worldThemeId =
     typeof obj.worldThemeId === 'string' && obj.worldThemeId.length > 0 ? obj.worldThemeId : undefined;

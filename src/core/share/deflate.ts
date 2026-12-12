@@ -23,7 +23,7 @@ const DIST_EXTRA = [
 
 const CL_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15] as const;
 
-const MAX_INFLATE_BYTES = 16 * 1024 * 1024; // 16 MiB safety cap
+const MAX_INFLATE_BYTES = 2 * 1024 * 1024; // 2 MiB safety cap against deflate bombs
 
 function reverseBits(code: number, bitLen: number): number {
   let out = 0;

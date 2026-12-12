@@ -165,6 +165,15 @@ function collectArtBoundsPoints(art: readonly ArtPrimitive[], offsetX = 0, offse
   return out;
 }
 
+function escapeSvgAttr(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
 function renderArtPrimitivesSvg(
   art: readonly ArtPrimitive[],
   palette: Readonly<Record<ColorRole, string>>,
@@ -195,7 +204,7 @@ function renderArtPrimitivesSvg(
       const sw = prim.stroke === 'major' ? majorStrokeW : detailStrokeW;
       const opAttr = !isBw && opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
       out.push(
-        `<polyline points="${pts}" fill="none" stroke="${strokeHex}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${opAttr}/>`,
+        `<polyline points="${pts}" fill="none" stroke="${escapeSvgAttr(strokeHex)}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${opAttr}/>`,
       );
       continue;
     }
@@ -239,29 +248,30 @@ function renderArtPrimitivesSvg(
       const strokeHex = isBw ? '#222222' : computeHarmonizedStrokeColor(fillHex, strokeTier);
       const sw = strokeTier === 'major' ? majorStrokeW : detailStrokeW;
       const strokeOp = !isBw && opacity !== undefined ? ` stroke-opacity="${opacity}"` : '';
-      strokeAttr = `stroke="${strokeHex}" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"${strokeOp}`;
+      strokeAttr = `stroke="${escapeSvgAttr(strokeHex)}" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"${strokeOp}`;
     }
     const fillOpAttr = !isBw && opacity !== undefined ? ` fill-opacity="${opacity}"` : '';
+    const safeFillHex = escapeSvgAttr(fillHex);
 
     if (prim.kind === 'rect') {
       const xSvg = toSvgX(prim.x + offsetX);
       const ySvg = toSvgY(prim.y + prim.h + offsetY);
       const rxAttr = prim.rx !== undefined && prim.rx > 0.05 ? ` rx="${prim.rx.toFixed(2)}"` : '';
       out.push(
-        `<rect x="${xSvg.toFixed(2)}" y="${ySvg.toFixed(2)}" width="${prim.w.toFixed(2)}" height="${prim.h.toFixed(2)}"${rxAttr} fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`,
+        `<rect x="${xSvg.toFixed(2)}" y="${ySvg.toFixed(2)}" width="${prim.w.toFixed(2)}" height="${prim.h.toFixed(2)}"${rxAttr} fill="${safeFillHex}"${fillOpAttr} ${strokeAttr}/>`,
       );
     } else if (prim.kind === 'circle') {
       const cxSvg = toSvgX(prim.cx + offsetX);
       const cySvg = toSvgY(prim.cy + offsetY);
       out.push(
-        `<circle cx="${cxSvg.toFixed(2)}" cy="${cySvg.toFixed(2)}" r="${Math.max(0.1, prim.r).toFixed(2)}" fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`,
+        `<circle cx="${cxSvg.toFixed(2)}" cy="${cySvg.toFixed(2)}" r="${Math.max(0.1, prim.r).toFixed(2)}" fill="${safeFillHex}"${fillOpAttr} ${strokeAttr}/>`,
       );
     } else if (prim.kind === 'poly' && smoothedPoly) {
       const pts = smoothedPoly
         .map((pt) => `${toSvgX(pt.x + offsetX).toFixed(2)},${toSvgY(pt.y + offsetY).toFixed(2)}`)
         .join(' ');
       out.push(
-        `<polygon points="${pts}" fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`,
+        `<polygon points="${pts}" fill="${safeFillHex}"${fillOpAttr} ${strokeAttr}/>`,
       );
     } else if (prim.kind === 'arch') {
       const halfW = Math.max(0.1, prim.w * 0.5);
@@ -273,7 +283,7 @@ function renderArtPrimitivesSvg(
       const yBottom = toSvgY(prim.y + offsetY);
       const ySpring = toSvgY(springY + offsetY);
       const d = `M ${xLeft.toFixed(2)} ${yBottom.toFixed(2)} L ${xLeft.toFixed(2)} ${ySpring.toFixed(2)} A ${halfW.toFixed(2)} ${ry.toFixed(2)} 0 0 1 ${xRight.toFixed(2)} ${ySpring.toFixed(2)} L ${xRight.toFixed(2)} ${yBottom.toFixed(2)} Z`;
-      out.push(`<path d="${d}" fill="${fillHex}"${fillOpAttr} ${strokeAttr}/>`);
+      out.push(`<path d="${d}" fill="${safeFillHex}"${fillOpAttr} ${strokeAttr}/>`);
     }
   }
 
@@ -505,7 +515,11 @@ export function renderRecipeThumbnailSvg(
         colorMode,
       );
       const resolvedBackdrop =
-        layer.backdropFill === 'none' ? 'none' : isBw ? '#FFFFFF' : layer.backdropFill;
+        layer.backdropFill === 'none'
+          ? 'none'
+          : isBw
+            ? '#FFFFFF'
+            : escapeSvgAttr(layer.backdropFill);
 
       if (layer.clipPoly && layer.clipPoly.length >= 3) {
         const clipId = `ftc-${safeIdBase}-${++thumbClipSeq}`;
@@ -542,9 +556,9 @@ export function renderRecipeThumbnailSvg(
   } catch {
     // Fallback paper craft icon using recipe palette
     return `<svg viewBox="0 0 64 64" class="f-recipe-thumb" aria-hidden="true">
-      <rect x="10" y="14" width="44" height="38" rx="6" fill="${p.primary}" stroke="#3b332c" stroke-width="2.2"/>
-      <polygon points="8,24 32,8 56,24" fill="${p.roof}" stroke="#3b332c" stroke-width="2.2" stroke-linejoin="round"/>
-      <rect x="25" y="34" width="14" height="18" rx="3" fill="${p.secondary}" stroke="#3b332c" stroke-width="1.8"/>
+      <rect x="10" y="14" width="44" height="38" rx="6" fill="${escapeSvgAttr(p.primary)}" stroke="#3b332c" stroke-width="2.2"/>
+      <polygon points="8,24 32,8 56,24" fill="${escapeSvgAttr(p.roof)}" stroke="#3b332c" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="25" y="34" width="14" height="18" rx="3" fill="${escapeSvgAttr(p.secondary)}" stroke="#3b332c" stroke-width="1.8"/>
     </svg>`;
   }
 }

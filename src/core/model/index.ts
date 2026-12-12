@@ -165,6 +165,12 @@ function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
 }
 
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+function isSafeHexColor(val: unknown): val is string {
+  return typeof val === 'string' && HEX_COLOR_RE.test(val.trim());
+}
+
 function validatePaletteOverride(
   val: unknown,
   path: string,
@@ -178,8 +184,8 @@ function validatePaletteOverride(
     if (color === undefined) continue;
     if (!VALID_COLOR_ROLES.has(key as ColorRole)) {
       errors.push(`${path}.${key} is not a valid ColorRole`);
-    } else if (!isNonEmptyString(color)) {
-      errors.push(`${path}.${key} must be a non-empty color string`);
+    } else if (!isSafeHexColor(color)) {
+      errors.push(`${path}.${key} must be a valid hex color string`);
     }
   }
 }
@@ -310,12 +316,12 @@ export function validateDocumentSchema(
     if (!isFiniteNumber(st.edgeMarginMm) || st.edgeMarginMm < 1 || st.edgeMarginMm > 20) {
       errors.push('stage.edgeMarginMm must be a finite number in [1, 20]');
     }
-    if (!isNonEmptyString(st.floorColor)) errors.push('stage.floorColor must be a non-empty string');
-    if (!isNonEmptyString(st.backdropColor)) {
-      errors.push('stage.backdropColor must be a non-empty string');
+    if (!isSafeHexColor(st.floorColor)) errors.push('stage.floorColor must be a valid hex color string');
+    if (!isSafeHexColor(st.backdropColor)) {
+      errors.push('stage.backdropColor must be a valid hex color string');
     }
-    if (!isNonEmptyString(st.outerCoverColor)) {
-      errors.push('stage.outerCoverColor must be a non-empty string');
+    if (!isSafeHexColor(st.outerCoverColor)) {
+      errors.push('stage.outerCoverColor must be a valid hex color string');
     }
   }
 
@@ -468,8 +474,8 @@ export function validateDocumentSchema(
       if (st.customColors !== undefined) {
         validatePaletteOverride(st.customColors, `${p}.customColors`, errors);
       }
-      if (st.backgroundColor !== undefined && !isNonEmptyString(st.backgroundColor)) {
-        errors.push(`${p}.backgroundColor must be a non-empty string`);
+      if (st.backgroundColor !== undefined && !isSafeHexColor(st.backgroundColor)) {
+        errors.push(`${p}.backgroundColor must be a valid hex color string`);
       }
     }
   }
@@ -603,8 +609,8 @@ export function validateDocumentSchema(
                   }
                 }
               }
-              if (!isNonEmptyString(st.color)) {
-                errors.push(`${sp}.color must be a non-empty string`);
+              if (!isSafeHexColor(st.color)) {
+                errors.push(`${sp}.color must be a valid hex color string`);
               }
               if (!isFiniteNumber(st.widthMm) || st.widthMm <= 0) {
                 errors.push(`${sp}.widthMm must be a positive finite number`);
@@ -612,8 +618,8 @@ export function validateDocumentSchema(
               if (st.closed !== undefined && typeof st.closed !== 'boolean') {
                 errors.push(`${sp}.closed must be a boolean`);
               }
-              if (st.fill !== undefined && !isNonEmptyString(st.fill)) {
-                errors.push(`${sp}.fill must be a non-empty string`);
+              if (st.fill !== undefined && st.fill !== 'none' && !isSafeHexColor(st.fill)) {
+                errors.push(`${sp}.fill must be a valid hex color string or "none"`);
               }
             }
           }
@@ -665,8 +671,8 @@ export function validateDocumentSchema(
       if (cap.style !== 'ribbon' && cap.style !== 'minimal') {
         errors.push('caption.style must be "ribbon" or "minimal"');
       }
-      if (cap.color !== undefined && !isNonEmptyString(cap.color)) {
-        errors.push('caption.color must be a non-empty string');
+      if (cap.color !== undefined && !isSafeHexColor(cap.color)) {
+        errors.push('caption.color must be a valid hex color string');
       }
       if (cap.xMm !== undefined && !isFiniteNumber(cap.xMm)) {
         errors.push('caption.xMm must be a finite number');

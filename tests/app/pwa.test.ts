@@ -113,6 +113,12 @@ describe('Cloudflare Pages _headers & PWA Service Worker caching hygiene', () =>
 
     // Broad default revalidates all unhashed static assets (HTML, manifest, icons, previews, PDFs)
     expect(blocks.get('/*')).toContain('Cache-Control: public, max-age=0, must-revalidate');
+    expect(blocks.get('/*')).toContain('X-Frame-Options: DENY');
+    expect(blocks.get('/*')).toContain('Cross-Origin-Opener-Policy: same-origin');
+    expect(blocks.get('/*')?.some((h) => h.startsWith('Permissions-Policy:'))).toBe(true);
+    expect(blocks.get('/*')?.some((h) => h.startsWith('Content-Security-Policy:'))).toBe(true);
+    expect(blocks.get('/')).toContain('Link: <https://foldorio.pbjloops.org/>; rel="canonical"');
+    expect(blocks.get('/404')).toContain('X-Robots-Tag: noindex, nofollow');
 
     // Service Worker script explicitly detaches & revalidates
     expect(blocks.get('/sw.js')).toContain('! Cache-Control');
