@@ -21,7 +21,6 @@ import type {
 } from '../types.ts';
 import { DEFAULT_STANDEE_BACKGROUND_COLOR, SCISSORS_SAFE_CONSTANTS } from '../types.ts';
 import {
-  computeRiserTopperTabParams,
   degToRad,
   vec2Add,
   vec2Distance,
@@ -1126,100 +1125,6 @@ export function unfoldParallelStageInternal(
     fillPolygons,
     [],
     customArtworks,
-  );
-}
-
-/**
- * Unfolds an optional glue-on riser topper piece (e.g. pointed rocket nose cone)
- * attached flush behind the top mountain ridge of a parallel-stage riser.
- * Zero interior cuts, zero folds on the topper, single convex outer cut loop.
- */
-export function unfoldParallelStageTopperInternal(
-  stage: ParallelStageMechanism,
-  scene: CompiledScene,
-  tabNumber: number,
-  options: UnfoldPieceOptions = {},
-): UnfoldedPieceInternal {
-  const topper = stage.riserTopper!;
-  const bleedMm = options.bleedMm ?? DEFAULT_BLEED_MM;
-  const tw = topper.widthMm;
-  const th = topper.heightMm;
-  const requestedTabDepth = resolveRequestedTabDepth(scene);
-  const tabDepth = Math.min(requestedTabDepth, Math.max(6.0, stage.riserLengthMm - 3.0));
-  const tabParams = computeRiserTopperTabParams(tw, tabDepth);
-
-  // Ensure outlineMm is CCW in Y-up: (0,0) -> (tw,0) -> right flank -> apex -> left flank -> (0,0)
-  const rawOutline =
-    signedArea2D(topper.outlineMm) >= 0 ? topper.outlineMm : topper.outlineMm.slice().reverse();
-  const upperPtsUp = rawOutline.filter(
-    (p) => !(Math.abs(p.y) <= 1e-3 && (Math.abs(p.x) <= 1e-3 || Math.abs(p.x - tw) <= 1e-3)),
-  );
-  const upperChainSheet: Vec2[] = upperPtsUp.map((p) => ({ x: p.x, y: th - p.y }));
-
-  const baseLeft: Vec2 = { x: 0, y: th };
-  const baseRight: Vec2 = { x: tw, y: th };
-  const tabGeom = buildTabFromParams(baseLeft, baseRight, { x: 0, y: 1 }, tabParams);
-
-  const topperPoly: Vec2[] = deduplicatePolygon2D([baseLeft, baseRight, ...upperChainSheet]);
-  const topperBleedFlags: boolean[] = topperPoly.map((_, idx) => idx !== 0);
-
-  const decalFills: FlatFillPolygon2D[] = (topper.decals ?? [])
-    .filter((d) => d.panel === 'stage-crest')
-    .map((decal) =>
-      mapDecalToFillPolygon(
-        decal,
-        decal.points.map((pt) => ({ x: pt.x, y: th - pt.y })),
-      ),
-    );
-
-  const fillPolygons: FlatFillPolygon2D[] = [
-    {
-      points: topperPoly,
-      bleedPoints: computeOuterCutBleedPolygon(topperPoly, topperBleedFlags, bleedMm),
-      fill: topper.color,
-      layer: 'panel',
-    },
-    ...decalFills,
-  ];
-
-  const perimeter: Vec2[] = deduplicatePolygon2D([
-    ...tabGeom.outerCutPoints,
-    ...upperChainSheet,
-  ]);
-
-  const paths: FlatPath2D[] = [
-    { kind: 'cut', points: [baseRight, ...upperChainSheet, baseLeft], closed: false },
-    { kind: 'tab-cut', points: tabGeom.outerCutPoints, closed: false },
-    { kind: 'glue-slot', points: [baseLeft, baseRight], closed: false, label: String(tabNumber) },
-  ];
-
-  const slotStartPlaceholder: Vec2 = { x: 0, y: 0 };
-  const slotEndPlaceholder: Vec2 = { x: tw, y: 0 };
-  const glueTabs: GlueTab2D[] = [
-    {
-      tabNumber,
-      objectId: topper.id,
-      targetPage: 'front',
-      targetPieceId: `piece-${stage.id}`,
-      polygon: tabGeom.polygon,
-      hingeSegment: tabGeom.hingeSegment,
-      labelPos: tabGeom.labelPos,
-      slotSegment: { start: slotStartPlaceholder, end: slotEndPlaceholder },
-      slotLabelPos: midpoint2(slotStartPlaceholder, slotEndPlaceholder),
-    },
-  ];
-
-  return normalizePieceToOrigin(
-    `piece-${topper.id}`,
-    topper.id,
-    'popup',
-    topper.name,
-    topper.nameDe,
-    options.pieceCode ?? 'P1b',
-    [perimeter],
-    paths,
-    glueTabs,
-    fillPolygons,
   );
 }
 

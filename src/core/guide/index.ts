@@ -37,20 +37,6 @@ function buildMechanismCueDe(tabNumbers: readonly number[]): string {
   return `Falte die gestrichelten Linien und klebe ${noun} ${formatTabList(tabNumbers)}.`;
 }
 
-function buildTopperCueEn(tabNumbers: readonly number[], hostNameEn: string): string {
-  if (tabNumbers.length === 0) {
-    return `Glue this piece behind the top edge of ${hostNameEn}.`;
-  }
-  return `Apply glue to Tab ${formatTabList(tabNumbers)} and stick it behind the top edge of ${hostNameEn}.`;
-}
-
-function buildTopperCueDe(tabNumbers: readonly number[], hostNameDe: string): string {
-  if (tabNumbers.length === 0) {
-    return `Klebe dieses Teil hinter die Oberkante von ${hostNameDe}.`;
-  }
-  return `Trage Kleber auf Lasche ${formatTabList(tabNumbers)} auf und klebe sie hinter die Oberkante von ${hostNameDe}.`;
-}
-
 function buildStandeesCueEn(tabNumbers: readonly number[]): string {
   if (tabNumbers.length === 0) {
     return 'Fold each character in half, stand them up, and open the stage!';
@@ -77,15 +63,8 @@ export function buildAssemblyGuide(
   unfold: UnfoldResult,
 ): AssemblyGuidePlan {
   const mechById = new Map<string, PopUpMechanism>();
-  const topperParentById = new Map<
-    string,
-    Extract<PopUpMechanism, { readonly kind: 'parallel-stage' }>
-  >();
   for (const mech of compiled.mechanisms) {
     mechById.set(mech.id, mech);
-    if (mech.kind === 'parallel-stage' && mech.riserTopper) {
-      topperParentById.set(mech.riserTopper.id, mech);
-    }
   }
 
   let stageBasePiece: FlatPiece2D | undefined;
@@ -102,54 +81,36 @@ export function buildAssemblyGuide(
     }
   }
 
-  type GuidePopupEntry =
-    | { readonly kind: 'mech'; readonly id: string; readonly mech: PopUpMechanism }
-    | {
-        readonly kind: 'topper';
-        readonly id: string;
-        readonly parent: Extract<PopUpMechanism, { readonly kind: 'parallel-stage' }>;
-      };
-
   const popupGlueStepByObjectId = new Map<string, GlueOrderStep>();
   let standeeGlueStep: GlueOrderStep | undefined;
-  const orderedEntries: GuidePopupEntry[] = [];
-  const seenEntryIds = new Set<string>();
+  const orderedMechs: PopUpMechanism[] = [];
+  const seenMechIds = new Set<string>();
 
   for (const stripStep of unfold.glueOrderStrip) {
     if (stripStep.kind === 'popup') {
       popupGlueStepByObjectId.set(stripStep.objectId, stripStep);
       const mech = mechById.get(stripStep.objectId);
-      if (mech && !seenEntryIds.has(mech.id)) {
-        seenEntryIds.add(mech.id);
-        orderedEntries.push({ kind: 'mech', id: mech.id, mech });
-      } else {
-        const topperParent = topperParentById.get(stripStep.objectId);
-        if (topperParent && !seenEntryIds.has(stripStep.objectId)) {
-          seenEntryIds.add(stripStep.objectId);
-          orderedEntries.push({ kind: 'topper', id: stripStep.objectId, parent: topperParent });
-        }
+      if (mech && !seenMechIds.has(mech.id)) {
+        seenMechIds.add(mech.id);
+        orderedMechs.push(mech);
       }
     } else if (stripStep.kind === 'standee-group') {
       standeeGlueStep ??= stripStep;
     }
   }
 
-  // Deterministic fallback: append any mechanism (and its topper) present in compiled.mechanisms
+  // Deterministic fallback: append any mechanism present in compiled.mechanisms
   // that was not listed in unfold.glueOrderStrip so no piece is ever dropped.
   for (const mech of compiled.mechanisms) {
-    if (!seenEntryIds.has(mech.id)) {
-      seenEntryIds.add(mech.id);
-      orderedEntries.push({ kind: 'mech', id: mech.id, mech });
-    }
-    if (mech.kind === 'parallel-stage' && mech.riserTopper && !seenEntryIds.has(mech.riserTopper.id)) {
-      seenEntryIds.add(mech.riserTopper.id);
-      orderedEntries.push({ kind: 'topper', id: mech.riserTopper.id, parent: mech });
+    if (!seenMechIds.has(mech.id)) {
+      seenMechIds.add(mech.id);
+      orderedMechs.push(mech);
     }
   }
 
-  const orderedEntryIds = orderedEntries.map((e) => e.id);
+  const orderedMechIds = orderedMechs.map((m) => m.id);
   const hasStandees = compiled.standees.length > 0;
-  const totalSteps = 1 + orderedEntries.length + (hasStandees ? 1 : 0);
+  const totalSteps = 1 + orderedMechs.length + (hasStandees ? 1 : 0);
 
   const steps: AssemblyGuideStep[] = [];
 
@@ -169,56 +130,23 @@ export function buildAssemblyGuide(
     activeStandeeIds: [],
     tabNumbers: [],
     builtMechanismIds: [],
-    upcomingMechanismIds: [...orderedEntryIds],
+    upcomingMechanismIds: [...orderedMechIds],
     recommendedAngleDeg: 90,
     demoAngleFromDeg: 180,
     demoAngleToDeg: 90,
   });
 
-  // Steps 2..K: Pop-up mechanisms & glue-on toppers in exact back-to-front glue-order strip sequence
-  for (let i = 0; i < orderedEntries.length; i++) {
-    const entry = orderedEntries[i]!;
-    const piece = popupPieceByObjectId.get(entry.id);
-    const glueStep = popupGlueStepByObjectId.get(entry.id);
+  // Steps 2..K: Pop-up mechanisms in exact back-to-front glue-order strip sequence
+  for (let i = 0; i < orderedMechs.length; i++) {
+    const mech = orderedMechs[i]!;
+    const piece = popupPieceByObjectId.get(mech.id);
+    const glueStep = popupGlueStepByObjectId.get(mech.id);
     const pieceLabel = nonEmpty(piece?.pieceCode) ?? `P${i + 1}`;
     const tabNumbers = piece
       ? piece.glueTabs.map((t) => t.tabNumber)
       : glueStep
         ? [...glueStep.tabNumbers]
         : [];
-    const builtBefore = orderedEntryIds.slice(0, i);
-    const upcomingAfter = orderedEntryIds.slice(i + 1);
-
-    if (entry.kind === 'topper') {
-      const topper = entry.parent.riserTopper!;
-      const hostEn = nonEmpty(entry.parent.name) ?? entry.parent.id;
-      const hostDe = nonEmpty(entry.parent.nameDe) ?? hostEn;
-      const titleEn = nonEmpty(topper.name) ?? nonEmpty(glueStep?.labelEn) ?? pieceLabel;
-      const titleDe = nonEmpty(topper.nameDe) ?? nonEmpty(glueStep?.labelDe) ?? titleEn;
-
-      steps.push({
-        stepIndex: i + 1,
-        stepNumber: i + 2,
-        totalSteps,
-        kind: 'mechanism',
-        pieceLabel,
-        titleEn,
-        titleDe,
-        cueEn: buildTopperCueEn(tabNumbers, hostEn),
-        cueDe: buildTopperCueDe(tabNumbers, hostDe),
-        activeMechanismId: topper.id,
-        activeStandeeIds: [],
-        tabNumbers,
-        builtMechanismIds: builtBefore,
-        upcomingMechanismIds: upcomingAfter,
-        recommendedAngleDeg: 90,
-        demoAngleFromDeg: 0,
-        demoAngleToDeg: 90,
-      });
-      continue;
-    }
-
-    const mech = entry.mech;
     const baseEn = nonEmpty(mech.name) ?? nonEmpty(glueStep?.labelEn) ?? pieceLabel;
     const baseDe = nonEmpty(mech.nameDe) ?? nonEmpty(glueStep?.labelDe) ?? baseEn;
     const titleEn =
@@ -247,8 +175,8 @@ export function buildAssemblyGuide(
       activeMechanismId: mech.id,
       activeStandeeIds: [],
       tabNumbers,
-      builtMechanismIds: builtBefore,
-      upcomingMechanismIds: upcomingAfter,
+      builtMechanismIds: orderedMechIds.slice(0, i),
+      upcomingMechanismIds: orderedMechIds.slice(i + 1),
       recommendedAngleDeg: 90,
       demoAngleFromDeg: 0,
       demoAngleToDeg: 90,
@@ -283,8 +211,8 @@ export function buildAssemblyGuide(
         : `${standeeCodes[0]}-${standeeCodes[standeeCodes.length - 1]}`;
 
     steps.push({
-      stepIndex: 1 + orderedEntries.length,
-      stepNumber: 2 + orderedEntries.length,
+      stepIndex: 1 + orderedMechs.length,
+      stepNumber: 2 + orderedMechs.length,
       totalSteps,
       kind: 'standees',
       pieceLabel,
@@ -295,7 +223,7 @@ export function buildAssemblyGuide(
       activeMechanismId: null,
       activeStandeeIds: compiled.standees.map((s) => s.id),
       tabNumbers: finalStandeeTabs,
-      builtMechanismIds: [...orderedEntryIds],
+      builtMechanismIds: [...orderedMechIds],
       upcomingMechanismIds: [],
       recommendedAngleDeg: 90,
       demoAngleFromDeg: 0,

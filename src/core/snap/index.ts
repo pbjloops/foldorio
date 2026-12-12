@@ -21,7 +21,6 @@ import type {
   MechanismPose3D,
   PanelDecal,
   ParallelStageMechanism,
-  ParallelStageTopper,
   ParentMountSurface,
   PlacedObject,
   PlacedObjectZone,
@@ -572,7 +571,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
       }
 
       // In Play Mode (no explicit Craft Pro geometry overrides), guarantee 0° closed reach
-      // stays inside stage bounds on both 160 & 250 gsm (including any glue-on riser topper).
+      // stays inside stage bounds on both 160 & 250 gsm.
       const hasExplicitStageDims =
         ov?.riserLengthMm !== undefined ||
         ov?.deckLengthMm !== undefined ||
@@ -580,10 +579,8 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ov?.backOffsetMm !== undefined;
       if (!hasExplicitStageDims && obj.zone !== 'mounted-child') {
         const zLimit = halfDepth - edgeMargin - t - 0.15;
-        for (let iter = 0; iter < 3; iter += 1) {
-          const topperH = stageProf.riserTopper?.heightMm ?? 0;
-          const overflow = deckLengthMm + riserLengthMm + topperH - zLimit;
-          if (overflow <= 1e-4) break;
+        const overflow = deckLengthMm + riserLengthMm - zLimit;
+        if (overflow > 0) {
           // Prefer keeping deck >= 13.5 mm (for >= 3 mm inward tab clearance) and trimming riser slightly
           const minDeck = Math.min(deckLengthMm, 13.5);
           const deckTrim = Math.min(deckLengthMm - minDeck, overflow);
@@ -592,9 +589,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
           }
           const remaining = overflow - deckTrim;
           if (remaining > 0) {
-            const nextRiser = roundMm(Math.max(14, riserLengthMm - remaining));
-            if (Math.abs(nextRiser - riserLengthMm) <= 1e-4) break;
-            riserLengthMm = nextRiser;
+            riserLengthMm = roundMm(Math.max(14, riserLengthMm - remaining));
           }
           const rebuilt = recipe.buildProfile(
             { widthMm, heightMm: riserLengthMm, depthMm: deckLengthMm },
@@ -661,45 +656,6 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ...expandArtList(stageProf.artByPanel['stage-deck'], `${obj.id}-deck`, 'stage-deck', palette, flipW),
       ];
 
-      let riserTopper: ParallelStageTopper | undefined;
-      if (stageProf.riserTopper) {
-        const specTop = stageProf.riserTopper;
-        const effRidgeW = roundMm(stageProf.ridgeWidthMm ?? widthMm);
-        const topperW = roundMm(clamp(specTop.widthMm, 8, effRidgeW));
-        const topperH = roundMm(Math.max(4, specTop.heightMm));
-        const maxTopOffsetX = Math.max(0, (effRidgeW - topperW) * 0.5);
-        const clampedTopOffset = clamp(specTop.offsetXMm ?? 0, -maxTopOffsetX, maxTopOffsetX);
-        const signedTopOffset = obj.flipX ? -clampedTopOffset : clampedTopOffset;
-        const topperId = `${obj.id}__topper`;
-        const topperFlipW = obj.flipX ? topperW : undefined;
-        const rawOutline = specTop.outlineMm;
-        const topperOutline = obj.flipX
-          ? rawOutline
-              .map((p) => ({ x: roundMm(topperW - p.x), y: p.y }))
-              .reverse()
-          : rawOutline;
-        const topperDecals = expandArtList(
-          specTop.art,
-          `${topperId}-crest`,
-          'stage-crest',
-          palette,
-          topperFlipW,
-        );
-        const partEn = specTop.name?.en ?? 'Topper';
-        const partDe = specTop.name?.de ?? 'Aufsatz';
-        riserTopper = {
-          id: topperId,
-          name: `${recipe.name.en} (${partEn})`,
-          nameDe: `${recipe.name.de} (${partDe})`,
-          xCenterMm: roundMm(obj.xMm + signedTopOffset),
-          widthMm: topperW,
-          heightMm: topperH,
-          color: palette[specTop.colorRole ?? 'roof'],
-          outlineMm: topperOutline,
-          ...(topperDecals.length > 0 ? { decals: topperDecals } : {}),
-        };
-      }
-
       const parentMount =
         obj.zone === 'mounted-child' && obj.parentObjectId
           ? {
@@ -731,7 +687,6 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ...(riserRight ? { riserRightProfile: riserRight } : {}),
         ...(deckLeft ? { deckLeftProfile: deckLeft } : {}),
         ...(deckRight ? { deckRightProfile: deckRight } : {}),
-        ...(riserTopper ? { riserTopper } : {}),
         ...(decals.length > 0 ? { decals } : {}),
         ...(customAsset ? { customAssetId: customAsset.id } : {}),
         ...(obj.flipX ? { flipX: true } : {}),
@@ -3431,16 +3386,6 @@ export function computeSafeResizeBounds(
       const rawMaxScaleXPro = Math.min(SCHEMA_MAX_SCALE, sWStage, sWNeighborPro, sWAspectMax);
 
       // Max height from exact 0° fold-flat reach: D + H + C <= zLimit
-      const nomProfForReach = recipe.buildProfile(
-        { widthMm: nomW, heightMm: nomH, depthMm: nomD },
-        recipe.defaultPalette,
-        stageContext,
-      );
-      const nomTopperH =
-        nomProfForReach.primitive === 'parallel-stage'
-          ? (nomProfForReach.riserTopper?.heightMm ?? 0)
-          : 0;
-      const effReachNomH = nomH + nomTopperH;
       const effDeckForReach = Math.min(curD, Math.max(minDepthFloor, nomD));
       const parentBackOffset =
         isMounted && parentObj && parentResolved
@@ -3455,14 +3400,14 @@ export function computeSafeResizeBounds(
         : Infinity;
       const maxHFoldSafe = Math.min(zLimitSafe - parentBackOffset - effDeckForReach, outwardTabCap);
       const maxHFoldPro = Math.min(zLimitPro - parentBackOffset - effDeckForReach, outwardTabCap);
-      const sHFoldSafe = Math.max(0, maxHFoldSafe) / effReachNomH;
-      const sHFoldPro = Math.max(0, maxHFoldPro) / effReachNomH;
+      const sHFoldSafe = Math.max(0, maxHFoldSafe) / nomH;
+      const sHFoldPro = Math.max(0, maxHFoldPro) / nomH;
 
       // Uniform max scale allows deck to stay >= minDepthFloor (compileScene trims D toward 13.5 safely)
       const sUniformFoldSafe =
-        Math.max(0, Math.min(zLimitSafe - parentBackOffset - minDepthFloor, outwardTabCap)) / effReachNomH;
+        Math.max(0, Math.min(zLimitSafe - parentBackOffset - minDepthFloor, outwardTabCap)) / nomH;
       const sUniformFoldPro =
-        Math.max(0, Math.min(zLimitPro - parentBackOffset - minDepthFloor, outwardTabCap)) / effReachNomH;
+        Math.max(0, Math.min(zLimitPro - parentBackOffset - minDepthFloor, outwardTabCap)) / nomH;
 
       const sHAspectMax = curScaleX / ASPECT_MIN_RATIO;
       const rawMaxScaleYSafe = Math.min(SCHEMA_MAX_SCALE, sHFoldSafe, sHAspectMax);

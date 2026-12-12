@@ -36,7 +36,6 @@ import {
   clamp,
   computeAABB3D,
   computeParallelStageTabParams,
-  computeRiserTopperTabParams,
   computeSpineGuardedVFoldTabParams,
   DEG_TO_RAD,
   degToRad,
@@ -805,40 +804,6 @@ function solveParallelStageInternal(
     ...(deckDecals.length > 0 ? { decals: deckDecals } : {}),
   };
 
-  const panels: SolvedPanel3D[] = [riserPanel, deckPanel];
-  let topperVertices: Vec3[] = [];
-  if (stage.riserTopper && stage.riserTopper.outlineMm.length >= 3) {
-    const topper = stage.riserTopper;
-    const topperLeftX = topper.xCenterMm - topper.widthMm * 0.5;
-    const topperOrigin = vec3Add(pA, vec3Scale(frame.eX, topperLeftX));
-    topperVertices = deduplicateVertices3D(
-      mapProfileVertices(topperOrigin, frame.eX, riserEY, topper.outlineMm),
-    );
-    if (topperVertices.length >= 3) {
-      const topperDecals = skipVisuals
-        ? []
-        : solvePanelDecals(
-            topper.decals,
-            'stage-crest',
-            topperOrigin,
-            frame.eX,
-            riserEY,
-            riserNormal,
-          );
-      panels.push({
-        id: `${stage.id}-crest`,
-        mechanismId: stage.id,
-        role: 'stage-crest',
-        vertices: topperVertices,
-        normal: riserNormal,
-        color: topper.color,
-        mountDepth,
-        thicknessMm: frame.thicknessMm,
-        ...(topperDecals.length > 0 ? { decals: topperDecals } : {}),
-      });
-    }
-  }
-
   const orientCrease = (raw: Vec3, fallback: Vec3): Vec3 => {
     const unit = vec3NormalizeSafe(raw, fallback);
     return baseFrame ? clampCreaseNormalInward(unit, baseFrame) : unit;
@@ -877,9 +842,9 @@ function solveParallelStageInternal(
     kind: 'parallel-stage',
     valid,
     ...(bindReason !== undefined ? { bindReason } : {}),
-    panels,
+    panels: [riserPanel, deckPanel],
     creases,
-    boundingBox: computeAABB3D([...riserVertices, ...deckVertices, ...topperVertices]),
+    boundingBox: computeAABB3D([...riserVertices, ...deckVertices]),
   };
 
   return { pose, pF, pA, pB, fL, bL, riserEY, deckEY, riserNormal, deckNormal };
@@ -1893,31 +1858,6 @@ function buildGlueTabs3D(
           mech.id,
           'base-back',
         );
-        if (mech.riserTopper) {
-          const solvedSelf = stageCache.get(mech.id);
-          if (solvedSelf) {
-            const topTabDepth = Math.min(requestedDepth, Math.max(6.0, mech.riserLengthMm - 3.0));
-            const topParams = computeRiserTopperTabParams(mech.riserTopper.widthMm, topTabDepth);
-            const topLocalX = mech.riserTopper.xCenterMm - mech.riserTopper.widthMm * 0.5 - leftX;
-            const topTrap = buildTrapezoidTab2D(
-              { x: topLocalX, y: mech.riserLengthMm },
-              { x: 1, y: 0 },
-              { x: 0, y: -1 },
-              mech.riserTopper.widthMm,
-              topParams,
-            );
-            projectToSurface(
-              topTrap.polygon,
-              topTrap.labelPos,
-              solvedSelf.fL,
-              vec3(1, 0, 0),
-              solvedSelf.riserEY,
-              vec3Negate(solvedSelf.riserNormal),
-              mech.riserTopper.id,
-              `${mech.id}-riser`,
-            );
-          }
-        }
       } else {
         const parent = stageCache.get(mech.parentMount.parentId);
         const parentAnchor = parentCache.get(mech.parentMount.parentId);

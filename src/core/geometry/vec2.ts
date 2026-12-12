@@ -768,22 +768,6 @@ export function computeParallelStageTabParams(
   return { depthMm, startBevelMm: bevel, endBevelMm: bevel };
 }
 
-/**
- * Computes scissors-safe beveled trapezoid parameters for a flat lap-joint glue tab on a
- * glue-on riser topper piece (e.g. pointed rocket nose cone), keeping the bottom edge >= 6.5 mm.
- */
-export function computeRiserTopperTabParams(
-  widthMm: number,
-  requestedDepthMm: number,
-): SpineGuardedTabParams {
-  const safeW = Math.max(1, widthMm);
-  const depthMm = Math.min(requestedDepthMm, Math.max(6.0, safeW * 0.72));
-  const targetBottomEdge = Math.min(safeW * 0.65, 6.8);
-  const maxBevel = Math.max(0, (safeW - targetBottomEdge) * 0.5);
-  const bevel = Math.min(depthMm * TAN_BEVEL, maxBevel);
-  return { depthMm, startBevelMm: bevel, endBevelMm: bevel };
-}
-
 export function checkInwardStageTabClearance(
   offsetMm: number,
   tabDepthMm: number,

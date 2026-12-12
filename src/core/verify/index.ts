@@ -37,7 +37,6 @@ import {
   clamp,
   computeAABB3D,
   computeParallelStageTabParams,
-  computeRiserTopperTabParams,
   convexPolygonsOverlap2D,
   countConcaveNotches2D,
   degToRad,
@@ -820,14 +819,9 @@ function verifyParallelStageAnalytical(
   // 4. Closed 0° overhang
   const pose0 = solveSingleMechanismForVerify(s, scene, 0);
   const bb = pose0.boundingBox;
-  const topperHeightMm = s.riserTopper?.heightMm ?? 0;
   const closedReach = s.parentMount
     ? bb.maxZ
-    : Math.max(
-        s.frontOffsetMm + s.riserLengthMm + topperHeightMm,
-        s.backOffsetMm + s.deckLengthMm,
-        bb.maxZ,
-      );
+    : Math.max(s.frontOffsetMm + s.riserLengthMm, s.backOffsetMm + s.deckLengthMm, bb.maxZ);
   if (
     bb.minX < xMin - BOUNDS_TOL_MM ||
     bb.maxX > xMax + BOUNDS_TOL_MM ||
@@ -971,53 +965,6 @@ function verifyParallelStageAnalytical(
 
   verifyCutPolygonScissorsSafety(riserPoly, s.id, `Parallel stage "${s.name}"`, 'stage-riser', diagnostics);
   verifyCutPolygonScissorsSafety(deckPoly, s.id, `Parallel stage "${s.name}"`, 'stage-deck', diagnostics);
-  if (s.riserTopper) {
-    const topper = s.riserTopper;
-    const topLeft = topper.xCenterMm - topper.widthMm * 0.5;
-    const topRight = topper.xCenterMm + topper.widthMm * 0.5;
-    if (topLeft < ridgeLeft - BOUNDS_TOL_MM || topRight > ridgeRight + BOUNDS_TOL_MM) {
-      diagnostics.push({
-        code: 'SPINE_OUT_OF_BOUNDS',
-        severity: 'error',
-        objectId: s.id,
-        messageKey: 'diag.SPINE_OUT_OF_BOUNDS',
-        message: `Topper "${topper.name}" extends past parent ridge span.`,
-      });
-    }
-    const topTabDepth = Math.min(requestedDepth, Math.max(6.0, s.riserLengthMm - 3.0));
-    const topTabParams = computeRiserTopperTabParams(topper.widthMm, topTabDepth);
-    if (
-      topTabParams.depthMm < SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_DEPTH_MM - BOUNDS_TOL_MM ||
-      topper.widthMm < SCISSORS_SAFE_CONSTANTS.HARD_FLOOR_TAB_HINGE_MIN_MM - BOUNDS_TOL_MM
-    ) {
-      diagnostics.push({
-        code: 'TAB_TOO_SMALL',
-        severity: 'error',
-        objectId: s.id,
-        messageKey: 'diag.TAB_TOO_SMALL',
-        message: `Topper glue tab on "${topper.name}" (${topTabParams.depthMm.toFixed(1)}×${topper.widthMm.toFixed(1)} mm) is below hard floor.`,
-      });
-    }
-    if (topper.outlineMm.length >= 3) {
-      const upperPts = topper.outlineMm.filter(
-        (p) => !(Math.abs(p.y) <= 1e-3 && (Math.abs(p.x) <= 1e-3 || Math.abs(p.x - topper.widthMm) <= 1e-3)),
-      );
-      const combinedTopperPoly: Vec2[] = [
-        { x: topTabParams.startBevelMm, y: -topTabParams.depthMm },
-        { x: topper.widthMm - topTabParams.endBevelMm, y: -topTabParams.depthMm },
-        { x: topper.widthMm, y: 0 },
-        ...upperPts,
-        { x: 0, y: 0 },
-      ];
-      verifyCutPolygonScissorsSafety(
-        combinedTopperPoly,
-        s.id,
-        `Topper "${topper.name}"`,
-        'stage-crest',
-        diagnostics,
-      );
-    }
-  }
   if (
     ridgeW < s.widthMm - 1e-3 ||
     (s.riserLeftProfile?.length ?? 0) > 0 ||

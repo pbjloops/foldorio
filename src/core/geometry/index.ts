@@ -40,7 +40,6 @@ export {
   computeAABB2D,
   computePanelBleedPolygon,
   computeParallelStageTabParams,
-  computeRiserTopperTabParams,
   computeSpineGuardedVFoldTabParams,
   convexPolygonsOverlap2D,
   countConcaveNotches2D,

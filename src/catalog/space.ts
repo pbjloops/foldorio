@@ -462,33 +462,41 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 2. Launch Pad Rocket (Starter Tall Mixed-Tab Parallel-Stage Prop + Glue-On Pointed Nose Cone)
+  // 2. Launch Pad Rocket (2-Story Tiered-Stage: Launch Pad & Rocket Body + 3D Glue-On Nose Cone Cap)
   {
     id: 'space-rocket-stage',
     world: 'space-station',
     name: { en: 'Launch Pad Rocket', de: 'Startrampe' },
-    primitive: 'parallel-stage',
+    primitive: 'tiered-stage',
     allowedZones: ['mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 34, heightMm: 31, depthMm: 11 },
+    nominalSizeMm: { widthMm: 34, heightMm: 39, depthMm: 19.5 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: SPACE_ROCKET_PALETTE,
     buildProfile: (sizeMm) => {
-      const W = sizeMm.widthMm;
-      const H = sizeMm.heightMm;
-      const D = sizeMm.depthMm;
-      const rocketProfile = taperedShoulderProfile(W, H, 0.78, 0.8);
-      const cx = W * 0.56;
-      const fuselageW = round2(Math.max(13.0, W * 0.42));
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 24 / 39;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 34;
+      const w2 = round2(Math.min(w1, Math.max(20.0, 20.4 * sx)));
+      const d2 = 6.5;
+      const cx1 = w1 * 0.56;
+      const cx2 = w2 * 0.5;
+      const fuselageW = round2(Math.min(w1 * 0.56, Math.max(14.5, w2 * 0.86)));
       const halfFuse = fuselageW * 0.5;
-      const riserArt: ArtPrimitive[] = [
+      const noseProfile = taperedShoulderProfile(w2, h2, 0.72, 0.28);
+
+      const lowerRiserArt: ArtPrimitive[] = [
         // Launch gantry steel base platform
         {
           kind: 'rect',
           x: 2.0,
           y: 0.8,
-          w: round2(W - 4.0),
-          h: 3.8,
+          w: round2(w1 - 4.0),
+          h: 3.4,
           rx: 0.8,
           role: 'secondary',
           stroke: 'major',
@@ -497,10 +505,10 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Left steel gantry truss tower beside rocket
         {
           kind: 'rect',
-          x: round2(W * 0.08),
-          y: 4.6,
-          w: round2(W * 0.16),
-          h: round2(H * 0.74),
+          x: round2(w1 * 0.06),
+          y: 4.2,
+          w: round2(w1 * 0.15),
+          h: round2(h1 - 5.4),
           rx: 0.6,
           role: 'secondary',
           stroke: 'major',
@@ -509,14 +517,19 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Gantry cross-bracing ribs
         {
           kind: 'polyline',
-          points: [pt(W * 0.08, H * 0.28), pt(W * 0.24, H * 0.44), pt(W * 0.08, H * 0.6), pt(W * 0.24, H * 0.74)],
+          points: [
+            pt(w1 * 0.06, h1 * 0.28),
+            pt(w1 * 0.21, h1 * 0.48),
+            pt(w1 * 0.06, h1 * 0.68),
+            pt(w1 * 0.21, h1 * 0.88),
+          ],
           role: 'trim',
           stroke: 'detail',
         },
         // Umbilical service arm reaching upper rocket stage
         {
           kind: 'polyline',
-          points: [pt(W * 0.24, H * 0.72), pt(cx - halfFuse, H * 0.72)],
+          points: [pt(w1 * 0.21, h1 * 0.76), pt(cx1 - halfFuse, h1 * 0.76)],
           role: 'foliage',
           stroke: 'major',
         },
@@ -524,9 +537,9 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(cx - halfFuse + 0.4, H * 0.36),
-            pt(cx - W * 0.34, H * 0.14),
-            pt(cx - halfFuse + 0.4, H * 0.14),
+            pt(cx1 - halfFuse + 0.4, h1 * 0.44),
+            pt(cx1 - w1 * 0.35, h1 * 0.18),
+            pt(cx1 - halfFuse + 0.4, h1 * 0.18),
           ],
           role: 'roof',
           stroke: 'major',
@@ -535,22 +548,22 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(cx + halfFuse - 0.4, H * 0.36),
-            pt(cx + W * 0.34, H * 0.14),
-            pt(cx + halfFuse - 0.4, H * 0.14),
+            pt(cx1 + halfFuse - 0.4, h1 * 0.44),
+            pt(cx1 + w1 * 0.35, h1 * 0.18),
+            pt(cx1 + halfFuse - 0.4, h1 * 0.18),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Multi-stage rocket fuselage cylinder reaching cleanly up to the top ridge
+        // Multi-stage rocket fuselage cylinder rising flush into the upper nose cone tier
         {
           kind: 'rect',
-          x: round2(cx - halfFuse),
-          y: round2(H * 0.14),
+          x: round2(cx1 - halfFuse),
+          y: round2(h1 * 0.18),
           w: fuselageW,
-          h: round2(H * 0.86),
-          rx: 1.4,
+          h: round2(h1 * 0.82),
+          rx: 1.2,
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -558,10 +571,10 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Soft fuselage shading along right edge
         {
           kind: 'rect',
-          x: round2(cx + fuselageW * 0.16),
-          y: round2(H * 0.16),
+          x: round2(cx1 + fuselageW * 0.16),
+          y: round2(h1 * 0.2),
           w: round2(fuselageW * 0.28),
-          h: round2(H * 0.68),
+          h: round2(h1 * 0.74),
           rx: 0.8,
           role: 'secondary',
           stroke: 'none',
@@ -572,32 +585,20 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Multi-stage interstage separation band (mint telemetry ring)
         {
           kind: 'rect',
-          x: round2(cx - halfFuse),
-          y: round2(H * 0.42),
+          x: round2(cx1 - halfFuse),
+          y: round2(h1 * 0.42),
           w: fuselageW,
-          h: round2(H * 0.075),
+          h: round2(h1 * 0.095),
           role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Nosecone fairing coral collar band meeting the glue-on nose cone seamlessly at y = H
-        {
-          kind: 'rect',
-          x: round2(cx - halfFuse),
-          y: round2(H * 0.84),
-          w: fuselageW,
-          h: round2(H * 0.16),
-          rx: 0.6,
-          role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
         // Warm glow halo behind cabin porthole
         {
           kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.65),
-          r: round2(Math.min(5.2, W * 0.15)),
+          cx: round2(cx1),
+          cy: round2(h1 * 0.72),
+          r: round2(Math.min(4.8, h1 * 0.21)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -607,9 +608,9 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Glowing round cabin porthole
         {
           kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.65),
-          r: round2(Math.min(3.8, W * 0.11)),
+          cx: round2(cx1),
+          cy: round2(h1 * 0.72),
+          r: round2(Math.min(3.4, h1 * 0.15)),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
@@ -617,7 +618,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Thruster warm flame glow
         {
           kind: 'poly',
-          points: ovalPolygon(cx, 5.4, W * 0.2, 2.8, 10),
+          points: ovalPolygon(cx1, 4.8, w1 * 0.18, 2.4, 10),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -629,132 +630,144 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(cx - W * 0.11, H * 0.14),
-            pt(cx + W * 0.11, H * 0.14),
-            pt(cx + W * 0.15, 4.6),
-            pt(cx - W * 0.15, 4.6),
+            pt(cx1 - w1 * 0.11, h1 * 0.18),
+            pt(cx1 + w1 * 0.11, h1 * 0.18),
+            pt(cx1 + w1 * 0.15, 4.2),
+            pt(cx1 - w1 * 0.15, 4.2),
           ],
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
       ];
-      const deckArt: ArtPrimitive[] = [
-        // Clean upper gantry maintenance deck (no flat circle — nose cone glues on top!)
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        // Clean upper launch pad deck hosting the 3D glue-on nose cone piece
         {
-          kind: 'poly',
-          points: taperedDeckPolygon(W, D, rocketProfile.ridgeWidthMm, 2.2, 1.5),
+          kind: 'rect',
+          x: 2.5,
+          y: 2.0,
+          w: round2(w1 - 5.0),
+          h: round2(Math.max(4.0, d1 - 4.0)),
+          rx: 1.2,
           role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
         },
-        {
-          kind: 'polyline',
-          points: [pt(W * 0.28, D * 0.5), pt(W * 0.72, D * 0.5)],
-          role: 'trim',
-          stroke: 'detail',
-        },
       ];
 
-      // Separate pointed rocket nose cone ("horn") glued flush behind the top edge
-      const tw = fuselageW;
-      const th = round2(Math.max(10.0, H * 0.42));
-      const noseOutline = [
-        pt(0, 0),
-        pt(tw, 0),
-        pt(tw * 0.88, th * 0.48),
-        pt(tw * 0.5, th),
-        pt(tw * 0.12, th * 0.48),
-      ];
-      const noseArt: ArtPrimitive[] = [
+      const noseInset = Math.max(0, (w2 - noseProfile.ridgeWidthMm) * 0.5);
+      const upperRiserArt: ArtPrimitive[] = [
+        // Tapered 3D coral rocket nose cone fairing filling the upper tier silhouette
+        {
+          kind: 'poly',
+          points: [
+            pt(1.2, 0.4),
+            pt(w2 - 1.2, 0.4),
+            pt(w2 - 1.2, h2 * 0.28),
+            pt(w2 - noseInset - 1.0, h2 - 0.5),
+            pt(noseInset + 1.0, h2 - 0.5),
+            pt(1.2, h2 * 0.28),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
         // Sunlit highlight streak along left nosecone flank (B&W safe)
         {
           kind: 'poly',
           points: [
-            pt(tw * 0.16, th * 0.16),
-            pt(tw * 0.36, th * 0.16),
-            pt(tw * 0.46, th * 0.78),
-            pt(tw * 0.24, th * 0.52),
+            pt(w2 * 0.2, h2 * 0.26),
+            pt(w2 * 0.38, h2 * 0.26),
+            pt(noseInset + 3.2, h2 * 0.88),
+            pt(noseInset + 1.8, h2 * 0.88),
           ],
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.22,
           opacity: 0.36,
-          smooth: true,
         },
-        // Soft shadow along right nosecone flank (B&W safe)
+        // Cylindrical shadow along right nosecone edge (B&W safe)
         {
           kind: 'poly',
           points: [
-            pt(tw * 0.68, th * 0.14),
-            pt(tw * 0.9, th * 0.14),
-            pt(tw * 0.82, th * 0.48),
-            pt(tw * 0.6, th * 0.74),
+            pt(w2 * 0.68, h2 * 0.26),
+            pt(w2 - 1.8, h2 * 0.26),
+            pt(w2 - noseInset - 1.6, h2 * 0.88),
+            pt(w2 * 0.62, h2 * 0.88),
           ],
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
           shade: -0.2,
           opacity: 0.26,
-          smooth: true,
         },
-        // Ceramic white fairing stripe band near the nosecone base
+        // Ceramic white fairing collar band at nosecone base
         {
-          kind: 'poly',
-          points: [
-            pt(tw * 0.05, th * 0.12),
-            pt(tw * 0.95, th * 0.12),
-            pt(tw * 0.91, th * 0.3),
-            pt(tw * 0.09, th * 0.3),
-          ],
+          kind: 'rect',
+          x: 1.4,
+          y: 0.8,
+          w: round2(w2 - 2.8),
+          h: round2(h2 * 0.18),
+          rx: 0.6,
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Golden nosecap summit tip highlight
+        // Mint telemetry band mid-nosecone
         {
           kind: 'poly',
           points: [
-            pt(tw * 0.31, th * 0.72),
-            pt(tw * 0.69, th * 0.72),
-            pt(tw * 0.5, th * 0.97),
+            pt(noseInset * 0.36 + 1.4, h2 * 0.48),
+            pt(w2 - noseInset * 0.36 - 1.4, h2 * 0.48),
+            pt(w2 - noseInset * 0.52 - 1.4, h2 * 0.6),
+            pt(noseInset * 0.52 + 1.4, h2 * 0.6),
           ],
+          role: 'foliage',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Mission star emblem near nosecone summit
+        {
+          kind: 'poly',
+          points: starPolygon(cx2, h2 * 0.78, 2.0, 0.9),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Outer crisp contour seam for B&W coloring-page readability
+      ];
+
+      const upperDeckArt: ArtPrimitive[] = [
+        // Matching coral nosecone cap roof (fully printed top, no flat circle on blue box)
         {
-          kind: 'polyline',
-          points: [
-            pt(0.4, 0.3),
-            pt(tw * 0.13, th * 0.48),
-            pt(tw * 0.5, th - 0.3),
-            pt(tw * 0.87, th * 0.48),
-            pt(tw - 0.4, 0.3),
-          ],
+          kind: 'poly',
+          points: taperedDeckPolygon(w2, d2, noseProfile.ridgeWidthMm, 1.4, 1.0),
           role: 'roof',
-          stroke: 'major',
+          stroke: 'detail',
+          bwFill: 'white',
         },
       ];
 
       return {
-        primitive: 'parallel-stage',
-        preferredTabPlacement: { front: 'outward', back: 'inward' },
-        ...rocketProfile,
-        riserTopper: {
-          name: { en: 'Nose Cone', de: 'Spitze' },
-          widthMm: tw,
-          heightMm: th,
-          offsetXMm: round2(cx - W * 0.5),
-          colorRole: 'roof',
-          outlineMm: noseOutline,
-          art: noseArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
         },
-        artByPanel: {
-          'stage-riser': riserArt,
-          'stage-deck': deckArt,
+        upper: {
+          widthMm: w2,
+          offsetXMm: round2(cx1 - w1 * 0.5),
+          depthMm: d2,
+          ...noseProfile,
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },

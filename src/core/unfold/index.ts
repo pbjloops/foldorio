@@ -22,7 +22,6 @@ import {
   unfoldAFrameStandeeInternal,
   unfoldCrossBridgeInternal,
   unfoldParallelStageInternal,
-  unfoldParallelStageTopperInternal,
   unfoldVFoldInternal,
   type UnfoldedPieceInternal,
 } from './geometry.ts';
@@ -436,8 +435,7 @@ function assignMechanismPieceCodes(orderedMechs: readonly PopUpMechanism[]): rea
   for (const mech of orderedMechs) {
     const ownerKey =
       mech.kind === 'parallel-stage' && mech.ownerObjectId ? mech.ownerObjectId : mech.id;
-    const extraPieces = mech.kind === 'parallel-stage' && mech.riserTopper ? 1 : 0;
-    ownerCounts.set(ownerKey, (ownerCounts.get(ownerKey) ?? 0) + 1 + extraPieces);
+    ownerCounts.set(ownerKey, (ownerCounts.get(ownerKey) ?? 0) + 1);
   }
 
   const ownerGroupIndex = new Map<string, number>();
@@ -532,19 +530,6 @@ export function buildGlueOrderStrip(
       tabNumbers,
       kind: 'popup',
     });
-    if (mech.kind === 'parallel-stage' && mech.riserTopper) {
-      const topper = mech.riserTopper;
-      const topperPiece = pieceByObjectId.get(topper.id);
-      const topperTabs = topperPiece ? topperPiece.glueTabs.map((t) => t.tabNumber) : [];
-      steps.push({
-        stepNumber: stepNumber++,
-        objectId: topper.id,
-        labelEn: topper.name,
-        labelDe: topper.nameDe && topper.nameDe.trim().length > 0 ? topper.nameDe : topper.name,
-        tabNumbers: topperTabs,
-        kind: 'popup',
-      });
-    }
   }
 
   // Final Step: A-frame standees grouped concisely
@@ -594,11 +579,6 @@ export function unfoldScene(scene: CompiledScene, options?: ExportOptions): Flat
   // Pass 1: Build raw + normalized geometry for every pop-up mechanism in topological order
   const pieceCodes = assignMechanismPieceCodes(orderedMechs);
   const internalPieces: UnfoldedPieceInternal[] = [];
-  const topperEntries: Array<{
-    readonly stage: Extract<PopUpMechanism, { readonly kind: 'parallel-stage' }>;
-    readonly built: UnfoldedPieceInternal;
-    readonly afterMechIndex: number;
-  }> = [];
   const normOffsetMap = new Map<string, Vec2>();
   let nextTabNumber = 1;
 
@@ -619,17 +599,6 @@ export function unfoldScene(scene: CompiledScene, options?: ExportOptions): Flat
     internalPieces.push(built);
     normOffsetMap.set(mech.id, built.normOffset);
     nextTabNumber += built.piece.glueTabs.length;
-
-    if (mech.kind === 'parallel-stage' && mech.riserTopper) {
-      const topperCode = pieceCode.endsWith('a') ? `${pieceCode.slice(0, -1)}b` : `${pieceCode}b`;
-      const builtTopper = unfoldParallelStageTopperInternal(mech, scene, nextTabNumber, {
-        locale,
-        bleedMm,
-        pieceCode: topperCode,
-      });
-      topperEntries.push({ stage: mech, built: builtTopper, afterMechIndex: i });
-      nextTabNumber += builtTopper.piece.glueTabs.length;
-    }
   }
 
   // Pass 2: Resolve all pop-up tab target slots (stage-base or 1-level parent mount / dual-stage bridge)
@@ -691,46 +660,6 @@ export function unfoldScene(scene: CompiledScene, options?: ExportOptions): Flat
       ...rawPiece,
       glueTabs: mappedTabs,
     });
-
-    // Emit any glue-on riser topper piece immediately after its host piece, adding a crisp
-    // alignment slot line along the parent's top ridge without obscuring front artwork.
-    for (const entry of topperEntries) {
-      if (entry.afterMechIndex !== i) continue;
-      const { stage, built: builtTopper } = entry;
-      const topper = stage.riserTopper!;
-      const parentNormOffset = normOffsetMap.get(stage.id) ?? { x: 0, y: 0 };
-      const hostLeftWorldX = stage.xCenterMm - stage.widthMm * 0.5;
-      const slotLeftX = topper.xCenterMm - topper.widthMm * 0.5 - hostLeftWorldX;
-      const slotRightX = slotLeftX + topper.widthMm;
-      const slotY = stage.deckLengthMm;
-      const slotStart = add2({ x: slotLeftX, y: slotY }, parentNormOffset);
-      const slotEnd = add2({ x: slotRightX, y: slotY }, parentNormOffset);
-      const slotMid: Vec2 = { x: (slotStart.x + slotEnd.x) * 0.5, y: slotStart.y };
-      const targetId = `piece-${stage.id}`;
-
-      const mappedTopperTabs: GlueTab2D[] = builtTopper.piece.glueTabs.map((tab) => {
-        const mapped: GlueTab2D = {
-          ...tab,
-          targetPieceId: targetId,
-          slotSegment: { start: slotStart, end: slotEnd },
-          slotLabelPos: slotMid,
-        };
-        const paths = hostPathsByPieceId.get(targetId) ?? [];
-        paths.push({
-          kind: 'glue-slot',
-          points: [slotStart, slotEnd],
-          closed: false,
-          label: String(mapped.tabNumber),
-        });
-        hostPathsByPieceId.set(targetId, paths);
-        return mapped;
-      });
-
-      resolvedPieces.push({
-        ...builtTopper.piece,
-        glueTabs: mappedTopperTabs,
-      });
-    }
   }
 
   // Attach hosted glue-slot paths & glueZones onto parent mechanism pieces

@@ -536,26 +536,6 @@ export interface TieredStageProfileSpec {
   };
 }
 
-export interface RiserTopperProfileSpec {
-  /** Bilingual label for the separate glue-on topper piece (e.g. "Nose Cone" / "Spitze"). */
-  readonly name?: { readonly en: string; readonly de: string };
-  /** Base width along the parent riser's top ridge in mm. */
-  readonly widthMm: number;
-  /** Height extending upward above the parent riser's top ridge in mm. */
-  readonly heightMm: number;
-  /** Horizontal center offset relative to the parent riser's center in mm (positive = right). */
-  readonly offsetXMm?: number;
-  /** Optional base color role override for the topper panel (defaults to 'roof'). */
-  readonly colorRole?: ColorRole;
-  /**
-   * Closed scissors-safe outer silhouette in topper-local mm:
-   * x in [0..widthMm], y in [0..heightMm] with flat base along y = 0 from (0, 0) to (widthMm, 0).
-   */
-  readonly outlineMm: Polygon2D;
-  /** Printed front artwork in topper-local mm (x in [0..widthMm], y in [0..heightMm]). */
-  readonly art?: readonly ArtPrimitive[];
-}
-
 export type RecipeProfileSpec =
   | {
       readonly primitive: 'parallel-stage';
@@ -568,8 +548,6 @@ export type RecipeProfileSpec =
       readonly riserRightProfile?: readonly Vec2[];
       readonly deckLeftProfile?: readonly Vec2[];
       readonly deckRightProfile?: readonly Vec2[];
-      /** Optional separate glue-on topper piece rising straight above the riser top ridge. */
-      readonly riserTopper?: RiserTopperProfileSpec;
       readonly artByPanel: {
         readonly 'stage-riser'?: readonly ArtPrimitive[];
         readonly 'stage-deck'?: readonly ArtPrimitive[];
@@ -649,7 +627,6 @@ export type DecalTargetPanel =
   | 'v-back-wing'
   | 'stage-riser'
   | 'stage-deck'
-  | 'stage-crest'
   | 'cross-bridge'
   | 'base-front'
   | 'base-back'
@@ -704,22 +681,6 @@ export interface VFoldMechanism {
   readonly decals?: readonly PanelDecal[];
 }
 
-export interface ParallelStageTopper {
-  readonly id: string;
-  readonly name: string;
-  readonly nameDe?: string;
-  /** Center X in stage world mm (aligned with parent riser ridge). */
-  readonly xCenterMm: number;
-  readonly widthMm: number;
-  readonly heightMm: number;
-  /** Base paper fill hex color. */
-  readonly color: string;
-  /** Closed outer silhouette in topper-local mm: x in [0..widthMm], y in [0..heightMm]. */
-  readonly outlineMm: Polygon2D;
-  /** Optional printed front artwork decals (panel: 'stage-crest'). */
-  readonly decals?: readonly PanelDecal[];
-}
-
 export interface ParallelStageMechanism {
   readonly id: string;
   readonly kind: 'parallel-stage';
@@ -746,7 +707,6 @@ export interface ParallelStageMechanism {
   readonly riserRightProfile?: readonly Vec2[];
   readonly deckLeftProfile?: readonly Vec2[];
   readonly deckRightProfile?: readonly Vec2[];
-  readonly riserTopper?: ParallelStageTopper;
   readonly decals?: readonly PanelDecal[];
   readonly customAssetId?: string;
   readonly flipX?: boolean;

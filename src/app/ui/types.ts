@@ -378,29 +378,6 @@ export function renderRecipeThumbnailSvg(
         offsetY: 0,
       });
       boundsPts.push(...riserPoly);
-      if (spec.riserTopper && spec.riserTopper.outlineMm.length >= 3) {
-        const topper = spec.riserTopper;
-        const effRidgeW = spec.ridgeWidthMm ?? w;
-        const tW = Math.max(8, Math.min(effRidgeW, topper.widthMm));
-        const maxTopOffsetX = Math.max(0, (effRidgeW - tW) * 0.5);
-        const clampedOffset = Math.max(
-          -maxTopOffsetX,
-          Math.min(maxTopOffsetX, topper.offsetXMm ?? 0),
-        );
-        const tOffsetX = (w - tW) * 0.5 + clampedOffset;
-        const topperPoly = topper.outlineMm.map((pt) => ({
-          x: pt.x + tOffsetX,
-          y: pt.y + h,
-        }));
-        layers.push({
-          clipPoly: topperPoly,
-          backdropFill: p[topper.colorRole ?? 'roof'],
-          art: topper.art ?? [],
-          offsetX: tOffsetX,
-          offsetY: h,
-        });
-        boundsPts.push(...topperPoly);
-      }
     } else if (spec.primitive === 'v-fold') {
       const betaRad = degToRad(spec.preferredWingAngleDeg ?? 55);
       const wingLen = Math.max(20, w * 0.5);
