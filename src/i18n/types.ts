@@ -12,8 +12,13 @@ export interface I18nDictionary {
   readonly appName: string;
   readonly appTagline: string;
   readonly tabBuildWorld: string;
+  readonly tabBuildShort: string;
   readonly tabPrintSheet: string;
+  readonly tabPrintShort: string;
   readonly btnWorlds: string;
+  readonly btnMoreTools: string;
+  readonly paletteHide: string;
+  readonly paletteShow: string;
   readonly btnUndo: string;
   readonly btnRedo: string;
   readonly btnSoundOn: string;

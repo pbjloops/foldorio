@@ -346,6 +346,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   let muted = loadSavedMuted();
   let activeTab: StudioTab = 'build';
   let paletteTab: PaletteTab = 'worlds';
+  let paletteCollapsed = false;
   let craftProOpen = false;
   let foldNudgeVisible = !loadNudgeDismissed();
   let cameraPreset: CameraPresetId = 'play';
@@ -440,7 +441,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     return {
       activeTab,
       paletteTab,
-      paletteCollapsed: false,
+      paletteCollapsed,
       craftProOpen,
       locale,
       muted,
@@ -2593,8 +2594,10 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       audio.playButtonClick();
       activeTab = 'build';
       paletteTab = 'worlds';
+      paletteCollapsed = false;
       syncStageAmbience();
       refreshAllUI();
+      window.requestAnimationFrame(() => stage3D.resize());
     },
     onOpenShare() {
       audio.playButtonClick();
@@ -2654,7 +2657,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onSelectPaletteTab(tab) {
       audio.playButtonClick();
       paletteTab = tab;
+      if (paletteCollapsed) {
+        paletteCollapsed = false;
+        window.requestAnimationFrame(() => stage3D.resize());
+      }
       refreshAllUI();
+    },
+    onToggleCollapse() {
+      audio.playButtonClick();
+      paletteCollapsed = !paletteCollapsed;
+      refreshAllUI();
+      window.requestAnimationFrame(() => stage3D.resize());
     },
     onSelectWorld(world) {
       audio.playPaperFlip();
@@ -3046,17 +3059,18 @@ function bootstrap(overrideBootState?: InitialBootState): void {
   });
 
   // Assemble DOM tree before mounting WebGL2 renderer so container has real layout dimensions
+  const stageTopHud = el('div', 'f-stage-top-hud');
+  stageTopHud.append(selectionBar.pillRoot, selectionBar.warningRoot);
   stageHost.append(
     stageViewport,
     liveResizeChip,
     placementChip,
-    selectionBar.pillRoot,
-    selectionBar.warningRoot,
+    stageTopHud,
     foldBar.root,
   );
   stageArea.append(bookSpreadBar.root, stageHost);
   buildView.append(palette.root, stageArea);
-  workspace.append(buildView, printView.root, craftPro.root);
+  workspace.append(buildView, printView.root, craftPro.backdropRoot, craftPro.root);
   shell.append(
     topBar.root,
     workspace,
@@ -3082,6 +3096,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           stage3D.setSelectedId(SCENE_CAPTION_TARGET_ID);
           syncActiveResizeBounds();
           selectionBar.update(getState());
+          foldBar.update(getState());
           palette.update(getState());
           craftPro.update(getState());
           return;
@@ -3095,6 +3110,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         stage3D.setSelectedId(selection?.id ?? null);
         syncActiveResizeBounds();
         selectionBar.update(getState());
+        foldBar.update(getState());
         craftPro.update(getState());
       },
       onHoverZone(candidate) {
@@ -3332,6 +3348,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       }
       if (activeDragSession || isActivelyResizing) {
         stage3D.cancelActiveInteraction?.();
+        return;
+      }
+      if (topBar.closePopovers()) {
         return;
       }
       if (palette.closeThemePopover()) {

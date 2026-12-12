@@ -29,15 +29,65 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-1280x800',
+      testIgnore: /device-usability\.spec\.ts/,
       use: {
         viewport: { width: 1280, height: 800 },
       },
     },
     {
       name: 'ipad-landscape-1024x768',
+      testIgnore: /device-usability\.spec\.ts/,
       use: {
         viewport: { width: 1024, height: 768 },
         hasTouch: true,
+      },
+    },
+    {
+      name: 'phone-portrait-sm',
+      testMatch: /device-usability\.spec\.ts/,
+      use: {
+        viewport: { width: 360, height: 800 },
+        hasTouch: true,
+      },
+    },
+    {
+      name: 'phone-portrait',
+      testMatch: /device-usability\.spec\.ts/,
+      use: {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+      },
+    },
+    {
+      name: 'phone-landscape',
+      testMatch: /device-usability\.spec\.ts/,
+      use: {
+        viewport: { width: 844, height: 390 },
+        hasTouch: true,
+      },
+    },
+    {
+      name: 'tablet-portrait',
+      testMatch: /device-usability\.spec\.ts/,
+      use: {
+        viewport: { width: 768, height: 1024 },
+        hasTouch: true,
+      },
+    },
+    {
+      name: 'tablet-landscape',
+      testMatch: /device-usability\.spec\.ts/,
+      use: {
+        viewport: { width: 1024, height: 768 },
+        hasTouch: true,
+      },
+    },
+    {
+      name: 'desktop',
+      testMatch: /device-usability\.spec\.ts/,
+      use: {
+        viewport: { width: 1280, height: 800 },
+        hasTouch: false,
       },
     },
   ],

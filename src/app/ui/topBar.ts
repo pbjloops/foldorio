@@ -1,7 +1,8 @@
 /**
  * Top Bar Component:
  * Foldorio brand + Worlds quick button | Build World / Print Sheet 2-tab pill |
- * Live clickable Print Budget pill (with breakdown popover) + Save/Open + Undo/Redo + Mute + EN|DE + Craft Pro.
+ * Live clickable Print Budget pill (with breakdown popover) + Undo/Redo + responsive More (⋯) menu
+ * housing secondary controls on smaller screens while keeping all `data-testid`s unique and reachable.
  */
 
 import { t } from '../../i18n/index.ts';
@@ -28,7 +29,10 @@ export interface TopBarCallbacks {
 export interface TopBarComponent {
   readonly root: HTMLElement;
   update(state: StudioAppState): void;
+  closePopovers(): boolean;
 }
+
+type OverflowTier = 'desktop' | 'tablet-landscape' | 'compact';
 
 export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   const root = el('header', 'f-topbar');
@@ -66,7 +70,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   tabPrint.addEventListener('click', () => callbacks.onSelectTab('print'));
   center.append(tabBuild, tabPrint);
 
-  // Right: Budget Pill + Save/Open + Undo/Redo + Mute + Locale + Craft Pro
+  // Right: Budget Pill + History + Secondary Controls / Responsive More Popover
   const right = el('div', 'f-topbar-right');
 
   const budgetWrap = el('div', 'f-budget-wrap');
@@ -78,11 +82,39 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   });
   const budgetPopover = el('div', 'f-budget-popover hidden', { role: 'dialog' });
   let popoverOpen = false;
+  let moreOpen = false;
 
   const setPopoverOpen = (open: boolean): void => {
     popoverOpen = open;
     budgetPopover.classList.toggle('hidden', !open);
     budgetPill.setAttribute('aria-expanded', String(open));
+    if (open && moreOpen) {
+      setMoreOpen(false);
+    }
+  };
+
+  // More (⋯) overflow menu for Tablet Landscape secondary icons & Mobile/Tablet Portrait tools
+  const moreWrap = el('div', 'f-topbar-more-wrap hidden');
+  const btnMore = el('button', 'f-icon-btn f-btn-topbar-more', {
+    type: 'button',
+    'data-testid': 'btn-topbar-more',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+  });
+  btnMore.innerHTML = ICONS.more;
+  const morePopover = el('div', 'f-topbar-more-popover hidden', {
+    role: 'menu',
+    'data-testid': 'topbar-more-menu',
+  });
+
+  const setMoreOpen = (open: boolean): void => {
+    moreOpen = open;
+    morePopover.classList.toggle('hidden', !open);
+    btnMore.setAttribute('aria-expanded', String(open));
+    btnMore.classList.toggle('is-active', open);
+    if (open && popoverOpen) {
+      setPopoverOpen(false);
+    }
   };
 
   budgetPill.addEventListener('click', (e) => {
@@ -90,43 +122,69 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     setPopoverOpen(!popoverOpen);
   });
 
+  btnMore.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMoreOpen(!moreOpen);
+  });
+
   document.addEventListener('click', (e) => {
-    if (popoverOpen && !budgetWrap.contains(e.target as Node)) {
+    const target = e.target as Node | null;
+    if (popoverOpen && target && !budgetWrap.contains(target)) {
       setPopoverOpen(false);
+    }
+    if (moreOpen && target && !moreWrap.contains(target)) {
+      setMoreOpen(false);
     }
   });
 
   budgetWrap.append(budgetPill, budgetPopover);
+  moreWrap.append(btnMore, morePopover);
+
+  const closeMoreIfInside = (): void => {
+    if (moreOpen) {
+      setMoreOpen(false);
+    }
+  };
 
   const btnInstall = el('button', 'f-btn f-btn-install hidden', {
     type: 'button',
     'data-testid': 'btn-pwa-install',
   });
-  btnInstall.addEventListener('click', () => callbacks.onTriggerInstall?.());
+  btnInstall.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onTriggerInstall?.();
+  });
 
   const btnShare = el('button', 'f-btn f-btn-share', {
     type: 'button',
     'data-testid': 'btn-share-world',
   });
-  btnShare.addEventListener('click', () => callbacks.onOpenShare());
+  btnShare.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onOpenShare();
+  });
 
   const fileGroup = el('div', 'f-btn-group');
   const btnSave = el('button', 'f-icon-btn', {
     type: 'button',
     'data-testid': 'btn-save-json',
   });
-  btnSave.innerHTML = ICONS.save;
-  btnSave.addEventListener('click', () => callbacks.onSaveJson());
+  btnSave.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onSaveJson();
+  });
 
   const btnOpen = el('button', 'f-icon-btn', {
     type: 'button',
     'data-testid': 'btn-open-json',
   });
-  btnOpen.innerHTML = ICONS.open;
-  btnOpen.addEventListener('click', () => callbacks.onOpenJson());
+  btnOpen.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onOpenJson();
+  });
   fileGroup.append(btnSave, btnOpen);
 
-  const historyGroup = el('div', 'f-btn-group');
+  const historyGroup = el('div', 'f-btn-group f-history-group');
   const btnUndo = el('button', 'f-icon-btn', {
     type: 'button',
     'data-testid': 'btn-undo',
@@ -146,57 +204,165 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     type: 'button',
     'data-testid': 'btn-mute',
   });
-  btnMute.addEventListener('click', () => callbacks.onToggleMute());
+  btnMute.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onToggleMute();
+  });
 
   const btnFullscreen = el('button', 'f-icon-btn hidden', {
     type: 'button',
     'data-testid': 'btn-fullscreen',
   });
-  btnFullscreen.addEventListener('click', () => callbacks.onToggleFullscreen?.());
+  btnFullscreen.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onToggleFullscreen?.();
+  });
 
   const btnLocale = el('button', 'f-btn f-btn-locale', {
     type: 'button',
     'data-testid': 'btn-locale',
   });
-  btnLocale.addEventListener('click', () => callbacks.onToggleLocale());
+  btnLocale.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onToggleLocale();
+  });
 
   const btnAbout = el('button', 'f-icon-btn f-btn-about', {
     type: 'button',
     'data-testid': 'btn-about',
   });
-  btnAbout.innerHTML = ICONS.info;
-  btnAbout.addEventListener('click', () => callbacks.onOpenAbout?.());
+  btnAbout.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onOpenAbout?.();
+  });
 
   const btnCraftPro = el('button', 'f-btn f-btn-pro', {
     type: 'button',
     'data-testid': 'btn-craft-pro',
   });
-  btnCraftPro.addEventListener('click', () => callbacks.onToggleCraftPro());
+  btnCraftPro.addEventListener('click', () => {
+    closeMoreIfInside();
+    callbacks.onToggleCraftPro();
+  });
 
-  right.append(
-    budgetWrap,
-    btnInstall,
-    btnShare,
-    fileGroup,
-    historyGroup,
-    btnMute,
-    btnFullscreen,
-    btnLocale,
-    btnAbout,
-    btnCraftPro,
-  );
+  let currentTier: OverflowTier | null = null;
+
+  function detectOverflowTier(): OverflowTier {
+    if (typeof window === 'undefined') {
+      return 'desktop';
+    }
+    const w = window.innerWidth;
+    if (w < 900) {
+      return 'compact';
+    }
+    if (w < 1200) {
+      return 'tablet-landscape';
+    }
+    return 'desktop';
+  }
+
+  function applyOverflowTier(force = false): void {
+    const tier = detectOverflowTier();
+    if (!force && tier === currentTier) {
+      return;
+    }
+    currentTier = tier;
+    root.dataset.topbarTier = tier;
+
+    if (moreOpen) {
+      setMoreOpen(false);
+    }
+
+    if (tier === 'desktop') {
+      moreWrap.classList.add('hidden');
+      fileGroup.append(btnSave, btnOpen);
+      right.replaceChildren(
+        budgetWrap,
+        btnInstall,
+        btnShare,
+        fileGroup,
+        historyGroup,
+        btnMute,
+        btnFullscreen,
+        btnLocale,
+        btnAbout,
+        btnCraftPro,
+        moreWrap,
+      );
+      morePopover.replaceChildren();
+    } else if (tier === 'tablet-landscape') {
+      moreWrap.classList.remove('hidden');
+      right.replaceChildren(
+        budgetWrap,
+        btnShare,
+        historyGroup,
+        btnLocale,
+        btnCraftPro,
+        moreWrap,
+      );
+      morePopover.replaceChildren(
+        btnSave,
+        btnOpen,
+        btnMute,
+        btnFullscreen,
+        btnInstall,
+        btnAbout,
+      );
+    } else {
+      // Compact (< 900px: Tablet Portrait, Phone Landscape, Phone Portrait)
+      moreWrap.classList.remove('hidden');
+      right.replaceChildren(budgetWrap, historyGroup, moreWrap);
+      morePopover.replaceChildren(
+        btnCraftPro,
+        btnShare,
+        btnLocale,
+        btnSave,
+        btnOpen,
+        btnMute,
+        btnFullscreen,
+        btnInstall,
+        btnAbout,
+      );
+    }
+  }
+
+  applyOverflowTier(true);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', () => applyOverflowTier());
+  }
+
   root.append(left, center, right);
 
+  function closePopovers(): boolean {
+    let closed = false;
+    if (moreOpen) {
+      setMoreOpen(false);
+      closed = true;
+    }
+    if (popoverOpen) {
+      setPopoverOpen(false);
+      closed = true;
+    }
+    return closed;
+  }
+
   function update(state: StudioAppState): void {
+    applyOverflowTier();
     const loc = state.locale;
     worldsBtn.textContent = t(loc, 'btnWorlds');
-    tabBuild.textContent = t(loc, 'tabBuildWorld');
-    tabPrint.textContent = t(loc, 'tabPrintSheet');
+    tabBuild.innerHTML = `<span class="f-seg-label-full">${t(loc, 'tabBuildWorld')}</span><span class="f-seg-label-short">${t(loc, 'tabBuildShort')}</span>`;
+    tabPrint.innerHTML = `<span class="f-seg-label-full">${t(loc, 'tabPrintSheet')}</span><span class="f-seg-label-short">${t(loc, 'tabPrintShort')}</span>`;
 
     tabBuild.classList.toggle('is-active', state.activeTab === 'build');
     tabPrint.classList.toggle('is-active', state.activeTab === 'print');
     tabBuild.setAttribute('aria-selected', String(state.activeTab === 'build'));
     tabPrint.setAttribute('aria-selected', String(state.activeTab === 'print'));
+
+    // More button localized label
+    const moreLabel = t(loc, 'btnMoreTools');
+    btnMore.title = moreLabel;
+    btnMore.setAttribute('aria-label', moreLabel);
+    morePopover.setAttribute('aria-label', moreLabel);
 
     // Budget pill
     const b = state.budget;
@@ -216,10 +382,11 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
           : 'green';
 
     const budgetSummaryText = `${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')} · ${safetyText}`;
+    const budgetCompactText = `${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')}`;
     budgetPill.dataset.band = worstBand;
     budgetPill.setAttribute('aria-label', `${t(loc, 'budgetPopoverTitle')}: ${budgetSummaryText}`);
     budgetPopover.setAttribute('aria-label', t(loc, 'budgetPopoverTitle'));
-    budgetPill.innerHTML = `<span class="f-budget-dot"></span><span class="f-budget-text">${budgetSummaryText}</span>`;
+    budgetPill.innerHTML = `<span class="f-budget-dot"></span><span class="f-budget-text f-budget-text-full">${budgetSummaryText}</span><span class="f-budget-text f-budget-text-compact">${budgetCompactText}</span><span class="f-budget-text f-budget-text-mini">${b.sheets}</span>`;
 
     // Popover breakdown
     const coloringLine =
@@ -274,7 +441,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
         pwa.mode === 'in-app' ? t(loc, 'pwaInAppBtn') : t(loc, 'pwaInstallBtn');
       const shortLabel =
         pwa.mode === 'in-app' ? t(loc, 'pwaInAppBtn') : t(loc, 'pwaInstallShortBtn');
-      btnInstall.innerHTML = `${ICONS.installApp}<span class="f-install-btn-label">${shortLabel}</span>`;
+      btnInstall.innerHTML = `${ICONS.installApp}<span class="f-install-btn-label">${shortLabel}</span><span class="f-more-item-label">${fullLabel}</span>`;
       btnInstall.title = fullLabel;
       btnInstall.setAttribute('aria-label', fullLabel);
       btnInstall.dataset.pwaMode = pwa.mode;
@@ -289,8 +456,10 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     // File buttons
     const saveLabel = t(loc, 'btnSaveFile');
     const openLabel = t(loc, 'btnOpenFile');
+    btnSave.innerHTML = `${ICONS.save}<span class="f-more-item-label">${saveLabel}</span>`;
     btnSave.title = saveLabel;
     btnSave.setAttribute('aria-label', saveLabel);
+    btnOpen.innerHTML = `${ICONS.open}<span class="f-more-item-label">${openLabel}</span>`;
     btnOpen.title = openLabel;
     btnOpen.setAttribute('aria-label', openLabel);
 
@@ -303,8 +472,8 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     btnRedo.setAttribute('aria-label', t(loc, 'btnRedo'));
 
     // Mute
-    btnMute.innerHTML = state.muted ? ICONS.soundOff : ICONS.soundOn;
     const muteLabel = state.muted ? t(loc, 'btnSoundOff') : t(loc, 'btnSoundOn');
+    btnMute.innerHTML = `${state.muted ? ICONS.soundOff : ICONS.soundOn}<span class="f-more-item-label">${muteLabel}</span>`;
     btnMute.title = muteLabel;
     btnMute.setAttribute('aria-label', muteLabel);
     btnMute.setAttribute('aria-pressed', String(state.muted));
@@ -313,10 +482,10 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     // Optional Fullscreen (hidden on unsupported browsers such as iPhone Safari)
     btnFullscreen.classList.toggle('hidden', !state.fullscreenSupported);
     if (state.fullscreenSupported) {
-      btnFullscreen.innerHTML = state.isFullscreen ? ICONS.fullscreenExit : ICONS.fullscreenEnter;
       const fsLabel = state.isFullscreen
         ? t(loc, 'btnFullscreenExit')
         : t(loc, 'btnFullscreenEnter');
+      btnFullscreen.innerHTML = `${state.isFullscreen ? ICONS.fullscreenExit : ICONS.fullscreenEnter}<span class="f-more-item-label">${fsLabel}</span>`;
       btnFullscreen.title = fsLabel;
       btnFullscreen.setAttribute('aria-label', fsLabel);
       btnFullscreen.setAttribute('aria-pressed', String(state.isFullscreen));
@@ -332,6 +501,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
 
     // About Studio Info
     const aboutLabel = t(loc, 'btnAbout');
+    btnAbout.innerHTML = `${ICONS.info}<span class="f-more-item-label">${aboutLabel}</span>`;
     btnAbout.title = aboutLabel;
     btnAbout.setAttribute('aria-label', aboutLabel);
 
@@ -341,5 +511,5 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     btnCraftPro.setAttribute('aria-pressed', String(state.craftProOpen));
   }
 
-  return { root, update };
+  return { root, update, closePopovers };
 }

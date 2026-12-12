@@ -123,20 +123,21 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: env(safe-area-inset-top, 0px) calc(14px + env(safe-area-inset-right, 0px)) 0
-    calc(14px + env(safe-area-inset-left, 0px));
+  gap: 8px;
+  padding: env(safe-area-inset-top, 0px) calc(12px + env(safe-area-inset-right, 0px)) 0
+    calc(12px + env(safe-area-inset-left, 0px));
   background: var(--f-surface);
   border-bottom: 1.5px solid var(--f-birch);
   box-shadow: 0 1px 4px rgba(42, 34, 24, 0.05);
   z-index: 30;
+  max-width: 100%;
 }
 
 .f-topbar-left,
 .f-topbar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -148,13 +149,15 @@ button:disabled {
   font-size: 18px;
   letter-spacing: -0.02em;
   color: var(--f-ink);
-  padding-right: 4px;
+  padding-right: 2px;
+  flex-shrink: 0;
 }
 
 .f-brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .f-seg-control {
@@ -165,12 +168,13 @@ button:disabled {
   border-radius: 999px;
   padding: 3px;
   gap: 3px;
+  flex-shrink: 0;
 }
 
 .f-seg-btn {
   min-height: 44px;
   min-width: 44px;
-  padding: 0 16px;
+  padding: 0 14px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -180,6 +184,82 @@ button:disabled {
   flex-shrink: 0;
   color: var(--f-ink-muted);
   transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.f-seg-label-short {
+  display: none;
+}
+
+.f-more-item-label {
+  display: none;
+}
+
+.f-budget-text-compact,
+.f-budget-text-mini {
+  display: none;
+}
+
+.f-topbar-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.f-btn-topbar-more.is-active {
+  background: var(--f-sage-soft);
+  border-color: var(--f-sage);
+  color: var(--f-sage);
+}
+
+.f-topbar-more-popover {
+  position: fixed;
+  top: calc(var(--f-topbar-h) + env(safe-area-inset-top, 0px) + 6px);
+  right: max(8px, env(safe-area-inset-right, 0px));
+  width: min(260px, calc(100vw - 16px));
+  max-height: calc(100dvh - 76px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--f-surface);
+  border: 1.5px solid var(--f-birch-deep);
+  border-radius: var(--f-radius-md);
+  box-shadow: var(--f-shadow-lg);
+  z-index: 75;
+}
+
+.f-topbar-more-popover .f-btn,
+.f-topbar-more-popover .f-icon-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  gap: 10px;
+  white-space: normal;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.f-topbar-more-popover .f-btn svg,
+.f-topbar-more-popover .f-icon-btn svg {
+  flex: 0 0 auto;
+}
+
+.f-topbar-more-popover .f-more-item-label {
+  display: inline;
+}
+
+.f-topbar-more-popover .f-share-btn-label {
+  display: inline !important;
+}
+
+.f-topbar-more-popover .f-install-btn-label {
+  display: none !important;
+}
+
+.f-topbar-more-popover .f-btn-locale {
+  justify-content: center;
 }
 
 .f-seg-btn.is-active {
@@ -295,7 +375,11 @@ button:disabled {
 .f-btn-lg {
   width: 100%;
   min-height: 48px;
-  font-size: 15px;
+  font-size: 14.5px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding: 8px 14px;
 }
 
 .f-btn-group {
@@ -431,6 +515,7 @@ button:disabled {
   min-height: 0;
   display: flex;
   position: relative;
+  overflow: hidden;
 }
 
 /* ── Story Palette (Left 280px on Landscape) ──────────────────────────────── */
@@ -445,29 +530,69 @@ button:disabled {
   padding-left: env(safe-area-inset-left, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   min-height: 0;
+  overflow: hidden;
   z-index: 15;
+}
+
+.f-palette-handle-row {
+  display: none;
+}
+
+.f-palette-toggle {
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--f-ink-muted);
+}
+
+.f-palette-handle-pill {
+  width: 32px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--f-birch-deep);
+  flex: 0 0 auto;
+}
+
+.f-palette-toggle-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms ease;
 }
 
 .f-palette-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 8px;
+  grid-template-columns: minmax(46px, auto) minmax(54px, 1fr) minmax(max-content, auto) minmax(46px, 1fr);
+  gap: 3px;
+  padding: 6px;
   border-bottom: 1.5px solid var(--f-birch);
   background: var(--f-surface-alt);
+  flex: 0 0 auto;
 }
 
 .f-palette-tab {
   min-height: 44px;
-  padding: 4px 4px;
+  padding: 4px 3px;
   border-radius: var(--f-radius-sm);
   border: 1.5px solid transparent;
   background: transparent;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--f-ink-muted);
   text-align: center;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .f-palette-tab.is-active {
@@ -492,6 +617,7 @@ button:disabled {
 
 .f-palette-body {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px;
 }
@@ -523,7 +649,7 @@ button:disabled {
   background: var(--f-surface);
   text-align: center;
   transition: border-color 140ms ease, transform 100ms ease, box-shadow 140ms ease;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -606,7 +732,7 @@ button:disabled {
   color: var(--f-ink);
   text-align: left;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -670,8 +796,22 @@ button:disabled {
 
 .f-world-files {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px;
+}
+
+.f-world-files .f-btn {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.f-world-files .f-btn svg {
+  flex: 0 0 auto;
 }
 
 .f-section-label {
@@ -712,12 +852,13 @@ button:disabled {
 
 .f-choice-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .f-choice-btn {
   min-height: 44px;
+  min-width: 0;
   padding: 6px 8px;
   border-radius: var(--f-radius-sm);
   border: 1.5px solid var(--f-birch-deep);
@@ -725,6 +866,9 @@ button:disabled {
   font-size: 12px;
   font-weight: 700;
   line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
   color: var(--f-ink);
 }
 
@@ -802,12 +946,23 @@ button:disabled {
 
 /* ── Floating Selection Pill, Warning Banner & Toast ──────────────────────── */
 
-.f-selection-pill {
+.f-stage-top-hud {
   position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 10px;
+  left: 10px;
+  right: 10px;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.f-selection-pill {
+  position: static;
+  transform: none;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -817,7 +972,7 @@ button:disabled {
   border: 1.5px solid var(--f-birch-deep);
   border-radius: var(--f-radius-lg);
   box-shadow: var(--f-shadow-md);
-  max-width: calc(100% - 28px);
+  max-width: 100%;
 }
 
 .f-sel-main-row {
@@ -833,6 +988,7 @@ button:disabled {
   font-weight: 800;
   padding: 0 6px;
   white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .f-sel-swatches {
@@ -1154,22 +1310,23 @@ button:disabled {
 }
 
 .f-warning-banner {
-  position: absolute;
-  top: 76px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 19;
+  position: static;
+  transform: none;
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 6px 10px 6px 14px;
   border-radius: 999px;
   background: #fff5f3;
   border: 1.5px solid var(--f-coral);
   color: #9e2d21;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   box-shadow: var(--f-shadow-md);
+  max-width: 100%;
 }
 
 .f-toast {
@@ -1215,6 +1372,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: max-content;
   max-width: calc(100% - 16px);
   user-select: none;
   -webkit-user-select: none;
@@ -1225,8 +1383,8 @@ button:disabled {
   align-self: flex-end;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 6px 3px 11px;
+  gap: 2px;
+  padding: 0 0 0 12px;
   border-radius: 999px;
   background: var(--f-sage);
   color: #fffdf7;
@@ -1237,11 +1395,13 @@ button:disabled {
 }
 
 .f-nudge-close {
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.18);
   color: #fffdf7;
   display: inline-flex;
   align-items: center;
@@ -1249,19 +1409,39 @@ button:disabled {
 }
 
 .f-foldbar {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: 10px;
-  row-gap: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   padding: 6px 10px;
   border-radius: var(--f-radius-lg);
   background: rgba(255, 253, 247, 0.96);
   border: 1.5px solid var(--f-birch-deep);
   box-shadow: var(--f-shadow-md);
-  min-width: min(560px, calc(100vw - 320px));
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
+}
+
+.f-foldbar-chips-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.f-foldbar-chips-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.f-foldbar-group-divider {
+  display: none;
 }
 
 .f-fold-chips,
@@ -1270,6 +1450,7 @@ button:disabled {
   align-items: center;
   flex-wrap: nowrap;
   gap: 4px;
+  flex: 0 0 auto;
 }
 
 .f-fold-chips {
@@ -1288,8 +1469,6 @@ button:disabled {
 }
 
 .f-fold-slider-row {
-  grid-column: 1 / -1;
-  order: -1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1521,6 +1700,10 @@ button:disabled {
 
 /* ── Craft Pro Drawer (Right Side, Collapsed by Default) ──────────────────── */
 
+.f-pro-backdrop {
+  display: none;
+}
+
 .f-pro-drawer {
   width: 300px;
   flex: 0 0 300px;
@@ -1643,9 +1826,34 @@ button:disabled {
   margin-top: 6px;
 }
 
-/* ── Landscape iPad (900px – 1180px) Compact Top Bar ──────────────────────── */
+.f-pro-export-btns .f-btn {
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding: 8px 12px;
+}
 
-@media (max-width: 1180px) {
+/* ── Landscape Desktop/Tablet Compact Top Bar ─────────────────────────────── */
+
+@media (max-width: 1360px) {
+  .f-worlds-quick {
+    display: none;
+  }
+}
+
+@media (max-width: 1320px) {
+  .f-share-btn-label {
+    display: none;
+  }
+
+  .f-btn-share {
+    padding: 0;
+    width: 44px;
+  }
+}
+
+@media (max-width: 1199px) {
   .f-topbar {
     gap: 5px;
     padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0
@@ -1663,10 +1871,6 @@ button:disabled {
     padding-right: 0;
   }
 
-  .f-worlds-quick {
-    display: none;
-  }
-
   .f-seg-btn {
     padding: 0 11px;
     font-size: 12.5px;
@@ -1678,99 +1882,9 @@ button:disabled {
     gap: 6px;
   }
 
-  .f-btn-share {
-    padding: 0 9px;
-    font-size: 12px;
-  }
-
   .f-btn-pro {
     padding: 0 9px;
     font-size: 12px;
-  }
-}
-
-@media (max-width: 1080px) {
-  .f-share-btn-label {
-    display: none;
-  }
-
-  .f-btn-share {
-    padding: 0;
-    width: 44px;
-  }
-}
-
-/* ── Portrait iPad / Mobile (< 900px) ─────────────────────────────────────── */
-
-@media (max-width: 899px) {
-  .f-topbar {
-    flex-wrap: wrap;
-    height: auto;
-    flex: 0 0 auto;
-    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px))
-      8px calc(10px + env(safe-area-inset-left, 0px));
-  }
-
-  .f-worlds-quick {
-    display: none;
-  }
-
-  .f-build-view {
-    flex-direction: column-reverse;
-  }
-
-  .f-stage-area {
-    flex: 0 0 60%;
-  }
-
-  .f-palette {
-    width: 100%;
-    flex: 0 0 40%;
-    border-right: none;
-    border-top: 1.5px solid var(--f-birch);
-  }
-
-  .f-world-grid,
-  .f-recipe-grid {
-    display: flex;
-    overflow-x: auto;
-    gap: 10px;
-    padding-bottom: 4px;
-  }
-
-  .f-world-card,
-  .f-recipe-card {
-    flex: 0 0 124px;
-  }
-
-  .f-foldbar {
-    grid-template-columns: 1fr;
-    min-width: min(440px, calc(100vw - 24px));
-  }
-
-  .f-fold-chips,
-  .f-cam-chips {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .f-print-view {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-
-  .f-print-controls {
-    max-width: none;
-    border-left: none;
-    border-top: 1.5px solid var(--f-birch);
-  }
-
-  .f-pro-drawer {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    box-shadow: var(--f-shadow-lg);
   }
 }
 
@@ -1847,7 +1961,7 @@ button:disabled {
 
 .f-custom-cta-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 10px 12px 8px;
   border-bottom: 1.5px solid var(--f-birch);
@@ -1856,9 +1970,17 @@ button:disabled {
 
 .f-custom-cta-btn {
   min-height: 44px;
-  padding: 0 8px;
+  min-width: 0;
+  padding: 6px 8px;
   font-size: 12px;
+  line-height: 1.15;
   gap: 5px;
+  white-space: normal;
+  text-align: center;
+}
+
+.f-custom-cta-btn svg {
+  flex: 0 0 auto;
 }
 
 .f-custom-shelf,
@@ -1880,15 +2002,18 @@ button:disabled {
 }
 
 .f-stamps-filter-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .f-stamps-filter-btn {
+  flex: 1 1 auto;
   min-height: 44px;
-  padding: 0 6px;
+  min-width: 44px;
+  padding: 0 8px;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .f-custom-card-wrap {
@@ -1909,14 +2034,16 @@ button:disabled {
 
 .f-custom-del-btn {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 28px;
-  height: 28px;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--f-birch-deep);
-  background: rgba(255, 253, 247, 0.94);
+  border: none;
+  background: transparent;
   color: var(--f-ink-muted);
   display: inline-flex;
   align-items: center;
@@ -1926,7 +2053,6 @@ button:disabled {
 .f-custom-del-btn:hover {
   background: var(--f-coral-soft);
   color: var(--f-coral);
-  border-color: var(--f-coral);
 }
 
 /* ── Wave 2: Classroom Pack Card in Print Sheet ───────────────────────────── */
@@ -2274,6 +2400,8 @@ button:disabled {
   border-bottom: 1.5px solid var(--f-birch);
   box-shadow: 0 1px 4px rgba(42, 34, 24, 0.05);
   z-index: 22;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .f-book-bar-left,
@@ -2282,6 +2410,11 @@ button:disabled {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+}
+
+.f-book-bar-actions {
+  flex-wrap: wrap;
 }
 
 .f-book-bar-left {
@@ -2319,7 +2452,7 @@ button:disabled {
 .f-book-spread-tab {
   min-height: 44px;
   min-width: 44px;
-  max-width: 148px;
+  max-width: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2331,7 +2464,7 @@ button:disabled {
   font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
@@ -2397,7 +2530,6 @@ button:disabled {
   }
 
   .f-book-spread-tab {
-    max-width: 96px;
     padding: 0 8px;
     font-size: 12px;
   }
@@ -3592,8 +3724,17 @@ button:disabled {
 }
 
 .f-choice-row-3 .f-choice-btn {
-  padding: 6px 4px;
-  font-size: 11px;
+  padding: 6px 6px;
+  font-size: 11.5px;
+}
+
+.f-pro-drawer .f-choice-row-3 {
+  grid-template-columns: 1fr;
+}
+
+.f-pro-drawer .f-choice-row-3 .f-choice-btn {
+  padding: 8px 10px;
+  font-size: 12.5px;
 }
 
 .f-pro-helper {
@@ -3934,8 +4075,8 @@ button:disabled {
 }
 
 .f-sw-update-close {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.28);
   color: #fffdf7;
@@ -4033,18 +4174,26 @@ button:disabled {
 
 .f-backup-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 6px;
   margin-top: 6px;
 }
 
 .f-backup-btn {
-  min-height: 40px;
-  padding: 0 8px;
-  font-size: 11.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.f-backup-btn svg {
+  flex: 0 0 auto;
 }
 
 .f-print-attr-row {
@@ -4079,10 +4228,10 @@ button:disabled {
 }
 
 .f-about-lang-btn {
-  min-height: 34px;
-  min-width: 38px;
-  padding: 0 10px;
-  font-size: 12px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
   border-color: transparent;
   background: transparent;
 }
@@ -4143,8 +4292,12 @@ button:disabled {
 }
 
 .f-about-actions-grid .f-btn {
-  flex: 1 1 150px;
+  flex: 1 1 200px;
   font-size: 12.5px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding: 8px 12px;
 }
 
 .f-about-license {
@@ -4194,6 +4347,12 @@ button:disabled {
 }
 
 .f-about-studio-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--f-sage);
@@ -4202,4 +4361,644 @@ button:disabled {
 
 .f-about-studio-link:hover {
   text-decoration: underline;
+}
+
+/* ── Unified Multi-Device Responsive Breakpoints ──────────────────────────── */
+
+/* Tablet Portrait & Phone (< 900px) — Compact Top Bar, Unified Print Scroll, Overlay Craft Pro */
+@media (max-width: 899px) {
+  .f-topbar {
+    flex-wrap: nowrap;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    gap: 6px;
+    padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0
+      calc(8px + env(safe-area-inset-left, 0px));
+  }
+
+  .f-budget-text-full {
+    display: none;
+  }
+
+  .f-budget-text-compact {
+    display: inline;
+  }
+
+  .f-foldbar-group-divider {
+    display: inline-block;
+  }
+
+  .f-foldbar-chips-strip {
+    justify-content: flex-start;
+    gap: 5px;
+  }
+
+  .f-pro-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 24;
+    background: rgba(37, 41, 46, 0.34);
+  }
+
+  .f-pro-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 92vw);
+    flex: none;
+    z-index: 25;
+    box-shadow: var(--f-shadow-lg);
+  }
+
+  /* Unified smooth Print Sheet scroll (zero nested scroll traps) */
+  .f-print-view {
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .f-print-preview-pane {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 12px;
+  }
+
+  .f-print-preview-container {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 4px 0 12px;
+  }
+
+  .f-print-controls {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    overflow: visible;
+    border-left: none;
+    border-top: 1.5px solid var(--f-birch);
+    padding: 14px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Portrait Bottom Sheet Palette (Tablet Portrait 768x1024 & Phone Portrait 360/390) */
+@media (max-width: 899px) and (min-height: 501px) {
+  .f-build-view {
+    flex-direction: column-reverse;
+  }
+
+  .f-stage-area {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .f-palette {
+    width: 100%;
+    flex: 0 0 37%;
+    height: 37%;
+    max-height: 316px;
+    min-height: 0;
+    overflow: hidden;
+    border-right: none;
+    border-top: 1.5px solid var(--f-birch);
+  }
+
+  .f-palette .f-custom-cta-bar {
+    padding: 6px 10px;
+  }
+
+  .f-palette .f-theme-picker-header {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .f-palette .f-palette-body {
+    padding: 10px;
+  }
+
+  .f-palette-handle-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-bottom: 1px solid var(--f-birch);
+    background: var(--f-surface-alt);
+  }
+
+  .f-palette.is-collapsed {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+  }
+
+  .f-palette.is-collapsed > :not(.f-palette-handle-row) {
+    display: none !important;
+  }
+
+  .f-palette.is-collapsed .f-palette-toggle-chevron {
+    transform: rotate(180deg);
+  }
+
+  .f-world-grid,
+  .f-recipe-grid {
+    display: flex;
+    overflow-x: auto;
+    gap: 10px;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .f-world-card,
+  .f-recipe-card {
+    flex: 0 0 124px;
+    touch-action: pan-x;
+  }
+
+  .f-world-card-wide {
+    flex: 0 0 140px;
+    flex-direction: column;
+  }
+}
+
+/* Compact Selection Pill & Scrollable Rows on Phones (< 720px) */
+@media (max-width: 719px) {
+  .f-stage-top-hud {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  .f-selection-pill {
+    padding: 6px 8px;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: var(--f-radius-md);
+  }
+
+  .f-sel-main-row {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    gap: 6px;
+  }
+
+  .f-sel-main-row::-webkit-scrollbar,
+  .f-sel-backdrop-row::-webkit-scrollbar,
+  .f-sel-caption-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .f-sel-swatches,
+  .f-sel-swatches-inner,
+  .f-sel-backdrop-swatches,
+  .f-sel-caption-swatches,
+  .f-scale-stepper,
+  .f-sel-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .f-sel-backdrop-row {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    padding-top: 4px;
+  }
+
+  .f-sel-caption-controls {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 5px;
+  }
+
+  .f-sel-caption-inputs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .f-sel-caption-input {
+    min-width: 0;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+
+  .f-sel-caption-tools {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    gap: 6px;
+  }
+
+  .f-warning-banner {
+    border-radius: var(--f-radius-md);
+    font-size: 12.5px;
+    padding: 6px 10px;
+  }
+}
+
+/* Phone Portrait (< 640px) — Slim Brand Mark, Viewport-Safe Popovers, Clean Print Tabs & Modals */
+@media (max-width: 639px) {
+  .f-topbar {
+    min-height: calc(54px + env(safe-area-inset-top, 0px));
+    gap: 4px;
+    padding: env(safe-area-inset-top, 0px) calc(6px + env(safe-area-inset-right, 0px)) 0
+      calc(6px + env(safe-area-inset-left, 0px));
+  }
+
+  .f-brand-name {
+    display: none;
+  }
+
+  .f-topbar-left,
+  .f-topbar-right {
+    gap: 4px;
+  }
+
+  .f-budget-popover {
+    position: fixed;
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    right: 8px;
+    left: auto;
+    width: min(280px, calc(100vw - 16px));
+    max-height: calc(100dvh - 74px);
+    overflow-y: auto;
+  }
+
+  .f-print-preview-switcher {
+    width: 100%;
+    border-radius: var(--f-radius-md);
+    justify-content: center;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .f-preview-tab-btn {
+    flex: 1 1 auto;
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .f-print-mode-grid {
+    gap: 8px;
+  }
+
+  .f-mode-card {
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .f-modal-backdrop {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px))
+      calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+  }
+
+  .f-modal {
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
+  .f-modal-header {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .f-modal-body {
+    padding: 12px 14px;
+  }
+
+  .f-modal-footer {
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
+
+  .f-modal-footer .f-btn {
+    flex: 1 1 auto;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    padding: 8px 12px;
+  }
+
+  .f-draw-canvas-wrap {
+    max-width: min(260px, 100%);
+  }
+
+  .f-photo-frame-row {
+    grid-template-columns: 1fr;
+  }
+
+  .f-batch-roster-row {
+    grid-template-columns: 1fr;
+  }
+
+  .f-batch-roster-title {
+    max-width: none;
+  }
+
+  .f-share-link-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .f-share-qr-frame svg {
+    width: min(200px, 65vw);
+    height: auto;
+  }
+}
+
+/* Narrow Phone Portrait (< 480px) — Mini Budget Dot+Count & Ultra-Clean Segmented Labels */
+@media (max-width: 479px) {
+  .f-topbar {
+    gap: 3px;
+    padding: env(safe-area-inset-top, 0px) calc(4px + env(safe-area-inset-right, 0px)) 0
+      calc(4px + env(safe-area-inset-left, 0px));
+  }
+
+  .f-topbar-left,
+  .f-topbar-right {
+    gap: 3px;
+  }
+
+  .f-brand-mark svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .f-budget-text-compact {
+    display: none;
+  }
+
+  .f-budget-text-mini {
+    display: inline;
+  }
+
+  .f-budget-pill {
+    padding: 0 7px;
+    gap: 4px;
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .f-seg-label-full {
+    display: none;
+  }
+
+  .f-seg-label-short {
+    display: inline;
+  }
+
+  .f-seg-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .f-history-group {
+    gap: 3px;
+  }
+}
+
+/* Phone Landscape (max-height: 500px & min-width: 560px, e.g. 844x390) — Side-by-Side Collapsible Drawer */
+@media (max-height: 500px) and (min-width: 560px) {
+  :root {
+    --f-topbar-h: 50px;
+  }
+
+  .f-topbar {
+    min-height: calc(50px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0
+      calc(8px + env(safe-area-inset-left, 0px));
+  }
+
+  .f-build-view {
+    flex-direction: row;
+  }
+
+  .f-stage-area {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .f-palette {
+    width: 272px;
+    flex: 0 0 272px;
+    height: 100%;
+    max-height: none;
+    overflow: hidden;
+    border-top: none;
+    border-right: 1.5px solid var(--f-birch);
+  }
+
+  .f-palette-body {
+    padding: 10px;
+  }
+
+  .f-palette-handle-row {
+    display: flex;
+    align-items: center;
+    justify-content: stretch;
+    flex: 0 0 auto;
+    border-bottom: 1px solid var(--f-birch);
+    background: var(--f-surface-alt);
+  }
+
+  .f-palette-handle-pill {
+    display: none;
+  }
+
+  .f-palette-toggle {
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  .f-palette-toggle-chevron {
+    transform: rotate(90deg);
+  }
+
+  .f-palette.is-collapsed {
+    width: 48px;
+    flex: 0 0 48px;
+  }
+
+  .f-palette.is-collapsed .f-palette-toggle-label {
+    display: none;
+  }
+
+  .f-palette.is-collapsed .f-palette-toggle-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .f-palette.is-collapsed > :not(.f-palette-handle-row) {
+    display: none !important;
+  }
+
+  .f-world-grid,
+  .f-recipe-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+    gap: 8px;
+    padding-bottom: 0;
+  }
+
+  .f-world-card,
+  .f-recipe-card {
+    flex: none;
+    touch-action: pan-y;
+    min-height: 82px;
+    padding: 8px 4px;
+  }
+
+  .f-world-label,
+  .f-recipe-name {
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+
+  .f-world-card-wide {
+    grid-column: 1 / -1;
+    flex: none;
+    flex-direction: row;
+    min-height: 58px;
+  }
+
+  .f-fold-nudge {
+    display: none !important;
+  }
+
+  .f-stage-top-hud {
+    top: 4px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  .f-selection-pill {
+    padding: 4px 8px;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: var(--f-radius-md);
+  }
+
+  .f-sel-main-row,
+  .f-sel-backdrop-row,
+  .f-sel-caption-tools {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    gap: 5px;
+  }
+
+  .f-sel-main-row::-webkit-scrollbar,
+  .f-sel-backdrop-row::-webkit-scrollbar,
+  .f-sel-caption-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .f-sel-swatches,
+  .f-sel-swatches-inner,
+  .f-sel-backdrop-swatches,
+  .f-sel-caption-swatches,
+  .f-scale-stepper,
+  .f-sel-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .f-sel-backdrop-row {
+    padding-top: 3px;
+  }
+
+  .f-sel-caption-controls {
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .f-sel-caption-inputs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .f-foldbar-wrap {
+    bottom: 4px;
+    max-width: calc(100% - 12px);
+  }
+
+  .f-foldbar {
+    padding: 4px 8px;
+    gap: 2px;
+    border-radius: var(--f-radius-md);
+  }
+
+  .f-foldbar-chips-strip {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .f-foldbar-group-divider {
+    display: inline-block;
+  }
+
+  .f-book-spread-bar {
+    padding: 3px 8px;
+    gap: 4px 6px;
+  }
+
+  .f-modal-backdrop {
+    padding: 6px;
+  }
+
+  .f-modal {
+    max-height: calc(100dvh - 12px);
+  }
+
+  .f-modal-header {
+    padding: 8px 12px;
+  }
+
+  .f-modal-body {
+    padding: 10px 12px;
+  }
+
+  .f-modal-footer {
+    padding: 8px 12px;
+  }
 }

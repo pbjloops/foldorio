@@ -34,10 +34,17 @@ export interface CraftProCallbacks {
 
 export interface CraftProComponent {
   readonly root: HTMLElement;
+  readonly backdropRoot: HTMLElement;
   update(state: StudioAppState): void;
 }
 
 export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComponent {
+  const backdropRoot = el('div', 'f-pro-backdrop hidden', {
+    'aria-hidden': 'true',
+    'data-testid': 'craft-pro-backdrop',
+  });
+  backdropRoot.addEventListener('click', () => callbacks.onClose());
+
   const root = el('aside', 'f-pro-drawer hidden', {
     'data-testid': 'craft-pro-drawer',
     'aria-label': 'Craft Pro',
@@ -344,6 +351,7 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
 
   function update(state: StudioAppState): void {
     root.classList.toggle('hidden', !state.craftProOpen);
+    backdropRoot.classList.toggle('hidden', !state.craftProOpen);
     if (!state.craftProOpen) {
       return;
     }
@@ -391,5 +399,5 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
     renderGeometryControls(state);
   }
 
-  return { root, update };
+  return { root, backdropRoot, update };
 }

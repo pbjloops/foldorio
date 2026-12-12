@@ -161,12 +161,16 @@ export function createFoldBar(callbacks: FoldBarCallbacks): FoldBarComponent {
   btnSnow.addEventListener('click', () => callbacks.onToggleSnow());
   camRow.append(camPlay, camTop, camSide, camDivider, btnMood, btnSnow);
 
-  bar.append(chipsRow, sliderRow, camRow);
+  const chipsStrip = el('div', 'f-foldbar-chips-strip');
+  const groupDivider = el('span', 'f-cam-divider f-foldbar-group-divider', { 'aria-hidden': 'true' });
+  chipsStrip.append(chipsRow, groupDivider, camRow);
+
+  bar.append(sliderRow, chipsStrip);
   root.append(nudge, bar);
 
   function update(state: StudioAppState): void {
     const loc = state.locale;
-    nudge.classList.toggle('hidden', !state.foldNudgeVisible);
+    nudge.classList.toggle('hidden', !state.foldNudgeVisible || state.selection !== null);
     nudgeText.textContent = t(loc, 'foldNudgeHint');
 
     const rounded = Math.round(state.angleDeg);

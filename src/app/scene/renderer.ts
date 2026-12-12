@@ -11,6 +11,7 @@
  */
 
 import * as THREE from 'three';
+import { computeAspectFraming } from './orbit.ts';
 import {
   createBirchDeskTextures,
   createCreaseShadowTexture,
@@ -69,6 +70,8 @@ interface MutableLightingState {
 const DESK_TOP_Y = -0.24;
 const LIGHT_TRANSITION_SEC = 0.45;
 const LIGHT_MAX_DT_SEC = 0.05;
+const BASE_FOG_NEAR_MM = 420;
+const BASE_FOG_FAR_MM = 900;
 
 // Pre-allocated 4-mood craft-table lighting presets (zero runtime allocations).
 // Every preset keeps matte paper, fold creases, decals, and captions crisp and legible.
@@ -226,10 +229,15 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   const scene = new THREE.Scene();
   const bgColor = morningPreset.bg.clone();
   scene.background = bgColor;
-  const sceneFog = new THREE.Fog(bgColor.getHex(), 420, 900);
+  const initialFraming = computeAspectFraming(width / height);
+  const sceneFog = new THREE.Fog(
+    bgColor.getHex(),
+    Math.round(BASE_FOG_NEAR_MM * initialFraming.distanceScale),
+    Math.round(BASE_FOG_FAR_MM * initialFraming.distanceScale),
+  );
   scene.fog = sceneFog;
 
-  const camera = new THREE.PerspectiveCamera(34, width / height, 1, 2000);
+  const camera = new THREE.PerspectiveCamera(34, width / height, 1, 2600);
   camera.position.set(105, 160, 225);
   camera.lookAt(0, 18, 12);
 
@@ -532,10 +540,14 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   const resize = (nextWidth: number, nextHeight: number): void => {
     const w = Math.max(Math.round(nextWidth), 1);
     const h = Math.max(Math.round(nextHeight), 1);
+    const aspect = w / h;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
+    const framing = computeAspectFraming(aspect);
+    sceneFog.near = Math.round(BASE_FOG_NEAR_MM * framing.distanceScale);
+    sceneFog.far = Math.round(BASE_FOG_FAR_MM * framing.distanceScale);
   };
 
   const dispose = (): void => {

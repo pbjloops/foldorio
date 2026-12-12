@@ -4,7 +4,7 @@
  * Clamps (Play Mode):
  * - Polar angle phi in [14°, 78°] from +Y
  * - Azimuth theta in [-78°, +78°] (unlocked to 360° when Craft Pro unlockBackOrbit is true)
- * - Zoom radius in [150, 460 mm]
+ * - Zoom radius in [150, aspect-aware max mm] (460 mm on landscape, smoothly expanded on narrow portrait viewports)
  * - Pan target x, z in [-90, +90 mm]
  *
  * Clean pointer priority so single-finger/pointer drags on items or snap ghosts
@@ -50,11 +50,18 @@ export interface CameraOrbitSnapshot {
 export interface OrbitController {
   readonly setPreset: (preset: CameraPresetId, immediate?: boolean) => void;
   readonly setUnlockBackOrbit: (unlocked: boolean) => void;
+  readonly onViewportResize: (aspect: number) => void;
   readonly cancelActiveDrag: () => boolean;
   readonly getSnapshot: () => CameraOrbitSnapshot;
   readonly restoreSnapshot: (snapshot: CameraOrbitSnapshot) => void;
   readonly step: (nowMs: number) => boolean;
   readonly dispose: () => void;
+}
+
+export interface AspectFramingMetrics {
+  readonly aspect: number;
+  readonly distanceScale: number;
+  readonly maxRadiusMm: number;
 }
 
 interface CameraSphericalState {
@@ -70,13 +77,21 @@ const MIN_PHI_DEG = 14;
 const MAX_PHI_DEG = 78;
 const LOCKED_THETA_LIMIT_DEG = 78;
 const MIN_RADIUS_MM = 150;
-const MAX_RADIUS_MM = 460;
+const BASE_MAX_RADIUS_MM = 460;
+const MAX_EXPANDED_RADIUS_MM = 1100;
 const PAN_LIMIT_MM = 90;
 const TARGET_Y_MIN = 0;
 const TARGET_Y_MAX = 48;
 const PRESET_TRANSITION_MS = 340;
 const DRAG_THRESHOLD_PX = 4.5;
+const TOUCH_DRAG_THRESHOLD_PX = 7.5;
 const RESIZE_DRAG_THRESHOLD_PX = 1.5;
+const TOUCH_RESIZE_DRAG_THRESHOLD_PX = 2.5;
+
+const REFERENCE_LANDSCAPE_ASPECT = 1.0;
+const NARROW_PORTRAIT_ASPECT = 0.9;
+const NARROW_TARGET_EFFECTIVE_ASPECT = 1.25;
+const MAX_ASPECT_DISTANCE_SCALE = 2.4;
 
 const PRESET_STATES: Readonly<Record<CameraPresetId, CameraSphericalState>> = {
   play: {
@@ -118,6 +133,55 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+/**
+ * Computes aspect-aware viewing distance scale & zoom ceiling so narrow portrait
+ * viewports keep the full 180-220 mm pop-up stage framed with comfortable margins
+ * while leaving Desktop and iPad Landscape (>= 1.0 aspect) completely unchanged.
+ */
+export function computeAspectFraming(aspect: number): AspectFramingMetrics {
+  const safeAspect =
+    Number.isFinite(aspect) && aspect > 0.15 ? aspect : REFERENCE_LANDSCAPE_ASPECT;
+  if (safeAspect >= REFERENCE_LANDSCAPE_ASPECT) {
+    return {
+      aspect: safeAspect,
+      distanceScale: 1,
+      maxRadiusMm: BASE_MAX_RADIUS_MM,
+    };
+  }
+  const blend = clamp(
+    (REFERENCE_LANDSCAPE_ASPECT - safeAspect) /
+      (REFERENCE_LANDSCAPE_ASPECT - NARROW_PORTRAIT_ASPECT),
+    0,
+    1,
+  );
+  const targetRefAspect = lerp(
+    REFERENCE_LANDSCAPE_ASPECT,
+    NARROW_TARGET_EFFECTIVE_ASPECT,
+    blend,
+  );
+  const distanceScale = clamp(targetRefAspect / safeAspect, 1, MAX_ASPECT_DISTANCE_SCALE);
+  const maxRadiusMm = Math.min(
+    MAX_EXPANDED_RADIUS_MM,
+    Math.max(BASE_MAX_RADIUS_MM, Math.round(BASE_MAX_RADIUS_MM * distanceScale)),
+  );
+  return {
+    aspect: safeAspect,
+    distanceScale,
+    maxRadiusMm,
+  };
+}
+
+function getScaledPresetState(
+  preset: CameraPresetId,
+  framing: AspectFramingMetrics,
+): CameraSphericalState {
+  const base = PRESET_STATES[preset];
+  return {
+    ...base,
+    radius: clamp(base.radius * framing.distanceScale, MIN_RADIUS_MM, framing.maxRadiusMm),
+  };
+}
+
 function shortestAngleLerpDeg(fromDeg: number, toDeg: number, t: number): number {
   let delta = ((toDeg - fromDeg + 540) % 360) - 180;
   if (delta < -180) delta += 360;
@@ -134,7 +198,8 @@ export function createOrbitController(
   camera: THREE.PerspectiveCamera,
   hooks: OrbitInteractionHooks,
 ): OrbitController {
-  const state: CameraSphericalState = { ...PRESET_STATES.play };
+  let framing = computeAspectFraming(camera.aspect);
+  const state: CameraSphericalState = getScaledPresetState('play', framing);
   let unlockBackOrbit = false;
 
   let tweenStartMs = 0;
@@ -200,7 +265,7 @@ export function createOrbitController(
       // Keep theta normalized within [-180, 180]
       state.thetaDeg = ((state.thetaDeg + 540) % 360) - 180;
     }
-    state.radius = clamp(state.radius, MIN_RADIUS_MM, MAX_RADIUS_MM);
+    state.radius = clamp(state.radius, MIN_RADIUS_MM, framing.maxRadiusMm);
     state.targetX = clamp(state.targetX, -PAN_LIMIT_MM, PAN_LIMIT_MM);
     state.targetY = clamp(state.targetY, TARGET_Y_MIN, TARGET_Y_MAX);
     state.targetZ = clamp(state.targetZ, -PAN_LIMIT_MM, PAN_LIMIT_MM);
@@ -331,7 +396,9 @@ export function createOrbitController(
     }
 
     if (mode === 'none') {
-      hooks.onPointerHover(ev.clientX, ev.clientY);
+      if (ev.pointerType !== 'touch') {
+        hooks.onPointerHover(ev.clientX, ev.clientY);
+      }
       return;
     }
 
@@ -345,9 +412,9 @@ export function createOrbitController(
       const midX = (p0.x + p1.x) * 0.5;
       const midY = (p0.y + p1.y) * 0.5;
 
-      if (lastPinchDist > 1) {
-        const scale = lastPinchDist / Math.max(dist, 1);
-        state.radius = clamp(state.radius * scale, MIN_RADIUS_MM, MAX_RADIUS_MM);
+      if (lastPinchDist > 8 && dist > 8) {
+        const scale = lastPinchDist / dist;
+        state.radius = clamp(state.radius * scale, MIN_RADIUS_MM, framing.maxRadiusMm);
       }
       const dx = midX - lastPinchMidX;
       const dy = midY - lastPinchMidY;
@@ -362,7 +429,15 @@ export function createOrbitController(
     if (ev.pointerId !== primaryPointerId) return;
 
     const totalDist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
-    const threshold = mode === 'resize' ? RESIZE_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
+    const isTouch = ev.pointerType === 'touch';
+    const threshold =
+      mode === 'resize'
+        ? isTouch
+          ? TOUCH_RESIZE_DRAG_THRESHOLD_PX
+          : RESIZE_DRAG_THRESHOLD_PX
+        : isTouch
+          ? TOUCH_DRAG_THRESHOLD_PX
+          : DRAG_THRESHOLD_PX;
     if (!movedBeyondThreshold && totalDist >= threshold) {
       movedBeyondThreshold = true;
     }
@@ -392,7 +467,9 @@ export function createOrbitController(
     }
 
     if (mode === 'orbit') {
-      orbitByPixels(dx, dy);
+      if (!isTouch || movedBeyondThreshold) {
+        orbitByPixels(dx, dy);
+      }
       return;
     }
 
@@ -467,7 +544,7 @@ export function createOrbitController(
     ev.preventDefault();
     cancelTween();
     const zoomFactor = Math.exp(ev.deltaY * 0.0012);
-    state.radius = clamp(state.radius * zoomFactor, MIN_RADIUS_MM, MAX_RADIUS_MM);
+    state.radius = clamp(state.radius * zoomFactor, MIN_RADIUS_MM, framing.maxRadiusMm);
     applyCameraState();
     hooks.onCameraChange();
   };
@@ -484,7 +561,7 @@ export function createOrbitController(
   domElement.addEventListener('contextmenu', onContextMenu);
 
   const setPreset = (preset: CameraPresetId, immediate = false): void => {
-    const targetState = PRESET_STATES[preset];
+    const targetState = getScaledPresetState(preset, framing);
     if (immediate) {
       cancelTween();
       Object.assign(state, targetState);
@@ -496,6 +573,23 @@ export function createOrbitController(
     tweenTo = { ...targetState };
     tweenStartMs = performance.now();
     hooks.onCameraChange();
+  };
+
+  const onViewportResize = (nextAspect: number): void => {
+    const nextFraming = computeAspectFraming(nextAspect);
+    const prevScale = framing.distanceScale;
+    framing = nextFraming;
+    if (Math.abs(nextFraming.distanceScale - prevScale) > 1e-4) {
+      const ratio = nextFraming.distanceScale / prevScale;
+      state.radius = clamp(state.radius * ratio, MIN_RADIUS_MM, framing.maxRadiusMm);
+      if (tweenFrom && tweenTo) {
+        tweenFrom.radius = clamp(tweenFrom.radius * ratio, MIN_RADIUS_MM, framing.maxRadiusMm);
+        tweenTo.radius = clamp(tweenTo.radius * ratio, MIN_RADIUS_MM, framing.maxRadiusMm);
+      }
+      applyCameraState();
+    } else if (state.radius > framing.maxRadiusMm) {
+      applyCameraState();
+    }
   };
 
   const setUnlockBackOrbit = (unlocked: boolean): void => {
@@ -584,6 +678,7 @@ export function createOrbitController(
   return {
     setPreset,
     setUnlockBackOrbit,
+    onViewportResize,
     cancelActiveDrag,
     getSnapshot,
     restoreSnapshot,

@@ -21,9 +21,14 @@ import { LIBRARY_MAX_ENTRIES } from '../persistence.ts';
 import type { SavedLibraryEntry } from '../persistence.ts';
 import { el, ICONS, renderRecipeThumbnailSvg } from './types.ts';
 import type { PaletteTab, StudioAppState } from './types.ts';
+import {
+  createPaletteCardGestureRecognizer,
+  detectPaletteScrollAxis,
+} from './touchGesture.ts';
 
 export interface PaletteCallbacks {
   readonly onSelectPaletteTab: (tab: PaletteTab) => void;
+  readonly onToggleCollapse?: () => void;
   readonly onSelectWorld: (world: Exclude<WorldThemeId, 'custom'> | 'blank') => void;
   readonly onSelectStageSize: (preset: Exclude<StagePresetId, 'custom'>) => void;
   readonly onPickRecipe: (recipeId: string | null) => void;
@@ -270,6 +275,21 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const root = el('aside', 'f-palette', {
     'data-testid': 'palette-drawer',
   });
+
+  // Mobile/Tablet Portrait Sheet Handle & Phone Landscape Drawer Toggle
+  const handleRow = el('div', 'f-palette-handle-row');
+  const btnPaletteToggle = el('button', 'f-palette-toggle', {
+    type: 'button',
+    'data-testid': 'btn-palette-toggle',
+    'aria-expanded': 'true',
+  });
+  const handlePill = el('span', 'f-palette-handle-pill', { 'aria-hidden': 'true' });
+  const handleLabel = el('span', 'f-palette-toggle-label');
+  const handleChevron = el('span', 'f-palette-toggle-chevron', { 'aria-hidden': 'true' });
+  handleChevron.innerHTML = ICONS.chevronDown;
+  btnPaletteToggle.append(handlePill, handleLabel, handleChevron);
+  btnPaletteToggle.addEventListener('click', () => callbacks.onToggleCollapse?.());
+  handleRow.append(btnPaletteToggle);
 
   // 4-tab header
   const tabsRow = el('div', 'f-palette-tabs', { role: 'tablist' });
@@ -669,7 +689,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   decorPanel.append(titlePlateSection, decorGrid, stampsSection);
 
   body.append(worldsPanel, buildingsPanel, charactersPanel, decorPanel);
-  root.append(tabsRow, pendingBanner, customCtaBar, themePickerHeader, body);
+  root.append(handleRow, tabsRow, pendingBanner, customCtaBar, themePickerHeader, body);
 
   // Caches & local UI state
   const recipeCards = new Map<
@@ -885,8 +905,8 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       .replace('{count}', String(entries.length))
       .replace('{max}', String(LIBRARY_MAX_ENTRIES));
     btnSaveLibrary.innerHTML = `${ICONS.save}<span>${t(loc, 'librarySaveBtn')}</span>`;
-    btnExportBackup.textContent = t(loc, 'backupExportBtn');
-    btnImportBackup.textContent = t(loc, 'backupImportBtn');
+    btnExportBackup.innerHTML = `${ICONS.save}<span>${t(loc, 'backupExportBtn')}</span>`;
+    btnImportBackup.innerHTML = `${ICONS.open}<span>${t(loc, 'backupImportBtn')}</span>`;
     savedWorldsEmpty.textContent = t(loc, 'libraryEmptyHint');
 
     const sig = `${loc}|${renamingEntryId ?? ''}|${entries
@@ -1144,42 +1164,32 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     applyStampFilter();
   });
 
-  // Wire 1-tap place + drag-and-drop for + Add Title Plate card
+  // Wire 1-tap place + drag-and-drop (with touch scroll-vs-drag disambiguation) for + Add Title Plate card
   {
-    let platePointerStart: { x: number; y: number; pointerId: number } | null = null;
-    let plateDidDrag = false;
+    const plateGesture = createPaletteCardGestureRecognizer();
 
     btnAddTitlePlate.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) {
-        return;
-      }
-      platePointerStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
-      plateDidDrag = false;
+      const axis = detectPaletteScrollAxis(btnAddTitlePlate);
+      plateGesture.onPointerDown(e, axis);
     });
 
     btnAddTitlePlate.addEventListener('pointermove', (e) => {
-      if (!platePointerStart || plateDidDrag || e.pointerId !== platePointerStart.pointerId) {
-        return;
-      }
-      const dist = Math.hypot(e.clientX - platePointerStart.x, e.clientY - platePointerStart.y);
-      if (dist >= 8) {
-        plateDidDrag = true;
-        platePointerStart = null;
+      const outcome = plateGesture.onPointerMove(e);
+      if (outcome === 'start-drag') {
         callbacks.onPointerDragTitlePlate(e);
       }
     });
 
-    btnAddTitlePlate.addEventListener('pointerup', () => {
-      platePointerStart = null;
+    btnAddTitlePlate.addEventListener('pointerup', (e) => {
+      plateGesture.onPointerUp(e);
     });
 
-    btnAddTitlePlate.addEventListener('pointercancel', () => {
-      platePointerStart = null;
+    btnAddTitlePlate.addEventListener('pointercancel', (e) => {
+      plateGesture.onPointerCancel(e);
     });
 
     btnAddTitlePlate.addEventListener('click', () => {
-      if (plateDidDrag) {
-        plateDidDrag = false;
+      if (plateGesture.consumeClickSuppression()) {
         return;
       }
       callbacks.onAddOrSelectTitlePlate();
@@ -1191,40 +1201,30 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     recipe: CatalogRecipe,
     recipeId: string,
   ): void {
-    let pointerStart: { x: number; y: number; pointerId: number } | null = null;
-    let didDrag = false;
+    const gesture = createPaletteCardGestureRecognizer();
 
     card.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) {
-        return;
-      }
-      pointerStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
-      didDrag = false;
+      const axis = detectPaletteScrollAxis(card);
+      gesture.onPointerDown(e, axis);
     });
 
     card.addEventListener('pointermove', (e) => {
-      if (!pointerStart || didDrag || e.pointerId !== pointerStart.pointerId) {
-        return;
-      }
-      const dist = Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y);
-      if (dist >= 8) {
-        didDrag = true;
-        pointerStart = null;
+      const outcome = gesture.onPointerMove(e);
+      if (outcome === 'start-drag') {
         callbacks.onPointerDragRecipe(recipe, e);
       }
     });
 
-    card.addEventListener('pointerup', () => {
-      pointerStart = null;
+    card.addEventListener('pointerup', (e) => {
+      gesture.onPointerUp(e);
     });
 
-    card.addEventListener('pointercancel', () => {
-      pointerStart = null;
+    card.addEventListener('pointercancel', (e) => {
+      gesture.onPointerCancel(e);
     });
 
     card.addEventListener('click', () => {
-      if (didDrag) {
-        didDrag = false;
+      if (gesture.consumeClickSuppression()) {
         return;
       }
       const isAlreadyPicked = lastState?.pendingRecipeId === recipeId;
@@ -1367,6 +1367,12 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
 
     // Tab labels & active state
     root.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
+    root.classList.toggle('is-collapsed', state.paletteCollapsed);
+    const toggleLabel = state.paletteCollapsed ? t(loc, 'paletteShow') : t(loc, 'paletteHide');
+    handleLabel.textContent = toggleLabel;
+    btnPaletteToggle.title = toggleLabel;
+    btnPaletteToggle.setAttribute('aria-label', toggleLabel);
+    btnPaletteToggle.setAttribute('aria-expanded', String(!state.paletteCollapsed));
     tabsRow.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
     const tabLabels: Record<PaletteTab, string> = {
       worlds: t(loc, 'paletteTabWorlds'),

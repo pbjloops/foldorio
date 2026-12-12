@@ -1364,6 +1364,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     const height = container.clientHeight;
     if (width > 0 && height > 0) {
       studio.resize(width, height);
+      orbit.onViewportResize(studio.camera.aspect);
       scheduleRender();
     }
   };
