@@ -18,6 +18,7 @@ import {
   SKIN_HONEY,
   standeeStickerBacking,
   starPolygon,
+  taperedDeckPolygon,
   taperedShoulderProfile,
   timberPlanks,
   vFoldWingBowProfile,
@@ -575,37 +576,12 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        // Rippled sandy seabed terrace
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.44, W * 0.4, Math.max(2.6, D * 0.32), 14),
-          role: 'secondary',
+          points: taperedDeckPolygon(W, D, kelpProfile.ridgeWidthMm, 1.8, 1.4),
+          role: 'foliage',
           stroke: 'detail',
           bwFill: 'white',
-          smooth: true,
-        },
-        // Coral pebble & starfish tucked on seabed deck
-        {
-          kind: 'poly',
-          points: starPolygon(W * 0.28, D * 0.46, Math.min(3.0, D * 0.22), Math.min(1.3, D * 0.1)),
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.7, D * 0.42, Math.min(4.2, W * 0.11), Math.min(2.4, D * 0.18), 10),
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'polyline',
-          points: [pt(W * 0.38, D * 0.28), pt(W * 0.52, D * 0.36), pt(W * 0.64, D * 0.28)],
-          role: 'trim',
-          stroke: 'detail',
-          smooth: true,
         },
       ];
       return {
@@ -885,25 +861,8 @@ export const REEF_RECIPES: readonly CatalogRecipe[] = [
       const deckArt: ArtPrimitive[] = [
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.45, W * 0.36, Math.max(2.6, D * 0.32), 12),
+          points: taperedDeckPolygon(W, D, moundProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: starPolygon(W * 0.32, D * 0.46, Math.min(2.8, D * 0.22), Math.min(1.2, D * 0.1)),
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.68),
-          cy: round2(D * 0.46),
-          r: round2(Math.min(2.4, D * 0.19)),
-          role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
         },

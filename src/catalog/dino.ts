@@ -15,6 +15,7 @@ import {
   round2,
   SKIN_HONEY,
   standeeStickerBacking,
+  taperedDeckPolygon,
   taperedShoulderProfile,
   timberPlanks,
   vFoldWingBowProfile,
@@ -585,29 +586,10 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        // Prehistoric mossy fern rosette on top deck
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.34, D * 0.46, Math.min(5.2, W * 0.14), Math.min(3.4, D * 0.27), 10),
-          role: 'secondary',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.66, D * 0.46, Math.min(5.2, W * 0.14), Math.min(3.4, D * 0.27), 10),
+          points: taperedDeckPolygon(W, D, fernProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'foliage',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.5),
-          cy: round2(D * 0.44),
-          r: round2(Math.min(2.4, D * 0.19)),
-          role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -707,7 +689,7 @@ export const DINO_RECIPES: readonly CatalogRecipe[] = [
       const deckArt: ArtPrimitive[] = [
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.34, Math.max(3, D * 0.3), 12),
+          points: taperedDeckPolygon(W, D, rockProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',

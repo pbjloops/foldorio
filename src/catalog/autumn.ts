@@ -341,7 +341,7 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
 
-      // Upper story: Offset 4-Blade Farm Windmill (24 × 25 × 8 nominal, offsetX = +12, C2 = 3.0)
+      // Upper story: Sky-Blended Offset 4-Blade Farm Windmill (24 × 25 × 8 nominal, offsetX = +12, C2 = 3.0)
       const sailR = round2(Math.min(w2 * 0.41, h2 * 0.36));
       const upperRiserArt: ArtPrimitive[] = [
         // Tapered cream-timber windmill tower body
@@ -350,21 +350,20 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           points: [
             pt(1.6, 0.8),
             pt(w2 - 1.6, 0.8),
-            pt(w2 - 3.0, h2 - 4.2),
-            pt(3.0, h2 - 4.2),
+            pt(w2 - 3.0, h2 - 4.6),
+            pt(3.0, h2 - 4.6),
           ],
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Cinnamon shingle windmill cap
+        // True pointed conical cinnamon shingle windmill cap
         {
           kind: 'poly',
           points: [
-            pt(2.4, h2 - 4.4),
-            pt(w2 - 2.4, h2 - 4.4),
-            pt(w2 * 0.72, h2 - 0.8),
-            pt(w2 * 0.28, h2 - 0.8),
+            pt(2.4, h2 - 4.8),
+            pt(w2 - 2.4, h2 - 4.8),
+            pt(w2 * 0.5, h2 - 0.5),
           ],
           role: 'roof',
           stroke: 'major',
@@ -391,16 +390,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         }),
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, barnUpperProfile.ridgeWidthMm, 1.8, 1.4),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
-
       return {
         primitive: 'tiered-stage',
         lower: {
@@ -416,9 +405,10 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm,
           depthMm: d2,
           ...barnUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
-            'stage-deck': upperDeckArt,
+            'stage-deck': [],
           },
         },
       };
@@ -547,22 +537,14 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, Math.max(4, D - 4), 3, 'secondary'),
         {
-          kind: 'circle',
-          cx: round2(W * 0.38),
-          cy: round2(D * 0.5),
-          r: 2.2,
+          kind: 'rect',
+          x: 2.0,
+          y: 1.8,
+          w: round2(W - 4.0),
+          h: round2(Math.max(4.0, D - 3.6)),
+          rx: 1.2,
           role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.56),
-          cy: round2(D * 0.5),
-          r: 2.2,
-          role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -773,36 +755,13 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         }),
       ];
       const deckArt: ArtPrimitive[] = [
-        // Fallen autumn maple leaf carpet across meadow deck
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.4, Math.max(3.2, D * 0.34), 14),
-          role: 'foliage',
+          points: taperedDeckPolygon(W, D, mapleProfile.ridgeWidthMm, 1.8, 1.4),
+          role: 'primary',
           stroke: 'detail',
           bwFill: 'white',
-          smooth: true,
         },
-        ...mapleLeafPrimitives(W * 0.3, D * 0.5, Math.min(3.4, D * 0.27), {
-          role: 'roof',
-          veinRole: 'secondary',
-          stroke: 'detail',
-          rotationDeg: -18,
-          includeVeins: true,
-        }),
-        ...mapleLeafPrimitives(W * 0.52, D * 0.52, Math.min(3.2, D * 0.25), {
-          role: 'accent',
-          veinRole: 'secondary',
-          stroke: 'detail',
-          rotationDeg: 12,
-          includeVeins: true,
-        }),
-        ...mapleLeafPrimitives(W * 0.72, D * 0.48, Math.min(3.3, D * 0.26), {
-          role: 'roof',
-          veinRole: 'secondary',
-          stroke: 'detail',
-          rotationDeg: 32,
-          includeVeins: true,
-        }),
       ];
       return {
         primitive: 'parallel-stage',
@@ -1036,22 +995,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
 
       const deckArt: ArtPrimitive[] = [
         ...timberPlanks(2.0, 2.0, W - 4.0, Math.max(4, D - 4.0), 3, 'secondary'),
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.34, D * 0.52, Math.min(4.8, W * 0.12), Math.min(3.4, D * 0.28), 10),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.64, D * 0.48, Math.min(4.8, W * 0.12), Math.min(3.4, D * 0.28), 10),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
       ];
 
       return {
@@ -2551,27 +2494,25 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           role: 'secondary',
           stroke: 'detail',
         },
-        // Cinnamon-terracotta conical mill cap
+        // True pointed cinnamon-terracotta conical mill cap
         {
           kind: 'poly',
           points: [
             pt(2.4, h2 - 4.8),
             pt(w2 - 2.4, h2 - 4.8),
-            pt(w2 * 0.72, h2 - 0.8),
-            pt(w2 * 0.28, h2 - 0.8),
+            pt(w2 * 0.5, h2 - 0.5),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Sunlit mill cap highlight
+        // Sunlit conical mill cap highlight
         {
           kind: 'poly',
           points: [
-            pt(3.4, h2 - 4.4),
-            pt(w2 * 0.52, h2 - 4.4),
-            pt(w2 * 0.48, h2 - 1.2),
-            pt(w2 * 0.34, h2 - 1.2),
+            pt(w2 * 0.2, h2 - 4.4),
+            pt(w2 * 0.5, h2 - 4.4),
+            pt(w2 * 0.5, h2 - 1.2),
           ],
           role: 'roof',
           stroke: 'none',
@@ -2600,16 +2541,6 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
         }),
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, millUpperProfile.ridgeWidthMm, 1.8, 1.4),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
-
       return {
         primitive: 'tiered-stage',
         lower: {
@@ -2625,9 +2556,10 @@ export const AUTUMN_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ...millUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
-            'stage-deck': upperDeckArt,
+            'stage-deck': [],
           },
         },
       };

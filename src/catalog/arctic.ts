@@ -17,6 +17,7 @@ import {
   SKIN_CHESTNUT,
   standeeStickerBacking,
   starPolygon,
+  taperedDeckPolygon,
   taperedShoulderProfile,
   vFoldWingBowProfile,
   vFoldWingPt,
@@ -335,7 +336,7 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
       const deckArt: ArtPrimitive[] = [
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.34, Math.max(2.8, D * 0.3), 12),
+          points: taperedDeckPolygon(W, D, iglooProfile.ridgeWidthMm, 1.8, 1.4),
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
@@ -576,14 +577,6 @@ export const ARCTIC_RECIPES: readonly CatalogRecipe[] = [
           points: [pt(W * 0.46, D * 0.46), pt(W * 0.92, D * 0.54)],
           role: 'secondary',
           stroke: 'detail',
-        },
-        // Sparkling frost star on ice deck
-        {
-          kind: 'poly',
-          points: starPolygon(W * 0.64, D * 0.56, 2.1, 0.95),
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
         },
       ];
       return {

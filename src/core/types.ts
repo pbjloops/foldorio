@@ -529,6 +529,12 @@ export interface TieredStageProfileSpec {
     readonly riserRightProfile?: readonly Vec2[];
     readonly deckLeftProfile?: readonly Vec2[];
     readonly deckRightProfile?: readonly Vec2[];
+    /**
+     * When true, fills the upper riser negative space and upper deck base with `doc.stage.backdropColor`
+     * in Color mode (automatically white in Coloring-Page B&W mode), letting pointed cones, spires,
+     * gables, and domes read as sculpted silhouettes while preserving the scissors-safe >=14mm ridge hinge.
+     */
+    readonly blendBackgroundWithStage?: boolean;
     readonly artByPanel: {
       readonly 'stage-riser'?: readonly ArtPrimitive[];
       readonly 'stage-deck'?: readonly ArtPrimitive[];
@@ -548,6 +554,7 @@ export type RecipeProfileSpec =
       readonly riserRightProfile?: readonly Vec2[];
       readonly deckLeftProfile?: readonly Vec2[];
       readonly deckRightProfile?: readonly Vec2[];
+      readonly blendBackgroundWithStage?: boolean;
       readonly artByPanel: {
         readonly 'stage-riser'?: readonly ArtPrimitive[];
         readonly 'stage-deck'?: readonly ArtPrimitive[];

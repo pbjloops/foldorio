@@ -17,7 +17,6 @@ import {
   SKIN_PEACH,
   standeeStickerBacking,
   starPolygon,
-  taperedDeckPolygon,
   taperedShoulderProfile,
   vFoldWingPt,
 } from './primitives.ts';
@@ -297,50 +296,63 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        {
-          kind: 'circle',
-          cx: round2(cx1),
-          cy: round2(d1 * 0.5),
-          r: round2(Math.min(5.4, d1 * 0.28)),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
       ];
+
+      const domeY = round2(h2 * 0.14);
+      const domeTop = round2(h2 - 0.6);
+      const domeH = round2(domeTop - domeY);
+      const domeW = round2(w2 * 0.84);
+      const domeHalfW = domeW * 0.5;
+      const domeRy = Math.min(domeHalfW, domeH);
+      const domeSpringY = domeY + domeH - domeRy;
+      const domeHalfWAt = (y: number): number => {
+        if (y <= domeSpringY) return domeHalfW;
+        const t = Math.min(1, Math.max(0, (y - domeSpringY) / Math.max(1, domeRy)));
+        return domeHalfW * Math.sqrt(Math.max(0, 1 - t * t));
+      };
+      const rib1Y = h2 * 0.34;
+      const rib2Y = h2 * 0.58;
+      const stripeY0 = h2 * 0.58;
+      const stripeY1 = h2 * 0.68;
+      const stripeHw0 = domeHalfWAt(stripeY0);
+      const stripeHw1 = domeHalfWAt(stripeY1);
+      const sheenY0 = h2 * 0.69;
+      const sheenY1 = h2 * 0.86;
+      const sheenHw0 = Math.max(1.8, domeHalfWAt(sheenY0) - 1.2);
+      const sheenHw1 = Math.max(1.0, domeHalfWAt(sheenY1) - 1.0);
 
       const upperRiserArt: ArtPrimitive[] = [
         // Observatory turret collar base
         {
           kind: 'rect',
-          x: 1.8,
-          y: 0.8,
-          w: round2(w2 - 3.6),
+          x: round2(cx2 - domeHalfW),
+          y: 0.4,
+          w: domeW,
           h: round2(h2 * 0.14),
           rx: 0.8,
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Geodesic upper observatory hull
+        // True hemispherical geodesic upper observatory dome
         {
-          kind: 'rect',
-          x: round2(w2 * 0.1),
-          y: round2(h2 * 0.14),
-          w: round2(w2 * 0.8),
-          h: round2(h2 * 0.78),
-          rx: 2.4,
+          kind: 'arch',
+          cx: round2(cx2),
+          y: domeY,
+          w: domeW,
+          h: domeH,
           role: 'primary',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Metallic sunlit dome sheen on upper quadrant
+        // Metallic sunlit dome sheen on upper hemisphere
         {
           kind: 'poly',
           points: [
-            pt(w2 * 0.16, h2 * 0.62),
-            pt(w2 * 0.84, h2 * 0.62),
-            pt(w2 * 0.74, h2 * 0.88),
-            pt(w2 * 0.26, h2 * 0.88),
+            pt(cx2 - sheenHw0, sheenY0),
+            pt(cx2 + sheenHw0, sheenY0),
+            pt(cx2 + sheenHw1, sheenY1),
+            pt(cx2 - sheenHw1, sheenY1),
           ],
           role: 'primary',
           stroke: 'none',
@@ -349,27 +361,58 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           opacity: 0.36,
           smooth: true,
         },
-        // Geodesic structural dome rib lines
+        // Geodesic structural dome rib lines clipped cleanly inside dome width
         {
           kind: 'polyline',
-          points: [pt(w2 * 0.12, h2 * 0.36), pt(w2 * 0.88, h2 * 0.36)],
+          points: [
+            pt(cx2 - domeHalfWAt(rib1Y) + 0.4, rib1Y),
+            pt(cx2 + domeHalfWAt(rib1Y) - 0.4, rib1Y),
+          ],
           role: 'secondary',
           stroke: 'detail',
         },
         {
           kind: 'polyline',
-          points: [pt(w2 * 0.12, h2 * 0.66), pt(w2 * 0.88, h2 * 0.66)],
+          points: [
+            pt(cx2 - domeHalfWAt(rib2Y) + 0.4, rib2Y),
+            pt(cx2 + domeHalfWAt(rib2Y) - 0.4, rib2Y),
+          ],
           role: 'secondary',
           stroke: 'detail',
         },
-        // Coral observatory stripe collar
         {
-          kind: 'rect',
-          x: round2(w2 * 0.1),
-          y: round2(h2 * 0.66),
-          w: round2(w2 * 0.8),
-          h: round2(h2 * 0.11),
-          rx: 0.8,
+          kind: 'polyline',
+          points: [
+            pt(cx2 - domeHalfWAt(domeY) * 0.5, domeY + 0.4),
+            pt(cx2 - domeHalfWAt(h2 * 0.48) * 0.5, h2 * 0.48),
+            pt(cx2 - domeHalfWAt(h2 * 0.74) * 0.5, h2 * 0.74),
+            pt(cx2 - domeHalfWAt(h2 * 0.9) * 0.46, h2 * 0.9),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        {
+          kind: 'polyline',
+          points: [
+            pt(cx2 + domeHalfWAt(domeY) * 0.5, domeY + 0.4),
+            pt(cx2 + domeHalfWAt(h2 * 0.48) * 0.5, h2 * 0.48),
+            pt(cx2 + domeHalfWAt(h2 * 0.74) * 0.5, h2 * 0.74),
+            pt(cx2 + domeHalfWAt(h2 * 0.9) * 0.46, h2 * 0.9),
+          ],
+          role: 'secondary',
+          stroke: 'detail',
+          smooth: true,
+        },
+        // Coral observatory stripe collar clipped cleanly to dome curvature
+        {
+          kind: 'poly',
+          points: [
+            pt(cx2 - stripeHw0, stripeY0),
+            pt(cx2 + stripeHw0, stripeY0),
+            pt(cx2 + stripeHw1, stripeY1),
+            pt(cx2 - stripeHw1, stripeY1),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -378,8 +421,8 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.44),
-          r: round2(Math.min(6.0, w2 * 0.24)),
+          cy: round2(h2 * 0.38),
+          r: round2(Math.min(5.4, w2 * 0.21)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -390,8 +433,8 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.44),
-          r: round2(Math.min(4.6, w2 * 0.18)),
+          cy: round2(h2 * 0.38),
+          r: round2(Math.min(4.2, w2 * 0.16)),
           role: 'secondary',
           stroke: 'major',
           bwFill: 'white',
@@ -399,9 +442,9 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Specular window glint inside command viewport
         {
           kind: 'circle',
-          cx: round2(cx2 - 1.2),
-          cy: round2(h2 * 0.44 + 1.2),
-          r: 1.1,
+          cx: round2(cx2 - 1.1),
+          cy: round2(h2 * 0.38 + 1.1),
+          r: 1.0,
           role: 'trim',
           stroke: 'none',
           bwFill: 'white',
@@ -410,33 +453,14 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Mission star emblem near dome summit
         {
           kind: 'poly',
-          points: starPolygon(cx2, h2 * 0.85, 2.4, 1.1),
+          points: starPolygon(cx2, h2 * 0.8, 2.0, 0.9),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'circle',
-          cx: round2(cx2),
-          cy: round2(d2 * 0.5),
-          r: round2(Math.min(3.2, d2 * 0.38)),
-          role: 'secondary',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx2),
-          cy: round2(d2 * 0.5),
-          r: 1.3,
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
+      const upperDeckArt: ArtPrimitive[] = [];
 
       return {
         primitive: 'tiered-stage',
@@ -453,6 +477,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ridgeWidthMm: safeRidgeWidth(w2, 1.0),
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -656,58 +681,26 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
 
-      const noseInset = Math.max(0, (w2 - noseProfile.ridgeWidthMm) * 0.5);
+      const coneBaseY = round2(h2 * 0.18);
+      const coneApexY = round2(h2 - 0.5);
+      const coneBaseL = 1.4;
+      const coneBaseR = round2(w2 - 1.4);
+      const coneT = (y: number): number =>
+        Math.min(1, Math.max(0, (y - coneBaseY) / Math.max(1, coneApexY - coneBaseY)));
+      const coneLeftX = (y: number): number => coneBaseL + (cx2 - coneBaseL) * coneT(y);
+      const coneRightX = (y: number): number => coneBaseR - (coneBaseR - cx2) * coneT(y);
+      const coneWidth = (y: number): number => Math.max(0.4, coneRightX(y) - coneLeftX(y));
+      const shadeY0 = h2 * 0.22;
+      const shadeY1 = h2 * 0.86;
+      const bandY0 = h2 * 0.36;
+      const bandY1 = h2 * 0.48;
+
       const upperRiserArt: ArtPrimitive[] = [
-        // Tapered 3D coral rocket nose cone fairing filling the upper tier silhouette
-        {
-          kind: 'poly',
-          points: [
-            pt(1.2, 0.4),
-            pt(w2 - 1.2, 0.4),
-            pt(w2 - 1.2, h2 * 0.28),
-            pt(w2 - noseInset - 1.0, h2 - 0.5),
-            pt(noseInset + 1.0, h2 - 0.5),
-            pt(1.2, h2 * 0.28),
-          ],
-          role: 'roof',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Sunlit highlight streak along left nosecone flank (B&W safe)
-        {
-          kind: 'poly',
-          points: [
-            pt(w2 * 0.2, h2 * 0.26),
-            pt(w2 * 0.38, h2 * 0.26),
-            pt(noseInset + 3.2, h2 * 0.88),
-            pt(noseInset + 1.8, h2 * 0.88),
-          ],
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.22,
-          opacity: 0.36,
-        },
-        // Cylindrical shadow along right nosecone edge (B&W safe)
-        {
-          kind: 'poly',
-          points: [
-            pt(w2 * 0.68, h2 * 0.26),
-            pt(w2 - 1.8, h2 * 0.26),
-            pt(w2 - noseInset - 1.6, h2 * 0.88),
-            pt(w2 * 0.62, h2 * 0.88),
-          ],
-          role: 'roof',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: -0.2,
-          opacity: 0.26,
-        },
         // Ceramic white fairing collar band at nosecone base
         {
           kind: 'rect',
           x: 1.4,
-          y: 0.8,
+          y: 0.4,
           w: round2(w2 - 2.8),
           h: round2(h2 * 0.18),
           rx: 0.6,
@@ -715,39 +708,72 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'major',
           bwFill: 'white',
         },
-        // Mint telemetry band mid-nosecone
+        // True pointed coral rocket nose cone converging cleanly to sharp apex
         {
           kind: 'poly',
           points: [
-            pt(noseInset * 0.36 + 1.4, h2 * 0.48),
-            pt(w2 - noseInset * 0.36 - 1.4, h2 * 0.48),
-            pt(w2 - noseInset * 0.52 - 1.4, h2 * 0.6),
-            pt(noseInset * 0.52 + 1.4, h2 * 0.6),
+            pt(coneBaseL, coneBaseY),
+            pt(cx2, coneApexY),
+            pt(coneBaseR, coneBaseY),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit highlight streak along left nosecone flank (strictly inside cone slopes)
+        {
+          kind: 'poly',
+          points: [
+            pt(coneLeftX(shadeY0) + coneWidth(shadeY0) * 0.08, shadeY0),
+            pt(coneLeftX(shadeY0) + coneWidth(shadeY0) * 0.3, shadeY0),
+            pt(coneLeftX(shadeY1) + coneWidth(shadeY1) * 0.32, shadeY1),
+            pt(coneLeftX(shadeY1) + coneWidth(shadeY1) * 0.1, shadeY1),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
+        },
+        // Cylindrical shadow along right nosecone edge (strictly inside cone slopes)
+        {
+          kind: 'poly',
+          points: [
+            pt(coneLeftX(shadeY0) + coneWidth(shadeY0) * 0.68, shadeY0),
+            pt(coneRightX(shadeY0) - coneWidth(shadeY0) * 0.06, shadeY0),
+            pt(coneRightX(shadeY1) - coneWidth(shadeY1) * 0.08, shadeY1),
+            pt(coneLeftX(shadeY1) + coneWidth(shadeY1) * 0.66, shadeY1),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: -0.2,
+          opacity: 0.26,
+        },
+        // Mint telemetry band flush with pointed nosecone edges
+        {
+          kind: 'poly',
+          points: [
+            pt(coneLeftX(bandY0), bandY0),
+            pt(coneRightX(bandY0), bandY0),
+            pt(coneRightX(bandY1), bandY1),
+            pt(coneLeftX(bandY1), bandY1),
           ],
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Mission star emblem near nosecone summit
+        // Mission star emblem centered cleanly inside upper cone
         {
           kind: 'poly',
-          points: starPolygon(cx2, h2 * 0.78, 2.0, 0.9),
+          points: starPolygon(cx2, h2 * 0.64, 1.9, 0.85),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        // Matching coral nosecone cap roof (fully printed top, no flat circle on blue box)
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, noseProfile.ridgeWidthMm, 1.4, 1.0),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
+      const upperDeckArt: ArtPrimitive[] = [];
 
       return {
         primitive: 'tiered-stage',
@@ -764,6 +790,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: round2(cx1 - w1 * 0.5),
           depthMm: d2,
           ...noseProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -1079,15 +1106,6 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           h: round2(Math.max(4.0, D - 4.0)),
           rx: 1.2,
           role: 'secondary',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(3.4, D * 0.26)),
-          role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -2849,25 +2867,24 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           stroke: 'detail',
           bwFill: 'white',
         },
-        {
-          kind: 'circle',
-          cx: round2(cx1),
-          cy: round2(d1 * 0.5),
-          r: round2(Math.min(5.0, d1 * 0.26)),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
       ];
 
+      const ncBaseY = round2(h2 * 0.68);
+      const ncApexY = round2(h2 - 0.5);
+      const ncHalfW = w2 * 0.24;
+      const ncHwAt = (y: number): number =>
+        ncHalfW * (1 - Math.min(1, Math.max(0, (y - ncBaseY) / Math.max(1, ncApexY - ncBaseY))));
+      const ncHiY0 = h2 * 0.7;
+      const ncHiY1 = h2 * 0.92;
+
       const upperRiserArt: ArtPrimitive[] = [
-        // Left & right vertical steel gantry ribs
+        // Left & right vertical steel gantry truss towers
         {
           kind: 'rect',
           x: 1.4,
           y: 0.8,
           w: round2(w2 * 0.17),
-          h: round2(h2 * 0.82),
+          h: round2(h2 * 0.72),
           rx: 0.5,
           role: 'secondary',
           stroke: 'major',
@@ -2878,7 +2895,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           x: round2(w2 - 1.4 - w2 * 0.17),
           y: 0.8,
           w: round2(w2 * 0.17),
-          h: round2(h2 * 0.82),
+          h: round2(h2 * 0.72),
           rx: 0.5,
           role: 'secondary',
           stroke: 'major',
@@ -2887,28 +2904,28 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Gantry diagonal steel cross-bracing
         {
           kind: 'polyline',
-          points: [pt(1.4, h2 * 0.2), pt(1.4 + w2 * 0.17, h2 * 0.42), pt(1.4, h2 * 0.64)],
+          points: [pt(1.4, h2 * 0.18), pt(1.4 + w2 * 0.17, h2 * 0.4), pt(1.4, h2 * 0.62)],
           role: 'trim',
           stroke: 'detail',
         },
         {
           kind: 'polyline',
           points: [
-            pt(w2 - 1.4, h2 * 0.2),
-            pt(w2 - 1.4 - w2 * 0.17, h2 * 0.42),
-            pt(w2 - 1.4, h2 * 0.64),
+            pt(w2 - 1.4, h2 * 0.18),
+            pt(w2 - 1.4 - w2 * 0.17, h2 * 0.4),
+            pt(w2 - 1.4, h2 * 0.62),
           ],
           role: 'trim',
           stroke: 'detail',
         },
-        // Tall upper rocket capsule body
+        // Central white rocket capsule body up to nosecone base
         {
           kind: 'rect',
-          x: round2(cx2 - w2 * 0.24),
+          x: round2(cx2 - ncHalfW),
           y: 0.8,
           w: round2(w2 * 0.48),
-          h: round2(h2 * 0.88),
-          rx: 1.6,
+          h: round2(ncBaseY - 0.8),
+          rx: 1.0,
           role: 'trim',
           stroke: 'major',
           bwFill: 'white',
@@ -2919,7 +2936,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           x: round2(cx2 + w2 * 0.08),
           y: 1.2,
           w: round2(w2 * 0.14),
-          h: round2(h2 * 0.72),
+          h: round2(h2 * 0.64 - 1.2),
           rx: 0.6,
           role: 'secondary',
           stroke: 'none',
@@ -2930,23 +2947,11 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Mint status collar ring
         {
           kind: 'rect',
-          x: round2(cx2 - w2 * 0.24),
-          y: round2(h2 * 0.28),
+          x: round2(cx2 - ncHalfW),
+          y: round2(h2 * 0.26),
           w: round2(w2 * 0.48),
-          h: round2(h2 * 0.1),
+          h: round2(h2 * 0.08),
           role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Coral nosecone fairing collar
-        {
-          kind: 'rect',
-          x: round2(cx2 - w2 * 0.24),
-          y: round2(h2 * 0.74),
-          w: round2(w2 * 0.48),
-          h: round2(h2 * 0.16),
-          rx: 1.0,
-          role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
@@ -2954,8 +2959,8 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.56),
-          r: round2(Math.min(4.2, w2 * 0.17)),
+          cy: round2(h2 * 0.5),
+          r: round2(Math.min(3.8, w2 * 0.16)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -2966,8 +2971,8 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.56),
-          r: round2(Math.min(2.9, w2 * 0.12)),
+          cy: round2(h2 * 0.5),
+          r: round2(Math.min(2.6, w2 * 0.11)),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
@@ -2975,24 +2980,41 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
         // Mission star emblem near lower stage fairing
         {
           kind: 'poly',
-          points: starPolygon(cx2, h2 * 0.16, 2.0, 0.9),
+          points: starPolygon(cx2, h2 * 0.14, 1.8, 0.82),
           role: 'accent',
           stroke: 'detail',
           bwFill: 'white',
         },
-      ];
-
-      const upperDeckArt: ArtPrimitive[] = [
+        // True pointed coral rocket nose cone crowning the upper capsule
         {
-          kind: 'circle',
-          cx: round2(cx2),
-          cy: round2(d2 * 0.5),
-          r: round2(Math.min(2.8, d2 * 0.34)),
+          kind: 'poly',
+          points: [
+            pt(cx2 - ncHalfW, ncBaseY),
+            pt(cx2, ncApexY),
+            pt(cx2 + ncHalfW, ncBaseY),
+          ],
           role: 'roof',
-          stroke: 'detail',
+          stroke: 'major',
           bwFill: 'white',
         },
+        // Sunlit highlight strictly inside left nose cone slope
+        {
+          kind: 'poly',
+          points: [
+            pt(cx2 - ncHwAt(ncHiY0) * 0.82, ncHiY0),
+            pt(cx2 - ncHwAt(ncHiY0) * 0.28, ncHiY0),
+            pt(cx2 - ncHwAt(ncHiY1) * 0.28, ncHiY1),
+            pt(cx2 - ncHwAt(ncHiY1) * 0.82, ncHiY1),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
+        },
       ];
+
+      const upperDeckArt: ArtPrimitive[] = [];
 
       return {
         primitive: 'tiered-stage',
@@ -3009,6 +3031,7 @@ export const SPACE_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ...launchUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

@@ -378,46 +378,59 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         ...timberPlanks(2.5, 2.4, w1 - 5.0, Math.max(3, d1 - 4.8), 3, 'secondary'),
       ];
 
-      // Upper story: Balcony & Alpine Gable (30 × 24 × 8 nominal, C2 = 3.5)
+      // Upper story: Sky-Blended Balcony & Peaked Alpine A-Frame Gable (30 × 24 × 8 nominal, C2 = 3.5)
       const upperRiserArt: ArtPrimitive[] = [
+        // Explicit warm timber chalet upper wall & gable triangle against sky-blended backdrop
+        {
+          kind: 'poly',
+          points: [
+            pt(1.6, 0.4),
+            pt(w2 - 1.6, 0.4),
+            pt(w2 - 1.6, h2 * 0.64),
+            pt(w2 * 0.5, h2 - 1.2),
+            pt(1.6, h2 * 0.64),
+          ],
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
         // Chalet upper spruce timber planks
-        ...timberPlanks(1.6, 1.4, w2 - 3.2, h2 * 0.66, 4, 'roof'),
+        ...timberPlanks(1.8, 1.4, w2 - 3.6, h2 * 0.62, 4, 'roof'),
         // Gable roof overhang cast shadow
         {
           kind: 'rect',
-          x: 1.4,
-          y: round2(h2 * 0.64),
-          w: round2(w2 - 2.8),
-          h: 2.0,
+          x: 1.6,
+          y: round2(h2 * 0.61),
+          w: round2(w2 - 3.2),
+          h: 1.8,
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
           shade: -0.22,
           opacity: 0.28,
         },
-        // Terracotta alpine gable roof eaves
+        // Peaked terracotta alpine A-frame gable roof eaves
         {
           kind: 'poly',
           points: [
-            pt(1.0, h2 * 0.68),
-            pt(w2 - 1.0, h2 * 0.68),
-            pt(w2 * 0.72, h2 - 1.2),
-            pt(w2 * 0.28, h2 - 1.2),
+            pt(1.0, h2 * 0.66),
+            pt(w2 - 1.0, h2 * 0.66),
+            pt(w2 * 0.5, h2 - 0.5),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Thick fresh snow blanket crowning the alpine gable
+        // Thick fresh snow blanket crowning the peaked alpine gable
         {
           kind: 'poly',
           points: [
-            pt(1.6, h2 * 0.76),
-            pt(w2 * 0.5, h2 - 0.8),
-            pt(w2 - 1.6, h2 * 0.76),
-            pt(w2 - 2.4, h2 * 0.7),
-            pt(w2 * 0.5, h2 * 0.88),
-            pt(2.4, h2 * 0.7),
+            pt(1.0, h2 * 0.7),
+            pt(w2 * 0.5, h2 - 0.5),
+            pt(w2 - 1.0, h2 * 0.7),
+            pt(w2 - 2.0, h2 * 0.65),
+            pt(w2 * 0.5, h2 * 0.86),
+            pt(2.0, h2 * 0.65),
           ],
           role: 'trim',
           stroke: 'major',
@@ -499,19 +512,9 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(w2 * 0.5),
-          cy: round2(h2 * 0.77),
-          r: 1.5,
+          cy: round2(h2 * 0.76),
+          r: 1.4,
           role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
-
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, chaletUpperProfile.ridgeWidthMm, 1.8, 1.4),
-          role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -532,9 +535,10 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ...chaletUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
-            'stage-deck': upperDeckArt,
+            'stage-deck': [],
           },
         },
       };
@@ -645,10 +649,13 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, Math.max(4, D - 4), 3, 'roof'),
         {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.3, Math.max(2.6, D * 0.28), 10),
+          kind: 'rect',
+          x: 2.0,
+          y: 1.8,
+          w: round2(W - 4.0),
+          h: round2(Math.max(4.0, D - 3.6)),
+          rx: 1.4,
           role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
@@ -794,59 +801,11 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           bwFill: 'white',
         },
       ];
-      const deckR = round2(Math.min(4.2, D * 0.31));
       const deckArt: ArtPrimitive[] = [
-        // Top-down 3 snow-dusted spruce crowns across grove deck
-        {
-          kind: 'circle',
-          cx: round2(W * 0.24),
-          cy: round2(D * 0.52),
-          r: round2(deckR * 0.84),
-          role: 'foliage',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.76),
-          cy: round2(D * 0.52),
-          r: round2(deckR * 0.88),
-          role: 'primary',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.5),
-          cy: round2(D * 0.5),
-          r: deckR,
-          role: 'trim',
-          stroke: 'major',
-          bwFill: 'white',
-        },
-        // Snow-dusted center tips & winter berry accents
-        {
-          kind: 'circle',
-          cx: round2(W * 0.24),
-          cy: round2(D * 0.52),
-          r: round2(deckR * 0.42),
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.76),
-          cy: round2(D * 0.52),
-          r: round2(deckR * 0.42),
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
         {
           kind: 'poly',
-          points: starPolygon(W * 0.5, D * 0.5, Math.min(2.0, D * 0.16), Math.min(0.9, D * 0.075)),
-          role: 'accent',
+          points: taperedDeckPolygon(W, D, spruceProfile.ridgeWidthMm, 1.8, 1.4),
+          role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -2525,20 +2484,31 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         ...timberPlanks(2.4, 2.4, w1 - 4.8, Math.max(3, d1 - 4.8), 3, 'secondary'),
       ];
 
-      // Upper story: Snowy Clock & Bell Steeple (24 × 25 × 8 nominal, C2 = 3.5)
+      // Upper story: Sky-Blended Belfry & Pointed Snowy Alpine Steeple (24 × 25 × 8 nominal, C2 = 3.5)
       const clockR = round2(Math.min(4.2, w2 * 0.19, h2 * 0.17));
-      const clockY = round2(h2 * 0.54);
+      const clockY = round2(h2 * 0.52);
       const upperRiserArt: ArtPrimitive[] = [
+        // Explicit alpine village plaster belfry wall against sky-blended backdrop
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: 0.4,
+          w: round2(w2 - 2.8),
+          h: round2(h2 * 0.7),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
         // Half-timbered corner posts on alpine belfry
         {
           kind: 'polyline',
-          points: [pt(w2 * 0.14, 1.0), pt(w2 * 0.14, h2 * 0.7)],
+          points: [pt(w2 * 0.14, 1.0), pt(w2 * 0.14, h2 * 0.68)],
           role: 'secondary',
           stroke: 'major',
         },
         {
           kind: 'polyline',
-          points: [pt(w2 * 0.86, 1.0), pt(w2 * 0.86, h2 * 0.7)],
+          points: [pt(w2 * 0.86, 1.0), pt(w2 * 0.86, h2 * 0.68)],
           role: 'secondary',
           stroke: 'major',
         },
@@ -2546,7 +2516,7 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'rect',
           x: 1.4,
-          y: round2(h2 * 0.68),
+          y: round2(h2 * 0.64),
           w: round2(w2 - 2.8),
           h: 2.0,
           role: 'primary',
@@ -2555,29 +2525,28 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.22,
           opacity: 0.28,
         },
-        // Terracotta alpine steeple roof
+        // True pointed terracotta alpine steeple roof converging to apex
         {
           kind: 'poly',
           points: [
-            pt(1.2, h2 * 0.72),
-            pt(w2 - 1.2, h2 * 0.72),
-            pt(w2 * 0.72, h2 - 0.8),
-            pt(w2 * 0.28, h2 - 0.8),
+            pt(1.0, h2 * 0.68),
+            pt(w2 - 1.0, h2 * 0.68),
+            pt(w2 * 0.5, h2 - 0.5),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Snow drift crowning the steeple eaves
+        // Fresh snow cap draping the pointed steeple
         {
           kind: 'poly',
           points: [
-            pt(1.6, h2 * 0.78),
-            pt(w2 * 0.5, h2 - 0.8),
-            pt(w2 - 1.6, h2 * 0.78),
-            pt(w2 - 2.4, h2 * 0.73),
-            pt(w2 * 0.5, h2 * 0.88),
-            pt(2.4, h2 * 0.73),
+            pt(1.2, h2 * 0.71),
+            pt(w2 * 0.5, h2 - 0.5),
+            pt(w2 - 1.2, h2 * 0.71),
+            pt(w2 - 2.2, h2 * 0.67),
+            pt(w2 * 0.5, h2 * 0.86),
+            pt(2.2, h2 * 0.67),
           ],
           role: 'trim',
           stroke: 'major',
@@ -2648,16 +2617,6 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, clockUpperProfile.ridgeWidthMm, 1.8, 1.4),
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
-
       return {
         primitive: 'tiered-stage',
         lower: {
@@ -2673,9 +2632,10 @@ export const WINTER_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ...clockUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
-            'stage-deck': upperDeckArt,
+            'stage-deck': [],
           },
         },
       };

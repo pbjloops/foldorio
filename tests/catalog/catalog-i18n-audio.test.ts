@@ -315,21 +315,37 @@ const NEW_TIERED_BUILDING_IDS: readonly string[] = [
   'space-launch-tower',
 ];
 
+const UPGRADED_TIERED_TOWER_IDS: readonly string[] = [
+  'space-rocket-stage',
+  'ocean-lighthouse-stage',
+  'castle-watchtower',
+];
+
 const ALL_TIERED_STAGE_IDS: readonly string[] = [
   ...MIGRATED_TIERED_CENTERPIECE_IDS,
   ...NEW_TIERED_BUILDING_IDS,
+  ...UPGRADED_TIERED_TOWER_IDS,
+];
+
+const SKY_BLENDED_UPPER_TIER_IDS: readonly string[] = [
   'space-rocket-stage',
+  'space-dome-vfold',
+  'space-launch-tower',
+  'ocean-lighthouse-stage',
+  'ocean-harbor-beacon',
+  'castle-watchtower',
+  'castle-grand-spire',
+  'winter-chalet-vfold',
+  'winter-clock-tower',
+  'spring-pagoda-vfold',
+  'autumn-barn-vfold',
+  'autumn-windmill-tower',
 ];
 
 const MIGRATED_MIDSTAGE_PARALLEL_IDS: readonly string[] = [
   'autumn-pumpkin-cart',
   'spring-garden-gate',
   'space-rover-vfold',
-];
-
-const UPGRADED_TALL_PARALLEL_IDS: readonly string[] = [
-  'castle-watchtower',
-  'ocean-lighthouse-stage',
 ];
 
 function hexToCieLightness(hex: string): number {
@@ -644,7 +660,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
     }
   });
 
-  it('compiles all 10 tiered-stage buildings (5 migrated + 5 new) as paired lower/upper mechanisms and 6 upgraded props as parallel-stage', () => {
+  it('compiles all 13 tiered-stage buildings (5 centerpieces + 5 bonus towers + 3 upgraded starter towers) as paired lower/upper mechanisms and 3 mid-stage props as parallel-stage', () => {
     for (const id of ALL_TIERED_STAGE_IDS) {
       const recipe = getRecipeById(id);
       expect(recipe, `Missing tiered-stage recipe ${id}`).toBeDefined();
@@ -676,7 +692,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
       }
     }
 
-    for (const id of [...MIGRATED_MIDSTAGE_PARALLEL_IDS, ...UPGRADED_TALL_PARALLEL_IDS]) {
+    for (const id of MIGRATED_MIDSTAGE_PARALLEL_IDS) {
       const recipe = getRecipeById(id);
       expect(recipe, `Missing parallel-stage recipe ${id}`).toBeDefined();
       expect(recipe?.primitive, `${id} should use parallel-stage primitive`).toBe('parallel-stage');
@@ -686,18 +702,6 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
       const compiled = compileScene(doc, CATALOG_BY_ID);
       expect(compiled.mechanisms).toHaveLength(1);
       expect(compiled.mechanisms[0]?.kind).toBe('parallel-stage');
-    }
-
-    for (const id of UPGRADED_TALL_PARALLEL_IDS) {
-      const recipe = getRecipeById(id)!;
-      const doc = buildTestDocForRecipe(recipe, 'school-160', 1.0);
-      const compiled = compileScene(doc, CATALOG_BY_ID);
-      const mech = compiled.mechanisms[0];
-      expect(mech?.kind).toBe('parallel-stage');
-      if (mech?.kind === 'parallel-stage') {
-        expect(mech.frontTabPlacement, `${id} frontTabPlacement`).toBe('outward');
-        expect(mech.backTabPlacement, `${id} backTabPlacement`).toBe('inward');
-      }
     }
   });
 
@@ -1213,6 +1217,177 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
     expect(thumbSvg).toContain('data-tier="lower"');
     expect(thumbSvg).toContain('data-tier="upper"');
     expect(thumbSvg).not.toContain('NaN');
+  });
+
+  it('builds Striped Lighthouse and Corner Watchtower as 2-story tiered-stage towers with sky-blended caps, fold-flat 0°..180°, P1a/P1b unfold & Build Guide', () => {
+    for (const { id, labelEn, labelDe } of [
+      { id: 'ocean-lighthouse-stage', labelEn: 'Striped Lighthouse', labelDe: 'Leuchtturm' },
+      { id: 'castle-watchtower', labelEn: 'Corner Watchtower', labelDe: 'Wachturm' },
+    ] as const) {
+      const recipe = getRecipeById(id)!;
+      expect(recipe).toBeDefined();
+      expect(recipe.primitive).toBe('tiered-stage');
+
+      const spec = recipe.buildProfile(recipe.nominalSizeMm, recipe.defaultPalette, {
+        stageWidthMm: 180,
+        stageHalfDepthMm: 63,
+      });
+      expect(spec.primitive).toBe('tiered-stage');
+      if (spec.primitive !== 'tiered-stage') continue;
+      expect(spec.upper.blendBackgroundWithStage).toBe(true);
+      expect(spec.upper.artByPanel['stage-deck'] ?? []).toHaveLength(0);
+      expect(spec.upper.ridgeWidthMm).toBeLessThan(spec.upper.widthMm);
+
+      for (const stock of ['school-160', 'cardstock-250'] as const) {
+        const base = createBlankStageDocument({ preset: 'classroom-1sheet', paperStockId: stock });
+        const doc: FoldorioDocument = {
+          ...base,
+          objects: [
+            {
+              id: `${id}-obj`,
+              source: 'catalog',
+              recipeId: id,
+              zone: 'mid-stage',
+              xMm: -56,
+              depthSlot: 'mid',
+              scale: 1,
+            },
+          ],
+        };
+        const compiled = compileScene(doc, CATALOG_BY_ID);
+        expect(compiled.mechanisms).toHaveLength(2);
+        const report = verifyScene(compiled);
+        expect(report.valid, `${id} (${stock}) verify valid`).toBe(true);
+        expect(report.diagnostics.filter((d) => d.severity === 'warning')).toHaveLength(0);
+
+        const pose90 = solveStagePose(compiled, 90);
+        const upperPose90 = pose90.mechanisms.find((m) => m.mechanismId === `${id}-obj__upper`)!;
+        expect(upperPose90.boundingBox.maxY).toBeGreaterThan(38.5);
+
+        const pose0 = solveStagePose(compiled, 0);
+        const pose180 = solveStagePose(compiled, 180);
+        for (const mPose of pose0.mechanisms) {
+          expect(mPose.boundingBox.maxY).toBeLessThan(0.6);
+          expect(mPose.boundingBox.maxZ).toBeLessThanOrEqual(
+            63 - 3 - 2 * compiled.paperStock.thicknessMm + 1e-3,
+          );
+        }
+        for (const mPose of pose180.mechanisms) {
+          expect(mPose.boundingBox.maxY).toBeLessThan(0.6);
+        }
+
+        const flat = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+        const lowerPiece = flat.pieces.find((p) => p.objectId === `${id}-obj`)!;
+        const upperPiece = flat.pieces.find((p) => p.objectId === `${id}-obj__upper`)!;
+        expect(lowerPiece.pieceCode).toBe('P1a');
+        expect(upperPiece.pieceCode).toBe('P1b');
+        expect(lowerPiece.label).toBe(`${labelEn} (Lower)`);
+        expect(lowerPiece.labelDe).toBe(`${labelDe} (Unten)`);
+        expect(upperPiece.label).toBe(`${labelEn} (Upper)`);
+        expect(upperPiece.labelDe).toBe(`${labelDe} (Oben)`);
+        expect(lowerPiece.glueZones).toHaveLength(1);
+        expect(hasInteriorCutPath(lowerPiece)).toBe(false);
+        expect(hasInteriorCutPath(upperPiece)).toBe(false);
+
+        const guide = buildAssemblyGuide(compiled, flat);
+        const mechSteps = guide.steps.filter((s) => s.kind === 'mechanism');
+        expect(mechSteps.map((s) => s.pieceLabel)).toEqual(['P1a', 'P1b']);
+      }
+
+      // flipX verification
+      const flippedDoc: FoldorioDocument = {
+        ...createBlankStageDocument({ preset: 'classroom-1sheet', paperStockId: 'cardstock-250' }),
+        objects: [
+          {
+            id: `${id}-flip`,
+            source: 'catalog',
+            recipeId: id,
+            zone: 'mid-stage',
+            xMm: 0,
+            depthSlot: 'mid',
+            scale: 1,
+            flipX: true,
+          },
+        ],
+      };
+      expect(verifyScene(compileScene(flippedDoc, CATALOG_BY_ID)).valid).toBe(true);
+    }
+  });
+
+  it('enforces stage-deck hygiene across all 33 stage recipes and sky-blended backdrop propagation on all 12 sculpted upper tiers', () => {
+    const stageRecipes = ALL_RECIPES.filter(
+      (r) => r.primitive === 'parallel-stage' || r.primitive === 'tiered-stage',
+    );
+    expect(stageRecipes).toHaveLength(33);
+
+    for (const recipe of stageRecipes) {
+      const spec = recipe.buildProfile(recipe.nominalSizeMm, recipe.defaultPalette, {
+        stageWidthMm: 180,
+        stageHalfDepthMm: 63,
+      });
+      const decks: readonly (readonly ArtPrimitive[] | undefined)[] =
+        spec.primitive === 'tiered-stage'
+          ? [spec.lower.artByPanel['stage-deck'], spec.upper.artByPanel['stage-deck']]
+          : spec.primitive === 'parallel-stage'
+            ? [spec.artByPanel['stage-deck']]
+            : [];
+      for (const deck of decks) {
+        expect(
+          deck?.some((a) => a.kind === 'circle') ?? false,
+          `${recipe.id} stage-deck must not contain flat top-down circles`,
+        ).toBe(false);
+      }
+    }
+
+    const customSkyHex = '#b7d4ea';
+    for (const id of SKY_BLENDED_UPPER_TIER_IDS) {
+      const recipe = getRecipeById(id)!;
+      const spec = recipe.buildProfile(recipe.nominalSizeMm, recipe.defaultPalette, {
+        stageWidthMm: 180,
+        stageHalfDepthMm: 63,
+      });
+      expect(spec.primitive, `${id} should be tiered-stage`).toBe('tiered-stage');
+      if (spec.primitive !== 'tiered-stage') continue;
+      expect(spec.upper.blendBackgroundWithStage, `${id} upper.blendBackgroundWithStage`).toBe(true);
+      expect(spec.upper.artByPanel['stage-deck'] ?? [], `${id} upper stage-deck empty`).toHaveLength(0);
+
+      const base = createBlankStageDocument({ preset: 'classroom-1sheet', paperStockId: 'school-160' });
+      const zone = recipe.allowedZones[0] === 'backdrop-spine' ? 'backdrop-spine' : 'mid-stage';
+      const doc: FoldorioDocument = {
+        ...base,
+        stage: { ...base.stage, backdropColor: customSkyHex },
+        objects: [
+          {
+            id: `${id}-sky`,
+            source: 'catalog',
+            recipeId: id,
+            zone,
+            xMm: 0,
+            depthSlot: zone === 'backdrop-spine' ? 'far' : 'mid',
+            scale: 1,
+          },
+        ],
+      };
+      const compiled = compileScene(doc, CATALOG_BY_ID);
+      const upper = compiled.mechanisms.find((m) => m.id === `${id}-sky__upper`);
+      expect(upper?.kind).toBe('parallel-stage');
+      if (upper?.kind === 'parallel-stage') {
+        expect(upper.color).toBe(customSkyHex);
+        expect(upper.secondaryColor).toBe(customSkyHex);
+      }
+
+      // Color print includes custom sky fill on upper piece; B&W Coloring-Page omits it cleanly
+      const flat = unfoldScene(compiled, { pageSize: 'A4', colorMode: 'color', locale: 'en' });
+      const upperPiece = flat.pieces.find((p) => p.objectId === `${id}-sky__upper`)!;
+      expect(
+        upperPiece.fillPolygons.some(
+          (fp) => fp.layer === 'panel' && fp.fill.toLowerCase() === customSkyHex,
+        ),
+      ).toBe(true);
+
+      const bwPages = exportPreviewSvgPages(compiled, flat, { colorMode: 'coloring-page' });
+      expect(bwPages[0]?.svg.toLowerCase()).not.toContain(customSkyHex);
+    }
   });
 });
 

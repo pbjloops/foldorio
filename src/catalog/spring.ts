@@ -420,7 +420,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           x: round2(w2 * 0.22),
           y: round2(h2 * 0.63),
           w: round2(w2 * 0.56),
-          h: round2(h2 * 0.2),
+          h: round2(h2 * 0.14),
           rx: 0.6,
           role: 'trim',
           stroke: 'major',
@@ -430,81 +430,53 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.73),
-          r: round2(Math.min(2.0, w2 * 0.08)),
+          cy: round2(h2 * 0.7),
+          r: round2(Math.min(1.6, h2 * 0.06, w2 * 0.07)),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Top swept pagoda roof crown
+        // Curved upturned top pagoda roof tapering gracefully to a pointed finial apex
         {
           kind: 'poly',
           points: [
-            pt(1.6, h2 * 0.83),
-            pt(w2 - 1.6, h2 * 0.83),
-            pt(w2 * 0.78, h2 * 0.96),
-            pt(w2 * 0.22, h2 * 0.96),
+            pt(2.0, h2 * 0.79),
+            pt(w2 * 0.2, h2 * 0.76),
+            pt(w2 * 0.8, h2 * 0.76),
+            pt(w2 - 2.0, h2 * 0.79),
+            pt(w2 - 2.4, h2 * 0.815),
+            pt(w2 * 0.76, h2 * 0.84),
+            pt(w2 * 0.62, h2 * 0.89),
+            pt(w2 * 0.54, h2 * 0.94),
+            pt(cx2, h2 - 0.5),
+            pt(w2 * 0.46, h2 * 0.94),
+            pt(w2 * 0.38, h2 * 0.89),
+            pt(w2 * 0.24, h2 * 0.84),
+            pt(2.4, h2 * 0.815),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
-          smooth: true,
         },
-        // Sunlit roof crown highlight
+        // Sunlit roof crown highlight strictly inside curved pagoda roof
         {
           kind: 'poly',
           points: [
-            pt(w2 * 0.26, h2 * 0.86),
-            pt(w2 * 0.74, h2 * 0.86),
-            pt(w2 * 0.68, h2 * 0.93),
-            pt(w2 * 0.32, h2 * 0.93),
+            pt(w2 * 0.28, h2 * 0.79),
+            pt(w2 * 0.72, h2 * 0.79),
+            pt(w2 * 0.59, h2 * 0.87),
+            pt(cx2, h2 * 0.93),
+            pt(w2 * 0.41, h2 * 0.87),
           ],
           role: 'trim',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.18,
-          opacity: 0.38,
-          smooth: true,
-        },
-        // Drifting sakura petals
-        {
-          kind: 'circle',
-          cx: round2(w2 * 0.16),
-          cy: round2(h2 * 0.74),
-          r: 1.4,
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(w2 * 0.84),
-          cy: round2(h2 * 0.72),
-          r: 1.4,
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
+          opacity: 0.36,
         },
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, pagodaUpperProfile.ridgeWidthMm, 1.8, 1.4),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(cx2),
-          cy: round2(d2 * 0.5),
-          r: 1.6,
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
+      const upperDeckArt: ArtPrimitive[] = [];
 
       return {
         primitive: 'tiered-stage',
@@ -521,6 +493,7 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ...pagodaUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,
@@ -653,31 +626,14 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        ...timberPlanks(2, 2, W - 4, Math.max(4, D - 4), 3, 'secondary'),
-        // Tea tray with twin porcelain matcha cups
         {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.26, Math.max(2.6, D * 0.28), 12),
+          kind: 'rect',
+          x: 2.0,
+          y: 1.8,
+          w: round2(W - 4.0),
+          h: round2(Math.max(4.0, D - 3.6)),
+          rx: 1.2,
           role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.44),
-          cy: round2(D * 0.5),
-          r: 1.6,
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.56),
-          cy: round2(D * 0.5),
-          r: 1.6,
-          role: 'trim',
           stroke: 'detail',
           bwFill: 'white',
         },
@@ -926,36 +882,12 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        // Mossy spring garden canopy top & stepping stones with real sakura blossoms
         {
           kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.5, W * 0.4, Math.max(3.2, D * 0.34), 14),
-          role: 'foliage',
+          points: taperedDeckPolygon(W, D, blossomProfile.ridgeWidthMm, 1.8, 1.4),
+          role: 'primary',
           stroke: 'detail',
           bwFill: 'white',
-          smooth: true,
-        },
-        ...blossomFlowerPrimitives(W * 0.3, D * 0.5, Math.min(3.2, D * 0.25), {
-          petalRole: 'trim',
-          centerRole: 'accent',
-          stamenRole: 'roof',
-          glow: false,
-          rotationDeg: 84,
-        }),
-        ...blossomFlowerPrimitives(W * 0.7, D * 0.52, Math.min(3.1, D * 0.24), {
-          petalRole: 'roof',
-          centerRole: 'accent',
-          stamenRole: 'secondary',
-          glow: false,
-          rotationDeg: 102,
-        }),
-        {
-          kind: 'poly',
-          points: ovalPolygon(W * 0.5, D * 0.48, 2.2, 1.4, 8),
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-          smooth: true,
         },
       ];
       return {
@@ -1163,22 +1095,14 @@ export const SPRING_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
       const deckArt: ArtPrimitive[] = [
-        ...timberPlanks(2.0, 1.5, W - 4.0, Math.max(4.0, D - 3.0), 3, 'roof'),
         {
-          kind: 'circle',
-          cx: round2(W * 0.32),
-          cy: round2(D * 0.5),
-          r: 1.8,
-          role: 'trim',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-        {
-          kind: 'circle',
-          cx: round2(W * 0.68),
-          cy: round2(D * 0.5),
-          r: 1.8,
-          role: 'trim',
+          kind: 'rect',
+          x: 2.0,
+          y: 1.6,
+          w: round2(W - 4.0),
+          h: round2(Math.max(4.0, D - 3.2)),
+          rx: 1.0,
+          role: 'roof',
           stroke: 'detail',
           bwFill: 'white',
         },

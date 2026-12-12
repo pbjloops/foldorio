@@ -23,7 +23,6 @@ import {
   SKIN_PEACH,
   standeeStickerBacking,
   starPolygon,
-  taperedDeckPolygon,
   taperedShoulderProfile,
   timberPlanks,
   vFoldWingPt,
@@ -470,43 +469,54 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 2. Corner Watchtower (Starter Tall Mixed-Tab Parallel-Stage Prop)
+  // 2. Corner Watchtower (Starter 2-Story Tiered-Stage Tower with Sky-Blended Turret Spire)
   {
     id: 'castle-watchtower',
     world: 'storybook-castle',
     name: { en: 'Corner Watchtower', de: 'Wachturm' },
-    primitive: 'parallel-stage',
+    primitive: 'tiered-stage',
     allowedZones: ['mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 32, heightMm: 36, depthMm: 11 },
+    nominalSizeMm: { widthMm: 32, heightMm: 39, depthMm: 19.5 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: CASTLE_STONE_PALETTE,
     buildProfile: (sizeMm) => {
-      const W = sizeMm.widthMm;
-      const H = sizeMm.heightMm;
-      const D = sizeMm.depthMm;
-      const riserArt: ArtPrimitive[] = [
-        // Roof overhang cast shadow beneath turret cornice
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 24 / 39;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 32;
+      const w2 = round2(Math.min(w1, Math.max(20.0, 20.0 * sx)));
+      const d2 = 6.5;
+      const turretProfile = taperedShoulderProfile(w2, h2, 0.72, 0.34);
+
+      // Lower story: Fortified Limestone Sentry Tower (32 × 24 × 19.5 nominal)
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Limestone watchtower masonry courses
+        ...brickCourses(1.8, 3.8, w1 - 3.6, h1 - 8.2, 4, 3, 'secondary'),
+        // Cornice overhang cast shadow beneath terracotta battlement band
         {
           kind: 'rect',
-          x: 1.5,
-          y: round2(H - 8.2),
-          w: round2(W - 3),
-          h: 2.8,
+          x: 1.4,
+          y: round2(h1 - 6.0),
+          w: round2(w1 - 2.8),
+          h: 2.4,
           role: 'primary',
           stroke: 'none',
           bwFill: 'white',
           shade: -0.22,
           opacity: 0.28,
         },
-        // Terracotta turret cornice band
+        // Terracotta battlement cornice band
         {
           kind: 'rect',
-          x: 1.5,
-          y: round2(H - 5.6),
-          w: round2(W - 3),
-          h: 4.4,
-          rx: 1,
+          x: 1.4,
+          y: round2(h1 - 3.8),
+          w: round2(w1 - 2.8),
+          h: 3.0,
+          rx: 0.8,
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -514,62 +524,46 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         // Sunlit top cornice highlight
         {
           kind: 'rect',
-          x: 2.2,
-          y: round2(H - 2.8),
-          w: round2(W - 4.4),
-          h: 1.4,
-          rx: 0.6,
+          x: 2.0,
+          y: round2(h1 - 2.1),
+          w: round2(w1 - 4.0),
+          h: 1.1,
+          rx: 0.5,
           role: 'roof',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.2,
           opacity: 0.36,
         },
-        // Tall limestone watchtower masonry courses
-        ...brickCourses(1.8, 3.8, W - 3.6, H - 10.2, 5, 3, 'secondary'),
-        // Warm glowing lantern halo behind upper lookout window
+        // Lower arched timber sentry doorway (printed, zero cutout)
         {
           kind: 'arch',
-          cx: round2(W / 2),
-          y: round2(H * 0.44),
-          w: round2(W * 0.46),
-          h: round2(H * 0.32),
-          role: 'accent',
-          stroke: 'none',
-          bwFill: 'white',
-          shade: 0.18,
-          opacity: 0.34,
-        },
-        ...archWindow(W / 2, H * 0.46, W * 0.34, H * 0.27, 'accent', 'trim'),
-        // Lower sentry timber doorway (printed, zero cutout)
-        {
-          kind: 'arch',
-          cx: round2(W / 2),
+          cx: round2(w1 * 0.5),
           y: 0.8,
-          w: round2(W * 0.34),
-          h: round2(H * 0.28),
+          w: round2(w1 * 0.34),
+          h: round2(h1 * 0.48),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'polyline',
-          points: [pt(W / 2, 1.2), pt(W / 2, H * 0.26)],
+          points: [pt(w1 * 0.5, 1.2), pt(w1 * 0.5, h1 * 0.46)],
           role: 'trim',
           stroke: 'detail',
         },
         {
           kind: 'polyline',
-          points: [pt(W * 0.36, H * 0.14), pt(W * 0.64, H * 0.14)],
+          points: [pt(w1 * 0.36, h1 * 0.22), pt(w1 * 0.64, h1 * 0.22)],
           role: 'trim',
           stroke: 'detail',
         },
-        // Base stone plinth ledges flanking doorway
+        // Stone plinth ledges flanking sentry doorway
         {
           kind: 'rect',
           x: 1.5,
           y: 0.8,
-          w: round2(W * 0.18),
+          w: round2(w1 * 0.18),
           h: 3.2,
           role: 'secondary',
           stroke: 'detail',
@@ -578,9 +572,9 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'rect',
-          x: round2(W - 1.5 - W * 0.18),
+          x: round2(w1 - 1.5 - w1 * 0.18),
           y: 0.8,
-          w: round2(W * 0.18),
+          w: round2(w1 * 0.18),
           h: 3.2,
           role: 'secondary',
           stroke: 'detail',
@@ -588,26 +582,108 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.1,
         },
       ];
-      const deckArt: ArtPrimitive[] = [
+
+      const lowerDeckArt: ArtPrimitive[] = [
         {
           kind: 'rect',
-          x: 2,
-          y: 1.8,
-          w: round2(W - 4),
-          h: round2(Math.max(4, D - 3.6)),
-          rx: 1.2,
-          role: 'roof',
+          x: 2.2,
+          y: 2.0,
+          w: round2(w1 - 4.4),
+          h: round2(Math.max(4.0, d1 - 4.0)),
+          rx: 1.0,
+          role: 'secondary',
           stroke: 'detail',
           bwFill: 'white',
         },
       ];
+
+      // Upper story: Sky-Blended Lookout Chamber & Pointed Conical Terracotta Spire (20 × 15 × 6.5 nominal)
+      const upperRiserArt: ArtPrimitive[] = [
+        // Explicit limestone lookout chamber wall against sky-blended backdrop
+        {
+          kind: 'rect',
+          x: 2.0,
+          y: 0.4,
+          w: round2(w2 - 4.0),
+          h: round2(h2 * 0.42),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Subtle stone masonry courses on lookout wall
+        ...brickCourses(2.2, 0.8, w2 - 4.4, h2 * 0.36, 2, 2, 'secondary'),
+        // Warm glowing lantern halo behind arched lookout window
+        {
+          kind: 'arch',
+          cx: round2(w2 * 0.5),
+          y: round2(h2 * 0.07),
+          w: round2(w2 * 0.38),
+          h: round2(h2 * 0.31),
+          role: 'accent',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.18,
+          opacity: 0.34,
+        },
+        ...archWindow(w2 * 0.5, h2 * 0.09, w2 * 0.26, h2 * 0.26, 'accent', 'trim'),
+        // True pointed conical terracotta turret spire roof
+        {
+          kind: 'poly',
+          points: [
+            pt(0.8, h2 * 0.4),
+            pt(w2 * 0.5, h2 - 0.5),
+            pt(w2 - 0.8, h2 * 0.4),
+          ],
+          role: 'roof',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Sunlit left-slope conical spire highlight
+        {
+          kind: 'poly',
+          points: [
+            pt(1.9, h2 * 0.42),
+            pt(w2 * 0.5, h2 - 1.3),
+            pt(w2 * 0.47, h2 * 0.42),
+          ],
+          role: 'roof',
+          stroke: 'none',
+          bwFill: 'white',
+          shade: 0.2,
+          opacity: 0.34,
+        },
+        // Golden finial dot crowning the spire apex
+        {
+          kind: 'circle',
+          cx: round2(w2 * 0.5),
+          cy: round2(h2 - 1.35),
+          r: 0.75,
+          role: 'accent',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
       return {
-        primitive: 'parallel-stage',
-        preferredTabPlacement: { front: 'outward', back: 'inward' },
-        ridgeWidthMm: safeRidgeWidth(W, 1.0),
-        artByPanel: {
-          'stage-riser': riserArt,
-          'stage-deck': deckArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ...turretProfile,
+          blendBackgroundWithStage: true,
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': [],
+          },
         },
       };
     },
@@ -2279,17 +2355,28 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
 
-      // Upper story: Clock & Terracotta Steeple (24 × 25 × 8 nominal, C2 = 3.5)
+      // Upper story: Sky-Blended Belfry & Pointed Gothic Terracotta Spire (24 × 25 × 8 nominal, C2 = 3.5)
       const clockR = round2(Math.min(4.2, w2 * 0.19, h2 * 0.17));
       const clockY = round2(h2 * 0.52);
       const upperRiserArt: ArtPrimitive[] = [
+        // Explicit limestone belfry tower wall against sky-blended backdrop
+        {
+          kind: 'rect',
+          x: 1.4,
+          y: 0.4,
+          w: round2(w2 - 2.8),
+          h: round2(h2 * 0.68),
+          role: 'primary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
         // Belfry stone courses
-        ...brickCourses(1.6, 1.4, w2 - 3.2, h2 * 0.66, 3, 3, 'secondary'),
+        ...brickCourses(1.6, 1.4, w2 - 3.2, h2 * 0.64, 3, 3, 'secondary'),
         // Steeple roof overhang shadow
         {
           kind: 'rect',
           x: 1.4,
-          y: round2(h2 * 0.68),
+          y: round2(h2 * 0.62),
           w: round2(w2 - 2.8),
           h: 2.0,
           role: 'primary',
@@ -2298,27 +2385,25 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           shade: -0.22,
           opacity: 0.28,
         },
-        // Terracotta spire steeple roof spanning top 30%
+        // True pointed Gothic terracotta spire roof converging to apex
         {
           kind: 'poly',
           points: [
-            pt(1.2, h2 * 0.72),
-            pt(w2 - 1.2, h2 * 0.72),
-            pt(w2 * 0.74, h2 - 0.8),
-            pt(w2 * 0.26, h2 - 0.8),
+            pt(1.0, h2 * 0.66),
+            pt(w2 - 1.0, h2 * 0.66),
+            pt(w2 * 0.5, h2 - 0.5),
           ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Sunlit left steeple slope highlight
+        // Sunlit left Gothic spire slope highlight
         {
           kind: 'poly',
           points: [
-            pt(2.4, h2 * 0.74),
-            pt(w2 * 0.5, h2 * 0.74),
-            pt(w2 * 0.48, h2 - 1.2),
-            pt(w2 * 0.3, h2 - 1.2),
+            pt(2.4, h2 * 0.68),
+            pt(w2 * 0.49, h2 * 0.68),
+            pt(w2 * 0.5, h2 - 1.4),
           ],
           role: 'roof',
           stroke: 'none',
@@ -2391,16 +2476,6 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
         },
       ];
 
-      const upperDeckArt: ArtPrimitive[] = [
-        {
-          kind: 'poly',
-          points: taperedDeckPolygon(w2, d2, spireProfile.ridgeWidthMm, 1.8, 1.4),
-          role: 'roof',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
-      ];
-
       return {
         primitive: 'tiered-stage',
         lower: {
@@ -2416,9 +2491,10 @@ export const CASTLE_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm: 0,
           depthMm: d2,
           ...spireProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
-            'stage-deck': upperDeckArt,
+            'stage-deck': [],
           },
         },
       };

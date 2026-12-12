@@ -317,6 +317,7 @@ export function renderRecipeThumbnailSvg(
     interface ThumbnailLayer {
       readonly clipPoly: Polygon2D | null;
       readonly backdropFill: string;
+      readonly omitOutline?: boolean;
       readonly art: readonly ArtPrimitive[];
       readonly offsetX: number;
       readonly offsetY: number;
@@ -355,9 +356,11 @@ export function renderRecipeThumbnailSvg(
         offsetY: 0,
         tierRole: 'lower',
       });
+      const upperBlended = Boolean(spec.upper.blendBackgroundWithStage);
       layers.push({
         clipPoly: upperPoly,
-        backdropFill: p.primary,
+        backdropFill: upperBlended ? 'none' : p.primary,
+        ...(upperBlended ? { omitOutline: true } : {}),
         art: spec.upper.artByPanel['stage-riser'] ?? [],
         offsetX: uOffsetX,
         offsetY: h1,
@@ -370,9 +373,11 @@ export function renderRecipeThumbnailSvg(
         riserLeftProfile: spec.riserLeftProfile,
         riserRightProfile: spec.riserRightProfile,
       });
+      const stageBlended = Boolean(spec.blendBackgroundWithStage);
       layers.push({
         clipPoly: riserPoly,
-        backdropFill: p.primary,
+        backdropFill: stageBlended ? 'none' : p.primary,
+        ...(stageBlended ? { omitOutline: true } : {}),
         art: spec.artByPanel['stage-riser'] ?? [],
         offsetX: 0,
         offsetY: 0,
@@ -508,9 +513,11 @@ export function renderRecipeThumbnailSvg(
         if (artSvg) {
           layerParts.push(`<g clip-path="url(#${clipId})">${artSvg}</g>`);
         }
-        layerParts.push(
-          `<polygon points="${polyPts}" fill="none" stroke="${outlineColor}" stroke-width="${outlineStrokeW.toFixed(2)}" stroke-linejoin="round"/>`,
-        );
+        if (!layer.omitOutline) {
+          layerParts.push(
+            `<polygon points="${polyPts}" fill="none" stroke="${outlineColor}" stroke-width="${outlineStrokeW.toFixed(2)}" stroke-linejoin="round"/>`,
+          );
+        }
         if (layer.tierRole) {
           bodyParts.push(`<g data-tier="${layer.tierRole}">${layerParts.join('')}</g>`);
         } else {

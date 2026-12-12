@@ -264,43 +264,61 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
     },
   },
 
-  // 2. Striped Lighthouse (Starter Tall Mixed-Tab Parallel-Stage Prop)
+  // 2. Striped Lighthouse (2-Story Tiered-Stage: Striped Tower Shaft + Sky-Blended Lantern & Cupola)
   {
     id: 'ocean-lighthouse-stage',
     world: 'ocean-island',
     name: { en: 'Striped Lighthouse', de: 'Leuchtturm' },
-    primitive: 'parallel-stage',
+    primitive: 'tiered-stage',
     allowedZones: ['mid-stage'],
     canHostChildren: false,
-    nominalSizeMm: { widthMm: 32, heightMm: 36, depthMm: 11 },
+    nominalSizeMm: { widthMm: 32, heightMm: 39, depthMm: 19.5 },
     safeScaleRange: [0.85, 1.15],
     defaultPalette: OCEAN_LIGHTHOUSE_PALETTE,
     buildProfile: (sizeMm) => {
-      const W = sizeMm.widthMm;
-      const H = sizeMm.heightMm;
-      const D = sizeMm.depthMm;
-      const cx = W * 0.5;
-      const lighthouseProfile = taperedShoulderProfile(W, H, 0.72, 0.74);
-      const lhInset = (W - lighthouseProfile.ridgeWidthMm) * 0.5;
-      const beamOuterX = round2(Math.max(W * 0.06, lhInset + 0.9));
-      const riserArt: ArtPrimitive[] = [
-        // Coastal headland rock & cliff grass base
+      const w1 = sizeMm.widthMm;
+      const hTotal = sizeMm.heightMm;
+      const d1 = sizeMm.depthMm;
+      const ratio = 24 / 39;
+      const h1 = round2(Math.max(15, Math.min(hTotal - 14, hTotal * ratio)));
+      const h2 = round2(Math.max(14, hTotal - h1));
+      const sx = w1 / 32;
+      const w2 = round2(Math.min(w1, Math.max(20.0, 20.0 * sx)));
+      const d2 = 6.5;
+      const cx1 = w1 * 0.5;
+      const cx2 = w2 * 0.5;
+      const cupolaProfile = taperedShoulderProfile(w2, h2, 0.72, 0.36);
+      const cupolaInset = Math.max(0, (w2 - cupolaProfile.ridgeWidthMm) * 0.5);
+      const cupolaShoulderY = cupolaProfile.riserLeftProfile?.[0]?.y ?? 0;
+      const cupolaLeftBound = (y: number): number => {
+        if (y <= cupolaShoulderY) return 0;
+        const t = Math.min(1, Math.max(0, (y - cupolaShoulderY) / Math.max(1, h2 - cupolaShoulderY)));
+        return cupolaInset * t;
+      };
+      const beamXAt = (y: number): number => round2(cupolaLeftBound(y) + 0.9);
+      const shaftT = (y: number): number =>
+        Math.min(1, Math.max(0, (y - h1 * 0.06) / Math.max(1, h1 * 0.82)));
+      const shaftL = (y: number): number => w1 * (0.14 + 0.1 * shaftT(y));
+      const shaftR = (y: number): number => w1 * (0.86 - 0.1 * shaftT(y));
+
+      const lowerRiserArt: ArtPrimitive[] = [
+        // Coastal headland rock & cliff grass mound
         {
           kind: 'poly',
-          points: ovalPolygon(cx, H * 0.06, W * 0.44, H * 0.06, 12),
+          points: ovalPolygon(cx1, h1 * 0.08, w1 * 0.44, h1 * 0.075, 12),
           role: 'foliage',
           stroke: 'major',
           bwFill: 'white',
           smooth: true,
         },
-        // Tapered whitewashed lighthouse tower body
+        // Tapered whitewashed lighthouse body rising flush to gallery deck
         {
           kind: 'poly',
           points: [
-            pt(W * 0.14, H * 0.05),
-            pt(W * 0.86, H * 0.05),
-            pt(W * 0.76, H * 0.72),
-            pt(W * 0.24, H * 0.72),
+            pt(w1 * 0.14, h1 * 0.06),
+            pt(w1 * 0.86, h1 * 0.06),
+            pt(w1 * 0.76, h1 * 0.88),
+            pt(w1 * 0.24, h1 * 0.88),
           ],
           role: 'trim',
           stroke: 'major',
@@ -310,10 +328,10 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(W * 0.17, H * 0.22),
-            pt(W * 0.83, H * 0.22),
-            pt(W * 0.8, H * 0.38),
-            pt(W * 0.2, H * 0.38),
+            pt(shaftL(h1 * 0.26), h1 * 0.26),
+            pt(shaftR(h1 * 0.26), h1 * 0.26),
+            pt(shaftR(h1 * 0.44), h1 * 0.44),
+            pt(shaftL(h1 * 0.44), h1 * 0.44),
           ],
           role: 'secondary',
           stroke: 'major',
@@ -323,10 +341,10 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(W * 0.22, H * 0.52),
-            pt(W * 0.78, H * 0.52),
-            pt(W * 0.76, H * 0.68),
-            pt(W * 0.24, H * 0.68),
+            pt(shaftL(h1 * 0.6), h1 * 0.6),
+            pt(shaftR(h1 * 0.6), h1 * 0.6),
+            pt(shaftR(h1 * 0.78), h1 * 0.78),
+            pt(shaftL(h1 * 0.78), h1 * 0.78),
           ],
           role: 'secondary',
           stroke: 'major',
@@ -336,10 +354,10 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(W * 0.64, H * 0.06),
-            pt(W * 0.84, H * 0.06),
-            pt(W * 0.75, H * 0.71),
-            pt(W * 0.6, H * 0.71),
+            pt(w1 * 0.64, h1 * 0.07),
+            pt(w1 * 0.84, h1 * 0.07),
+            pt(w1 * 0.75, h1 * 0.87),
+            pt(w1 * 0.6, h1 * 0.87),
           ],
           role: 'primary',
           stroke: 'none',
@@ -350,10 +368,10 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         // Cozy arched lighthouse doorway at base
         {
           kind: 'arch',
-          cx: round2(cx),
-          y: round2(H * 0.05),
-          w: round2(W * 0.28),
-          h: round2(H * 0.18),
+          cx: round2(cx1),
+          y: round2(h1 * 0.06),
+          w: round2(w1 * 0.28),
+          h: round2(h1 * 0.21),
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
@@ -361,20 +379,20 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         // Mid-tower circular porthole window
         {
           kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.45),
-          r: round2(Math.min(2.6, W * 0.08)),
+          cx: round2(cx1),
+          cy: round2(h1 * 0.52),
+          r: round2(Math.min(2.1, w1 * 0.07, h1 * 0.075)),
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Ironwork gallery deck & balcony railing
+        // Gallery deck & ironwork railing along upper rim
         {
           kind: 'rect',
-          x: round2(W * 0.16),
-          y: round2(H * 0.71),
-          w: round2(W * 0.68),
-          h: round2(H * 0.07),
+          x: round2(w1 * 0.15),
+          y: round2(h1 * 0.84),
+          w: round2(w1 * 0.7),
+          h: round2(h1 * 0.12),
           rx: 0.8,
           role: 'secondary',
           stroke: 'major',
@@ -382,29 +400,46 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'polyline',
-          points: [pt(W * 0.34, H * 0.71), pt(W * 0.34, H * 0.78)],
+          points: [pt(w1 * 0.34, h1 * 0.84), pt(w1 * 0.34, h1 * 0.96)],
           role: 'trim',
           stroke: 'detail',
         },
         {
           kind: 'polyline',
-          points: [pt(W * 0.5, H * 0.71), pt(W * 0.5, H * 0.78)],
+          points: [pt(w1 * 0.5, h1 * 0.84), pt(w1 * 0.5, h1 * 0.96)],
           role: 'trim',
           stroke: 'detail',
         },
         {
           kind: 'polyline',
-          points: [pt(W * 0.66, H * 0.71), pt(W * 0.66, H * 0.78)],
+          points: [pt(w1 * 0.66, h1 * 0.84), pt(w1 * 0.66, h1 * 0.96)],
           role: 'trim',
           stroke: 'detail',
         },
-        // Sweeping golden beacon light beams left & right (bounded cleanly inside tapered cupola)
+      ];
+
+      const lowerDeckArt: ArtPrimitive[] = [
+        {
+          kind: 'rect',
+          x: 2.2,
+          y: 2.0,
+          w: round2(w1 - 4.4),
+          h: round2(Math.max(4.0, d1 - 4.0)),
+          rx: 1.0,
+          role: 'secondary',
+          stroke: 'detail',
+          bwFill: 'white',
+        },
+      ];
+
+      const upperRiserArt: ArtPrimitive[] = [
+        // Glowing golden light beams fanning left & right (bounded strictly inside tapered upper tier)
         {
           kind: 'poly',
           points: [
-            pt(W * 0.3, H * 0.84),
-            pt(beamOuterX, H * 0.93),
-            pt(Math.max(W * 0.06, lhInset * 0.35 + 0.8), H * 0.79),
+            pt(w2 * 0.24, h2 * 0.35),
+            pt(beamXAt(h2 * 0.52), h2 * 0.52),
+            pt(beamXAt(h2 * 0.2), h2 * 0.2),
           ],
           role: 'accent',
           stroke: 'none',
@@ -415,9 +450,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(W * 0.7, H * 0.84),
-            pt(W - beamOuterX, H * 0.93),
-            pt(W - Math.max(W * 0.06, lhInset * 0.35 + 0.8), H * 0.79),
+            pt(w2 * 0.76, h2 * 0.35),
+            pt(w2 - beamXAt(h2 * 0.52), h2 * 0.52),
+            pt(w2 - beamXAt(h2 * 0.2), h2 * 0.2),
           ],
           role: 'accent',
           stroke: 'none',
@@ -425,68 +460,116 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           shade: 0.2,
           opacity: 0.28,
         },
-        // Warm beacon glow halo radiating around lantern room
+        // Warm beacon glow halo radiating around glass lantern chamber
         {
           kind: 'circle',
-          cx: round2(cx),
-          cy: round2(H * 0.86),
-          r: round2(Math.min(4.5, W * 0.22, H * 0.125)),
+          cx: round2(cx2),
+          cy: round2(h2 * 0.36),
+          r: round2(Math.min(4.8, w2 * 0.26, h2 * 0.32)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
           shade: 0.18,
           opacity: 0.34,
         },
-        // Glowing lantern room glass chamber
+        // Lantern room base plinth
         {
           kind: 'rect',
-          x: round2(W * 0.28),
-          y: round2(H * 0.78),
-          w: round2(W * 0.44),
-          h: round2(H * 0.16),
-          rx: 1.0,
+          x: round2(w2 * 0.18),
+          y: 0.4,
+          w: round2(w2 * 0.64),
+          h: round2(h2 * 0.14),
+          rx: 0.6,
+          role: 'secondary',
+          stroke: 'major',
+          bwFill: 'white',
+        },
+        // Glowing glass lantern chamber
+        {
+          kind: 'rect',
+          x: round2(w2 * 0.24),
+          y: round2(h2 * 0.14),
+          w: round2(w2 * 0.52),
+          h: round2(h2 * 0.42),
+          rx: 0.8,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
-        // Lantern glazing mullions
+        // Vertical lantern glazing mullions
         {
           kind: 'polyline',
-          points: [pt(cx, H * 0.78), pt(cx, H * 0.94)],
+          points: [pt(w2 * 0.38, h2 * 0.14), pt(w2 * 0.38, h2 * 0.56)],
           role: 'secondary',
           stroke: 'detail',
         },
-        // Coral lantern cupola cap band
         {
-          kind: 'rect',
-          x: round2(W * 0.24),
-          y: round2(H * 0.93),
-          w: round2(W * 0.52),
-          h: round2(H * 0.06),
-          rx: 0.6,
+          kind: 'polyline',
+          points: [pt(cx2, h2 * 0.14), pt(cx2, h2 * 0.56)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        {
+          kind: 'polyline',
+          points: [pt(w2 * 0.62, h2 * 0.14), pt(w2 * 0.62, h2 * 0.56)],
+          role: 'secondary',
+          stroke: 'detail',
+        },
+        // True pointed domed coral cupola cap rising to crisp finial apex
+        {
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.14, h2 * 0.54),
+            pt(w2 * 0.86, h2 * 0.54),
+            pt(w2 * 0.76, h2 * 0.72),
+            pt(w2 * 0.62, h2 * 0.86),
+            pt(cx2, h2 - 0.5),
+            pt(w2 * 0.38, h2 * 0.86),
+            pt(w2 * 0.24, h2 * 0.72),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-      ];
-      const deckArt: ArtPrimitive[] = [
+        // Sunlit highlight strictly inside left cupola dome flank
         {
-          kind: 'circle',
-          cx: round2(cx),
-          cy: round2(D * 0.5),
-          r: round2(Math.min(3.8, D * 0.34)),
-          role: 'accent',
-          stroke: 'major',
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.24, h2 * 0.57),
+            pt(w2 * 0.42, h2 * 0.57),
+            pt(w2 * 0.46, h2 * 0.86),
+            pt(w2 * 0.34, h2 * 0.73),
+          ],
+          role: 'roof',
+          stroke: 'none',
           bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.36,
         },
       ];
+
+      const upperDeckArt: ArtPrimitive[] = [];
+
       return {
-        primitive: 'parallel-stage',
-        preferredTabPlacement: { front: 'outward', back: 'inward' },
-        ...lighthouseProfile,
-        artByPanel: {
-          'stage-riser': riserArt,
-          'stage-deck': deckArt,
+        primitive: 'tiered-stage',
+        lower: {
+          heightRatio: ratio,
+          ridgeWidthMm: safeRidgeWidth(w1, 1.0),
+          artByPanel: {
+            'stage-riser': lowerRiserArt,
+            'stage-deck': lowerDeckArt,
+          },
+        },
+        upper: {
+          widthMm: w2,
+          offsetXMm: 0,
+          depthMm: d2,
+          ...cupolaProfile,
+          blendBackgroundWithStage: true,
+          artByPanel: {
+            'stage-riser': upperRiserArt,
+            'stage-deck': upperDeckArt,
+          },
         },
       };
     },
@@ -703,13 +786,6 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           role: 'trim',
           stroke: 'detail',
           smooth: true,
-        },
-        {
-          kind: 'poly',
-          points: starPolygon(W * 0.5, D * 0.44, Math.min(2.8, D * 0.21), Math.min(1.2, D * 0.1)),
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
         },
       ];
       return {
@@ -2406,15 +2482,6 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
 
       const lowerDeckArt: ArtPrimitive[] = [
         ...timberPlanks(2.5, 2.0, w1 - 5.0, Math.max(4.0, d1 - 4.0), 3, 'secondary'),
-        {
-          kind: 'circle',
-          cx: round2(w1 * 0.28),
-          cy: round2(d1 * 0.5),
-          r: round2(Math.min(3.4, d1 * 0.2)),
-          role: 'accent',
-          stroke: 'detail',
-          bwFill: 'white',
-        },
       ];
 
       const upperRiserArt: ArtPrimitive[] = [
@@ -2424,8 +2491,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           points: [
             pt(w2 * 0.14, 0.8),
             pt(w2 * 0.86, 0.8),
-            pt(w2 * 0.78, h2 * 0.68),
-            pt(w2 * 0.22, h2 * 0.68),
+            pt(w2 * 0.78, h2 * 0.66),
+            pt(w2 * 0.22, h2 * 0.66),
           ],
           role: 'trim',
           stroke: 'major',
@@ -2437,8 +2504,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           points: [
             pt(w2 * 0.16, h2 * 0.14),
             pt(w2 * 0.84, h2 * 0.14),
-            pt(w2 * 0.81, h2 * 0.32),
-            pt(w2 * 0.19, h2 * 0.32),
+            pt(w2 * 0.81, h2 * 0.31),
+            pt(w2 * 0.19, h2 * 0.31),
           ],
           role: 'roof',
           stroke: 'major',
@@ -2448,10 +2515,10 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(w2 * 0.2, h2 * 0.46),
-            pt(w2 * 0.8, h2 * 0.46),
-            pt(w2 * 0.78, h2 * 0.64),
-            pt(w2 * 0.22, h2 * 0.64),
+            pt(w2 * 0.2, h2 * 0.45),
+            pt(w2 * 0.8, h2 * 0.45),
+            pt(w2 * 0.78, h2 * 0.62),
+            pt(w2 * 0.22, h2 * 0.62),
           ],
           role: 'roof',
           stroke: 'major',
@@ -2463,8 +2530,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           points: [
             pt(w2 * 0.64, 1.0),
             pt(w2 * 0.84, 1.0),
-            pt(w2 * 0.76, h2 * 0.67),
-            pt(w2 * 0.6, h2 * 0.67),
+            pt(w2 * 0.76, h2 * 0.65),
+            pt(w2 * 0.6, h2 * 0.65),
           ],
           role: 'secondary',
           stroke: 'none',
@@ -2476,7 +2543,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.39),
+          cy: round2(h2 * 0.38),
           r: round2(Math.min(2.2, w2 * 0.09)),
           role: 'accent',
           stroke: 'major',
@@ -2486,9 +2553,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'rect',
           x: round2(w2 * 0.12),
-          y: round2(h2 * 0.67),
+          y: round2(h2 * 0.65),
           w: round2(w2 * 0.76),
-          h: round2(h2 * 0.08),
+          h: round2(h2 * 0.075),
           rx: 0.6,
           role: 'secondary',
           stroke: 'major',
@@ -2496,13 +2563,13 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         },
         {
           kind: 'polyline',
-          points: [pt(w2 * 0.34, h2 * 0.67), pt(w2 * 0.34, h2 * 0.75)],
+          points: [pt(w2 * 0.34, h2 * 0.65), pt(w2 * 0.34, h2 * 0.725)],
           role: 'trim',
           stroke: 'detail',
         },
         {
           kind: 'polyline',
-          points: [pt(w2 * 0.66, h2 * 0.67), pt(w2 * 0.66, h2 * 0.75)],
+          points: [pt(w2 * 0.66, h2 * 0.65), pt(w2 * 0.66, h2 * 0.725)],
           role: 'trim',
           stroke: 'detail',
         },
@@ -2510,9 +2577,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(w2 * 0.26, h2 * 0.83),
-            pt(beaconBeamTopX, h2 * 0.93),
-            pt(beaconBeamLowX, h2 * 0.76),
+            pt(w2 * 0.24, h2 * 0.78),
+            pt(beaconBeamTopX, h2 * 0.86),
+            pt(beaconBeamLowX, h2 * 0.72),
           ],
           role: 'accent',
           stroke: 'none',
@@ -2523,9 +2590,9 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'poly',
           points: [
-            pt(w2 * 0.74, h2 * 0.83),
-            pt(w2 - beaconBeamTopX, h2 * 0.93),
-            pt(w2 - beaconBeamLowX, h2 * 0.76),
+            pt(w2 * 0.76, h2 * 0.78),
+            pt(w2 - beaconBeamTopX, h2 * 0.86),
+            pt(w2 - beaconBeamLowX, h2 * 0.72),
           ],
           role: 'accent',
           stroke: 'none',
@@ -2537,8 +2604,8 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'circle',
           cx: round2(cx2),
-          cy: round2(h2 * 0.83),
-          r: round2(Math.min(4.2, w2 * 0.2, h2 * 0.14)),
+          cy: round2(h2 * 0.78),
+          r: round2(Math.min(3.8, w2 * 0.19, h2 * 0.13)),
           role: 'accent',
           stroke: 'none',
           bwFill: 'white',
@@ -2549,45 +2616,52 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
         {
           kind: 'rect',
           x: round2(w2 * 0.24),
-          y: round2(h2 * 0.75),
+          y: round2(h2 * 0.72),
           w: round2(w2 * 0.52),
-          h: round2(h2 * 0.17),
-          rx: 0.8,
+          h: round2(h2 * 0.12),
+          rx: 0.7,
           role: 'accent',
           stroke: 'major',
           bwFill: 'white',
         },
         {
           kind: 'polyline',
-          points: [pt(cx2, h2 * 0.75), pt(cx2, h2 * 0.92)],
+          points: [pt(cx2, h2 * 0.72), pt(cx2, h2 * 0.84)],
           role: 'secondary',
           stroke: 'detail',
         },
-        // Coral lantern roof cap trim
+        // True pointed coral cupola dome crowning beacon lantern
         {
-          kind: 'rect',
-          x: round2(w2 * 0.2),
-          y: round2(h2 * 0.91),
-          w: round2(w2 * 0.6),
-          h: round2(h2 * 0.07),
-          rx: 0.6,
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.19, h2 * 0.83),
+            pt(w2 * 0.81, h2 * 0.83),
+            pt(w2 * 0.71, h2 * 0.9),
+            pt(cx2, h2 - 0.5),
+            pt(w2 * 0.29, h2 * 0.9),
+          ],
           role: 'roof',
           stroke: 'major',
           bwFill: 'white',
         },
-      ];
-
-      const upperDeckArt: ArtPrimitive[] = [
+        // Sunlit cupola highlight along left slope
         {
-          kind: 'circle',
-          cx: round2(cx2),
-          cy: round2(d2 * 0.5),
-          r: round2(Math.min(2.8, d2 * 0.35)),
-          role: 'accent',
-          stroke: 'detail',
+          kind: 'poly',
+          points: [
+            pt(w2 * 0.27, h2 * 0.845),
+            pt(w2 * 0.43, h2 * 0.845),
+            pt(w2 * 0.47, h2 * 0.94),
+            pt(w2 * 0.34, h2 * 0.895),
+          ],
+          role: 'roof',
+          stroke: 'none',
           bwFill: 'white',
+          shade: 0.22,
+          opacity: 0.34,
         },
       ];
+
+      const upperDeckArt: ArtPrimitive[] = [];
 
       return {
         primitive: 'tiered-stage',
@@ -2604,6 +2678,7 @@ export const OCEAN_RECIPES: readonly CatalogRecipe[] = [
           offsetXMm,
           depthMm: d2,
           ...beaconUpperProfile,
+          blendBackgroundWithStage: true,
           artByPanel: {
             'stage-riser': upperRiserArt,
             'stage-deck': upperDeckArt,

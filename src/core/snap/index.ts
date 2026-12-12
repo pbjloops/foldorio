@@ -664,6 +664,7 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
             }
           : undefined;
 
+      const stageBackdropHex = doc.stage.backdropColor || palette.primary;
       const mech: ParallelStageMechanism = {
         id: obj.id,
         kind: 'parallel-stage',
@@ -671,8 +672,8 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         recipeId: obj.recipeId,
         name: recipe.name.en,
         nameDe: recipe.name.de,
-        color: palette.primary,
-        secondaryColor: palette.secondary,
+        color: stageProf.blendBackgroundWithStage ? stageBackdropHex : palette.primary,
+        secondaryColor: stageProf.blendBackgroundWithStage ? stageBackdropHex : palette.secondary,
         ...(parentMount ? { parentMount } : {}),
         tabPlacement,
         ...(hasIndependentTabs ? { frontTabPlacement, backTabPlacement } : {}),
@@ -892,6 +893,8 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         ),
       ];
 
+      const upperBlend = Boolean(tieredProf.upper.blendBackgroundWithStage);
+      const upperBackdropHex = doc.stage.backdropColor || palette.primary;
       const upperMech: ParallelStageMechanism = {
         id: upperId,
         kind: 'parallel-stage',
@@ -900,8 +903,8 @@ export function compileScene(doc: FoldorioDocument, catalog: CatalogMap): Compil
         recipeId: obj.recipeId,
         name: recipe.name.en,
         nameDe: recipe.name.de,
-        color: palette.primary,
-        secondaryColor: palette.secondary,
+        color: upperBlend ? upperBackdropHex : palette.primary,
+        secondaryColor: upperBlend ? upperBackdropHex : palette.secondary,
         parentMount: { parentId: obj.id, surface: 'stage-back-hinge' },
         tabPlacement: upperTabPlacement,
         frontTabPlacement: upperFrontPlacement,
