@@ -1,10 +1,12 @@
-/* global self, caches, fetch, URL, Request, Response */
+/* global self, caches, fetch, URL, Request, Response, Headers */
 /* Foldorio Offline-First Service Worker (Zero external calls, cache-first shell + lazy chunks) */
 const CACHE_VERSION = 'dev';
 const CACHE_NAME = `foldorio-offline-${CACHE_VERSION}`;
+// NOTE: Do NOT precache '/index.html' — Cloudflare Pages 308-redirects '/index.html' -> '/',
+// and Safari/WebKit rejects navigation responses whose `response.redirected === true`
+// ("Response served by service worker has redirections"). Always cache '/' as the app shell.
 const SHELL_URLS = [
   '/',
-  '/index.html',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/icon-192.png',
@@ -16,15 +18,55 @@ const SHELL_URLS = [
 /* Populated automatically at Vite build time with all initial + dynamic import() chunks */
 const BUILD_ASSETS = [];
 
+/**
+ * Safari/WebKit refuses to serve a Response with `redirected === true` to a navigate request.
+ * Reconstructing the Response strips the redirect flag cleanly while preserving body & headers.
+ */
+async function cleanResponse(response) {
+  if (!response || !response.redirected) {
+    return response;
+  }
+  const body = await response.arrayBuffer();
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: new Headers(response.headers),
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      // Bypass browser HTTP cache for unhashed shell/icon/manifest files during SW install
-      // so every new deploy precaches fresh Cloudflare Pages responses, while hashed
-      // /assets/* bundles reuse immutable browser cache normally.
-      const shellRequests = SHELL_URLS.map((url) => new Request(url, { cache: 'reload' }));
-      return cache.addAll([...shellRequests, ...BUILD_ASSETS]);
-    }),
+    caches
+      .open(CACHE_NAME)
+      .then(async (cache) => {
+        // Bypass browser HTTP cache for unhashed shell/icon/manifest files during SW install
+        // and normalize away any host redirects before storing in Cache Storage.
+        await Promise.all(
+          SHELL_URLS.map(async (url) => {
+            const res = await fetch(new Request(url, { cache: 'reload' }));
+            if (!res.ok) {
+              throw new Error(`Failed to precache ${url}: HTTP ${res.status}`);
+            }
+            const clean = await cleanResponse(res);
+            await cache.put(url, clean);
+          }),
+        );
+        if (BUILD_ASSETS.length > 0) {
+          await cache.addAll(BUILD_ASSETS);
+        }
+      })
+      .then(async () => {
+        // If no controlled/open Foldorio tabs are currently alive (e.g. recovering from a broken
+        // navigation), activate immediately; otherwise wait so live editing sessions see the
+        // non-blocking update toast.
+        const windowClients = await self.clients.matchAll({
+          includeUncontrolled: true,
+          type: 'window',
+        });
+        if (windowClients.length === 0) {
+          await self.skipWaiting();
+        }
+      }),
   );
 });
 
@@ -66,25 +108,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests (including /?query or /#s=...): serve cached app shell for Airplane Mode cold-boot
+  // Navigation requests (including /?query or /#s=...): serve non-redirected cached '/' shell
+  // for Airplane Mode cold-boot and full Safari/WebKit compatibility on Cloudflare Pages.
   if (req.mode === 'navigate') {
     event.respondWith(
       caches
-        .match('/index.html', { ignoreSearch: true, ignoreVary: true })
-        .then((cachedShell) => {
-          if (cachedShell) {
+        .match('/', { ignoreSearch: true, ignoreVary: true })
+        .then(async (cachedShell) => {
+          if (cachedShell && !cachedShell.redirected) {
             return cachedShell;
           }
-          return fetch(req)
-            .then((response) => {
-              if (response && response.status === 200 && response.type === 'basic') {
-                const copy = response.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
-              }
-              return response;
-            })
-            .catch(() => Response.error());
-        }),
+          const response = await fetch(new Request('/', { cache: 'no-cache' }));
+          const clean = await cleanResponse(response);
+          if (clean && clean.status === 200 && (clean.type === 'basic' || clean.type === 'default')) {
+            const copy = clean.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+          }
+          return clean;
+        })
+        .catch(() => Response.error()),
     );
     return;
   }
@@ -95,12 +137,13 @@ self.addEventListener('fetch', (event) => {
         return cached;
       }
       return fetch(req)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
+        .then(async (response) => {
+          const clean = await cleanResponse(response);
+          if (clean && clean.status === 200 && (clean.type === 'basic' || clean.type === 'default')) {
+            const copy = clean.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
-          return response;
+          return clean;
         })
         .catch(() => Response.error());
     }),

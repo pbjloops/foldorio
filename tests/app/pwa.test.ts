@@ -132,11 +132,16 @@ describe('Cloudflare Pages _headers & PWA Service Worker caching hygiene', () =>
     }
   });
 
-  it('reloads unhashed shell URLs on SW install, skips /sw.js in fetch, and never touches user save storage', () => {
+  it('reloads unhashed shell URLs on SW install, avoids Cloudflare /index.html redirects for Safari, skips /sw.js, and never touches user save storage', () => {
     const sw = readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
     expect(sw).toContain("cache: 'reload'");
     expect(sw).toContain("url.pathname === '/sw.js'");
     expect(sw).toContain("k.startsWith('foldorio-offline-') && k !== CACHE_NAME");
     expect(sw).not.toMatch(/localStorage|indexedDB/i);
+    // Cloudflare Pages 308-redirects /index.html -> /, which crashes Safari SW navigations
+    const swCodeOnly = sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(swCodeOnly).not.toMatch(/['"]\/index\.html['"]/);
+    expect(swCodeOnly).toContain("match('/', { ignoreSearch: true, ignoreVary: true })");
+    expect(swCodeOnly).toContain('response.redirected');
   });
 });
