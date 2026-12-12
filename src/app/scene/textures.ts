@@ -276,19 +276,19 @@ export function createBirchDeskTextures(maxAnisotropy: number): {
   return { colorMap, bumpMap };
 }
 
-/** Creates a subtle cotton-cream paper fiber bump map varying between 160 gsm and 250 gsm. */
-export function createPaperFiberBumpTexture(gsm: 160 | 250): THREE.CanvasTexture {
+/** Creates a subtle cotton-cream paper fiber bump map varying across 80, 160, and 250 gsm. */
+export function createPaperFiberBumpTexture(gsm: 80 | 160 | 250): THREE.CanvasTexture {
   const size = 256;
   const canvas = createOffscreenCanvas(size, size);
   const ctx = canvas.getContext('2d');
-  const rng = mulberry32(gsm === 250 ? 92817 : 54121);
+  const rng = mulberry32(gsm === 250 ? 92817 : gsm === 80 ? 31907 : 54121);
 
   if (ctx) {
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, size, size);
 
-    const fiberCount = gsm === 250 ? 950 : 620;
-    const contrast = gsm === 250 ? 22 : 14;
+    const fiberCount = gsm === 250 ? 950 : gsm === 80 ? 360 : 620;
+    const contrast = gsm === 250 ? 22 : gsm === 80 ? 8 : 14;
 
     // Micro-speckle tooth
     for (let i = 0; i < fiberCount; i += 1) {
@@ -300,7 +300,7 @@ export function createPaperFiberBumpTexture(gsm: 160 | 250): THREE.CanvasTexture
     }
 
     // Subtle cotton fibers
-    const strandCount = gsm === 250 ? 180 : 120;
+    const strandCount = gsm === 250 ? 180 : gsm === 80 ? 60 : 120;
     ctx.lineWidth = 0.7;
     for (let i = 0; i < strandCount; i += 1) {
       const x = rng() * size;
@@ -1531,6 +1531,7 @@ export class StageTextureCache {
   private readonly captionTextures = new Map<string, THREE.CanvasTexture | null>();
   private readonly tabBadgeTextures = new Map<number, THREE.CanvasTexture>();
   private readonly customImages = new Map<string, CachedCustomImage>();
+  private paperBump80: THREE.CanvasTexture | null = null;
   private paperBump160: THREE.CanvasTexture | null = null;
   private paperBump250: THREE.CanvasTexture | null = null;
   private glueTabHatch: THREE.CanvasTexture | null = null;
@@ -1605,12 +1606,18 @@ export class StageTextureCache {
     return entry;
   }
 
-  getPaperBump(gsm: 160 | 250): THREE.CanvasTexture {
+  getPaperBump(gsm: 80 | 160 | 250): THREE.CanvasTexture {
     if (gsm === 250) {
       if (!this.paperBump250) {
         this.paperBump250 = createPaperFiberBumpTexture(250);
       }
       return this.paperBump250;
+    }
+    if (gsm === 80) {
+      if (!this.paperBump80) {
+        this.paperBump80 = createPaperFiberBumpTexture(80);
+      }
+      return this.paperBump80;
     }
     if (!this.paperBump160) {
       this.paperBump160 = createPaperFiberBumpTexture(160);
@@ -1771,6 +1778,8 @@ export class StageTextureCache {
     }
     this.customImages.clear();
 
+    this.paperBump80?.dispose();
+    this.paperBump80 = null;
     this.paperBump160?.dispose();
     this.paperBump160 = null;
     this.paperBump250?.dispose();

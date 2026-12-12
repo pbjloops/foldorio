@@ -1,12 +1,11 @@
 /**
- * Print Sheet Tab Component:
- * Left/Center (70%): Preview switcher (All Sheets | Cut-Out Sheets (1:1) | Fold-Guide)
- * rendering live true-scale Cut-Out SVGs (exportPreviewSvgPages) and low-ink colored M/V Fold-Guide
- * SVGs (exportFoldGuideSvgPages), with scoped @media print support and graceful 0-page empty handling.
- * Right (30%): Finished 3D preview, Book Mode card (with Cover + Fold-Guide options),
- * Equal Color Print vs. Coloring Page (B&W) cards, Paper Size, Paper Weight,
- * Independent Cut-Out & Fold-Guide toggle rows with inline quick [ PDF ] buttons,
- * dynamic primary Download PDF & Print Now buttons, and Classroom Pack card.
+ * Foldorio v2.0 Calm, Phone-First Print Studio Component:
+ * - Zero build-minute clutter and zero intimidating paper-weight decision in the primary flow
+ *   (works out-of-the-box on regular 80 g/m² home printer paper through 250 g/m² cardstock;
+ *    exact paper thickness lives in Craft Pro and inside the optional Book Spine Cover toggle).
+ * - Phone (< 900px): Clean `Options | Preview` sub-tabs + sticky bottom `[Download PDF] [Print]` bar.
+ * - Desktop (>= 900px): Spacious 65/35 live 1:1 Cut-Out & Fold-Guide preview + calm controls rail.
+ * - Secondary / Classroom Pack tools tucked neatly into a collapsible "More & Classroom Tools" accordion.
  */
 
 import type * as FoldGuideExportModule from '../../core/export/foldGuide.ts';
@@ -23,6 +22,7 @@ import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';
 
 type PreviewTabFilter = 'all' | 'cutouts' | 'fold-guide';
+type PhonePrintPane = 'options' | 'preview';
 
 let svgExportModulePromise: Promise<typeof SvgExportModule> | null = null;
 function loadSvgExportModule(): Promise<typeof SvgExportModule> {
@@ -65,6 +65,7 @@ export interface PrintViewComponent {
 
 export function createPrintView(callbacks: PrintViewCallbacks): PrintViewComponent {
   let previewFilter: PreviewTabFilter = 'all';
+  let phonePane: PhonePrintPane = 'options';
   let includeCutouts = true;
   let includeFoldGuide = true;
   let foldGuidePageCount = 1;
@@ -75,13 +76,49 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
 
   const root = el('section', 'f-print-view hidden', {
     'data-testid': 'print-sheet-view',
+    'data-phone-pane': 'options',
   });
 
-  // Left/Center (70%): Sheet Preview Area
+  // Phone-only top segmented switcher (Options | Preview) so users never scroll past 2 huge sheets
+  const phoneSwitcherBar = el('div', 'f-print-phone-switcher-bar');
+  const phoneSwitcher = el('div', 'f-print-phone-switcher', {
+    role: 'tablist',
+    'data-testid': 'print-phone-switcher',
+  });
+  const btnPhoneOptions = el('button', 'f-print-phone-tab is-active', {
+    type: 'button',
+    role: 'tab',
+    'aria-selected': 'true',
+    'data-testid': 'print-mobile-tab-options',
+  });
+  const btnPhonePreview = el('button', 'f-print-phone-tab', {
+    type: 'button',
+    role: 'tab',
+    'aria-selected': 'false',
+    'data-testid': 'print-mobile-tab-preview',
+  });
+  phoneSwitcher.append(btnPhoneOptions, btnPhonePreview);
+  phoneSwitcherBar.append(phoneSwitcher);
+
+  const setPhonePane = (pane: PhonePrintPane): void => {
+    phonePane = pane;
+    root.dataset.phonePane = pane;
+    btnPhoneOptions.classList.toggle('is-active', pane === 'options');
+    btnPhonePreview.classList.toggle('is-active', pane === 'preview');
+    btnPhoneOptions.setAttribute('aria-selected', String(pane === 'options'));
+    btnPhonePreview.setAttribute('aria-selected', String(pane === 'preview'));
+  };
+
+  btnPhoneOptions.addEventListener('click', () => setPhonePane('options'));
+  btnPhonePreview.addEventListener('click', () => setPhonePane('preview'));
+
+  // Main split container (Desktop: 65/35 row; Phone: active tab pane)
+  const splitBody = el('div', 'f-print-split-body');
+
+  // Left/Center: Sheet Preview Area
   const previewPane = el('div', 'f-print-preview-pane');
   const previewToolbar = el('div', 'f-print-preview-toolbar');
 
-  // Preview type switcher (All Sheets | Cut-Out Sheets (1:1) | Fold-Guide)
   const previewTypeSwitcher = el('div', 'f-print-preview-switcher', {
     role: 'tablist',
     'aria-label': 'Sheet preview filter',
@@ -115,10 +152,11 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   });
   previewPane.append(previewToolbar, previewContainer);
 
-  // Right (30%): Controls Sidebar
+  // Right: Calm Controls Sidebar
   const controlsPane = el('aside', 'f-print-controls');
+  const controlsScroll = el('div', 'f-print-controls-scroll');
 
-  // Wave 7: Finished World 3D Reference Preview Card (90° snapshot)
+  // Finished 90° 3D Preview Card
   const preview3dSection = el('div', 'f-print-section f-print-3d-card hidden', {
     'data-testid': 'print-3d-preview-card',
   });
@@ -129,14 +167,14 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   preview3dHeader.append(preview3dHeading, preview3dBadge);
   const preview3dFrame = el('div', 'f-print-3d-frame');
   const preview3dImg = el('img', 'f-print-3d-img', {
-    alt: 'Finished 3D Pop-Up World Preview',
+    alt: 'Finished 3D Pop-Up Scene Preview',
     'data-testid': 'print-3d-preview-img',
   });
   preview3dFrame.append(preview3dImg);
   const preview3dCaption = el('p', 'f-print-3d-caption');
   preview3dSection.append(preview3dHeader, preview3dFrame, preview3dCaption);
 
-  // Print Style (equal side-by-side Color vs Coloring Page)
+  // Print Style (Color vs Coloring Page B&W)
   const styleSection = el('div', 'f-print-section');
   const styleHeading = el('h3', 'f-section-label');
   const modeGrid = el('div', 'f-print-mode-grid');
@@ -169,7 +207,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   modeGrid.append(btnModeColor, btnModeColoring);
   styleSection.append(styleHeading, modeGrid);
 
-  // Paper Size (A4 / US Letter)
+  // Paper Size (A4 / US Letter) + calm home-printer reassurance note (ZERO intimidating weight picker!)
   const sizeSection = el('div', 'f-print-section');
   const sizeHeading = el('h3', 'f-section-label');
   const sizeRow = el('div', 'f-choice-row');
@@ -186,26 +224,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   btnA4.addEventListener('click', () => callbacks.onSetPageSize('A4'));
   btnLetter.addEventListener('click', () => callbacks.onSetPageSize('LETTER'));
   sizeRow.append(btnA4, btnLetter);
-  sizeSection.append(sizeHeading, sizeRow);
+  const paperAnyTip = el('p', 'f-print-paper-tip', { 'data-testid': 'print-paper-any-tip' });
+  sizeSection.append(sizeHeading, sizeRow, paperAnyTip);
 
-  // Paper Weight (160 gsm / 250 gsm)
-  const weightSection = el('div', 'f-print-section');
-  const weightHeading = el('h3', 'f-section-label');
-  const weightRow = el('div', 'f-choice-row');
-  const btn160 = el('button', 'f-choice-btn', {
-    type: 'button',
-    'data-testid': 'print-weight-160',
-  });
-  const btn250 = el('button', 'f-choice-btn', {
-    type: 'button',
-    'data-testid': 'print-weight-250',
-  });
-  btn160.addEventListener('click', () => callbacks.onSetPaperStock('school-160'));
-  btn250.addEventListener('click', () => callbacks.onSetPaperStock('cardstock-250'));
-  weightRow.append(btn160, btn250);
-  weightSection.append(weightHeading, weightRow);
-
-  // Wave 11 + R15/R16: Independent Cut-Out Sheets & Fold-Guide Sheet Toggle Rows + Quick [ PDF ]
+  // Independent Cut-Out & Fold-Guide Sheet Toggle Rows + Quick [ PDF ]
   const sheetsSection = el('div', 'f-print-section f-print-sheets-card', {
     'data-testid': 'print-sheets-selection',
   });
@@ -276,32 +298,9 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     role: 'status',
   });
 
-  // Subtle static QR + pbjloops.org/f attribution footer toggle
-  const attrRow = el('label', 'f-pro-toggle-row f-print-attr-row');
-  const attrCheckbox = el('input', 'f-pro-checkbox', {
-    type: 'checkbox',
-    checked: 'checked',
-    'data-testid': 'print-toggle-attribution',
-  });
-  const attrTextWrap = el('span', 'f-print-sheet-toggle-text');
-  const attrTitle = el('strong', 'f-print-sheet-title');
-  const attrHint = el('span', 'f-print-sheet-hint');
-  attrTextWrap.append(attrTitle, attrHint);
-  attrRow.append(attrCheckbox, attrTextWrap);
-  attrCheckbox.addEventListener('change', () => {
-    callbacks.onToggleAttributionFooter?.(attrCheckbox.checked);
-  });
+  sheetsSection.append(sheetsHeading, cutoutsRow, foldGuideRow, noSheetsHint);
 
-  sheetsSection.append(sheetsHeading, cutoutsRow, foldGuideRow, attrRow, noSheetsHint);
-
-  // Budget & Desk Tools Checklist
-  const toolsSection = el('div', 'f-print-section f-print-tools-card');
-  const budgetSummary = el('div', 'f-print-budget-summary');
-  const toolsHeading = el('h3', 'f-section-label');
-  const toolsList = el('ul', 'f-tools-list');
-  toolsSection.append(budgetSummary, toolsHeading, toolsList);
-
-  // Pop-Up Book Print Card (visible in Book Mode)
+  // Multi-Scene Set & Optional Pop-Up Book Binding Card (only visible when >1 scene exists)
   const bookSection = el('div', 'f-print-section f-book-print-card hidden', {
     'data-testid': 'book-print-section',
   });
@@ -318,6 +317,28 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   });
   const bookCoverToggleText = el('span');
   bookCoverToggleLabel.append(bookCoverCheckbox, bookCoverToggleText);
+
+  // Optional Spine Paper Weight (ONLY shown when binding a Pop-Up Book cover, where spine gusset width changes!)
+  const spineWeightBox = el('div', 'f-spine-weight-box');
+  const spineWeightLabel = el('div', 'f-field-sublabel');
+  const spineWeightRow = el('div', 'f-choice-row f-choice-row-3');
+  const btnSpine80 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'book-spine-weight-80',
+  });
+  const btnSpine160 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'book-spine-weight-160',
+  });
+  const btnSpine250 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'book-spine-weight-250',
+  });
+  btnSpine80.addEventListener('click', () => callbacks.onSetPaperStock('office-80'));
+  btnSpine160.addEventListener('click', () => callbacks.onSetPaperStock('school-160'));
+  btnSpine250.addEventListener('click', () => callbacks.onSetPaperStock('cardstock-250'));
+  spineWeightRow.append(btnSpine80, btnSpine160, btnSpine250);
+  spineWeightBox.append(spineWeightLabel, spineWeightRow);
 
   const bookFoldGuideToggleLabel = el('label', 'f-pro-toggle-row');
   const bookFoldGuideCheckbox = el('input', 'f-pro-checkbox', {
@@ -340,12 +361,66 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     bookDesc,
     bookSummaryBadge,
     bookCoverToggleLabel,
+    spineWeightBox,
     bookFoldGuideToggleLabel,
     btnDownloadBookPdf,
   );
 
-  // Primary Actions
-  const actionsSection = el('div', 'f-print-actions');
+  // Collapsible "More & Classroom Tools" Accordion (Desk Tools + QR Footer + Teacher Batch Pack)
+  const moreDetails = el('details', 'f-print-more-details', {
+    'data-testid': 'print-more-accordion',
+  });
+  const moreSummary = el('summary', 'f-print-more-summary');
+  const moreBody = el('div', 'f-print-more-body');
+
+  // Calm Sheet Summary & Desk Tools Checklist (zero build minutes!)
+  const toolsSection = el('div', 'f-print-tools-card');
+  const budgetSummary = el('div', 'f-print-budget-summary');
+  const toolsHeading = el('h3', 'f-section-label');
+  const toolsList = el('ul', 'f-tools-list');
+  toolsSection.append(budgetSummary, toolsHeading, toolsList);
+
+  // Subtle QR attribution footer toggle
+  const attrRow = el('label', 'f-pro-toggle-row f-print-attr-row');
+  const attrCheckbox = el('input', 'f-pro-checkbox', {
+    type: 'checkbox',
+    checked: 'checked',
+    'data-testid': 'print-toggle-attribution',
+  });
+  const attrTextWrap = el('span', 'f-print-sheet-toggle-text');
+  const attrTitle = el('strong', 'f-print-sheet-title');
+  const attrHint = el('span', 'f-print-sheet-hint');
+  attrTextWrap.append(attrTitle, attrHint);
+  attrRow.append(attrCheckbox, attrTextWrap);
+  attrCheckbox.addEventListener('change', () => {
+    callbacks.onToggleAttributionFooter?.(attrCheckbox.checked);
+  });
+
+  // Classroom Pack (Teachers) Card
+  const batchSection = el('div', 'f-batch-card');
+  const batchHeading = el('h3', 'f-section-label');
+  const batchDesc = el('p', 'f-batch-card-desc');
+  const btnOpenBatch = el('button', 'f-btn f-btn-outline f-btn-lg', {
+    type: 'button',
+    'data-testid': 'btn-open-batch-modal',
+  });
+  btnOpenBatch.addEventListener('click', () => callbacks.onOpenBatchModal());
+  batchSection.append(batchHeading, batchDesc, btnOpenBatch);
+
+  moreBody.append(toolsSection, attrRow, batchSection);
+  moreDetails.append(moreSummary, moreBody);
+
+  controlsScroll.append(
+    preview3dSection,
+    bookSection,
+    styleSection,
+    sizeSection,
+    sheetsSection,
+    moreDetails,
+  );
+
+  // Sticky One-Thumb Primary Actions Footer (always reachable at bottom of controls on desktop AND fixed at bottom on phone!)
+  const actionsSection = el('div', 'f-print-actions f-print-sticky-actions');
   const btnDownloadPdf = el('button', 'f-btn f-btn-primary f-btn-lg', {
     type: 'button',
     'data-testid': 'btn-download-pdf',
@@ -368,29 +443,9 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
   });
   actionsSection.append(btnDownloadPdf, btnPrintNow);
 
-  // Classroom Pack (Teachers) Card
-  const batchSection = el('div', 'f-print-section f-batch-card');
-  const batchHeading = el('h3', 'f-section-label');
-  const batchDesc = el('p', 'f-batch-card-desc');
-  const btnOpenBatch = el('button', 'f-btn f-btn-outline f-btn-lg', {
-    type: 'button',
-    'data-testid': 'btn-open-batch-modal',
-  });
-  btnOpenBatch.addEventListener('click', () => callbacks.onOpenBatchModal());
-  batchSection.append(batchHeading, batchDesc, btnOpenBatch);
-
-  controlsPane.append(
-    preview3dSection,
-    bookSection,
-    styleSection,
-    sizeSection,
-    weightSection,
-    sheetsSection,
-    actionsSection,
-    toolsSection,
-    batchSection,
-  );
-  root.append(previewPane, controlsPane);
+  controlsPane.append(controlsScroll);
+  splitBody.append(previewPane, controlsPane);
+  root.append(phoneSwitcherBar, splitBody, actionsSection);
 
   function getSelectedSheetSelection(): PrintSheetSelection | null {
     const effectiveFoldGuide = includeFoldGuide && foldGuidePageCount > 0;
@@ -475,6 +530,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     const selection = getSelectedSheetSelection();
     previewContainer.dataset.printSelection = selection ?? 'none';
 
+    const totalVisibleSheets = cutoutPageCount + foldGuidePageCount;
+    btnPhoneOptions.textContent = t(loc, 'printPhoneTabOptions');
+    btnPhonePreview.textContent = `${t(loc, 'printPhoneTabPreview')} (${totalVisibleSheets})`;
+
     cutoutsCheckbox.checked = includeCutouts;
     foldGuideCheckbox.checked = hasFoldGuide && includeFoldGuide;
     foldGuideCheckbox.disabled = !hasFoldGuide;
@@ -549,11 +608,10 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       : book.spreads.length;
     const totalSheets =
       spreadSheets + (includeCoverSheet ? 1 : 0) + (includeBookFoldGuide ? spreadCount : 0);
-    const totalMinutes = state.bookBudget?.totalMinutes ?? state.budget.minutes * spreadCount;
     bookSummaryBadge.textContent = t(loc, 'bookSheetSummary')
       .replace('{spreads}', String(spreadCount))
-      .replace('{sheets}', String(totalSheets))
-      .replace('{minutes}', String(totalMinutes));
+      .replace('{sheets}', String(totalSheets));
+    spineWeightBox.classList.toggle('hidden', !includeCoverSheet);
   }
 
   btnPreviewAll.addEventListener('click', () => {
@@ -688,7 +746,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
           previewContainer.append(sheetCard);
         });
 
-        // 2. Low-Ink Colored M/V Fold-Guide Sheet(s) (or friendly empty state when 0 non-base pieces)
+        // 2. Low-Ink Colored M/V Fold-Guide Sheet(s)
         if (foldGuidePages.length === 0) {
           const emptyCard = el('div', 'f-print-empty-guide', {
             'data-testid': 'print-fold-guide-empty',
@@ -750,6 +808,8 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       foldGuidePageCount = 1;
     }
 
+    setPhonePane(phonePane);
+
     // Preview toolbar switcher labels
     btnPreviewAll.textContent = t(loc, 'printPreviewTabAll');
     btnPreviewCutouts.textContent = t(loc, 'printPreviewTabCutouts');
@@ -762,7 +822,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     btnPreviewFoldGuide.textContent = `${t(loc, 'printPreviewTabFoldGuide')} (${foldGuideBadgeSuffix})`;
     syncPreviewFilterUI();
 
-    // Wave 7: Finished World 3D Preview Card
+    // Finished 90° 3D Preview Card
     const has3dPreview = Boolean(state.printPreviewDataUrl);
     preview3dSection.classList.toggle('hidden', !has3dPreview);
     if (has3dPreview && state.printPreviewDataUrl) {
@@ -776,7 +836,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
         : t(loc, 'printPreview3dCaption');
     }
 
-    // Book Mode print section & spread preview switcher
+    // Multi-Scene / Optional Book Binding Section
     const book = state.book;
     bookSection.classList.toggle('hidden', !book);
     spreadTabs.classList.toggle('hidden', !book);
@@ -791,6 +851,18 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       bookFoldGuideCheckbox.checked = includeBookFoldGuide;
       bookFoldGuideToggleText.textContent = t(loc, 'bookIncludeFoldGuide');
       btnDownloadBookPdf.textContent = t(loc, 'bookDownloadPdf');
+
+      spineWeightLabel.textContent = t(loc, 'printPaperWeightLabel');
+      btnSpine80.textContent = loc === 'de' ? '80 g/m²' : '80 gsm';
+      btnSpine160.textContent = loc === 'de' ? '160 g/m²' : '160 gsm';
+      btnSpine250.textContent = loc === 'de' ? '250 g/m²' : '250 gsm';
+      btnSpine80.classList.toggle('is-active', doc.stage.paperStockId === 'office-80');
+      btnSpine160.classList.toggle('is-active', doc.stage.paperStockId === 'school-160');
+      btnSpine250.classList.toggle('is-active', doc.stage.paperStockId === 'cardstock-250');
+      btnSpine80.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'office-80'));
+      btnSpine160.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'school-160'));
+      btnSpine250.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'cardstock-250'));
+
       syncBookSummaryText(state);
 
       spreadTabs.innerHTML = '';
@@ -807,7 +879,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
       });
     }
 
-    // Demote single-spread PDF button to outline when Book PDF is primary
+    // Demote single-scene PDF button to outline when Multi-Scene PDF is primary
     btnDownloadPdf.className = book
       ? 'f-btn f-btn-outline f-btn-lg'
       : 'f-btn f-btn-primary f-btn-lg';
@@ -834,22 +906,16 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
     btnLetter.classList.toggle('is-active', doc.print.pageSize === 'LETTER');
     btnA4.setAttribute('aria-pressed', String(doc.print.pageSize === 'A4'));
     btnLetter.setAttribute('aria-pressed', String(doc.print.pageSize === 'LETTER'));
+    paperAnyTip.textContent = t(loc, 'printPaperAnyTip');
 
-    weightHeading.textContent = t(loc, 'printPaperWeightLabel');
-    btn160.textContent = t(loc, 'printPaper160Label');
-    btn250.textContent = t(loc, 'printPaper250Label');
-    btn160.classList.toggle('is-active', doc.stage.paperStockId === 'school-160');
-    btn250.classList.toggle('is-active', doc.stage.paperStockId === 'cardstock-250');
-    btn160.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'school-160'));
-    btn250.setAttribute('aria-pressed', String(doc.stage.paperStockId === 'cardstock-250'));
-
-    // Independent sheet toggle rows & dynamic primary actions
+    // Sheet toggles & More/Classroom Accordion
+    moreSummary.textContent = t(loc, 'printMoreSectionTitle');
     attrCheckbox.checked = doc.print.includeAttributionFooter ?? true;
     attrTitle.textContent = t(loc, 'printAttributionToggle');
     attrHint.textContent = t(loc, 'printAttributionHint');
     syncSelectionControls(state);
 
-    // Budget summary & tools
+    // Calm Summary & Desk Tools (ZERO minutes!)
     const b = state.budget;
     const sheetWord = b.sheets === 1 ? t(loc, 'budgetSheetSingular') : t(loc, 'budgetSheetPlural');
     const safetyText =
@@ -858,7 +924,7 @@ export function createPrintView(callbacks: PrintViewCallbacks): PrintViewCompone
         : b.scissorsSafe === 'tricky-cuts'
           ? t(loc, 'budgetTrickyCuts')
           : t(loc, 'budgetMakerOnly');
-    budgetSummary.innerHTML = `<strong>${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')}</strong><span>${safetyText}</span>`;
+    budgetSummary.innerHTML = `<strong>${b.sheets} ${sheetWord}</strong><span>${safetyText}</span>`;
 
     toolsHeading.textContent = t(loc, 'printToolsHeading');
     const tools: string[] = [t(loc, 'printToolScissors'), t(loc, 'printToolGlueStick')];

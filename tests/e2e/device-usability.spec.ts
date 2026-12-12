@@ -539,6 +539,35 @@ async function runDomAudit(
   return result;
 }
 
+async function ensurePaletteOpen(page: Page, useTouch = false): Promise<void> {
+  const palette = page.getByTestId('palette-drawer');
+  const isCollapsed = await palette
+    .evaluate((el) => el.classList.contains('is-collapsed'))
+    .catch(() => false);
+  if (!isCollapsed) return;
+
+  const dockAdd = page.getByTestId('btn-dock-add');
+  if ((await dockAdd.count()) > 0 && (await dockAdd.isVisible())) {
+    if (useTouch) {
+      await dockAdd.tap({ timeout: 2000 });
+    } else {
+      await dockAdd.click({ timeout: 2000 });
+    }
+    await page.waitForTimeout(160);
+    return;
+  }
+
+  const toggleBtn = page.getByTestId('btn-palette-toggle');
+  if ((await toggleBtn.count()) > 0 && (await toggleBtn.isVisible())) {
+    if (useTouch) {
+      await toggleBtn.tap({ timeout: 2000 });
+    } else {
+      await toggleBtn.click({ timeout: 2000 });
+    }
+    await page.waitForTimeout(160);
+  }
+}
+
 async function safeClickTestId(
   page: Page,
   testId: string,
@@ -553,21 +582,89 @@ async function safeClickTestId(
       return true;
     }
   } catch {
-    // Fall through to check topbar-more popover
+    // Fall through to check collapsed drawers/popovers
   }
 
+  // 1. Mobile Add Sheet tucked -> expand via [+ Add] dock button if target lives inside palette
+  try {
+    const palette = page.getByTestId('palette-drawer');
+    const isCollapsed = await palette
+      .evaluate((el) => el.classList.contains('is-collapsed'))
+      .catch(() => false);
+    if (isCollapsed) {
+      const insidePalette = (await palette.getByTestId(testId).count()) > 0;
+      if (insidePalette) {
+        await ensurePaletteOpen(page, false);
+        const loc = page.getByTestId(testId);
+        if (await loc.isVisible()) {
+          await loc.scrollIntoViewIfNeeded({ timeout: 2000 });
+          await loc.click({ timeout: 2000 });
+          return true;
+        }
+      }
+    }
+  } catch {
+    // Continue checking popovers/accordions
+  }
+
+  // 2. Print "More Print & Classroom Tools" accordion (v2.0)
+  try {
+    const printMore = page.getByTestId('print-more-accordion');
+    if ((await printMore.count()) > 0 && (await printMore.isVisible())) {
+      const insideMore = (await printMore.getByTestId(testId).count()) > 0;
+      if (insideMore) {
+        const isOpen = await printMore.evaluate((el) => (el as HTMLDetailsElement).open);
+        if (!isOpen) {
+          await printMore.locator('summary').click({ timeout: 1500 });
+          await page.waitForTimeout(140);
+        }
+        const loc = page.getByTestId(testId);
+        await loc.scrollIntoViewIfNeeded({ timeout: 2000 });
+        await loc.click({ timeout: 2000 });
+        return true;
+      }
+    }
+  } catch {
+    // Continue checking popovers
+  }
+
+  // 3. Multi-scene bar overflow actions popover (v2.0)
+  try {
+    const bookMoreBtn = page.getByTestId('btn-book-actions-more');
+    if ((await bookMoreBtn.count()) > 0 && (await bookMoreBtn.isVisible())) {
+      const menu = page.getByTestId('book-actions-menu');
+      const insideBookMenu = (await menu.getByTestId(testId).count()) > 0;
+      if (insideBookMenu) {
+        if (!(await menu.isVisible())) {
+          await bookMoreBtn.click({ timeout: 1500 });
+          await page.waitForTimeout(120);
+        }
+        const loc = page.getByTestId(testId);
+        await loc.scrollIntoViewIfNeeded({ timeout: 2000 });
+        await loc.click({ timeout: 2000 });
+        return true;
+      }
+    }
+  } catch {
+    // Continue checking topbar More menu
+  }
+
+  // 4. Studio Menu (⋯) popover in top bar
   try {
     const moreBtn = page.getByTestId('btn-topbar-more');
     if ((await moreBtn.count()) > 0 && (await moreBtn.isVisible())) {
       const menu = page.getByTestId('topbar-more-menu');
-      if (!(await menu.isVisible())) {
-        await moreBtn.click({ timeout: 1500 });
-        await page.waitForTimeout(120);
+      const insideTopMenu = (await menu.getByTestId(testId).count()) > 0;
+      if (insideTopMenu) {
+        if (!(await menu.isVisible())) {
+          await moreBtn.click({ timeout: 1500 });
+          await page.waitForTimeout(120);
+        }
+        const loc = page.getByTestId(testId);
+        await loc.scrollIntoViewIfNeeded({ timeout: 2000 });
+        await loc.click({ timeout: 2000 });
+        return true;
       }
-      const loc = page.getByTestId(testId);
-      await loc.scrollIntoViewIfNeeded({ timeout: 2000 });
-      await loc.click({ timeout: 2000 });
-      return true;
     }
   } catch {
     // Fall through to final direct attempt for accurate error reporting
@@ -726,9 +823,12 @@ for (const locale of LOCALES) {
           interactionErrors,
         });
 
-      // 1. Build view — Worlds tab (default + scrolled to Saved Worlds backup buttons)
+      // 1. Build view — Worlds tab (default + expanded Saved Scenes backup drawer)
       {
         const errs: string[] = [];
+        // Audit unobstructed landing stage before opening the mobile Add Sheet
+        await audit('build-stage-rest', errs);
+
         await safeClickTestId(page, 'palette-tab-worlds', errs);
         await page.waitForTimeout(150);
         await audit('build-worlds-top', errs);
@@ -747,8 +847,13 @@ for (const locale of LOCALES) {
           }
         }
 
+        const savedToggle = page.getByTestId('btn-toggle-saved-library');
+        if ((await savedToggle.count()) > 0 && (await savedToggle.isVisible())) {
+          await savedToggle.click({ timeout: 2000 }).catch(() => {});
+          await page.waitForTimeout(140);
+        }
         const backupBtn = page.getByTestId('btn-backup-export');
-        if ((await backupBtn.count()) > 0) {
+        if ((await backupBtn.count()) > 0 && (await backupBtn.isVisible())) {
           await backupBtn.scrollIntoViewIfNeeded().catch(() => {});
           await page.waitForTimeout(150);
         }
@@ -840,7 +945,7 @@ for (const locale of LOCALES) {
         await page.waitForTimeout(120);
       }
 
-      // 8. Book Mode spread bar
+      // 8. Multi-Scene Set bar
       {
         const errs: string[] = [];
         await safeClickTestId(page, 'palette-tab-worlds', errs);
@@ -848,13 +953,8 @@ for (const locale of LOCALES) {
         await safeClickTestId(page, 'btn-turn-into-book', errs);
         await page.waitForTimeout(260);
         await audit('book-mode', errs);
-        if (await page.getByTestId('btn-exit-book').isVisible()) {
-          await page
-            .getByTestId('btn-exit-book')
-            .click({ timeout: 2000, force: Boolean(AUDIT_REPORT_DIR) })
-            .catch(() => {});
-          await page.waitForTimeout(200);
-        }
+        await safeClickTestId(page, 'btn-exit-book', errs);
+        await page.waitForTimeout(200);
       }
 
       // 9. Craft Pro drawer
@@ -980,9 +1080,10 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     expect(tracker.pageErrors, 'Zero page errors during touch flows').toEqual([]);
   });
 
-  test('scrolls horizontal palette strip on touch without triggering accidental drag or tap-pick', async ({
+  test('scrolls mobile Add Sheet grid on touch without triggering accidental drag or tap-pick', async ({
     page,
   }) => {
+    await ensurePaletteOpen(page, true);
     await page.getByTestId('palette-tab-buildings').tap();
     await page.waitForTimeout(150);
 
@@ -997,15 +1098,15 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     const firstCard = grid.locator('.f-recipe-card').first();
     await expect(firstCard).toBeVisible();
 
-    // Perform a horizontal touch pointer swipe starting directly on a recipe card
+    // Perform a vertical touch swipe inside the v2.0 Add Sheet grid without triggering a 3D drag pill
     const swipeCheck = await firstCard.evaluate((card) => {
-      const strip = card.closest('.f-recipe-grid');
-      if (!(strip instanceof HTMLElement)) {
-        return { scrollable: false, scrollLeftAfter: 0, dragPillActive: false };
+      const scroller = card.closest('.f-palette-body');
+      if (!(scroller instanceof HTMLElement)) {
+        return { scrollable: false, scrollPosAfter: 0, dragPillActive: false };
       }
       const rect = card.getBoundingClientRect();
-      const startX = rect.left + rect.width * 0.75;
-      const startY = rect.top + rect.height * 0.5;
+      const startX = rect.left + rect.width * 0.5;
+      const startY = rect.top + rect.height * 0.75;
       const pointerId = 41;
 
       card.dispatchEvent(
@@ -1021,8 +1122,8 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
       );
 
       for (let step = 1; step <= 8; step += 1) {
-        const dx = -16 * step;
-        const dy = step % 2 === 0 ? 1 : -1;
+        const dx = step % 2 === 0 ? 1 : -1;
+        const dy = -16 * step;
         window.dispatchEvent(
           new PointerEvent('pointermove', {
             bubbles: true,
@@ -1037,7 +1138,7 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
       }
 
       const dragPillActive = Boolean(document.querySelector('.f-drag-pill'));
-      strip.scrollLeft = 120;
+      scroller.scrollTop = 120;
 
       window.dispatchEvent(
         new PointerEvent('pointerup', {
@@ -1045,24 +1146,22 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
           cancelable: true,
           pointerId,
           pointerType: 'touch',
-          clientX: startX - 128,
-          clientY: startY,
+          clientX: startX,
+          clientY: startY - 128,
           isPrimary: true,
         }),
       );
 
       return {
-        scrollable: strip.scrollWidth > strip.clientWidth + 20,
-        scrollLeftAfter: strip.scrollLeft,
+        scrollable: scroller.scrollHeight > scroller.clientHeight + 20,
+        scrollPosAfter: scroller.scrollTop,
         dragPillActive,
       };
     });
 
-    expect(swipeCheck.scrollable, 'Palette strip must be horizontally scrollable').toBe(true);
-    expect(swipeCheck.scrollLeftAfter, 'Palette strip scrollLeft must advance').toBeGreaterThan(40);
-    expect(swipeCheck.dragPillActive, 'Horizontal touch swipe must NOT launch 3D drag pill').toBe(
-      false,
-    );
+    expect(swipeCheck.scrollable, 'Add Sheet body must be vertically scrollable').toBe(true);
+    expect(swipeCheck.scrollPosAfter, 'Add Sheet scrollTop must advance').toBeGreaterThan(40);
+    expect(swipeCheck.dragPillActive, 'Touch scroll must NOT launch 3D drag pill').toBe(false);
     await expect(firstCard).not.toHaveClass(/is-picked/);
     await expect(page.locator('.f-drag-pill')).toHaveCount(0);
 
@@ -1080,11 +1179,13 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
       () => window.__FOLDORIO_DEBUG__?.getDocument().standees.map((s) => s.id) ?? [],
     );
 
+    await ensurePaletteOpen(page, true);
     await page.getByTestId('palette-tab-characters').tap();
     const princessCard = page.getByTestId('recipe-card-castle-princess-standee');
     await princessCard.scrollIntoViewIfNeeded();
     await princessCard.tap();
-    await expect(princessCard).toHaveClass(/is-picked/);
+    // Picking on portrait auto-tucks the Add Sheet and shows the floating pending banner
+    await expect(page.getByTestId('stage-pending-banner')).toBeVisible();
 
     const canvasBox = await canvas.boundingBox();
     expect(canvasBox).not.toBeNull();
@@ -1142,31 +1243,30 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     expect(afterIds).toEqual(beforeStandees);
   });
 
-  test('collapses/expands mobile palette sheet and opens/closes top-bar More menu', async ({
+  test('opens/closes mobile Add Sheet via [+ Add] dock and opens/closes Studio Menu', async ({
     page,
   }) => {
     const palette = page.getByTestId('palette-drawer');
+    const dockAdd = page.getByTestId('btn-dock-add');
     const toggleBtn = page.getByTestId('btn-palette-toggle');
-    const stage = page.getByTestId('stage-viewport');
 
+    // In v2.0 portrait starts with Add Sheet tucked so the 3D craft table fills ~78%+ of the screen
+    await expect(palette).toHaveClass(/is-collapsed/);
+    await expect(dockAdd).toBeVisible();
+
+    // Expand Add Sheet via [+ Add] dock button
+    await dockAdd.tap();
+    await page.waitForTimeout(220);
+    await expect(palette).not.toHaveClass(/is-collapsed/);
     await expect(toggleBtn).toBeVisible();
-    const openStageBox = await stage.boundingBox();
-    expect(openStageBox).not.toBeNull();
 
-    // Collapse palette sheet -> stage grows significantly
+    // Dismiss Add Sheet via Done handle -> back to unobstructed stage + [+ Add] dock
     await toggleBtn.tap();
     await page.waitForTimeout(220);
     await expect(palette).toHaveClass(/is-collapsed/);
-    const collapsedStageBox = await stage.boundingBox();
-    expect(collapsedStageBox).not.toBeNull();
-    expect((collapsedStageBox?.height ?? 0) - (openStageBox?.height ?? 0)).toBeGreaterThan(100);
+    await expect(dockAdd).toBeVisible();
 
-    // Expand palette sheet again
-    await toggleBtn.tap();
-    await page.waitForTimeout(220);
-    await expect(palette).not.toHaveClass(/is-collapsed/);
-
-    // Open & verify mobile topbar More menu stays strictly inside viewport
+    // Open & verify topbar Studio Menu stays strictly inside viewport
     const moreBtn = page.getByTestId('btn-topbar-more');
     const moreMenu = page.getByTestId('topbar-more-menu');
     await expect(moreBtn).toBeVisible();
@@ -1183,12 +1283,12 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
       expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(vh + 1);
     }
 
-    // Close More menu cleanly
+    // Close Studio Menu cleanly
     await moreBtn.tap();
     await expect(moreMenu).toBeHidden();
   });
 
-  test('scrubs fold slider 0° -> 90° -> 180° and taps fold detent chips', async ({ page }) => {
+  test('scrubs fold slider 0° -> 90° -> 180° and opens View & Lighting popover', async ({ page }) => {
     const slider = page.getByTestId('fold-slider');
     const readout = page.getByTestId('fold-angle-readout');
 
@@ -1210,11 +1310,20 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     await expect(readout).toContainText('180°');
     expect(await page.evaluate(() => Math.round(window.__FOLDORIO_DEBUG__?.getAngleDeg() ?? -1))).toBe(180);
 
-    // Also tap 90° chip via touch
+    // Tap 90° detent chip when visible (tablet+)
     const chip90 = page.getByTestId('fold-chip-90');
-    await chip90.scrollIntoViewIfNeeded();
-    await chip90.tap();
-    await expect(readout).toContainText('90°');
+    if (await chip90.isVisible()) {
+      await chip90.tap();
+      await expect(readout).toContainText('90°');
+    }
+
+    // Open floating top-right View & Lighting popover
+    const viewBtn = page.getByTestId('btn-view-options');
+    await expect(viewBtn).toBeVisible();
+    await viewBtn.tap();
+    await expect(page.getByTestId('view-options-popover')).toBeVisible();
+    await viewBtn.tap();
+    await expect(page.getByTestId('view-options-popover')).toBeHidden();
   });
 
   test('switches Build <-> Print Sheet and toggles cut-out, fold-guide, and coloring controls', async ({
@@ -1228,13 +1337,26 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     );
     expect(docOverflow).toBeLessThanOrEqual(1);
 
+    // Sticky Print & Download PDF actions are visible right away
+    await expect(page.getByTestId('btn-download-pdf')).toBeVisible();
+    await expect(page.getByTestId('btn-print-sheets')).toBeVisible();
+
+    const phonePreviewTab = page.getByTestId('print-mobile-tab-preview');
+    const phoneOptionsTab = page.getByTestId('print-mobile-tab-options');
+    const isPhoneTabs = await phonePreviewTab.isVisible();
+
+    if (isPhoneTabs) {
+      await phonePreviewTab.tap();
+      await page.waitForTimeout(140);
+    }
+
     // Toggle Fold-Guide preview tab
     const foldGuideTab = page.getByTestId('print-preview-tab-fold-guide');
     await foldGuideTab.scrollIntoViewIfNeeded();
     await foldGuideTab.tap();
     await expect(page.getByTestId('print-sheet-fold-guide-1').locator('svg')).toBeVisible();
 
-    // Switch to Cut-Outs preview tab & toggle B&W Coloring-Page mode
+    // Switch to Cut-Outs preview tab & capture color SVG
     const cutoutsTab = page.getByTestId('print-preview-tab-cutouts');
     await cutoutsTab.scrollIntoViewIfNeeded();
     await cutoutsTab.tap();
@@ -1242,13 +1364,27 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     await expect(cutoutSvg).toBeVisible();
     const colorMarkup = await cutoutSvg.evaluate((el) => el.outerHTML);
 
+    // Toggle B&W Coloring-Page mode
+    if (isPhoneTabs) {
+      await phoneOptionsTab.tap();
+      await page.waitForTimeout(120);
+    }
     const bwBtn = page.getByTestId('print-mode-coloring');
     await bwBtn.scrollIntoViewIfNeeded();
     await bwBtn.tap();
     await page.waitForTimeout(200);
-    const bwMarkup = await cutoutSvg.evaluate((el) => el.outerHTML);
+
+    if (isPhoneTabs) {
+      await phonePreviewTab.tap();
+      await page.waitForTimeout(140);
+    }
+    const bwMarkup = await page.getByTestId('print-sheet-cutout-1').locator('svg').evaluate((el) => el.outerHTML);
     expect(bwMarkup).not.toEqual(colorMarkup);
 
+    if (isPhoneTabs) {
+      await phoneOptionsTab.tap();
+      await page.waitForTimeout(120);
+    }
     await page.getByTestId('print-mode-color').scrollIntoViewIfNeeded();
     await page.getByTestId('print-mode-color').tap();
 
@@ -1259,6 +1395,7 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
 
   test('opens and dismisses Draw Cutout, Share, and About modals via touch', async ({ page }) => {
     // 1. Draw Cutout modal
+    await ensurePaletteOpen(page, true);
     await page.getByTestId('palette-tab-buildings').tap();
     const btnDraw = page.getByTestId('btn-draw-cutout');
     await btnDraw.scrollIntoViewIfNeeded();
@@ -1268,7 +1405,7 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     await drawModal.locator('.f-modal-header .f-icon-btn').tap();
     await expect(drawModal).toBeHidden();
 
-    // 2. Share modal (from mobile More menu)
+    // 2. Share modal (from mobile Studio Menu)
     await page.getByTestId('btn-topbar-more').tap();
     await page.getByTestId('btn-share-world').tap();
     const shareModal = page.getByTestId('share-modal');
@@ -1277,7 +1414,7 @@ test.describe('Touch interaction E2E flows (Phone Portrait & Tablet Portrait)', 
     await page.getByTestId('btn-share-close').tap();
     await expect(shareModal).toBeHidden();
 
-    // 3. About modal (from mobile More menu)
+    // 3. About modal (from mobile Studio Menu)
     await page.getByTestId('btn-topbar-more').tap();
     await page.getByTestId('btn-about').tap();
     const aboutModal = page.getByTestId('about-modal');

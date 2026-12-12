@@ -9,7 +9,8 @@ import {
 import { createSamplePlaysetDocument } from './fixtures.ts';
 
 describe('core/model', () => {
-  it('exposes school-160 (0.20 mm) and cardstock-250 (0.30 mm) paper stocks and 1-sheet defaults', () => {
+  it('exposes office-80 (0.10 mm), school-160 (0.20 mm), and cardstock-250 (0.30 mm) paper stocks and 1-sheet defaults', () => {
+    expect(getPaperStock('office-80')).toMatchObject({ gsm: 80, thicknessMm: 0.1, minTabWidthMm: 10 });
     expect(getPaperStock('school-160')).toMatchObject({ gsm: 160, thicknessMm: 0.2, minTabWidthMm: 10 });
     expect(getPaperStock('cardstock-250')).toMatchObject({ gsm: 250, thicknessMm: 0.3, minTabWidthMm: 10 });
 

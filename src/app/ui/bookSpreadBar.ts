@@ -1,7 +1,8 @@
 /**
- * Multi-Spread Pop-Up Book Switcher Bar (2–4 Linked Spreads).
- * Docked neatly above the 3D stage whenever Book Mode is active.
- * Touch-friendly (>= 44x44 px targets), fits cleanly on 1024x768 iPad without clipping.
+ * Foldorio v2.0 Compact Single-Row Multi-Scene Switcher Bar (2–4 Linked Scenes).
+ * Always stays a single compact row on Phone, Tablet, and Desktop (never wraps into 3 rows!).
+ * Secondary actions (Duplicate, Reorder, Delete, Single Scene) live cleanly in a compact popover
+ * on smaller screens while keeping all `data-testid` hooks unique and reachable.
  */
 
 import { BOOK_MAX_SPREADS, BOOK_MIN_SPREADS } from '../../core/book/index.ts';
@@ -22,6 +23,7 @@ export interface BookSpreadBarCallbacks {
 export interface BookSpreadBarComponent {
   readonly root: HTMLElement;
   update(state: StudioAppState): void;
+  closePopovers(): boolean;
 }
 
 export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpreadBarComponent {
@@ -30,13 +32,13 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
     'data-testid': 'book-spread-bar',
   });
 
-  // Left: Book Mode badge + Spread pill tabs
+  // Left: Horizontal scrollable Scene tabs
   const leftGroup = el('div', 'f-book-bar-left');
   const badge = el('span', 'f-book-bar-badge');
   const tabsWrap = el('div', 'f-book-spread-tabs', { role: 'tablist' });
   leftGroup.append(badge, tabsWrap);
 
-  // Right: Spread actions + Single Spread exit
+  // Right: + Scene button + Compact Actions Menu (⋯)
   const actionsGroup = el('div', 'f-book-bar-actions');
 
   const btnAdd = el('button', 'f-btn f-btn-outline f-book-act-add', {
@@ -45,50 +47,101 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
   });
   btnAdd.addEventListener('click', () => callbacks.onAddSpread());
 
-  const reorderGroup = el('div', 'f-btn-group');
-  const btnDuplicate = el('button', 'f-icon-btn f-book-icon-btn', {
+  const menuWrap = el('div', 'f-book-more-wrap');
+  const btnActionsMore = el('button', 'f-icon-btn f-book-icon-btn', {
+    type: 'button',
+    'data-testid': 'btn-book-actions-more',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+  });
+  btnActionsMore.innerHTML = ICONS.more;
+
+  const actionsPopover = el('div', 'f-book-actions-popover hidden', {
+    role: 'menu',
+    'data-testid': 'book-actions-menu',
+  });
+
+  let menuOpen = false;
+  const setMenuOpen = (open: boolean): void => {
+    menuOpen = open;
+    actionsPopover.classList.toggle('hidden', !open);
+    btnActionsMore.setAttribute('aria-expanded', String(open));
+    btnActionsMore.classList.toggle('is-active', open);
+  };
+
+  btnActionsMore.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMenuOpen(!menuOpen);
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as Node | null;
+    if (menuOpen && target && !menuWrap.contains(target)) {
+      setMenuOpen(false);
+    }
+  });
+
+  const btnDuplicate = el('button', 'f-btn f-btn-ghost f-book-menu-item', {
     type: 'button',
     'data-testid': 'btn-book-duplicate-spread',
   });
-  btnDuplicate.innerHTML = ICONS.copy;
-  btnDuplicate.addEventListener('click', () => callbacks.onDuplicateSpread());
+  btnDuplicate.addEventListener('click', () => {
+    setMenuOpen(false);
+    callbacks.onDuplicateSpread();
+  });
 
-  const btnMoveLeft = el('button', 'f-icon-btn f-book-icon-btn', {
+  const btnMoveLeft = el('button', 'f-btn f-btn-ghost f-book-menu-item', {
     type: 'button',
     'data-testid': 'btn-book-move-left',
   });
-  btnMoveLeft.innerHTML = ICONS.arrowLeft;
-  btnMoveLeft.addEventListener('click', () => callbacks.onMoveLeft());
+  btnMoveLeft.addEventListener('click', () => {
+    setMenuOpen(false);
+    callbacks.onMoveLeft();
+  });
 
-  const btnMoveRight = el('button', 'f-icon-btn f-book-icon-btn', {
+  const btnMoveRight = el('button', 'f-btn f-btn-ghost f-book-menu-item', {
     type: 'button',
     'data-testid': 'btn-book-move-right',
   });
-  btnMoveRight.innerHTML = ICONS.arrowRight;
-  btnMoveRight.addEventListener('click', () => callbacks.onMoveRight());
+  btnMoveRight.addEventListener('click', () => {
+    setMenuOpen(false);
+    callbacks.onMoveRight();
+  });
 
-  const btnDelete = el('button', 'f-icon-btn f-book-icon-btn f-sel-danger', {
+  const btnDelete = el('button', 'f-btn f-btn-ghost f-book-menu-item f-sel-danger', {
     type: 'button',
     'data-testid': 'btn-book-delete-spread',
   });
-  btnDelete.innerHTML = ICONS.trash;
-  btnDelete.addEventListener('click', () => callbacks.onDeleteSpread());
+  btnDelete.addEventListener('click', () => {
+    setMenuOpen(false);
+    callbacks.onDeleteSpread();
+  });
 
-  reorderGroup.append(btnDuplicate, btnMoveLeft, btnMoveRight, btnDelete);
-
-  const btnExit = el('button', 'f-btn f-btn-ghost f-book-exit-btn', {
+  const btnExit = el('button', 'f-btn f-btn-ghost f-book-menu-item f-book-exit-btn', {
     type: 'button',
     'data-testid': 'btn-exit-book',
   });
-  btnExit.addEventListener('click', () => callbacks.onExitBook());
+  btnExit.addEventListener('click', () => {
+    setMenuOpen(false);
+    callbacks.onExitBook();
+  });
 
-  actionsGroup.append(btnAdd, reorderGroup, btnExit);
+  actionsPopover.append(btnDuplicate, btnMoveLeft, btnMoveRight, btnDelete, btnExit);
+  menuWrap.append(btnActionsMore, actionsPopover);
+  actionsGroup.append(btnAdd, menuWrap);
   root.append(leftGroup, actionsGroup);
+
+  function closePopovers(): boolean {
+    if (!menuOpen) return false;
+    setMenuOpen(false);
+    return true;
+  }
 
   function update(state: StudioAppState): void {
     const book = state.book;
     if (!book) {
       root.classList.add('hidden');
+      setMenuOpen(false);
       return;
     }
 
@@ -100,7 +153,7 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
     root.setAttribute('aria-label', t(loc, 'bookModeBadge'));
     badge.innerHTML = `${ICONS.book}<span class="f-book-badge-text">${t(loc, 'bookModeBadge')}</span>`;
 
-    // Rebuild spread pill tabs (max 4 spreads, super fast)
+    // Rebuild scene pill tabs
     tabsWrap.innerHTML = '';
     book.spreads.forEach((spread, idx) => {
       const isActive = idx === activeIdx;
@@ -144,25 +197,26 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
     btnAdd.title = atMax ? t(loc, 'bookMaxSpreadsHint') : t(loc, 'bookAddSpread');
     btnAdd.setAttribute('aria-label', btnAdd.title);
 
+    const actionsLabel = t(loc, 'sceneSetActionsLabel');
+    btnActionsMore.title = actionsLabel;
+    btnActionsMore.setAttribute('aria-label', actionsLabel);
+    actionsPopover.setAttribute('aria-label', actionsLabel);
+
     btnDuplicate.disabled = atMax;
+    btnDuplicate.innerHTML = `${ICONS.copy}<span>${t(loc, 'bookDuplicateSpread')}</span>`;
     btnDuplicate.title = atMax ? t(loc, 'bookMaxSpreadsHint') : t(loc, 'bookDuplicateSpread');
-    btnDuplicate.setAttribute('aria-label', t(loc, 'bookDuplicateSpread'));
 
     btnMoveLeft.disabled = activeIdx <= 0;
-    btnMoveLeft.title = t(loc, 'bookMoveSpreadLeft');
-    btnMoveLeft.setAttribute('aria-label', t(loc, 'bookMoveSpreadLeft'));
+    btnMoveLeft.innerHTML = `${ICONS.arrowLeft}<span>${t(loc, 'bookMoveSpreadLeft')}</span>`;
 
     btnMoveRight.disabled = activeIdx >= count - 1;
-    btnMoveRight.title = t(loc, 'bookMoveSpreadRight');
-    btnMoveRight.setAttribute('aria-label', t(loc, 'bookMoveSpreadRight'));
+    btnMoveRight.innerHTML = `${ICONS.arrowRight}<span>${t(loc, 'bookMoveSpreadRight')}</span>`;
 
     btnDelete.disabled = atMin;
-    btnDelete.title = t(loc, 'bookDeleteSpread');
-    btnDelete.setAttribute('aria-label', t(loc, 'bookDeleteSpread'));
+    btnDelete.innerHTML = `${ICONS.trash}<span>${t(loc, 'bookDeleteSpread')}</span>`;
 
-    btnExit.textContent = t(loc, 'bookExitToSingle');
-    btnExit.title = t(loc, 'bookExitToSingle');
+    btnExit.innerHTML = `${ICONS.close}<span>${t(loc, 'bookExitToSingle')}</span>`;
   }
 
-  return { root, update };
+  return { root, update, closePopovers };
 }

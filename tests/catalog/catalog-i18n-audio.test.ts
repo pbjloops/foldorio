@@ -630,7 +630,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
   it('passes verifyScene, scissors-safe, and 0 interior cutouts on 160 gsm and 250 gsm for all 125 recipes', () => {
     for (const recipe of ALL_RECIPES) {
       const [minScale, maxScale] = recipe.safeScaleRange;
-      for (const stock of ['school-160', 'cardstock-250'] as const) {
+      for (const stock of ['office-80', 'school-160', 'cardstock-250'] as const) {
         const scales = stock === 'school-160' ? [minScale, 1.0, maxScale] : [1.0];
         for (const scale of scales) {
           const doc = buildTestDocForRecipe(recipe, stock, scale);
@@ -1238,7 +1238,7 @@ describe('Foldorio CC0-1.0 Modular Catalog (125 Recipes & 50 Standees across 10 
       expect(spec.upper.artByPanel['stage-deck'] ?? []).toHaveLength(0);
       expect(spec.upper.ridgeWidthMm).toBeLessThan(spec.upper.widthMm);
 
-      for (const stock of ['school-160', 'cardstock-250'] as const) {
+      for (const stock of ['office-80', 'school-160', 'cardstock-250'] as const) {
         const base = createBlankStageDocument({ preset: 'classroom-1sheet', paperStockId: stock });
         const doc: FoldorioDocument = {
           ...base,
@@ -1444,7 +1444,7 @@ describe('Foldorio 10 Verified 1-Sheet Starter Scenes', () => {
 
   it('packs all 10 starters onto 1 single sheet on BOTH A4 and US Letter, valid on 160 & 250 gsm, and scissors-safe', () => {
     for (const starter of STARTER_SCENES) {
-      for (const stock of ['school-160', 'cardstock-250'] as const) {
+      for (const stock of ['office-80', 'school-160', 'cardstock-250'] as const) {
         const doc: FoldorioDocument = {
           ...starter,
           stage: { ...starter.stage, paperStockId: stock },
@@ -1736,8 +1736,10 @@ describe('Foldorio Bilingual i18n (EN + DE)', () => {
     expect(t('de', 'btnWinterBook')).toBe('Winter-Geschichtenbuch');
     expect(t('de', 'winterBookTitle')).toBe('Winter-Geschichtenbuch');
     expect(t('de', 'winterSectionBadge')).toBe('Winter-Spezial');
-    expect(t('de', 'bookModeBadge')).toBe('Pop-up-Buch');
-    expect(t('de', 'bookSpreadLabel')).toContain('Doppelseite');
+    expect(t('de', 'bookModeBadge')).toBe('Szenen-Set');
+    expect(t('de', 'bookSpreadLabel')).toContain('Szene');
+    expect(t('de', 'printPaper80Label')).toContain('80 g/m²');
+    expect(t('en', 'printPaper80Label')).toContain('80 gsm');
 
     // v1.1.01 Fold-Guide, Standee Backdrop & Title Plate copy (R15/R16/R17/R18)
     expect(t('en', 'printToggleFoldGuideTitle')).toBe('Fold-Guide');

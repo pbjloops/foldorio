@@ -78,7 +78,7 @@ export interface AABB3D {
 // Domain Literals & Canonical Physical Craft Constants (R1–R6 Locked)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type PaperStockId = 'school-160' | 'cardstock-250';
+export type PaperStockId = 'office-80' | 'school-160' | 'cardstock-250';
 export type StagePresetId = 'classroom-1sheet' | 'standard' | 'custom';
 export type PageSizeId = 'A4' | 'LETTER';
 export type PrintColorMode = 'color' | 'coloring-page';
@@ -125,14 +125,22 @@ export type StandeeBaseKind = 'a-frame';
 
 export interface PaperStockSpec {
   readonly id: PaperStockId;
-  readonly gsm: 160 | 250;
-  readonly thicknessMm: 0.2 | 0.3;
+  readonly gsm: 80 | 160 | 250;
+  readonly thicknessMm: 0.1 | 0.2 | 0.3;
   readonly minTabWidthMm: number;
   readonly minClearanceMm: number;
   readonly minFeatureWidthMm: number;
 }
 
 export const PAPER_STOCK_PRESETS: readonly PaperStockSpec[] = [
+  {
+    id: 'office-80',
+    gsm: 80,
+    thicknessMm: 0.1,
+    minTabWidthMm: 10.0,
+    minClearanceMm: 3.0,
+    minFeatureWidthMm: 6.0,
+  },
   {
     id: 'school-160',
     gsm: 160,

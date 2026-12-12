@@ -36,6 +36,7 @@ export interface SelectionBarCallbacks {
   readonly onFlip: () => void;
   readonly onDuplicate: () => void;
   readonly onDelete: () => void;
+  readonly onDeselect?: () => void;
   readonly onAutoTidy: () => void;
   readonly onUndoFromToast: () => void;
 }
@@ -214,6 +215,7 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   });
 
   const mainRow = el('div', 'f-sel-main-row');
+  const headerGroup = el('div', 'f-sel-header-group');
   const titleEl = el('div', 'f-sel-title');
 
   // Outfit / color swatches row (+ Standee Default reset dot)
@@ -226,6 +228,17 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   btnSwatchReset.addEventListener('click', () => callbacks.onResetPalette());
   const outfitSwatchesHost = el('div', 'f-sel-swatches-inner');
   swatchesRow.append(btnSwatchReset, outfitSwatchesHost);
+
+  const btnCloseSelection = el('button', 'f-sel-btn f-sel-close-btn', {
+    type: 'button',
+    'data-testid': 'btn-selection-close',
+  });
+  btnCloseSelection.innerHTML = ICONS.close;
+  btnCloseSelection.addEventListener('click', () => callbacks.onDeselect?.());
+
+  headerGroup.append(titleEl, swatchesRow, btnCloseSelection);
+
+  const controlsGroup = el('div', 'f-sel-controls-group');
 
   // Plate Size / Item Size Stepper
   const scaleGroup = el('div', 'f-sel-group f-scale-stepper', {
@@ -270,7 +283,8 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   btnDel.addEventListener('click', () => callbacks.onDelete());
   actionsGroup.append(btnFlip, btnDup, btnDel);
 
-  mainRow.append(titleEl, swatchesRow, scaleGroup, actionsGroup);
+  controlsGroup.append(scaleGroup, actionsGroup);
+  mainRow.append(headerGroup, controlsGroup);
 
   // R18: Standee Backdrop Row (7 L* >= 78 pastels + custom native <input type="color">)
   const backdropRow = el('div', 'f-sel-backdrop-row hidden', {
@@ -514,6 +528,9 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
         btn.setAttribute('aria-label', lbl);
       }
     });
+
+    btnCloseSelection.title = t(loc, 'btnDone');
+    btnCloseSelection.setAttribute('aria-label', t(loc, 'btnDone'));
 
     // Warning banner
     const hasCollisionOrError = !state.report.valid;

@@ -449,4 +449,16 @@ describe('Pure-TS ISO/IEC 18004 QR Code Encoder & SVG Renderer (Wave 3)', () => 
     expect(decoded.document.standees[1]!.backgroundColor).toBeUndefined();
     expect(decoded.document.caption).toEqual(customDoc.caption);
   });
+
+  it('round-trips office-80 (80 gsm home printer paper) via compact ps:2 encoding', () => {
+    const base = createSamplePlaysetDocument();
+    const doc80: FoldorioDocument = {
+      ...base,
+      stage: { ...base.stage, paperStockId: 'office-80' },
+    };
+    const encoded = encodeSceneToShareHash(doc80);
+    expect(encoded.qrFits).toBe(true);
+    const decoded = decodeSceneFromShareHash(encoded.hash);
+    expect(decoded.document.stage.paperStockId).toBe('office-80');
+  });
 });

@@ -152,6 +152,9 @@ function getBatchCopy(locale: LocaleId): BatchCopy {
 
 function formatPaperStockSummary(stocks: ReadonlySet<PaperStockId>, locale: LocaleId): string {
   const parts: string[] = [];
+  if (stocks.has('office-80')) {
+    parts.push(locale === 'de' ? '80 g/m²' : '80 gsm');
+  }
   if (stocks.has('school-160')) {
     parts.push(locale === 'de' ? '160 g/m²' : '160 gsm');
   }

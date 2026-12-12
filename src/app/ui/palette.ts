@@ -17,7 +17,6 @@ import type {
   WorldThemeId,
 } from '../../core/types.ts';
 import { t } from '../../i18n/index.ts';
-import { LIBRARY_MAX_ENTRIES } from '../persistence.ts';
 import type { SavedLibraryEntry } from '../persistence.ts';
 import { el, ICONS, renderRecipeThumbnailSvg } from './types.ts';
 import type { PaletteTab, StudioAppState } from './types.ts';
@@ -276,20 +275,20 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     'data-testid': 'palette-drawer',
   });
 
-  // Mobile/Tablet Portrait Sheet Handle & Phone Landscape Drawer Toggle
+  // Mobile/Tablet Portrait Sheet Handle & Close Chip (slim grabber, no wasted height)
   const handleRow = el('div', 'f-palette-handle-row');
+  const handlePill = el('span', 'f-palette-handle-pill', { 'aria-hidden': 'true' });
   const btnPaletteToggle = el('button', 'f-palette-toggle', {
     type: 'button',
     'data-testid': 'btn-palette-toggle',
     'aria-expanded': 'true',
   });
-  const handlePill = el('span', 'f-palette-handle-pill', { 'aria-hidden': 'true' });
   const handleLabel = el('span', 'f-palette-toggle-label');
   const handleChevron = el('span', 'f-palette-toggle-chevron', { 'aria-hidden': 'true' });
   handleChevron.innerHTML = ICONS.chevronDown;
-  btnPaletteToggle.append(handlePill, handleLabel, handleChevron);
+  btnPaletteToggle.append(handleLabel, handleChevron);
   btnPaletteToggle.addEventListener('click', () => callbacks.onToggleCollapse?.());
-  handleRow.append(btnPaletteToggle);
+  handleRow.append(handlePill, btnPaletteToggle);
 
   // 4-tab header
   const tabsRow = el('div', 'f-palette-tabs', { role: 'tablist' });
@@ -318,19 +317,20 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   pendingCancel.addEventListener('click', () => callbacks.onPickRecipe(null));
   pendingBanner.append(pendingText, pendingCancel);
 
-  // Shared Draw / Photo Cutout CTA bar (visible on Buildings & Props and Characters tabs)
-  const customCtaBar = el('div', 'f-custom-cta-bar hidden');
-  const btnDrawCutout = el('button', 'f-btn f-btn-primary f-custom-cta-btn', {
+  // v2.0 Single Unified Filter + Custom Cutout Strip (replaces 3 stacked headers -> exposes 6+ cards immediately!)
+  const unifiedToolbar = el('div', 'f-palette-unified-bar hidden');
+  const unifiedStrip = el('div', 'f-palette-unified-strip');
+
+  const btnDrawCutout = el('button', 'f-chip-btn f-custom-cta-chip', {
     type: 'button',
     'data-testid': 'btn-draw-cutout',
   });
-  const btnUploadCutout = el('button', 'f-btn f-btn-outline f-custom-cta-btn', {
+  const btnUploadCutout = el('button', 'f-chip-btn f-custom-cta-chip', {
     type: 'button',
     'data-testid': 'btn-upload-cutout',
   });
-  customCtaBar.append(btnDrawCutout, btnUploadCutout);
 
-  // Sticky 2-part Theme Picker Header + Visual Popover (visible on Buildings & Props and Characters tabs)
+  // Visual Theme Picker Trigger + Popover (compact inline inside unified strip)
   const worldSvgById = new Map<ThemedWorldId, string>();
   for (const wc of WORLD_CARDS) {
     if (wc.id !== 'blank') {
@@ -346,9 +346,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     worldTitleKeyById.set(wf.id, wf.titleKey);
   }
 
-  const themePickerHeader = el('div', 'f-theme-picker-header hidden');
-
-  const themeTriggerBtn = el('button', 'f-theme-picker-trigger', {
+  const themeTriggerBtn = el('button', 'f-chip-btn f-theme-picker-trigger', {
     type: 'button',
     'data-testid': 'theme-picker-trigger',
     'aria-haspopup': 'listbox',
@@ -366,10 +364,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     themeTriggerCaret,
   );
 
-  const themeScopeRow = el('div', 'f-theme-scope-toggle', {
-    role: 'group',
-  });
-  const btnScopeCurrent = el('button', 'f-theme-scope-btn', {
+  const btnScopeCurrent = el('button', 'f-chip-btn f-theme-scope-chip', {
     type: 'button',
     'data-testid': 'theme-scope-current',
     'aria-pressed': 'true',
@@ -379,12 +374,21 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   const scopeCurrentLabel = el('span');
   btnScopeCurrent.append(scopeCurrentStar, scopeCurrentLabel);
 
-  const btnScopeAll = el('button', 'f-theme-scope-btn', {
+  const btnScopeAll = el('button', 'f-chip-btn f-theme-scope-chip', {
     type: 'button',
     'data-testid': 'theme-scope-all',
     'aria-pressed': 'false',
   });
-  themeScopeRow.append(btnScopeCurrent, btnScopeAll);
+
+  const stripDivider = el('span', 'f-unified-divider', { 'aria-hidden': 'true' });
+  unifiedStrip.append(
+    btnScopeCurrent,
+    btnScopeAll,
+    themeTriggerBtn,
+    stripDivider,
+    btnDrawCutout,
+    btnUploadCutout,
+  );
 
   const themePopover = el('div', 'f-theme-picker-popover hidden', {
     role: 'listbox',
@@ -431,29 +435,47 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     themePopGrid.append(optBtn);
   }
   themePopover.append(allThemesBtn, themePopGrid);
-  themePickerHeader.append(themeTriggerBtn, themeScopeRow, themePopover);
+  unifiedToolbar.append(unifiedStrip, themePopover);
 
   // Scrollable content body
   const body = el('div', 'f-palette-body');
 
-  // Panel 1: Worlds
+  // Panel 1: Scenes (Preset Worlds FIRST; compact 1-line Saved Scenes toggle at top!)
   const worldsPanel = el('div', 'f-palette-panel');
 
-  // Wave 7: Offline "My Saved Worlds" Gallery Section
-  const savedWorldsSection = el('section', 'f-saved-worlds-section', {
-    'data-testid': 'saved-worlds-section',
+  // Compact 1-row Saved Scenes Bar (zero 230px admin block blocking preset worlds!)
+  let savedDrawerOpen = false;
+  const savedQuickRow = el('div', 'f-saved-quick-row');
+  const btnSavedToggle = el('button', 'f-btn f-btn-outline f-saved-toggle-btn', {
+    type: 'button',
+    'data-testid': 'btn-toggle-saved-library',
+    'aria-expanded': 'false',
   });
-  const savedWorldsHeader = el('div', 'f-saved-worlds-header');
-  const savedWorldsHeading = el('h3', 'f-section-label');
+  const savedToggleStar = el('span', 'f-saved-toggle-icon', { 'aria-hidden': 'true' });
+  savedToggleStar.innerHTML = ICONS.star;
+  const savedToggleLabel = el('span', 'f-saved-toggle-label');
   const savedWorldsCount = el('span', 'f-saved-worlds-count');
-  savedWorldsHeader.append(savedWorldsHeading, savedWorldsCount);
+  const savedToggleChevron = el('span', 'f-saved-toggle-caret', { 'aria-hidden': 'true' });
+  savedToggleChevron.innerHTML = ICONS.chevronDown;
+  btnSavedToggle.append(savedToggleStar, savedToggleLabel, savedWorldsCount, savedToggleChevron);
 
-  const btnSaveLibrary = el('button', 'f-btn f-btn-primary f-saved-save-btn', {
+  const btnSaveLibrary = el('button', 'f-icon-btn f-btn-primary f-saved-save-icon-btn', {
     type: 'button',
     'data-testid': 'btn-save-library',
   });
-  btnSaveLibrary.addEventListener('click', () => callbacks.onSaveToLibrary());
+  btnSaveLibrary.addEventListener('click', () => {
+    callbacks.onSaveToLibrary();
+    savedDrawerOpen = true;
+    savedWorldsSection.classList.remove('hidden');
+    btnSavedToggle.setAttribute('aria-expanded', 'true');
+    btnSavedToggle.classList.add('is-active');
+  });
+  savedQuickRow.append(btnSavedToggle, btnSaveLibrary);
 
+  // Expandable Offline "My Saved Scenes" Drawer Panel (collapsed by default so preset scenes shine!)
+  const savedWorldsSection = el('section', 'f-saved-worlds-section hidden', {
+    'data-testid': 'saved-worlds-section',
+  });
   const savedWorldsEmpty = el('p', 'f-saved-worlds-empty');
   const savedWorldsStrip = el('div', 'f-saved-worlds-strip hidden', {
     role: 'list',
@@ -470,13 +492,14 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   btnExportBackup.addEventListener('click', () => callbacks.onExportBackup?.());
   btnImportBackup.addEventListener('click', () => callbacks.onImportBackup?.());
   backupRow.append(btnExportBackup, btnImportBackup);
-  savedWorldsSection.append(
-    savedWorldsHeader,
-    btnSaveLibrary,
-    savedWorldsEmpty,
-    savedWorldsStrip,
-    backupRow,
-  );
+  savedWorldsSection.append(savedWorldsEmpty, savedWorldsStrip, backupRow);
+
+  btnSavedToggle.addEventListener('click', () => {
+    savedDrawerOpen = !savedDrawerOpen;
+    savedWorldsSection.classList.toggle('hidden', !savedDrawerOpen);
+    btnSavedToggle.setAttribute('aria-expanded', String(savedDrawerOpen));
+    btnSavedToggle.classList.toggle('is-active', savedDrawerOpen);
+  });
 
   const worldGrid = el('div', 'f-world-grid');
   const worldButtons = new Map<string, HTMLButtonElement>();
@@ -496,25 +519,16 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       'data-testid': w.testId,
       'aria-pressed': 'false',
     });
-    const badgeHtml = w.isWinter ? '<span class="f-world-badge"></span>' : '';
-    card.innerHTML = `${badgeHtml}<div class="f-world-art">${w.svg}</div><span class="f-world-label"></span>`;
+    // Clean v2.0 cards — removed stale "Winter Update" launch-wave badge
+    card.innerHTML = `<div class="f-world-art">${w.svg}</div><span class="f-world-label"></span>`;
     card.addEventListener('click', () => callbacks.onSelectWorld(w.id));
     worldButtons.set(w.id, card);
     worldGrid.append(card);
   }
 
-  // 1-tap Winter Story Book quick-start CTA
-  const winterBookCta = el('div', 'f-winter-book-cta');
-  const btnWinterBook = el('button', 'f-btn f-btn-winter-book', {
-    type: 'button',
-    'data-testid': 'btn-winter-book',
-  });
-  btnWinterBook.addEventListener('click', () => callbacks.onLaunchWinterBook());
-  winterBookCta.append(btnWinterBook);
-
-  // Single-Spread -> Pop-Up Book upgrade CTA
+  // Multi-Scene Set CTA (play-first wording: "Add Another Scene")
   const bookCtaCard = el('div', 'f-book-cta-card');
-  const btnTurnIntoBook = el('button', 'f-btn f-btn-primary f-book-cta-btn', {
+  const btnTurnIntoBook = el('button', 'f-btn f-btn-outline f-book-cta-btn', {
     type: 'button',
     'data-testid': 'btn-turn-into-book',
   });
@@ -608,21 +622,13 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   stageSizeGroup.append(btnOneSheet, btnTwoSheet);
   stageSizeBox.append(stageSizeHeading, stageSizeGroup);
 
-  const worldFileRow = el('div', 'f-world-files');
-  const worldSaveBtn = el('button', 'f-btn f-btn-outline', { type: 'button' });
-  const worldOpenBtn = el('button', 'f-btn f-btn-outline', { type: 'button' });
-  worldSaveBtn.addEventListener('click', () => callbacks.onSaveJson());
-  worldOpenBtn.addEventListener('click', () => callbacks.onOpenJson());
-  worldFileRow.append(worldSaveBtn, worldOpenBtn);
-
   worldsPanel.append(
+    savedQuickRow,
     savedWorldsSection,
     worldGrid,
-    winterBookCta,
+    stageSizeBox,
     bookCtaCard,
     bookCoverCard,
-    stageSizeBox,
-    worldFileRow,
   );
 
   // Panel 2: Buildings & Props (Custom Pop-Ups Shelf + Catalog Host)
@@ -689,7 +695,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   decorPanel.append(titlePlateSection, decorGrid, stampsSection);
 
   body.append(worldsPanel, buildingsPanel, charactersPanel, decorPanel);
-  root.append(handleRow, tabsRow, pendingBanner, customCtaBar, themePickerHeader, body);
+  root.append(handleRow, tabsRow, pendingBanner, unifiedToolbar, body);
 
   // Caches & local UI state
   const recipeCards = new Map<
@@ -900,11 +906,11 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       renamingEntryId = null;
     }
 
-    savedWorldsHeading.textContent = t(loc, 'librarySectionTitle');
-    savedWorldsCount.textContent = t(loc, 'libraryCountBadge')
-      .replace('{count}', String(entries.length))
-      .replace('{max}', String(LIBRARY_MAX_ENTRIES));
-    btnSaveLibrary.innerHTML = `${ICONS.save}<span>${t(loc, 'librarySaveBtn')}</span>`;
+    savedToggleLabel.textContent = t(loc, 'librarySectionTitle');
+    savedWorldsCount.textContent = `${entries.length}`;
+    btnSaveLibrary.innerHTML = ICONS.save;
+    btnSaveLibrary.title = t(loc, 'librarySaveBtn');
+    btnSaveLibrary.setAttribute('aria-label', t(loc, 'librarySaveBtn'));
     btnExportBackup.innerHTML = `${ICONS.save}<span>${t(loc, 'backupExportBtn')}</span>`;
     btnImportBackup.innerHTML = `${ICONS.open}<span>${t(loc, 'backupImportBtn')}</span>`;
     savedWorldsEmpty.textContent = t(loc, 'libraryEmptyHint');
@@ -1121,7 +1127,7 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       return;
     }
     const target = e.target as Node | null;
-    if (target && !themePickerHeader.contains(target)) {
+    if (target && !unifiedToolbar.contains(target)) {
       setThemePopoverOpen(false);
     }
   });
@@ -1368,10 +1374,10 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     // Tab labels & active state
     root.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
     root.classList.toggle('is-collapsed', state.paletteCollapsed);
-    const toggleLabel = state.paletteCollapsed ? t(loc, 'paletteShow') : t(loc, 'paletteHide');
+    const toggleLabel = state.paletteCollapsed ? t(loc, 'paletteShow') : t(loc, 'btnDone');
     handleLabel.textContent = toggleLabel;
-    btnPaletteToggle.title = toggleLabel;
-    btnPaletteToggle.setAttribute('aria-label', toggleLabel);
+    btnPaletteToggle.title = state.paletteCollapsed ? t(loc, 'paletteShow') : t(loc, 'paletteHide');
+    btnPaletteToggle.setAttribute('aria-label', btnPaletteToggle.title);
     btnPaletteToggle.setAttribute('aria-expanded', String(!state.paletteCollapsed));
     tabsRow.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
     const tabLabels: Record<PaletteTab, string> = {
@@ -1400,15 +1406,18 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
         stageWorld !== 'custom' && worldTitleKeyById.has(stageWorld) ? stageWorld : 'all';
     }
 
-    // Custom Draw / Photo CTA bar + Sticky Theme Picker shown on Buildings & Props and Characters tabs
+    // Unified Filter + Draw/Photo Strip shown on Buildings & Props and Characters tabs
     const showCustomCta = state.paletteTab === 'buildings' || state.paletteTab === 'characters';
-    customCtaBar.classList.toggle('hidden', !showCustomCta);
-    themePickerHeader.classList.toggle('hidden', !showCustomCta);
+    unifiedToolbar.classList.toggle('hidden', !showCustomCta);
     if (!showCustomCta && themePopoverOpen) {
       setThemePopoverOpen(false);
     }
-    btnDrawCutout.innerHTML = `${ICONS.pencil}<span>${t(loc, 'btnDrawCutout')}</span>`;
-    btnUploadCutout.innerHTML = `${ICONS.camera}<span>${t(loc, 'btnUploadCutout')}</span>`;
+    btnDrawCutout.innerHTML = `${ICONS.pencil}<span class="f-custom-cta-label">${t(loc, 'btnDrawCutout')}</span>`;
+    btnDrawCutout.title = t(loc, 'btnDrawCutout');
+    btnDrawCutout.setAttribute('aria-label', t(loc, 'btnDrawCutout'));
+    btnUploadCutout.innerHTML = `${ICONS.camera}<span class="f-custom-cta-label">${t(loc, 'btnUploadCutout')}</span>`;
+    btnUploadCutout.title = t(loc, 'btnUploadCutout');
+    btnUploadCutout.setAttribute('aria-label', t(loc, 'btnUploadCutout'));
     applyWorldFilter();
 
     // Pending pick-then-tap banner
@@ -1429,10 +1438,6 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       if (lbl) {
         lbl.textContent = t(loc, w.titleKey);
       }
-      const badge = card.querySelector('.f-world-badge');
-      if (badge) {
-        badge.textContent = t(loc, 'winterSectionBadge');
-      }
       const isCurrent =
         w.id === 'blank'
           ? state.document.worldThemeId === 'custom' &&
@@ -1443,13 +1448,11 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       card.setAttribute('aria-pressed', String(isCurrent));
     }
 
-    btnWinterBook.innerHTML = `${ICONS.snowflake}<span>${t(loc, 'btnWinterBook')}</span>`;
-
-    // Pop-Up Book CTA vs Book Cover & Spine Card
+    // Multi-Scene Set CTA vs Optional Cover Card
     const book = state.book;
     bookCtaCard.classList.toggle('hidden', book !== null);
     bookCoverCard.classList.toggle('hidden', book === null);
-    btnTurnIntoBook.innerHTML = `${ICONS.book}<span>${t(loc, 'bookTurnIntoBook')}</span>`;
+    btnTurnIntoBook.innerHTML = `${ICONS.plus}<span>${t(loc, 'bookTurnIntoBook')}</span>`;
 
     if (book) {
       bookCoverHeading.innerHTML = `${ICONS.book}<span>${t(loc, 'bookCoverCardTitle')}</span>`;
@@ -1495,10 +1498,6 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
       String(state.document.stage.preset === 'classroom-1sheet'),
     );
     btnTwoSheet.setAttribute('aria-pressed', String(state.document.stage.preset === 'standard'));
-
-    // World file buttons (hide single-world save/open when Book Cover card shows Book save/open? Keep visible for opening/saving current spread!)
-    worldSaveBtn.innerHTML = `${ICONS.save}<span>${t(loc, 'btnSaveFile')}</span>`;
-    worldOpenBtn.innerHTML = `${ICONS.open}<span>${t(loc, 'btnOpenFile')}</span>`;
 
     // Recipe card names & selected state
     for (const recipe of ALL_RECIPES) {

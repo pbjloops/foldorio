@@ -586,16 +586,14 @@ function buildBookCoverSheetStream(
   const tableRowH = 5.4;
 
   const cNumW = 8;
-  const cSheetsW = 18;
-  const cMinW = 16;
-  const cSafetyW = 30;
-  const cSpreadW = Math.max(60, usableW - cNumW - cSheetsW - cMinW - cSafetyW);
+  const cSheetsW = 20;
+  const cSafetyW = 34;
+  const cSpreadW = Math.max(72, usableW - cNumW - cSheetsW - cSafetyW);
 
   const xNum = textInset;
   const xSpread = xNum + cNumW;
   const xSheets = xSpread + cSpreadW;
-  const xMin = xSheets + cSheetsW;
-  const xSafety = xMin + cMinW;
+  const xSafety = xSheets + cSheetsW;
 
   drawRectMm(
     textInset,
@@ -631,7 +629,6 @@ function buildBookCoverSheetStream(
   drawCell(xNum, thY, copy.colNum, cNumW, 6.4, true, 'center');
   drawCell(xSpread, thY, copy.colSpread, cSpreadW, 6.4, true, 'left');
   drawCell(xSheets, thY, copy.colSheets, cSheetsW, 6.4, true, 'center');
-  drawCell(xMin, thY, copy.colMinutes, cMinW, 6.4, true, 'center');
   drawCell(xSafety, thY, copy.colSafety, cSafetyW, 6.4, true, 'center');
 
   for (let i = 0; i < spreadSummaries.length; i++) {
@@ -646,7 +643,6 @@ function buildBookCoverSheetStream(
     drawCell(xNum, ty, String(i + 1), cNumW, 6.4, true, 'center');
     drawCell(xSpread, ty, row.title, cSpreadW, 6.4, false, 'left');
     drawCell(xSheets, ty, String(row.sheetCount), cSheetsW, 6.4, false, 'center');
-    drawCell(xMin, ty, String(row.estimatedMinutes), cMinW, 6.4, false, 'center');
 
     if (!isBw) {
       if (row.scissorsSafe === 'scissors-safe') {

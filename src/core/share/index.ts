@@ -287,7 +287,8 @@ function packStage(stage: StageConfig): Record<string, unknown> {
   if (!ref || Math.abs(stage.edgeMarginMm - ref.edgeMarginMm) > 1e-6) {
     out.em = roundMm(stage.edgeMarginMm);
   }
-  if (stage.paperStockId !== 'school-160') out.ps = 1;
+  if (stage.paperStockId === 'cardstock-250') out.ps = 1;
+  else if (stage.paperStockId === 'office-80') out.ps = 2;
   if (stage.floorColor !== DEFAULT_FLOOR_COLOR) out.fc = stage.floorColor;
   if (stage.backdropColor !== DEFAULT_BACKDROP_COLOR) out.bc = stage.backdropColor;
   if (stage.outerCoverColor !== DEFAULT_OUTER_COVER_COLOR) out.oc = stage.outerCoverColor;
@@ -303,7 +304,8 @@ function unpackStage(raw: unknown): StageConfig {
     preset,
     widthMm: typeof rec.w === 'number' ? rec.w : ref.widthMm,
     heightMm: typeof rec.h === 'number' ? rec.h : ref.heightMm,
-    paperStockId: rec.ps === 1 ? 'cardstock-250' : 'school-160',
+    paperStockId:
+      rec.ps === 1 ? 'cardstock-250' : rec.ps === 2 ? 'office-80' : 'school-160',
     edgeMarginMm: typeof rec.em === 'number' ? rec.em : ref.edgeMarginMm,
     floorColor: typeof rec.fc === 'string' ? rec.fc : DEFAULT_FLOOR_COLOR,
     backdropColor: typeof rec.bc === 'string' ? rec.bc : DEFAULT_BACKDROP_COLOR,

@@ -342,11 +342,14 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     return;
   }
 
+  const isCompactPortraitViewport = (): boolean =>
+    typeof window !== 'undefined' && window.innerWidth < 900 && window.innerHeight > 500;
+
   let locale: LocaleId = loadSavedLocale() ?? detectDefaultLocale();
   let muted = loadSavedMuted();
   let activeTab: StudioTab = 'build';
   let paletteTab: PaletteTab = 'worlds';
-  let paletteCollapsed = false;
+  let paletteCollapsed = isCompactPortraitViewport();
   let craftProOpen = false;
   let foldNudgeVisible = !loadNudgeDismissed();
   let cameraPreset: CameraPresetId = 'play';
@@ -430,6 +433,21 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     role: 'status',
     'aria-live': 'polite',
   });
+  // Floating placement banner shown above the 3D stage when picking a piece with the mobile drawer tucked
+  const stagePendingBanner = el('div', 'f-stage-pending-banner hidden', {
+    'data-testid': 'stage-pending-banner',
+    role: 'status',
+  });
+  const stagePendingText = el('span', 'f-stage-pending-text');
+  const stagePendingCancel = el('button', 'f-btn f-btn-ghost f-btn-sm', {
+    type: 'button',
+    'data-testid': 'btn-stage-cancel-placement',
+  });
+  stagePendingCancel.addEventListener('click', () => {
+    clearPendingPlacement();
+    refreshAllUI();
+  });
+  stagePendingBanner.append(stagePendingText, stagePendingCancel);
 
   // Hidden file input for .foldorio.json & .foldorio-book.json import
   const fileInput = el('input', 'hidden', {
@@ -786,6 +804,12 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     pwaHelper.update(state.pwaStatus, state.locale);
     aboutModalInstance?.update(state.locale, state.pwaStatus);
     buildView.classList.toggle('hidden', activeTab !== 'build');
+    const showStagePending = state.pendingRecipeId !== null && state.paletteCollapsed;
+    stagePendingBanner.classList.toggle('hidden', !showStagePending);
+    if (showStagePending) {
+      stagePendingText.textContent = t(state.locale, 'tapToPlaceHint');
+      stagePendingCancel.textContent = t(state.locale, 'cancelPlacement');
+    }
   }
 
   function recomputeFromDocument(
@@ -1090,6 +1114,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       candidates: pendingCandidates,
       activeCandidateIndex: firstValidIdx >= 0 ? firstValidIdx : null,
     });
+    if (isCompactPortraitViewport()) {
+      paletteCollapsed = true;
+    }
     refreshAllUI();
   }
 
@@ -1255,6 +1282,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     const doc = history.current();
     if (doc.caption) {
       selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
+      if (isCompactPortraitViewport()) {
+        paletteCollapsed = true;
+      }
       stage3D.setSelectedId(SCENE_CAPTION_TARGET_ID);
       syncActiveResizeBounds();
       refreshAllUI();
@@ -1263,6 +1293,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     }
     const nextCaption = createDefaultTitlePlate(doc);
     selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
+    if (isCompactPortraitViewport()) {
+      paletteCollapsed = true;
+    }
     commitDocument({ ...doc, caption: nextCaption }, { checkBudgetToasts: false });
     stage3D.pulsePlacement(SCENE_CAPTION_TARGET_ID);
     audio.playSnapPlace();
@@ -2709,6 +2742,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         : baseDoc;
       angleDeg = nextDoc.defaultAngleDeg ?? 90;
       resetAmbienceForWorld(nextDoc.worldThemeId);
+      if (isCompactPortraitViewport()) {
+        paletteCollapsed = true;
+      }
       commitDocument(nextDoc, { checkBudgetToasts: false });
     },
     onSelectStageSize(preset: Exclude<StagePresetId, 'custom'>) {
@@ -2819,6 +2855,18 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       syncStageAmbience();
       foldBar.update(getState());
     },
+    onOpenAddDrawer() {
+      audio.playButtonClick();
+      selection = null;
+      stage3D.setSelectedId(null);
+      syncActiveResizeBounds();
+      if (paletteTab === 'worlds') {
+        paletteTab = 'buildings';
+      }
+      paletteCollapsed = false;
+      refreshAllUI();
+      window.requestAnimationFrame(() => stage3D.resize());
+    },
   });
 
   const selectionBar = createSelectionBar({
@@ -2831,6 +2879,13 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     onFlip: flipSelection,
     onDuplicate: duplicateSelection,
     onDelete: deleteSelection,
+    onDeselect() {
+      audio.playButtonClick();
+      selection = null;
+      stage3D.setSelectedId(null);
+      syncActiveResizeBounds();
+      refreshAllUI();
+    },
     onAutoTidy: handleAutoTidy,
     onUndoFromToast: handleUndo,
   });
@@ -3015,6 +3070,27 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         { checkBudgetToasts: false },
       );
     },
+    onSetPaperStock(paperStockId: PaperStockId) {
+      audio.playButtonClick();
+      if (book) {
+        book = syncBookSpreadsStage(book, { paperStockId });
+        bookBudget = computeBookBudget(book, CATALOG_BY_ID);
+        spreadHistories.clear();
+        const syncedSpread = book.spreads[activeSpreadIndex]!;
+        history = getSpreadHistory(syncedSpread);
+        recomputeFromDocument(syncedSpread, {
+          checkBudgetToasts: true,
+          persist: true,
+          syncBook: false,
+        });
+        return;
+      }
+      const doc = history.current();
+      commitDocument({
+        ...doc,
+        stage: { ...doc.stage, paperStockId },
+      });
+    },
     onToggleCopierMargin(enabled: boolean) {
       audio.playButtonClick();
       const doc = history.current();
@@ -3060,11 +3136,12 @@ function bootstrap(overrideBootState?: InitialBootState): void {
 
   // Assemble DOM tree before mounting WebGL2 renderer so container has real layout dimensions
   const stageTopHud = el('div', 'f-stage-top-hud');
-  stageTopHud.append(selectionBar.pillRoot, selectionBar.warningRoot);
+  stageTopHud.append(stagePendingBanner, selectionBar.pillRoot, selectionBar.warningRoot);
   stageHost.append(
     stageViewport,
     liveResizeChip,
     placementChip,
+    foldBar.viewControlRoot,
     stageTopHud,
     foldBar.root,
   );
@@ -3092,6 +3169,9 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         }
         if (hit?.kind === 'caption') {
           selection = { kind: 'caption', id: SCENE_CAPTION_TARGET_ID };
+          if (isCompactPortraitViewport()) {
+            paletteCollapsed = true;
+          }
           audio.playButtonClick();
           stage3D.setSelectedId(SCENE_CAPTION_TARGET_ID);
           syncActiveResizeBounds();
@@ -3105,12 +3185,16 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           selection = null;
         } else {
           selection = { kind: hit.kind, id: hit.id };
+          if (isCompactPortraitViewport()) {
+            paletteCollapsed = true;
+          }
           audio.playButtonClick();
         }
         stage3D.setSelectedId(selection?.id ?? null);
         syncActiveResizeBounds();
         selectionBar.update(getState());
         foldBar.update(getState());
+        palette.update(getState());
         craftPro.update(getState());
       },
       onHoverZone(candidate) {
@@ -3292,8 +3376,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     });
   });
 
-  // Resize observer
-  const onResize = (): void => stage3D.resize();
+  // Resize observer + seamless Desktop <-> Phone portrait sheet sync
+  let wasCompactPortrait = isCompactPortraitViewport();
+  const onResize = (): void => {
+    const nowCompact = isCompactPortraitViewport();
+    if (nowCompact !== wasCompactPortrait) {
+      wasCompactPortrait = nowCompact;
+      paletteCollapsed = nowCompact;
+      refreshAllUI();
+    }
+    stage3D.resize();
+  };
   window.addEventListener('resize', onResize);
 
   // Keyboard shortcuts
@@ -3351,6 +3444,12 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         return;
       }
       if (topBar.closePopovers()) {
+        return;
+      }
+      if (bookSpreadBar.closePopovers()) {
+        return;
+      }
+      if (foldBar.closePopovers()) {
         return;
       }
       if (palette.closeThemePopover()) {

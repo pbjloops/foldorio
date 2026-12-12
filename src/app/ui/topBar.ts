@@ -1,8 +1,9 @@
 /**
- * Top Bar Component:
- * Foldorio brand + Worlds quick button | Build World / Print Sheet 2-tab pill |
- * Live clickable Print Budget pill (with breakdown popover) + Undo/Redo + responsive More (⋯) menu
- * housing secondary controls on smaller screens while keeping all `data-testid`s unique and reachable.
+ * Foldorio v2.0 Calm Top Bar Component:
+ * Brand (clickable to open Scenes) | [ Build | Print ] 2-tab pill |
+ * Calm Sheet Status pill (no minutes!) + Undo/Redo + Share + Craft Pro + grouped Studio Menu (⋯).
+ * Cuts desktop chrome from 14 cluttered controls down to 7 calm, high-signal controls while keeping
+ * every tool & `data-testid` unique and 1-tap reachable across Phone, Tablet, and Desktop.
  */
 
 import { t } from '../../i18n/index.ts';
@@ -32,14 +33,17 @@ export interface TopBarComponent {
   closePopovers(): boolean;
 }
 
-type OverflowTier = 'desktop' | 'tablet-landscape' | 'compact';
+type OverflowTier = 'desktop' | 'compact';
 
 export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   const root = el('header', 'f-topbar');
 
-  // Left: Brand + Worlds quick switcher
+  // Left: Clickable Brand mark (tapping logo opens Scenes palette cleanly without redundant button)
   const left = el('div', 'f-topbar-left');
-  const brand = el('div', 'f-brand');
+  const brand = el('button', 'f-brand f-brand-btn', {
+    type: 'button',
+    'data-testid': 'btn-brand-scenes',
+  });
   brand.innerHTML = `<span class="f-brand-mark" aria-hidden="true">
     <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
       <path d="M3 20 L14 24 L25 20 L25 9 L14 13 L3 9 Z" fill="#fffdf7" stroke="#25292e" stroke-width="1.8" stroke-linejoin="round"/>
@@ -47,14 +51,10 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
       <path d="M8 15 L14 4 L20 15 Z" fill="#e6a23c" stroke="#25292e" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>
   </span><span class="f-brand-name">Foldorio</span>`;
+  brand.addEventListener('click', () => callbacks.onOpenWorlds());
+  left.append(brand);
 
-  const worldsBtn = el('button', 'f-btn f-btn-ghost f-worlds-quick', {
-    type: 'button',
-  });
-  worldsBtn.addEventListener('click', () => callbacks.onOpenWorlds());
-  left.append(brand, worldsBtn);
-
-  // Center: 2-Tab Segmented Control
+  // Center: 2-Tab Segmented Control (Build | Print)
   const center = el('nav', 'f-seg-control', { role: 'tablist', 'aria-label': 'Workspace' });
   const tabBuild = el('button', 'f-seg-btn', {
     type: 'button',
@@ -70,7 +70,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   tabPrint.addEventListener('click', () => callbacks.onSelectTab('print'));
   center.append(tabBuild, tabPrint);
 
-  // Right: Budget Pill + History + Secondary Controls / Responsive More Popover
+  // Right: Calm Sheet Pill + History + Desktop primary tools + Studio Menu (⋯)
   const right = el('div', 'f-topbar-right');
 
   const budgetWrap = el('div', 'f-budget-wrap');
@@ -93,8 +93,8 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     }
   };
 
-  // More (⋯) overflow menu for Tablet Landscape secondary icons & Mobile/Tablet Portrait tools
-  const moreWrap = el('div', 'f-topbar-more-wrap hidden');
+  // Studio Menu (⋯) popover — always available on Desktop & Mobile for calm secondary tools
+  const moreWrap = el('div', 'f-topbar-more-wrap');
   const btnMore = el('button', 'f-icon-btn f-btn-topbar-more', {
     type: 'button',
     'data-testid': 'btn-topbar-more',
@@ -106,6 +106,11 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     role: 'menu',
     'data-testid': 'topbar-more-menu',
   });
+
+  const menuProjectHeading = el('div', 'f-more-section-label');
+  const menuProjectGroup = el('div', 'f-more-section');
+  const menuPrefsHeading = el('div', 'f-more-section-label');
+  const menuPrefsGroup = el('div', 'f-more-section');
 
   const setMoreOpen = (open: boolean): void => {
     moreOpen = open;
@@ -164,7 +169,6 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     callbacks.onOpenShare();
   });
 
-  const fileGroup = el('div', 'f-btn-group');
   const btnSave = el('button', 'f-icon-btn', {
     type: 'button',
     'data-testid': 'btn-save-json',
@@ -182,7 +186,6 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     closeMoreIfInside();
     callbacks.onOpenJson();
   });
-  fileGroup.append(btnSave, btnOpen);
 
   const historyGroup = el('div', 'f-btn-group f-history-group');
   const btnUndo = el('button', 'f-icon-btn', {
@@ -251,14 +254,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     if (typeof window === 'undefined') {
       return 'desktop';
     }
-    const w = window.innerWidth;
-    if (w < 900) {
-      return 'compact';
-    }
-    if (w < 1200) {
-      return 'tablet-landscape';
-    }
-    return 'desktop';
+    return window.innerWidth < 1024 ? 'compact' : 'desktop';
   }
 
   function applyOverflowTier(force = false): void {
@@ -274,55 +270,31 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     }
 
     if (tier === 'desktop') {
-      moreWrap.classList.add('hidden');
-      fileGroup.append(btnSave, btnOpen);
-      right.replaceChildren(
-        budgetWrap,
-        btnInstall,
-        btnShare,
-        fileGroup,
-        historyGroup,
-        btnMute,
-        btnFullscreen,
+      // Calm 7-item Desktop bar: Brand | [Build|Print] | [1 Sheet] [Undo/Redo] [Share] [Craft Pro] [⋯]
+      right.replaceChildren(budgetWrap, historyGroup, btnShare, btnCraftPro, moreWrap);
+      menuProjectGroup.replaceChildren(menuProjectHeading, btnSave, btnOpen);
+      menuPrefsGroup.replaceChildren(
+        menuPrefsHeading,
         btnLocale,
-        btnAbout,
-        btnCraftPro,
-        moreWrap,
-      );
-      morePopover.replaceChildren();
-    } else if (tier === 'tablet-landscape') {
-      moreWrap.classList.remove('hidden');
-      right.replaceChildren(
-        budgetWrap,
-        btnShare,
-        historyGroup,
-        btnLocale,
-        btnCraftPro,
-        moreWrap,
-      );
-      morePopover.replaceChildren(
-        btnSave,
-        btnOpen,
         btnMute,
         btnFullscreen,
         btnInstall,
         btnAbout,
       );
+      morePopover.replaceChildren(menuProjectGroup, menuPrefsGroup);
     } else {
-      // Compact (< 900px: Tablet Portrait, Phone Landscape, Phone Portrait)
-      moreWrap.classList.remove('hidden');
+      // Compact (< 1024px: Phone & Tablet): Brand | [Build|Print] | [•1] [Undo/Redo] [⋯]
       right.replaceChildren(budgetWrap, historyGroup, moreWrap);
-      morePopover.replaceChildren(
-        btnCraftPro,
-        btnShare,
+      menuProjectGroup.replaceChildren(menuProjectHeading, btnShare, btnSave, btnOpen, btnCraftPro);
+      menuPrefsGroup.replaceChildren(
+        menuPrefsHeading,
         btnLocale,
-        btnSave,
-        btnOpen,
         btnMute,
         btnFullscreen,
         btnInstall,
         btnAbout,
       );
+      morePopover.replaceChildren(menuProjectGroup, menuPrefsGroup);
     }
   }
 
@@ -349,7 +321,9 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
   function update(state: StudioAppState): void {
     applyOverflowTier();
     const loc = state.locale;
-    worldsBtn.textContent = t(loc, 'btnWorlds');
+    brand.title = t(loc, 'paletteTabWorlds');
+    brand.setAttribute('aria-label', `${t(loc, 'appName')} — ${t(loc, 'paletteTabWorlds')}`);
+
     tabBuild.innerHTML = `<span class="f-seg-label-full">${t(loc, 'tabBuildWorld')}</span><span class="f-seg-label-short">${t(loc, 'tabBuildShort')}</span>`;
     tabPrint.innerHTML = `<span class="f-seg-label-full">${t(loc, 'tabPrintSheet')}</span><span class="f-seg-label-short">${t(loc, 'tabPrintShort')}</span>`;
 
@@ -358,13 +332,15 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     tabBuild.setAttribute('aria-selected', String(state.activeTab === 'build'));
     tabPrint.setAttribute('aria-selected', String(state.activeTab === 'print'));
 
-    // More button localized label
+    // Studio Menu labels
     const moreLabel = t(loc, 'btnMoreTools');
     btnMore.title = moreLabel;
     btnMore.setAttribute('aria-label', moreLabel);
     morePopover.setAttribute('aria-label', moreLabel);
+    menuProjectHeading.textContent = t(loc, 'topMenuProjectSection');
+    menuPrefsHeading.textContent = t(loc, 'topMenuPrefsSection');
 
-    // Budget pill
+    // Calm Sheet Status Pill (ZERO build minutes!)
     const b = state.budget;
     const sheetWord = b.sheets === 1 ? t(loc, 'budgetSheetSingular') : t(loc, 'budgetSheetPlural');
     const safetyText =
@@ -374,31 +350,35 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
           ? t(loc, 'budgetTrickyCuts')
           : t(loc, 'budgetMakerOnly');
 
+    // Never turn amber/coral due to synthetic craft minutes — only real sheets, cuts, or collisions
+    const hasCollision = !state.report.valid;
     const worstBand =
-      b.sheetBand === 'coral' || b.minuteBand === 'coral' || b.scissorsSafe === 'maker-only'
+      hasCollision || b.sheetBand === 'coral' || b.scissorsSafe === 'maker-only'
         ? 'coral'
-        : b.sheetBand === 'amber' || b.minuteBand === 'amber' || b.scissorsSafe === 'tricky-cuts'
+        : b.sheetBand === 'amber' || b.scissorsSafe === 'tricky-cuts'
           ? 'amber'
           : 'green';
 
-    const budgetSummaryText = `${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')} · ${safetyText}`;
-    const budgetCompactText = `${b.sheets} ${sheetWord} · ${b.minutes} ${t(loc, 'budgetMinutesShort')}`;
-    budgetPill.dataset.band = worstBand;
-    budgetPill.setAttribute('aria-label', `${t(loc, 'budgetPopoverTitle')}: ${budgetSummaryText}`);
-    budgetPopover.setAttribute('aria-label', t(loc, 'budgetPopoverTitle'));
-    budgetPill.innerHTML = `<span class="f-budget-dot"></span><span class="f-budget-text f-budget-text-full">${budgetSummaryText}</span><span class="f-budget-text f-budget-text-compact">${budgetCompactText}</span><span class="f-budget-text f-budget-text-mini">${b.sheets}</span>`;
+    const pillFullText =
+      b.scissorsSafe === 'scissors-safe'
+        ? `${b.sheets} ${sheetWord}`
+        : `${b.sheets} ${sheetWord} · ${safetyText}`;
+    const pillCompactText = `${b.sheets} ${sheetWord}`;
 
-    // Popover breakdown
-    const coloringLine =
-      b.coloringNoteMinutes && b.coloringNoteMinutes > 0
-        ? `<div class="f-pop-note">${t(loc, 'budgetColoringExtra')}</div>`
-        : '';
+    budgetPill.dataset.band = worstBand;
+    budgetPill.setAttribute(
+      'aria-label',
+      `${t(loc, 'budgetPopoverTitle')}: ${b.sheets} ${sheetWord} · ${safetyText}`,
+    );
+    budgetPopover.setAttribute('aria-label', t(loc, 'budgetPopoverTitle'));
+    budgetPill.innerHTML = `<span class="f-budget-dot"></span><span class="f-budget-text f-budget-text-full">${pillFullText}</span><span class="f-budget-text f-budget-text-compact">${pillCompactText}</span><span class="f-budget-text f-budget-text-mini">${b.sheets}</span>`;
+
+    // Calm Print Overview Popover (ZERO minutes!)
     const bookSummaryLine =
       state.book && state.bookBudget
         ? `<div class="f-pop-book-note">${t(loc, 'bookSheetSummary')
             .replace('{spreads}', String(state.bookBudget.spreadCount))
-            .replace('{sheets}', String(state.bookBudget.totalSheets))
-            .replace('{minutes}', String(state.bookBudget.totalMinutes))}</div>`
+            .replace('{sheets}', String(state.bookBudget.totalSheets))}</div>`
         : '';
     const hasFoldGuidePieces = state.flatNet.pieces.some((p) => p.kind !== 'stage-base');
     const foldGuideNoteLine = hasFoldGuidePieces
@@ -408,8 +388,8 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     budgetPopover.innerHTML = `
       <div class="f-pop-title">${t(loc, 'budgetPopoverTitle')}</div>
       <div class="f-pop-grid">
-        <span>${b.sheets} ${sheetWord}</span>
-        <strong>${b.minutes} ${t(loc, 'budgetMinutesShort')}</strong>
+        <span>${t(loc, 'printToggleCutoutsTitle')}</span>
+        <strong>${b.sheets} ${sheetWord}</strong>
         <span>${t(loc, 'budgetCutPiecesLabel')}</span>
         <strong>${b.cutPieceCount}</strong>
         <span>${t(loc, 'budgetGlueTabsLabel')}</span>
@@ -418,7 +398,6 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
       <div class="f-pop-badge" data-band="${worstBand}">${safetyText}</div>
       ${foldGuideNoteLine}
       ${bookSummaryLine}
-      ${coloringLine}
     `;
     if (hasIssues) {
       const tidyBtn = el('button', 'f-btn f-btn-primary f-pop-tidy', { type: 'button' });
@@ -430,7 +409,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
       budgetPopover.append(tidyBtn);
     }
 
-    // Subtle platform-aware Install helper button (auto-hidden in standalone or once dismissed)
+    // Install helper (inside Studio Menu, auto-hidden when standalone or dismissed)
     const pwa = state.pwaStatus;
     const showInstall =
       !pwa.dismissed &&
@@ -439,9 +418,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     if (showInstall) {
       const fullLabel =
         pwa.mode === 'in-app' ? t(loc, 'pwaInAppBtn') : t(loc, 'pwaInstallBtn');
-      const shortLabel =
-        pwa.mode === 'in-app' ? t(loc, 'pwaInAppBtn') : t(loc, 'pwaInstallShortBtn');
-      btnInstall.innerHTML = `${ICONS.installApp}<span class="f-install-btn-label">${shortLabel}</span><span class="f-more-item-label">${fullLabel}</span>`;
+      btnInstall.innerHTML = `${ICONS.installApp}<span class="f-more-item-label">${fullLabel}</span>`;
       btnInstall.title = fullLabel;
       btnInstall.setAttribute('aria-label', fullLabel);
       btnInstall.dataset.pwaMode = pwa.mode;
@@ -479,7 +456,7 @@ export function createTopBar(callbacks: TopBarCallbacks): TopBarComponent {
     btnMute.setAttribute('aria-pressed', String(state.muted));
     btnMute.classList.toggle('is-muted', state.muted);
 
-    // Optional Fullscreen (hidden on unsupported browsers such as iPhone Safari)
+    // Optional Fullscreen
     btnFullscreen.classList.toggle('hidden', !state.fullscreenSupported);
     if (state.fullscreenSupported) {
       const fsLabel = state.isFullscreen

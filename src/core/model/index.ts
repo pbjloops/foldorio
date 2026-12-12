@@ -31,7 +31,7 @@ import {
 import { isWinAnsiString, roundDeg, roundMm } from '../geometry/index.ts';
 import { isValidCustomImageDataUrl } from '../custom/index.ts';
 
-const VALID_PAPER_STOCK_IDS = new Set<PaperStockId>(['school-160', 'cardstock-250']);
+const VALID_PAPER_STOCK_IDS = new Set<PaperStockId>(['office-80', 'school-160', 'cardstock-250']);
 const VALID_STAGE_PRESETS = new Set<StagePresetId>(['classroom-1sheet', 'standard', 'custom']);
 const VALID_PAGE_SIZES = new Set<PageSizeId>(['A4', 'LETTER']);
 const VALID_COLOR_MODES = new Set<PrintColorMode>(['color', 'coloring-page']);
@@ -73,8 +73,9 @@ const VALID_COLOR_ROLES = new Set<ColorRole>([
 const VALID_TAB_PLACEMENTS = new Set<StageTabPlacement>(['inward', 'outward']);
 
 const PAPER_STOCK_BY_ID: Readonly<Record<PaperStockId, PaperStockSpec>> = {
-  'school-160': PAPER_STOCK_PRESETS[0]!,
-  'cardstock-250': PAPER_STOCK_PRESETS[1]!,
+  'office-80': PAPER_STOCK_PRESETS[0]!,
+  'school-160': PAPER_STOCK_PRESETS[1]!,
+  'cardstock-250': PAPER_STOCK_PRESETS[2]!,
 };
 
 export function getPaperStock(id: PaperStockId): PaperStockSpec {
@@ -311,7 +312,7 @@ export function validateDocumentSchema(
       typeof st.paperStockId !== 'string' ||
       !VALID_PAPER_STOCK_IDS.has(st.paperStockId as PaperStockId)
     ) {
-      errors.push('stage.paperStockId must be school-160 or cardstock-250');
+      errors.push('stage.paperStockId must be office-80, school-160, or cardstock-250');
     }
     if (!isFiniteNumber(st.edgeMarginMm) || st.edgeMarginMm < 1 || st.edgeMarginMm > 20) {
       errors.push('stage.edgeMarginMm must be a finite number in [1, 20]');

@@ -432,6 +432,22 @@ export interface I18nDictionary {
   readonly aboutSupportNote: string;
   readonly aboutLinkImpressum: string;
   readonly aboutLinkPrivacy: string;
+
+  // Foldorio v2.0 — Mobile-First Studio, Calm Print & 80 gsm Support
+  readonly btnAddPieces: string;
+  readonly btnDone: string;
+  readonly btnViewOptions: string;
+  readonly viewPopoverCameraLabel: string;
+  readonly viewPopoverLightLabel: string;
+  readonly printPaperAnyTip: string;
+  readonly printPaper80Label: string;
+  readonly printPhoneTabOptions: string;
+  readonly printPhoneTabPreview: string;
+  readonly printMoreSectionTitle: string;
+  readonly libraryBackToScenes: string;
+  readonly sceneSetActionsLabel: string;
+  readonly topMenuProjectSection: string;
+  readonly topMenuPrefsSection: string;
 }
 
 export type I18nKey = keyof I18nDictionary;

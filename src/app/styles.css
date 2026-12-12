@@ -1911,6 +1911,8 @@ button:disabled {
   .f-build-view,
   .f-pro-drawer,
   .f-print-controls,
+  .f-print-phone-switcher-bar,
+  .f-print-sticky-actions,
   .f-print-preview-toolbar,
   .f-svg-sheet-label,
   .f-toast,
@@ -1918,7 +1920,9 @@ button:disabled {
     display: none !important;
   }
 
-  .f-print-view {
+  .f-print-view,
+  .f-print-split-body,
+  .f-print-preview-pane {
     display: block !important;
   }
 
@@ -4363,13 +4367,603 @@ button:disabled {
   text-decoration: underline;
 }
 
-/* ── Unified Multi-Device Responsive Breakpoints ──────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Foldorio v2.0 — Sunlit Canvas Design System & Phone-First Architecture
+ * ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Tablet Portrait & Phone (< 900px) — Compact Top Bar, Unified Print Scroll, Overlay Craft Pro */
+:root {
+  --f-topbar-h: 56px;
+  --f-surface-glass: rgba(255, 253, 247, 0.92);
+}
+
+/* ── v2.0 Calm Top Bar & Grouped Studio Menu ──────────────────────────────── */
+
+.f-topbar {
+  min-height: calc(var(--f-topbar-h) + env(safe-area-inset-top, 0px));
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.f-brand-btn {
+  border: 1.5px solid transparent;
+  background: transparent;
+  border-radius: var(--f-radius-sm);
+  min-height: 44px;
+  padding: 0 8px 0 4px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.f-brand-btn:hover {
+  background: var(--f-surface-alt);
+  border-color: var(--f-birch);
+}
+
+.f-topbar-more-popover {
+  width: min(268px, calc(100vw - 16px));
+  gap: 10px;
+  padding: 12px;
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.f-more-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.f-more-section + .f-more-section {
+  padding-top: 10px;
+  border-top: 1px solid var(--f-birch);
+}
+
+.f-more-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--f-ink-muted);
+  padding: 0 6px 2px;
+}
+
+/* ── v2.0 Palette: Unified Filter + Cutout Strip & Compact Saved Scenes Bar ─ */
+
+.f-palette-unified-bar {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  background: var(--f-surface-alt);
+  border-bottom: 1.5px solid var(--f-birch);
+  z-index: 22;
+}
+
+.f-palette-unified-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.f-palette-unified-strip .f-chip-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.f-palette-unified-strip .f-theme-scope-chip.is-active {
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+}
+
+.f-palette-unified-strip .f-theme-scope-chip.is-active .f-theme-scope-star {
+  color: #ffe299;
+}
+
+.f-palette-unified-strip .f-theme-picker-trigger {
+  width: auto;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface);
+  color: var(--f-ink);
+  gap: 5px;
+}
+
+.f-palette-unified-strip .f-theme-trigger-name {
+  display: none;
+}
+
+.f-palette-unified-strip .f-custom-cta-chip {
+  flex: 1 1 auto;
+  background: var(--f-surface);
+  border-color: var(--f-birch-deep);
+  color: var(--f-ink);
+}
+
+.f-palette-unified-strip .f-custom-cta-chip:hover {
+  border-color: var(--f-sage);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-unified-divider {
+  display: none;
+}
+
+.f-palette-unified-bar .f-theme-picker-popover {
+  top: calc(100% + 4px);
+  left: 8px;
+  right: 8px;
+  max-height: min(320px, 50dvh);
+  overflow-y: auto;
+}
+
+/* Compact 1-row Saved Scenes quick bar (preset worlds visible immediately below!) */
+
+.f-saved-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.f-saved-toggle-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0 10px;
+  gap: 7px;
+  background: var(--f-surface-alt);
+  border-color: var(--f-birch);
+  font-size: 12.5px;
+}
+
+.f-saved-toggle-btn.is-active {
+  border-color: var(--f-sage);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.f-saved-toggle-icon {
+  display: inline-flex;
+  color: var(--f-marigold);
+  flex: 0 0 auto;
+}
+
+.f-saved-toggle-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f-saved-toggle-caret {
+  display: inline-flex;
+  flex: 0 0 auto;
+  transition: transform 150ms ease;
+}
+
+.f-saved-toggle-btn.is-active .f-saved-toggle-caret {
+  transform: rotate(180deg);
+}
+
+.f-saved-save-icon-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  background: var(--f-sage);
+  border-color: var(--f-sage);
+  color: #fffdf7;
+}
+
+.f-saved-save-icon-btn:hover {
+  background: var(--f-sage-hover);
+}
+
+/* ── v2.0 Single-Row Multi-Scene Switcher Bar & Popover ───────────────────── */
+
+.f-book-spread-bar {
+  flex-wrap: nowrap;
+  overflow: visible;
+  padding: 5px 10px;
+  gap: 8px;
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.f-book-bar-actions {
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+}
+
+.f-book-more-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.f-book-actions-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(220px, calc(100vw - 24px));
+  padding: 8px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--f-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 65;
+}
+
+.f-book-menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 10px;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* ── v2.0 Sleek Single-Row Fold Dock & Floating View/Mood Corner Pill ─────── */
+
+.f-foldbar-wrap {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.f-fold-dock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.f-dock-add-btn {
+  display: none;
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: var(--f-shadow-md);
+}
+
+.f-foldbar {
+  flex-direction: row;
+  align-items: center;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.f-fold-detents {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.f-fold-detent-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.f-fold-slider-row {
+  width: 100%;
+  gap: 8px;
+}
+
+.f-fold-slider {
+  min-width: 120px;
+}
+
+.f-fold-readout {
+  min-width: 40px;
+  font-size: 14px;
+}
+
+.f-fold-test-btn {
+  border-radius: 999px;
+  padding: 0 14px;
+}
+
+/* Floating Stage Corner View & Lighting Popover */
+
+.f-stage-view-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 22;
+}
+
+.f-stage-view-pill {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--f-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: var(--f-shadow-sm);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.f-stage-view-pill:hover,
+.f-stage-view-pill.is-active {
+  border-color: var(--f-sage);
+  color: var(--f-sage);
+}
+
+.f-stage-view-icon,
+.f-stage-view-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.f-stage-view-pill.is-active .f-stage-view-caret {
+  transform: rotate(180deg);
+}
+
+.f-stage-view-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--f-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 65;
+}
+
+.f-view-pop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f-view-pop-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--f-ink-muted);
+}
+
+.f-light-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Floating Stage Pending Banner (when phone sheet auto-collapses for tap-to-place) */
+
+.f-stage-pending-banner {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: var(--f-sage);
+  color: #fffdf7;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: var(--f-shadow-md);
+  max-width: calc(100% - 76px);
+}
+
+.f-stage-pending-banner .f-btn-ghost {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fffdf7;
+  border-radius: 999px;
+}
+
+/* ── v2.0 Selection Bar: Sleek Desktop Pill + 2-Row Mobile Bar ────────────── */
+
+.f-selection-pill {
+  background: var(--f-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.f-sel-header-group,
+.f-sel-controls-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.f-sel-close-btn {
+  display: none;
+  border-radius: 999px;
+}
+
+/* ── v2.0 Print Studio (Desktop Grid + Phone Options/Preview & Sticky CTA) ── */
+
+.f-print-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 396px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: var(--f-bg);
+}
+
+.f-print-phone-switcher-bar {
+  display: none;
+}
+
+.f-print-split-body {
+  display: contents;
+}
+
+.f-print-preview-pane {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.f-print-controls {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-left: 1.5px solid var(--f-birch);
+  background: var(--f-surface);
+}
+
+.f-print-controls-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px calc(16px + env(safe-area-inset-right, 0px)) 16px 16px;
+}
+
+.f-print-sticky-actions {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px calc(16px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
+  background: var(--f-surface);
+  border-left: 1.5px solid var(--f-birch);
+  border-top: 1.5px solid var(--f-birch);
+  box-shadow: 0 -4px 16px rgba(42, 34, 24, 0.06);
+  z-index: 10;
+}
+
+.f-print-paper-tip {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--f-radius-sm);
+  background: var(--f-surface-alt);
+  color: var(--f-ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.f-spine-weight-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--f-radius-sm);
+  background: var(--f-surface);
+  border: 1px solid var(--f-birch);
+}
+
+.f-print-more-details {
+  border-radius: var(--f-radius-md);
+  border: 1.5px solid var(--f-birch);
+  background: var(--f-surface-alt);
+  overflow: hidden;
+}
+
+.f-print-more-summary {
+  min-height: 44px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--f-ink);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.f-print-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.f-print-more-summary::after {
+  content: '▾';
+  font-size: 13px;
+  color: var(--f-ink-muted);
+  transition: transform 150ms ease;
+}
+
+.f-print-more-details[open] .f-print-more-summary::after {
+  transform: rotate(180deg);
+}
+
+.f-print-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+/* ── Desktop Floating Studio Card Polish (>= 1100px) ──────────────────────── */
+
+@media (min-width: 1100px) {
+  .f-build-view {
+    background: var(--f-bg);
+  }
+
+  .f-palette {
+    width: 284px;
+    flex: 0 0 284px;
+    background: var(--f-surface-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+/* ── Unified Multi-Device Responsive Breakpoints (v2.0) ───────────────────── */
+
+/* Compact Top Bar, Overlay Craft Pro & Tabbed Phone Print (< 900px) */
 @media (max-width: 899px) {
   .f-topbar {
     flex-wrap: nowrap;
-    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    min-height: calc(52px + env(safe-area-inset-top, 0px));
     gap: 6px;
     padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0
       calc(8px + env(safe-area-inset-left, 0px));
@@ -4383,20 +4977,11 @@ button:disabled {
     display: inline;
   }
 
-  .f-foldbar-group-divider {
-    display: inline-block;
-  }
-
-  .f-foldbar-chips-strip {
-    justify-content: flex-start;
-    gap: 5px;
-  }
-
   .f-pro-backdrop {
     display: block;
     position: absolute;
     inset: 0;
-    z-index: 24;
+    z-index: 44;
     background: rgba(37, 41, 46, 0.34);
   }
 
@@ -4407,173 +4992,375 @@ button:disabled {
     bottom: 0;
     width: min(320px, 92vw);
     flex: none;
-    z-index: 25;
+    z-index: 45;
     box-shadow: var(--f-shadow-lg);
   }
 
-  /* Unified smooth Print Sheet scroll (zero nested scroll traps) */
+  /* Phone / Tablet Portrait Print Studio: Clean Options | Preview Switcher + Sticky Actions */
   .f-print-view {
+    display: flex;
     flex-direction: column;
+    overflow: hidden;
+  }
+
+  .f-print-phone-switcher-bar {
+    display: block;
+    flex: 0 0 auto;
+    padding: 8px 12px 6px;
+    background: var(--f-bg);
+    border-bottom: 1px solid var(--f-birch);
+  }
+
+  .f-print-phone-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: var(--f-radius-md);
+    background: var(--f-surface-alt);
+    border: 1.5px solid var(--f-birch);
+  }
+
+  .f-print-phone-tab {
+    min-height: 44px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--f-ink-muted);
+    transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .f-print-phone-tab.is-active {
+    background: var(--f-surface);
+    color: var(--f-sage);
+    box-shadow: var(--f-shadow-sm);
+  }
+
+  .f-print-split-body {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
   }
 
+  .f-print-view[data-phone-pane='options'] .f-print-preview-pane {
+    display: none;
+  }
+
+  .f-print-view[data-phone-pane='preview'] .f-print-controls {
+    display: none;
+  }
+
   .f-print-preview-pane {
-    flex: 0 0 auto;
     overflow: visible;
-    padding: 12px;
+    padding: 10px 12px 20px;
   }
 
   .f-print-preview-container {
-    flex: 0 0 auto;
     overflow: visible;
     padding: 4px 0 12px;
   }
 
   .f-print-controls {
-    flex: 0 0 auto;
-    min-width: 0;
-    max-width: none;
     width: 100%;
     overflow: visible;
     border-left: none;
-    border-top: 1.5px solid var(--f-birch);
-    padding: 14px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+    background: var(--f-bg);
+  }
+
+  .f-print-controls-scroll {
+    padding: 12px 12px 20px;
+    gap: 14px;
+  }
+
+  .f-print-sticky-actions {
+    flex: 0 0 auto;
+    flex-direction: row;
+    border-left: none;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .f-print-sticky-actions .f-btn-lg {
+    flex: 1 1 0;
+    min-height: 46px;
+    font-size: 13.5px;
+    padding: 6px 10px;
   }
 }
 
-/* Portrait Bottom Sheet Palette (Tablet Portrait 768x1024 & Phone Portrait 360/390) */
+/* Phone & Tablet Portrait: Full-Screen 3D Craft Desk + Frosted Bottom Sheet Overlay + Bottom Dock */
 @media (max-width: 899px) and (min-height: 501px) {
   .f-build-view {
-    flex-direction: column-reverse;
+    position: relative;
+    flex-direction: column;
   }
 
   .f-stage-area {
     flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  .f-palette {
     width: 100%;
-    flex: 0 0 37%;
-    height: 37%;
-    max-height: 316px;
+    height: 100%;
     min-height: 0;
-    overflow: hidden;
+  }
+
+  /* Translucent Floating Bottom Sheet (opens on "+ Add", disappears completely when collapsed -> 78% stage!) */
+  .f-palette {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: min(60dvh, 470px);
+    max-height: 68dvh;
+    flex: none;
     border-right: none;
-    border-top: 1.5px solid var(--f-birch);
+    border-top: 1.5px solid var(--f-birch-deep);
+    border-radius: 22px 22px 0 0;
+    background: var(--f-surface-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 -12px 34px rgba(37, 41, 46, 0.18);
+    z-index: 35;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  .f-palette .f-custom-cta-bar {
-    padding: 6px 10px;
-  }
-
-  .f-palette .f-theme-picker-header {
-    padding: 6px 10px;
-    gap: 4px;
-  }
-
-  .f-palette .f-palette-body {
-    padding: 10px;
+  .f-palette.is-collapsed {
+    display: none !important;
   }
 
   .f-palette-handle-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 auto;
+    position: relative;
+    min-height: 44px;
+    padding: 4px 12px;
     border-bottom: 1px solid var(--f-birch);
-    background: var(--f-surface-alt);
-  }
-
-  .f-palette.is-collapsed {
+    background: transparent;
     flex: 0 0 auto;
-    height: auto;
-    max-height: none;
   }
 
-  .f-palette.is-collapsed > :not(.f-palette-handle-row) {
-    display: none !important;
+  .f-palette-handle-pill {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--f-birch-deep);
   }
 
-  .f-palette.is-collapsed .f-palette-toggle-chevron {
-    transform: rotate(180deg);
+  .f-palette-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    color: var(--f-sage);
   }
 
+  .f-palette-tabs {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+
+  .f-palette-unified-strip {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .f-palette-unified-strip .f-custom-cta-chip {
+    flex: 0 0 44px;
+    padding: 0;
+  }
+
+  .f-palette-unified-strip .f-custom-cta-label {
+    display: none;
+  }
+
+  .f-palette-body {
+    padding: 10px 12px 16px;
+  }
+
+  /* Spacious 2-col (or 3-col on wide portrait tablet) vertical grid so 6+ cards show IMMEDIATELY! */
   .f-world-grid,
   .f-recipe-grid {
-    display: flex;
-    overflow-x: auto;
-    gap: 10px;
-    padding-bottom: 4px;
-    -webkit-overflow-scrolling: touch;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible;
+    padding-bottom: 0;
   }
 
   .f-world-card,
   .f-recipe-card {
-    flex: 0 0 124px;
-    touch-action: pan-x;
+    flex: none;
+    min-height: 86px;
+    padding: 8px 6px;
+    touch-action: pan-y;
   }
 
   .f-world-card-wide {
-    flex: 0 0 140px;
-    flex-direction: column;
+    grid-column: 1 / -1;
+    flex-direction: row;
+    min-height: 58px;
+  }
+
+  /* Bottom Floating Dock: [+ Add] + Inline Fold Scrubber */
+  .f-foldbar-wrap {
+    left: 10px;
+    right: 10px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .f-foldbar-wrap.has-selection,
+  .f-foldbar-wrap.is-palette-open {
+    display: none !important;
+  }
+
+  .f-dock-add-btn {
+    display: inline-flex;
+  }
+
+  .f-foldbar {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 2px 6px 2px 12px;
   }
 }
 
-/* Compact Selection Pill & Scrollable Rows on Phones (< 720px) */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) {
+  .f-world-grid,
+  .f-recipe-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Phone Selection Bar: Bottom-Anchored 2-Row Full-Visibility Action Card (< 720px) */
 @media (max-width: 719px) {
+  .f-fold-detents {
+    display: none;
+  }
+
+  .f-fold-slider {
+    min-width: 64px;
+  }
+
+  /* Stage HUD spans top (warnings/pending banner) to bottom (2-row Selection Bar) cleanly */
   .f-stage-top-hud {
-    top: 6px;
-    left: 6px;
-    right: 6px;
-    gap: 4px;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .f-stage-pending-banner,
+  .f-warning-banner {
+    order: 1;
   }
 
   .f-selection-pill {
-    padding: 6px 8px;
-    gap: 4px;
+    order: 2;
+    margin-top: auto;
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    overflow: hidden;
-    border-radius: var(--f-radius-md);
+    padding: 8px 10px;
+    gap: 6px;
+    border-radius: 18px;
+    box-shadow: var(--f-shadow-lg);
+    overflow: visible;
   }
 
   .f-sel-main-row {
     width: 100%;
-    min-width: 0;
-    max-width: 100%;
+    flex-direction: column;
+    align-items: stretch;
     flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
     gap: 6px;
+    overflow: visible;
   }
 
-  .f-sel-main-row::-webkit-scrollbar,
-  .f-sel-backdrop-row::-webkit-scrollbar,
-  .f-sel-caption-tools::-webkit-scrollbar {
+  .f-sel-header-group {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .f-sel-title {
+    flex: 1 1 72px;
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .f-sel-swatches {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 1px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .f-sel-swatches::-webkit-scrollbar {
     display: none;
   }
 
-  .f-sel-swatches,
-  .f-sel-swatches-inner,
-  .f-sel-backdrop-swatches,
-  .f-sel-caption-swatches,
-  .f-scale-stepper,
-  .f-sel-group {
+  .f-sel-swatches-inner {
     flex-wrap: nowrap;
-    flex-shrink: 0;
+    gap: 1px;
+  }
+
+  .f-swatch-btn {
+    width: 28px;
+    min-width: 28px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .f-swatch-dot,
+  .f-swatch-reset-dot {
+    width: 21px;
+    height: 21px;
+  }
+
+  .f-sel-close-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    background: var(--f-surface-alt);
+    border-color: var(--f-birch);
+  }
+
+  .f-sel-controls-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--f-birch);
   }
 
   .f-sel-backdrop-row {
     width: 100%;
     min-width: 0;
-    max-width: 100%;
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
@@ -4583,10 +5370,14 @@ button:disabled {
     padding-top: 4px;
   }
 
+  .f-sel-backdrop-row::-webkit-scrollbar,
+  .f-sel-caption-tools::-webkit-scrollbar {
+    display: none;
+  }
+
   .f-sel-caption-controls {
     width: 100%;
     min-width: 0;
-    max-width: 100%;
     gap: 5px;
   }
 
@@ -4604,12 +5395,10 @@ button:disabled {
   .f-sel-caption-tools {
     width: 100%;
     min-width: 0;
-    max-width: 100%;
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
     scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
     touch-action: pan-x;
     gap: 6px;
   }
@@ -4621,10 +5410,10 @@ button:disabled {
   }
 }
 
-/* Phone Portrait (< 640px) — Slim Brand Mark, Viewport-Safe Popovers, Clean Print Tabs & Modals */
+/* Phone Portrait (< 640px) — Slim Brand Mark, Compact View Corner & Modals */
 @media (max-width: 639px) {
   .f-topbar {
-    min-height: calc(54px + env(safe-area-inset-top, 0px));
+    min-height: calc(50px + env(safe-area-inset-top, 0px));
     gap: 4px;
     padding: env(safe-area-inset-top, 0px) calc(6px + env(safe-area-inset-right, 0px)) 0
       calc(6px + env(safe-area-inset-left, 0px));
@@ -4634,6 +5423,21 @@ button:disabled {
     display: none;
   }
 
+  .f-stage-view-label,
+  .f-fold-test-label {
+    display: none;
+  }
+
+  .f-fold-test-btn {
+    padding: 0;
+    min-width: 44px;
+    width: 44px;
+  }
+
+  .f-stage-view-pill {
+    padding: 0 10px;
+  }
+
   .f-topbar-left,
   .f-topbar-right {
     gap: 4px;
@@ -4641,7 +5445,7 @@ button:disabled {
 
   .f-budget-popover {
     position: fixed;
-    top: calc(58px + env(safe-area-inset-top, 0px));
+    top: calc(56px + env(safe-area-inset-top, 0px));
     right: 8px;
     left: auto;
     width: min(280px, calc(100vw - 16px));
@@ -4651,17 +5455,25 @@ button:disabled {
 
   .f-print-preview-switcher {
     width: 100%;
-    border-radius: var(--f-radius-md);
-    justify-content: center;
-    padding: 4px;
-    gap: 4px;
+    border-radius: 999px;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .f-print-preview-switcher::-webkit-scrollbar {
+    display: none;
   }
 
   .f-preview-tab-btn {
     flex: 1 1 auto;
-    padding: 6px 10px;
-    font-size: 12px;
-    white-space: normal;
+    min-width: 0;
+    padding: 0 7px;
+    font-size: 11px;
+    white-space: nowrap;
     text-align: center;
     line-height: 1.2;
   }
@@ -4735,7 +5547,7 @@ button:disabled {
   }
 }
 
-/* Narrow Phone Portrait (< 480px) — Mini Budget Dot+Count & Ultra-Clean Segmented Labels */
+/* Narrow Phone Portrait (< 480px) — Mini Sheet Count Dot & Ultra-Clean Segmented Labels */
 @media (max-width: 479px) {
   .f-topbar {
     gap: 3px;
@@ -4777,23 +5589,28 @@ button:disabled {
   }
 
   .f-seg-btn {
-    padding: 0 8px;
-    font-size: 12px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
 
   .f-history-group {
     gap: 3px;
+  }
+
+  .f-dock-add-btn {
+    padding: 0 13px;
+    font-size: 13px;
   }
 }
 
 /* Phone Landscape (max-height: 500px & min-width: 560px, e.g. 844x390) — Side-by-Side Collapsible Drawer */
 @media (max-height: 500px) and (min-width: 560px) {
   :root {
-    --f-topbar-h: 50px;
+    --f-topbar-h: 48px;
   }
 
   .f-topbar {
-    min-height: calc(50px + env(safe-area-inset-top, 0px));
+    min-height: calc(48px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0
       calc(8px + env(safe-area-inset-left, 0px));
   }
@@ -4809,8 +5626,8 @@ button:disabled {
   }
 
   .f-palette {
-    width: 272px;
-    flex: 0 0 272px;
+    width: 276px;
+    flex: 0 0 276px;
     height: 100%;
     max-height: none;
     overflow: hidden;
@@ -4896,90 +5713,30 @@ button:disabled {
     display: none !important;
   }
 
+  .f-foldbar-wrap {
+    bottom: 6px;
+    max-width: calc(100% - 16px);
+  }
+
+  .f-foldbar {
+    padding: 2px 8px;
+  }
+
   .f-stage-top-hud {
-    top: 4px;
+    top: 6px;
     left: 6px;
     right: 6px;
-    gap: 4px;
+    bottom: auto;
   }
 
   .f-selection-pill {
     padding: 4px 8px;
-    gap: 4px;
-    width: 100%;
-    min-width: 0;
+    width: auto;
     max-width: 100%;
-    overflow: hidden;
-    border-radius: var(--f-radius-md);
-  }
-
-  .f-sel-main-row,
-  .f-sel-backdrop-row,
-  .f-sel-caption-tools {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    touch-action: pan-x;
-    gap: 5px;
-  }
-
-  .f-sel-main-row::-webkit-scrollbar,
-  .f-sel-backdrop-row::-webkit-scrollbar,
-  .f-sel-caption-tools::-webkit-scrollbar {
-    display: none;
-  }
-
-  .f-sel-swatches,
-  .f-sel-swatches-inner,
-  .f-sel-backdrop-swatches,
-  .f-sel-caption-swatches,
-  .f-scale-stepper,
-  .f-sel-group {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-  }
-
-  .f-sel-backdrop-row {
-    padding-top: 3px;
-  }
-
-  .f-sel-caption-controls {
-    min-width: 0;
-    gap: 4px;
-  }
-
-  .f-sel-caption-inputs {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 5px;
-  }
-
-  .f-foldbar-wrap {
-    bottom: 4px;
-    max-width: calc(100% - 12px);
-  }
-
-  .f-foldbar {
-    padding: 4px 8px;
-    gap: 2px;
-    border-radius: var(--f-radius-md);
-  }
-
-  .f-foldbar-chips-strip {
-    justify-content: flex-start;
-    gap: 4px;
-  }
-
-  .f-foldbar-group-divider {
-    display: inline-block;
   }
 
   .f-book-spread-bar {
     padding: 3px 8px;
-    gap: 4px 6px;
   }
 
   .f-modal-backdrop {

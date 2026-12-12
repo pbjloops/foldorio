@@ -10,6 +10,7 @@ import { SCISSORS_SAFE_CONSTANTS } from '../../core/types.ts';
 import type {
   CraftProMechanismOverrides,
   FoldGuideStyle,
+  PaperStockId,
   ParallelStageMechanism,
   PopUpMechanism,
   StageTabPlacement,
@@ -27,6 +28,7 @@ export interface CraftProCallbacks {
   readonly onSnapSafe: (objectId: string) => void;
   readonly onToggleOverlay: (key: keyof StageDebugOverlays, enabled: boolean) => void;
   readonly onSetFoldGuideStyle: (style: FoldGuideStyle) => void;
+  readonly onSetPaperStock?: (stock: PaperStockId) => void;
   readonly onToggleCopierMargin: (enabled: boolean) => void;
   readonly onDownloadCricutSvg: () => void;
   readonly onDownloadCricutZip: () => void;
@@ -122,6 +124,26 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
   foldGuideRow.append(btnGuidesClean, btnGuidesMargin, btnGuidesOnPiece);
   const foldGuideHelper = el('p', 'f-pro-helper');
 
+  // Exact Paper Thickness (80 / 160 / 250 gsm) for makers & cardstock book spines
+  const paperWeightLabel = el('div', 'f-field-sublabel');
+  const paperWeightRow = el('div', 'f-choice-row f-choice-row-3');
+  const btnPaper80 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-weight-80',
+  });
+  const btnPaper160 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-weight-160',
+  });
+  const btnPaper250 = el('button', 'f-choice-btn', {
+    type: 'button',
+    'data-testid': 'print-weight-250',
+  });
+  btnPaper80.addEventListener('click', () => callbacks.onSetPaperStock?.('office-80'));
+  btnPaper160.addEventListener('click', () => callbacks.onSetPaperStock?.('school-160'));
+  btnPaper250.addEventListener('click', () => callbacks.onSetPaperStock?.('cardstock-250'));
+  paperWeightRow.append(btnPaper80, btnPaper160, btnPaper250);
+
   const copierLabel = el('label', 'f-pro-toggle-row');
   const copierInput = el('input', 'f-pro-checkbox', { type: 'checkbox' });
   const copierSpan = el('span');
@@ -146,6 +168,8 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
     foldGuideLabel,
     foldGuideRow,
     foldGuideHelper,
+    paperWeightLabel,
+    paperWeightRow,
     copierLabel,
     cricutRow,
   );
@@ -389,6 +413,18 @@ export function createCraftProDrawer(callbacks: CraftProCallbacks): CraftProComp
     btnGuidesClean.setAttribute('aria-pressed', String(activeFoldGuideStyle === 'clean'));
     btnGuidesMargin.setAttribute('aria-pressed', String(activeFoldGuideStyle === 'margin-ticks'));
     btnGuidesOnPiece.setAttribute('aria-pressed', String(activeFoldGuideStyle === 'on-piece'));
+
+    paperWeightLabel.textContent = t(loc, 'printPaperWeightLabel');
+    btnPaper80.textContent = loc === 'de' ? '80 g/m²' : '80 gsm';
+    btnPaper160.textContent = loc === 'de' ? '160 g/m²' : '160 gsm';
+    btnPaper250.textContent = loc === 'de' ? '250 g/m²' : '250 gsm';
+    const curPaper = state.document.stage.paperStockId;
+    btnPaper80.classList.toggle('is-active', curPaper === 'office-80');
+    btnPaper160.classList.toggle('is-active', curPaper === 'school-160');
+    btnPaper250.classList.toggle('is-active', curPaper === 'cardstock-250');
+    btnPaper80.setAttribute('aria-pressed', String(curPaper === 'office-80'));
+    btnPaper160.setAttribute('aria-pressed', String(curPaper === 'school-160'));
+    btnPaper250.setAttribute('aria-pressed', String(curPaper === 'cardstock-250'));
 
     copierSpan.textContent = t(loc, 'craftProCopierMarginLabel');
     copierInput.checked = state.document.print.marginMm >= SCISSORS_SAFE_CONSTANTS.COPIER_SAFE_MARGIN_MM;

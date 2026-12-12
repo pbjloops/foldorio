@@ -1365,7 +1365,7 @@ export function createStageMeshBuilder(
     targetGroup: THREE.Group,
     panel: SolvedPanel3D,
     colorMode: PrintColorMode,
-    gsm: 160 | 250,
+    gsm: 80 | 160 | 250,
     hit: StageSelectionHit,
     isBase: boolean,
     isSelected: boolean,
@@ -1393,7 +1393,7 @@ export function createStageMeshBuilder(
 
     const isColoring = colorMode === 'coloring-page';
     const paperBump = textureCache.getPaperBump(gsm);
-    const bumpScale = gsm === 250 ? 0.16 : 0.09;
+    const bumpScale = gsm === 250 ? 0.16 : gsm === 80 ? 0.045 : 0.09;
     const frontTexture = textureCache.getPanelTexture(panel, basis, colorMode);
 
     const stackLayer = panel.stackLayer ?? 0;
