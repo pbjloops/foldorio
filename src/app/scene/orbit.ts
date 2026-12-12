@@ -49,6 +49,10 @@ export interface CameraOrbitSnapshot {
 
 export interface OrbitController {
   readonly setPreset: (preset: CameraPresetId, immediate?: boolean) => void;
+  readonly focusTarget: (
+    point: { readonly x: number; readonly y: number; readonly z: number } | null,
+    immediate?: boolean,
+  ) => void;
   readonly setUnlockBackOrbit: (unlocked: boolean) => void;
   readonly onViewportResize: (aspect: number) => void;
   readonly cancelActiveDrag: () => boolean;
@@ -199,6 +203,7 @@ export function createOrbitController(
   hooks: OrbitInteractionHooks,
 ): OrbitController {
   let framing = computeAspectFraming(camera.aspect);
+  let activePreset: CameraPresetId = 'play';
   const state: CameraSphericalState = getScaledPresetState('play', framing);
   let unlockBackOrbit = false;
 
@@ -214,9 +219,6 @@ export function createOrbitController(
   let lastX = 0;
   let lastY = 0;
   let movedBeyondThreshold = false;
-  let lastPinchDist = 0;
-  let lastPinchMidX = 0;
-  let lastPinchMidY = 0;
 
   let dragRafId: number | null = null;
   let pendingDragX = 0;
@@ -324,10 +326,6 @@ export function createOrbitController(
 
   const beginPinchIfTwoPointers = (): boolean => {
     if (activePointers.size !== 2) return false;
-    const entries = Array.from(activePointers.values());
-    const p0 = entries[0];
-    const p1 = entries[1];
-    if (!p0 || !p1) return false;
 
     cancelPendingDragRaf();
     if (mode === 'item' && movedBeyondThreshold) {
@@ -335,11 +333,9 @@ export function createOrbitController(
     } else if (mode === 'resize') {
       hooks.onResizeDragEnd?.(lastX, lastY, movedBeyondThreshold, true);
     }
+    // Restrict accidental two-finger pinch zoom/pan on touch devices so camera framing stays predictable
     mode = 'pinch';
     cancelTween();
-    lastPinchDist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-    lastPinchMidX = (p0.x + p1.x) * 0.5;
-    lastPinchMidY = (p0.y + p1.y) * 0.5;
     return true;
   };
 
@@ -402,27 +398,8 @@ export function createOrbitController(
       return;
     }
 
-    if (mode === 'pinch' && activePointers.size >= 2) {
-      const entries = Array.from(activePointers.values());
-      const p0 = entries[0];
-      const p1 = entries[1];
-      if (!p0 || !p1) return;
-
-      const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-      const midX = (p0.x + p1.x) * 0.5;
-      const midY = (p0.y + p1.y) * 0.5;
-
-      if (lastPinchDist > 8 && dist > 8) {
-        const scale = lastPinchDist / dist;
-        state.radius = clamp(state.radius * scale, MIN_RADIUS_MM, framing.maxRadiusMm);
-      }
-      const dx = midX - lastPinchMidX;
-      const dy = midY - lastPinchMidY;
-      lastPinchDist = dist;
-      lastPinchMidX = midX;
-      lastPinchMidY = midY;
-
-      panByPixels(dx, dy);
+    if (mode === 'pinch') {
+      // Manual pinch-zoom is intentionally disabled so users never get stuck zoomed-in on mobile
       return;
     }
 
@@ -449,6 +426,7 @@ export function createOrbitController(
 
     if (mode === 'resize') {
       if (movedBeyondThreshold) {
+        cancelTween();
         scheduleDragMove(ev.clientX, ev.clientY);
       }
       return;
@@ -456,6 +434,7 @@ export function createOrbitController(
 
     if (mode === 'item') {
       if (movedBeyondThreshold) {
+        cancelTween();
         scheduleDragMove(ev.clientX, ev.clientY);
       }
       return;
@@ -541,12 +520,8 @@ export function createOrbitController(
   const onPointerCancel = (ev: PointerEvent): void => finishPointer(ev, true);
 
   const onWheel = (ev: WheelEvent): void => {
+    // Manual zoom is intentionally disabled — smart auto-focus handles closer inspection on selection
     ev.preventDefault();
-    cancelTween();
-    const zoomFactor = Math.exp(ev.deltaY * 0.0012);
-    state.radius = clamp(state.radius * zoomFactor, MIN_RADIUS_MM, framing.maxRadiusMm);
-    applyCameraState();
-    hooks.onCameraChange();
   };
 
   const onContextMenu = (ev: MouseEvent): void => {
@@ -561,7 +536,40 @@ export function createOrbitController(
   domElement.addEventListener('contextmenu', onContextMenu);
 
   const setPreset = (preset: CameraPresetId, immediate = false): void => {
+    activePreset = preset;
     const targetState = getScaledPresetState(preset, framing);
+    if (immediate) {
+      cancelTween();
+      Object.assign(state, targetState);
+      applyCameraState();
+      hooks.onCameraChange();
+      return;
+    }
+    tweenFrom = { ...state };
+    tweenTo = { ...targetState };
+    tweenStartMs = performance.now();
+    hooks.onCameraChange();
+  };
+
+  const focusTarget = (
+    point: { readonly x: number; readonly y: number; readonly z: number } | null,
+    immediate = false,
+  ): void => {
+    const base = getScaledPresetState(activePreset, framing);
+    const targetState: CameraSphericalState = point
+      ? {
+          phiDeg: activePreset === 'play' ? 54 : base.phiDeg,
+          thetaDeg:
+            activePreset === 'play'
+              ? clamp(point.x * 0.16 - 6, -28, 22)
+              : base.thetaDeg,
+          radius: clamp(base.radius * 0.74, MIN_RADIUS_MM, framing.maxRadiusMm),
+          targetX: clamp(point.x * 0.56, -56, 56),
+          targetY: clamp(point.y * 0.65, 12, 42),
+          targetZ: clamp(point.z * 0.48, -24, 40),
+        }
+      : base;
+
     if (immediate) {
       cancelTween();
       Object.assign(state, targetState);
@@ -677,6 +685,7 @@ export function createOrbitController(
 
   return {
     setPreset,
+    focusTarget,
     setUnlockBackOrbit,
     onViewportResize,
     cancelActiveDrag,

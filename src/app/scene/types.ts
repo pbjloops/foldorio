@@ -153,6 +153,10 @@ export interface Stage3DController {
   setDebugOverlays(overlays: StageDebugOverlays): void;
   /** Moves camera smoothly to one of the 3 kid-safe camera chips. */
   setCameraPreset(preset: CameraPresetId): void;
+  /** Smoothly shifts the projected 3D stage upward to stay centered above a mobile bottom sheet (px). */
+  setViewportBottomInsetPx?(insetPx: number, immediate?: boolean): void;
+  /** Smoothly focuses camera closer on the selected object/standee/decal, or returns to full view on null. */
+  focusSelection?(id: string | null, immediate?: boolean): void;
   /** Projects a client pointer coordinate onto the resting stage floor plane (y = 0) in mm. */
   projectPointerToStageMm(clientX: number, clientY: number): { readonly x: number; readonly z: number } | null;
   /** Projects a client pointer coordinate onto either the stage floor or hinged backdrop surface in mm. */

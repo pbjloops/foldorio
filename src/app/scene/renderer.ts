@@ -4,7 +4,6 @@
  * Sets up the craft-table environment:
  * - Warm parchment studio backdrop (#faf5eb)
  * - Birch plywood desk (#eadcc6 / #dfc9ab, roughness 0.86) with beveled ply edge
- * - Front Standee Craft Tray strip for standees gliding forward below 45°
  * - Warm key DirectionalLight (#fff6e5, 1.85) with tight 1024x1024 PCFSoftShadowMap
  * - Daylight-over-birch HemisphereLight (0.95) & subtle back rim (0.30)
  * - Dynamic spine crease shading deepening smoothly as theta -> 0°
@@ -35,6 +34,7 @@ export interface StudioRendererBundle {
   readonly settleLighting: () => void;
   readonly setWinterLightTarget: (active: boolean) => void;
   readonly stepLighting: (nowMs: number) => boolean;
+  readonly setViewOffsetY: (shiftUpPx: number) => void;
   readonly resize: (width: number, height: number) => void;
   readonly dispose: () => void;
 }
@@ -419,46 +419,6 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   bevelMesh.receiveShadow = true;
   deskGroup.add(bevelMesh);
 
-  // ── Front Standee Craft Tray Strip ─────────────────────────────────────────
-  const trayGroup = new THREE.Group();
-  trayGroup.name = 'standee-craft-tray';
-
-  const trayOuterGeo = new THREE.BoxGeometry(1, 0.36, 1);
-  const trayOuterMat = new THREE.MeshStandardMaterial({
-    color: '#dec6a5',
-    roughness: 0.85,
-    metalness: 0.0,
-  });
-  const trayOuterMesh = new THREE.Mesh(trayOuterGeo, trayOuterMat);
-  trayOuterMesh.position.set(0, -0.14, 0);
-  trayOuterMesh.receiveShadow = true;
-  trayGroup.add(trayOuterMesh);
-
-  const trayRecessGeo = new THREE.PlaneGeometry(1, 1);
-  const trayRecessMat = new THREE.MeshStandardMaterial({
-    color: '#e6ece5',
-    roughness: 0.92,
-    metalness: 0.0,
-  });
-  const trayRecessMesh = new THREE.Mesh(trayRecessGeo, trayRecessMat);
-  trayRecessMesh.rotation.x = -Math.PI / 2;
-  trayRecessMesh.position.set(0, 0.06, 0);
-  trayRecessMesh.receiveShadow = true;
-  trayGroup.add(trayRecessMesh);
-
-  const trayBorderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.08, 1));
-  const trayBorderMat = new THREE.LineBasicMaterial({
-    color: '#2e8b6f',
-    transparent: true,
-    opacity: 0.28,
-  });
-  const trayBorderLine = new THREE.LineSegments(trayBorderGeo, trayBorderMat);
-  trayBorderLine.position.set(0, 0.08, 0);
-  trayGroup.add(trayBorderLine);
-
-  trayGroup.position.set(0, DESK_TOP_Y, 88);
-  deskGroup.add(trayGroup);
-
   // ── Stage Desk Contact Shadow & Dynamic Spine Crease Shading ───────────────
   const contactTex = createSoftEllipseShadowTexture();
   const contactGeo = new THREE.PlaneGeometry(1, 1);
@@ -496,7 +456,7 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     stageWidthMm: number,
     stageHeightMm: number,
     angleDeg: number,
-    maxTrayProgress: number,
+    _maxTrayProgress: number,
     bookDeskDropMm = 0,
   ): void => {
     const halfDepth = stageHeightMm * 0.5;
@@ -505,16 +465,6 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
 
     // Lower birch desk cleanly beneath multi-spread book cover board (0 in single-spread mode)
     deskGroup.position.y = -safeDeskDrop;
-
-    // Position and size Front Standee Craft Tray cleanly in front of the stage
-    const trayWidth = stageWidthMm + 16;
-    const trayDepth = 34;
-    const trayZ = halfDepth + 24;
-    trayGroup.position.set(0, DESK_TOP_Y, trayZ);
-    trayOuterMesh.scale.set(trayWidth, 1, trayDepth);
-    trayRecessMesh.scale.set(trayWidth - 6, trayDepth - 6, 1);
-    trayBorderLine.scale.set(trayWidth - 5, 1, trayDepth - 5);
-    trayBorderMat.opacity = 0.24 + Math.max(0, Math.min(1, maxTrayProgress)) * 0.42;
 
     // Soft contact shadow directly under front half-page (or hardcover board in book mode)
     const shadowScaleW = safeDeskDrop > 0 ? 1.22 : 1.18;
@@ -537,14 +487,43 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
   // Initialize with default 1-sheet classroom stage dimensions
   updateStageEnvironment(180, 126, 90, 0);
 
+  let viewportWidth = width;
+  let viewportHeight = height;
+  let viewOffsetUpPx = 0;
+
+  const applyCameraProjection = (): void => {
+    camera.aspect = viewportWidth / viewportHeight;
+    if (Math.abs(viewOffsetUpPx) > 0.5) {
+      camera.setViewOffset(
+        viewportWidth,
+        viewportHeight,
+        0,
+        viewOffsetUpPx,
+        viewportWidth,
+        viewportHeight,
+      );
+    } else {
+      camera.clearViewOffset();
+    }
+    camera.updateProjectionMatrix();
+  };
+
+  const setViewOffsetY = (shiftUpPx: number): void => {
+    const clamped = Math.max(-viewportHeight * 0.4, Math.min(viewportHeight * 0.4, shiftUpPx));
+    if (Math.abs(clamped - viewOffsetUpPx) < 0.25) return;
+    viewOffsetUpPx = clamped;
+    applyCameraProjection();
+  };
+
   const resize = (nextWidth: number, nextHeight: number): void => {
     const w = Math.max(Math.round(nextWidth), 1);
     const h = Math.max(Math.round(nextHeight), 1);
+    viewportWidth = w;
+    viewportHeight = h;
     const aspect = w / h;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
-    camera.aspect = aspect;
-    camera.updateProjectionMatrix();
+    applyCameraProjection();
     const framing = computeAspectFraming(aspect);
     sceneFog.near = Math.round(BASE_FOG_NEAR_MM * framing.distanceScale);
     sceneFog.far = Math.round(BASE_FOG_FAR_MM * framing.distanceScale);
@@ -561,12 +540,6 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     deskEdgeMat.dispose();
     bevelGeo.dispose();
     bevelMat.dispose();
-    trayOuterGeo.dispose();
-    trayOuterMat.dispose();
-    trayRecessGeo.dispose();
-    trayRecessMat.dispose();
-    trayBorderGeo.dispose();
-    trayBorderMat.dispose();
     contactGeo.dispose();
     contactMat.dispose();
     creaseGeo.dispose();
@@ -588,6 +561,7 @@ export function createStudioRenderer(container: HTMLElement): StudioRendererBund
     settleLighting,
     setWinterLightTarget,
     stepLighting,
+    setViewOffsetY,
     resize,
     dispose,
   };

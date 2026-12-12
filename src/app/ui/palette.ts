@@ -275,8 +275,10 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     'data-testid': 'palette-drawer',
   });
 
-  // Mobile/Tablet Portrait Sheet Handle & Close Chip (slim grabber, no wasted height)
-  const handleRow = el('div', 'f-palette-handle-row');
+  // Mobile/Tablet Portrait Sheet Handle (real swipe-down to dismiss + crisp close icon)
+  const handleRow = el('div', 'f-palette-handle-row', {
+    'data-testid': 'palette-drag-handle',
+  });
   const handlePill = el('span', 'f-palette-handle-pill', { 'aria-hidden': 'true' });
   const btnPaletteToggle = el('button', 'f-palette-toggle', {
     type: 'button',
@@ -285,10 +287,89 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
   });
   const handleLabel = el('span', 'f-palette-toggle-label');
   const handleChevron = el('span', 'f-palette-toggle-chevron', { 'aria-hidden': 'true' });
-  handleChevron.innerHTML = ICONS.chevronDown;
+  handleChevron.innerHTML = ICONS.close;
   btnPaletteToggle.append(handleLabel, handleChevron);
-  btnPaletteToggle.addEventListener('click', () => callbacks.onToggleCollapse?.());
+  btnPaletteToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    callbacks.onToggleCollapse?.();
+  });
   handleRow.append(handlePill, btnPaletteToggle);
+
+  // Silky native touch/pointer swipe-down gesture on the sheet grabber bar
+  let sheetSwipePointerId: number | null = null;
+  let sheetSwipeStartY = 0;
+  let sheetSwipeStartMs = 0;
+  let sheetSwipeDy = 0;
+
+  const resetSheetDragStyle = (animateBack: boolean): void => {
+    if (animateBack) {
+      root.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+      root.style.transform = '';
+      window.setTimeout(() => {
+        root.style.transition = '';
+      }, 200);
+    } else {
+      root.style.transition = '';
+      root.style.transform = '';
+    }
+  };
+
+  handleRow.addEventListener('pointerdown', (ev) => {
+    if (ev.target instanceof Element && ev.target.closest('button')) {
+      return;
+    }
+    if (ev.pointerType === 'mouse' && ev.button !== 0) {
+      return;
+    }
+    sheetSwipePointerId = ev.pointerId;
+    sheetSwipeStartY = ev.clientY;
+    sheetSwipeStartMs = performance.now();
+    sheetSwipeDy = 0;
+    root.style.transition = 'none';
+    try {
+      handleRow.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignore capture failure on synthetic events
+    }
+  });
+
+  handleRow.addEventListener('pointermove', (ev) => {
+    if (ev.pointerId !== sheetSwipePointerId) return;
+    const dy = Math.max(0, ev.clientY - sheetSwipeStartY);
+    sheetSwipeDy = dy;
+    if (dy > 0) {
+      root.style.transform = `translateY(${dy.toFixed(1)}px)`;
+    }
+  });
+
+  const endSheetSwipe = (ev: PointerEvent, cancelled: boolean): void => {
+    if (ev.pointerId !== sheetSwipePointerId) return;
+    sheetSwipePointerId = null;
+    try {
+      if (handleRow.hasPointerCapture(ev.pointerId)) {
+        handleRow.releasePointerCapture(ev.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+    const elapsedMs = Math.max(1, performance.now() - sheetSwipeStartMs);
+    const velocityPxPerMs = sheetSwipeDy / elapsedMs;
+    const shouldDismiss =
+      !cancelled &&
+      (sheetSwipeDy >= 52 ||
+        (sheetSwipeDy >= 16 && velocityPxPerMs >= 0.3) ||
+        sheetSwipeDy <= 6); // Quick tap on the grabber bar also dismisses cleanly
+    sheetSwipeDy = 0;
+    if (shouldDismiss) {
+      resetSheetDragStyle(false);
+      callbacks.onToggleCollapse?.();
+    } else {
+      resetSheetDragStyle(true);
+    }
+  };
+
+  handleRow.addEventListener('pointerup', (ev) => endSheetSwipe(ev, false));
+  handleRow.addEventListener('pointercancel', (ev) => endSheetSwipe(ev, true));
 
   // 4-tab header
   const tabsRow = el('div', 'f-palette-tabs', { role: 'tablist' });
@@ -1374,6 +1455,10 @@ export function createPalette(callbacks: PaletteCallbacks): PaletteComponent {
     // Tab labels & active state
     root.setAttribute('aria-label', t(loc, 'paletteTabWorlds'));
     root.classList.toggle('is-collapsed', state.paletteCollapsed);
+    if (state.paletteCollapsed) {
+      root.style.transform = '';
+      root.style.transition = '';
+    }
     const toggleLabel = state.paletteCollapsed ? t(loc, 'paletteShow') : t(loc, 'btnDone');
     handleLabel.textContent = toggleLabel;
     btnPaletteToggle.title = state.paletteCollapsed ? t(loc, 'paletteShow') : t(loc, 'paletteHide');

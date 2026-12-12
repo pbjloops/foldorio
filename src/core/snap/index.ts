@@ -2316,33 +2316,177 @@ export function autoTidyScene(doc: FoldorioDocument, catalog: CatalogMap): Foldo
     }
 
     const updatedObj = current.objects.find((o) => o.id === obj.id) ?? obj;
-    const res = solveSnapPlacement(
-      current,
-      recipe,
-      { x: updatedObj.xMm, z: recipe.nominalSizeMm.depthMm },
-      catalog,
-      {
-        excludeObjectId: obj.id,
-        scale: updatedObj.scale,
-        preferredZone: updatedObj.zone,
-      },
-    );
-    if (res.valid && res.placedObject) {
-      const replacement: PlacedObject = {
-        ...updatedObj,
-        xMm: res.placedObject.xMm,
-        depthSlot: res.placedObject.depthSlot,
-        ...(res.placedObject.parentObjectId !== undefined
-          ? { parentObjectId: res.placedObject.parentObjectId }
-          : {}),
-        ...(res.placedObject.parentSurface !== undefined
-          ? { parentSurface: res.placedObject.parentSurface }
-          : {}),
+    const minScale = recipe.safeScaleRange[0];
+    const scaleCandidates: number[] = [updatedObj.scale];
+    if (updatedObj.scale > minScale + 0.01) {
+      for (const s of [updatedObj.scale * 0.92, updatedObj.scale * 0.85, 1.0, minScale]) {
+        const clamped = roundMm(clamp(s, minScale, updatedObj.scale));
+        if (!scaleCandidates.includes(clamped)) scaleCandidates.push(clamped);
+      }
+    }
+
+    for (const tryScale of scaleCandidates) {
+      const res = solveSnapPlacement(
+        current,
+        recipe,
+        { x: updatedObj.xMm, z: recipe.nominalSizeMm.depthMm },
+        catalog,
+        {
+          excludeObjectId: obj.id,
+          scale: tryScale,
+          preferredZone: updatedObj.zone,
+        },
+      );
+      if (res.valid && res.placedObject) {
+        const replacement: PlacedObject = {
+          ...updatedObj,
+          scale: tryScale,
+          xMm: res.placedObject.xMm,
+          depthSlot: res.placedObject.depthSlot,
+          ...(res.placedObject.parentObjectId !== undefined
+            ? { parentObjectId: res.placedObject.parentObjectId }
+            : {}),
+          ...(res.placedObject.parentSurface !== undefined
+            ? { parentSurface: res.placedObject.parentSurface }
+            : {}),
+        };
+        current = {
+          ...current,
+          objects: current.objects.map((o) => (o.id === obj.id ? replacement : o)),
+        };
+        break;
+      }
+    }
+  }
+
+  // Tidy any out-of-bounds non-parametric decals (floor or backdrop) strictly inside stage cutlines
+  if (current.decals.length > 0) {
+    const stageW = current.stage.widthMm;
+    const halfDepth = current.stage.heightMm * 0.5;
+    const pad = 1.0;
+    const stageContext = {
+      stageWidthMm: stageW,
+      stageHalfDepthMm: halfDepth,
+    };
+
+    let decalsChanged = false;
+    const tidiedDecals = current.decals.map((dec) => {
+      const recipe = catalog[dec.recipeId];
+      if (!recipe) return dec;
+      const palette = resolvePalette(recipe, dec.customColors);
+      const measureExtents = (
+        scale: number,
+      ): {
+        readonly stageParametric: boolean;
+        readonly minLx: number;
+        readonly maxLx: number;
+        readonly minLy: number;
+        readonly maxLy: number;
+      } | null => {
+        const sizeMm: CatalogSizeMm = {
+          widthMm: roundMm(recipe.nominalSizeMm.widthMm * scale),
+          heightMm: roundMm(recipe.nominalSizeMm.heightMm * scale),
+          depthMm: roundMm(recipe.nominalSizeMm.depthMm * scale),
+        };
+        const profile = recipe.buildProfile(sizeMm, palette, stageContext);
+        if (profile.primitive !== 'decal') return null;
+        if (profile.stageParametric) {
+          return { stageParametric: true, minLx: 0, maxLx: 0, minLy: 0, maxLy: 0 };
+        }
+        const targetPanel: DecalTargetPanel =
+          dec.target === 'stage-backdrop' ? 'base-back' : 'base-front';
+        const rawDecals = expandArtList(profile.art, dec.id, targetPanel, palette);
+        const cx = sizeMm.widthMm * 0.5;
+        const cy = sizeMm.depthMm * 0.5;
+        const rad = degToRad(dec.rotationDeg);
+        let minLx = Infinity;
+        let maxLx = -Infinity;
+        let minLy = Infinity;
+        let maxLy = -Infinity;
+        for (const d of rawDecals) {
+          for (const pt of d.points) {
+            const r = rotate2({ x: pt.x - cx, y: pt.y - cy }, rad);
+            if (r.x < minLx) minLx = r.x;
+            if (r.x > maxLx) maxLx = r.x;
+            if (r.y < minLy) minLy = r.y;
+            if (r.y > maxLy) maxLy = r.y;
+          }
+        }
+        if (!Number.isFinite(minLx)) return null;
+        return { stageParametric: false, minLx, maxLx, minLy, maxLy };
       };
+
+      let nextScale = dec.scale;
+      let ext = measureExtents(nextScale);
+      if (!ext || ext.stageParametric) return dec;
+
+      const spanX = ext.maxLx - ext.minLx;
+      const spanY = ext.maxLy - ext.minLy;
+      const availW = Math.max(4, stageW - pad * 2);
+      const availH = Math.max(4, halfDepth - pad * 2);
+      if (spanX > availW || spanY > availH) {
+        const shrink = Math.min(availW / Math.max(spanX, 1), availH / Math.max(spanY, 1));
+        nextScale = roundMm(clamp(nextScale * shrink * 0.98, 0.35, nextScale));
+        ext = measureExtents(nextScale);
+        if (!ext || ext.stageParametric) return dec;
+      }
+
+      const ox = dec.posMm.x + stageW * 0.5;
+      const oy = dec.posMm.y;
+      const minOx = pad - ext.minLx;
+      const maxOx = stageW - pad - ext.maxLx;
+      const minOy = pad - ext.minLy;
+      const maxOy = halfDepth - pad - ext.maxLy;
+      const clampedOx = minOx <= maxOx ? clamp(ox, minOx, maxOx) : stageW * 0.5;
+      const clampedOy = minOy <= maxOy ? clamp(oy, minOy, maxOy) : halfDepth * 0.5;
+      const nextX = roundMm(clampedOx - stageW * 0.5);
+      const nextY = roundMm(clampedOy);
+
+      if (
+        Math.abs(nextX - dec.posMm.x) > 0.05 ||
+        Math.abs(nextY - dec.posMm.y) > 0.05 ||
+        Math.abs(nextScale - dec.scale) > 0.005
+      ) {
+        decalsChanged = true;
+        return {
+          ...dec,
+          scale: nextScale,
+          posMm: { x: nextX, y: nextY },
+        };
+      }
+      return dec;
+    });
+
+    if (decalsChanged) {
       current = {
         ...current,
-        objects: current.objects.map((o) => (o.id === obj.id ? replacement : o)),
+        decals: tidiedDecals,
       };
+    }
+  }
+
+  // Tidy any out-of-bounds Title Sign caption strictly inside stage margins
+  if (current.caption) {
+    const geom = resolveCaptionGeometry(current);
+    if (geom) {
+      const cap = current.caption;
+      const capChanged =
+        (cap.xMm !== undefined && Math.abs(cap.xMm - geom.xMm) > 0.05) ||
+        (cap.yMm !== undefined && Math.abs(cap.yMm - geom.yMm) > 0.05) ||
+        (cap.widthMm !== undefined && Math.abs(cap.widthMm - geom.widthMm) > 0.05) ||
+        (cap.heightMm !== undefined && Math.abs(cap.heightMm - geom.heightMm) > 0.05);
+      if (capChanged) {
+        current = {
+          ...current,
+          caption: {
+            ...cap,
+            xMm: geom.xMm,
+            yMm: geom.yMm,
+            widthMm: geom.widthMm,
+            heightMm: geom.heightMm,
+          },
+        };
+      }
     }
   }
 
@@ -3031,10 +3175,10 @@ export function previewDrag(
     };
   }
 
-  // 1. Surface decals (floor or hinged backdrop)
+  // 1. Surface decals (floor or hinged backdrop) — clamp strictly by full half-extents so decals never cross cutlines
   if (session.kind === 'decal') {
-    const xPad = Math.max(margin, Math.min(10, session.footprintWidthMm * 0.25));
-    const zPad = Math.max(margin, 6);
+    const xPad = Math.min(halfW - 1, Math.max(margin, session.footprintWidthMm * 0.5 + 1.0));
+    const zPad = Math.min(halfDepth * 0.5 - 0.5, Math.max(margin, session.footprintDepthMm * 0.5 + 1.0));
     const minX = -halfW + xPad;
     const maxX = halfW - xPad;
     const minZ = zPad;

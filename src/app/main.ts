@@ -792,8 +792,12 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     stage3D.setSnapGhosts(null);
   }
 
+  let lastFocusedSelectionId: string | null = null;
+  let syncCameraFraming: (immediate?: boolean) => void = () => {};
+
   function refreshAllUI(): void {
     const state = getState();
+    shell.classList.toggle('has-book-bar', state.book !== null);
     topBar.update(state);
     palette.update(state);
     bookSpreadBar.update(state);
@@ -810,6 +814,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       stagePendingText.textContent = t(state.locale, 'tapToPlaceHint');
       stagePendingCancel.textContent = t(state.locale, 'cancelPlacement');
     }
+    syncCameraFraming();
   }
 
   function recomputeFromDocument(
@@ -1006,11 +1011,17 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       };
 
       const newLabel = locale === 'de' ? recipe.name.de : recipe.name.en;
+      const singleReplacedObj =
+        replacedIds.length === 1 ? doc.objects.find((o) => o.id === replacedIds[0]) : undefined;
+      const isSameRecipeSwap =
+        singleReplacedObj !== undefined && singleReplacedObj.recipeId === recipe.id;
       const toastMsg =
         replacedIds.length === 1
-          ? t(locale, 'replacedObjectToast')
-              .replace('{old}', getPlacedObjectLabel(doc, replacedIds[0]!))
-              .replace('{new}', newLabel)
+          ? isSameRecipeSwap
+            ? null
+            : t(locale, 'replacedObjectToast')
+                .replace('{old}', getPlacedObjectLabel(doc, replacedIds[0]!))
+                .replace('{new}', newLabel)
           : replacedIds.length > 1
             ? t(locale, 'replacedMultipleToast')
                 .replace('{count}', String(replacedIds.length))
@@ -2038,18 +2049,49 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     });
   }
 
-  function handleDeleteBookSpread(): void {
-    if (!book || book.spreads.length <= BOOK_MIN_SPREADS) {
+  function handleDeleteBookSpread(targetIndex?: number): void {
+    if (!book || book.spreads.length < 2) {
       return;
     }
+    const deleteIdx =
+      targetIndex !== undefined
+        ? Math.max(0, Math.min(book.spreads.length - 1, targetIndex))
+        : activeSpreadIndex;
     audio.playButtonClick();
-    const removedSpread = book.spreads[activeSpreadIndex];
+
+    // Deleting down from 2 scenes to 1 exits Scene Set mode cleanly and keeps the remaining scene!
+    if (book.spreads.length <= 2) {
+      const remainingIdx = deleteIdx === 0 ? 1 : 0;
+      const keepSpread = book.spreads[remainingIdx]!;
+      book = null;
+      activeSpreadIndex = 0;
+      bookBudget = null;
+      spreadHistories.clear();
+      clearBookFromStorage();
+      history = createDocumentHistory(keepSpread);
+      selection = null;
+      clearPendingPlacement();
+      stageMood = defaultMoodForWorld(keepSpread.worldThemeId);
+      stage3D.setBookContext?.(null);
+      recomputeFromDocument(keepSpread, {
+        checkBudgetToasts: false,
+        persist: true,
+        syncBook: false,
+      });
+      window.requestAnimationFrame(() => stage3D.resize());
+      return;
+    }
+
+    const removedSpread = book.spreads[deleteIdx];
     if (removedSpread) {
       spreadHistories.delete(removedSpread.id);
     }
-    book = removeSpreadFromBook(book, activeSpreadIndex);
+    book = removeSpreadFromBook(book, deleteIdx);
     bookBudget = computeBookBudget(book, CATALOG_BY_ID);
-    activeSpreadIndex = Math.max(0, Math.min(book.spreads.length - 1, activeSpreadIndex));
+    activeSpreadIndex = Math.max(
+      0,
+      Math.min(book.spreads.length - 1, deleteIdx < activeSpreadIndex ? activeSpreadIndex - 1 : activeSpreadIndex),
+    );
     const nextSpread = book.spreads[activeSpreadIndex]!;
     history = getSpreadHistory(nextSpread);
     selection = null;
@@ -2757,7 +2799,11 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         edgeMarginMm: spec.edgeMarginMm,
       };
       if (book) {
-        book = syncBookSpreadsStage(book, stagePatch);
+        const synced = syncBookSpreadsStage(book, stagePatch);
+        book = {
+          ...synced,
+          spreads: synced.spreads.map((sp) => autoTidyScene(sp, CATALOG_BY_ID)),
+        };
         bookBudget = computeBookBudget(book, CATALOG_BY_ID);
         spreadHistories.clear();
         const syncedSpread = book.spreads[activeSpreadIndex]!;
@@ -2770,13 +2816,14 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         return;
       }
       const doc = history.current();
-      commitDocument({
+      const resizedDoc: FoldorioDocument = {
         ...doc,
         stage: {
           ...doc.stage,
           ...stagePatch,
         },
-      });
+      };
+      commitDocument(autoTidyScene(resizedDoc, CATALOG_BY_ID));
     },
     onPickRecipe: pickRecipeForTap,
     onPointerDragRecipe: startPointerDragRecipe,
@@ -3179,10 +3226,15 @@ function bootstrap(overrideBootState?: InitialBootState): void {
           foldBar.update(getState());
           palette.update(getState());
           craftPro.update(getState());
+          syncCameraFraming();
           return;
         }
         if (!hit || hit.kind === 'stage') {
           selection = null;
+          // Tapping the visible 3D stage above an open mobile Add Sheet dismisses the sheet intuitively
+          if (isCompactPortraitViewport() && !paletteCollapsed) {
+            paletteCollapsed = true;
+          }
         } else {
           selection = { kind: hit.kind, id: hit.id };
           if (isCompactPortraitViewport()) {
@@ -3196,6 +3248,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         foldBar.update(getState());
         palette.update(getState());
         craftPro.update(getState());
+        syncCameraFraming();
       },
       onHoverZone(candidate) {
         if (!pendingRecipeId) {
@@ -3262,6 +3315,7 @@ function bootstrap(overrideBootState?: InitialBootState): void {
         commitDocument(nextDoc, { checkBudgetToasts: hit.kind !== 'caption' });
         audio.playSnapPlace();
         stage3D.pulsePlacement(hit.id);
+        stage3D.focusSelection?.(hit.id);
       },
       onResizeStart(_objectId: string, _handle: ResizeHandleKind) {
         isActivelyResizing = true;
@@ -3376,6 +3430,36 @@ function bootstrap(overrideBootState?: InitialBootState): void {
     });
   });
 
+  // Prevent accidental iOS Safari pinch-zoom on the page shell/HUD (3D stage handles framing automatically)
+  const preventPageGestureZoom = (e: Event): void => {
+    e.preventDefault();
+  };
+  document.addEventListener('gesturestart', preventPageGestureZoom, { passive: false });
+  document.addEventListener('gesturechange', preventPageGestureZoom, { passive: false });
+
+  syncCameraFraming = (immediate = false): void => {
+    const isPortrait = isCompactPortraitViewport();
+    let bottomInsetPx = 0;
+    if (isPortrait && activeTab === 'build') {
+      if (!paletteCollapsed) {
+        // Keep the live 3D pop-up stage centered cleanly in the visible window above the open Add Sheet!
+        const measuredSheet = palette.root.getBoundingClientRect().height;
+        const fallbackSheet = Math.min(window.innerHeight * 0.56, 460);
+        bottomInsetPx = measuredSheet > 40 ? measuredSheet : fallbackSheet;
+      } else if (selection !== null) {
+        // Lift slightly above the 2-row Mobile Selection Bar so the focused piece stays comfortably centered
+        bottomInsetPx = 128;
+      }
+    }
+    stage3D.setViewportBottomInsetPx?.(bottomInsetPx, immediate);
+
+    const nextSelectionId = activeTab === 'build' ? (selection?.id ?? null) : null;
+    if (nextSelectionId !== lastFocusedSelectionId) {
+      lastFocusedSelectionId = nextSelectionId;
+      stage3D.focusSelection?.(nextSelectionId, immediate);
+    }
+  };
+
   // Resize observer + seamless Desktop <-> Phone portrait sheet sync
   let wasCompactPortrait = isCompactPortraitViewport();
   const onResize = (): void => {
@@ -3384,6 +3468,8 @@ function bootstrap(overrideBootState?: InitialBootState): void {
       wasCompactPortrait = nowCompact;
       paletteCollapsed = nowCompact;
       refreshAllUI();
+    } else {
+      syncCameraFraming(true);
     }
     stage3D.resize();
   };

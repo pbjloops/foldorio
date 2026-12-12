@@ -44,6 +44,7 @@ body,
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: manipulation;
   background: var(--f-bg);
   color: var(--f-ink);
   font-family: var(--f-font);
@@ -1331,33 +1332,75 @@ button:disabled {
 
 .f-toast {
   position: fixed;
-  bottom: 22px;
-  right: 22px;
+  top: calc(var(--f-topbar-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: auto;
+  right: auto;
   z-index: 90;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 10px 16px;
-  border-radius: var(--f-radius-md);
-  background: var(--f-ink);
+  width: max-content;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px 12px 10px 16px;
+  border-radius: 16px;
+  background: rgba(37, 41, 46, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #fffdf7;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   box-shadow: var(--f-shadow-lg);
 }
 
+.f-shell.has-book-bar .f-toast {
+  top: calc(var(--f-topbar-h) + 60px);
+}
+
+.f-toast-msg {
+  line-height: 1.25;
+}
+
 .f-toast[data-tone='warn'] {
-  background: #8a560b;
+  background: rgba(138, 86, 11, 0.95);
 }
 
 .f-toast[data-tone='error'] {
-  background: #a83226;
+  background: rgba(168, 50, 38, 0.95);
 }
 
 .f-toast .f-btn-ghost {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
   color: #fffdf7;
+  flex: 0 0 auto;
+}
+
+.f-toast-close {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fffdf7;
+  padding: 0;
+}
+
+.f-toast-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.f-toast-close svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* ── Floating Bottom-Center Fold Bar ──────────────────────────────────────── */
@@ -2453,6 +2496,23 @@ button:disabled {
   display: none;
 }
 
+.f-book-spread-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 1.5px solid var(--f-birch-deep);
+  background: var(--f-surface-alt);
+  overflow: hidden;
+}
+
+.f-book-spread-pill-wrap.is-active {
+  border-color: var(--f-sage);
+  background: var(--f-sage);
+  color: #fffdf7;
+  box-shadow: var(--f-shadow-sm);
+}
+
 .f-book-spread-tab {
   min-height: 44px;
   min-width: 44px;
@@ -2462,26 +2522,61 @@ button:disabled {
   gap: 6px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1.5px solid var(--f-birch-deep);
-  background: var(--f-surface-alt);
+  border: none;
+  background: transparent;
   color: var(--f-ink-muted);
   font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
   flex: 0 0 auto;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.f-book-spread-tab:hover {
+.f-book-spread-pill-wrap.is-active .f-book-spread-tab {
+  background: transparent;
+  color: #fffdf7;
+  border: none;
+  box-shadow: none;
+  padding-right: 4px;
+}
+
+.f-spread-remove {
+  width: 34px;
+  height: 44px;
+  min-width: 34px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: rgba(255, 253, 247, 0.85);
+  padding: 0 6px 0 2px;
+  flex: 0 0 auto;
+}
+
+.f-spread-remove:hover {
+  color: #fffdf7;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.f-spread-remove svg {
+  width: 14px;
+  height: 14px;
+}
+
+.f-book-spread-pill-wrap:hover:not(.is-active) {
   border-color: var(--f-sage);
+}
+
+.f-book-spread-tab:hover:not(.is-active) {
   color: var(--f-ink);
 }
 
 .f-book-spread-tab.is-active {
-  background: var(--f-sage);
-  border-color: var(--f-sage);
+  background: transparent;
+  border: none;
   color: #fffdf7;
-  box-shadow: var(--f-shadow-sm);
+  box-shadow: none;
 }
 
 .f-spread-num {
@@ -5137,16 +5232,18 @@ button:disabled {
     align-items: center;
     justify-content: center;
     position: relative;
-    min-height: 44px;
+    min-height: 46px;
     padding: 4px 12px;
     border-bottom: 1px solid var(--f-birch);
     background: transparent;
     flex: 0 0 auto;
+    touch-action: none;
+    cursor: grab;
   }
 
   .f-palette-handle-pill {
-    width: 38px;
-    height: 4px;
+    width: 46px;
+    height: 5px;
     border-radius: 999px;
     background: var(--f-birch-deep);
   }
@@ -5156,13 +5253,23 @@ button:disabled {
     right: 8px;
     top: 50%;
     transform: translateY(-50%);
-    width: auto;
+    width: 44px;
+    height: 44px;
     min-height: 44px;
     min-width: 44px;
-    padding: 0 10px;
+    padding: 0;
     border-radius: 999px;
     font-size: 12.5px;
-    color: var(--f-sage);
+    color: var(--f-ink-muted);
+  }
+
+  .f-palette-toggle-label {
+    display: none;
+  }
+
+  .f-palette-toggle-chevron svg {
+    width: 17px;
+    height: 17px;
   }
 
   .f-palette-tabs {
@@ -5247,12 +5354,40 @@ button:disabled {
 
 /* Phone Selection Bar: Bottom-Anchored 2-Row Full-Visibility Action Card (< 720px) */
 @media (max-width: 719px) {
-  .f-fold-detents {
+  .f-toast {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Keep 90° quick-snap chip visible right next to slider (0° and 180° are already the slider endpoints) */
+  .f-fold-detents [data-testid='fold-chip-0'],
+  .f-fold-detents [data-testid='fold-chip-180'] {
     display: none;
   }
 
+  .f-fold-detents {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .f-fold-detents [data-testid='fold-chip-90'] {
+    min-width: 44px;
+    padding: 0 8px;
+  }
+
+  .f-foldbar {
+    padding: 2px 5px 2px 6px;
+  }
+
+  .f-fold-slider-row {
+    gap: 6px;
+  }
+
   .f-fold-slider {
-    min-width: 64px;
+    min-width: 56px;
   }
 
   /* Stage HUD spans top (warnings/pending banner) to bottom (2-row Selection Bar) cleanly */

@@ -5,7 +5,7 @@
  * on smaller screens while keeping all `data-testid` hooks unique and reachable.
  */
 
-import { BOOK_MAX_SPREADS, BOOK_MIN_SPREADS } from '../../core/book/index.ts';
+import { BOOK_MAX_SPREADS } from '../../core/book/index.ts';
 import { t } from '../../i18n/index.ts';
 import { el, ICONS } from './types.ts';
 import type { StudioAppState } from './types.ts';
@@ -14,7 +14,7 @@ export interface BookSpreadBarCallbacks {
   readonly onSelectSpread: (index: number) => void;
   readonly onAddSpread: () => void;
   readonly onDuplicateSpread: () => void;
-  readonly onDeleteSpread: () => void;
+  readonly onDeleteSpread: (index?: number) => void;
   readonly onMoveLeft: () => void;
   readonly onMoveRight: () => void;
   readonly onExitBook: () => void;
@@ -153,10 +153,13 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
     root.setAttribute('aria-label', t(loc, 'bookModeBadge'));
     badge.innerHTML = `${ICONS.book}<span class="f-book-badge-text">${t(loc, 'bookModeBadge')}</span>`;
 
-    // Rebuild scene pill tabs
+    // Rebuild scene pill tabs (each active tab offers a 1-tap × delete down to 1 single scene)
     tabsWrap.innerHTML = '';
     book.spreads.forEach((spread, idx) => {
       const isActive = idx === activeIdx;
+      const pillWrap = el('div', 'f-book-spread-pill-wrap');
+      pillWrap.classList.toggle('is-active', isActive);
+
       const tabBtn = el('button', 'f-book-spread-tab', {
         type: 'button',
         role: 'tab',
@@ -186,11 +189,29 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
           callbacks.onSelectSpread(idx);
         }
       });
-      tabsWrap.append(tabBtn);
+
+      pillWrap.append(tabBtn);
+
+      if (count >= 2 && isActive) {
+        const removeBtn = el('button', 'f-spread-remove', {
+          type: 'button',
+          title: t(loc, 'bookDeleteSpread'),
+          'aria-label': `${t(loc, 'bookDeleteSpread')}: ${shortTitle}`,
+          'data-testid': `btn-book-remove-tab-${idx}`,
+        });
+        removeBtn.innerHTML = ICONS.close;
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          callbacks.onDeleteSpread(idx);
+        });
+        pillWrap.append(removeBtn);
+      }
+
+      tabsWrap.append(pillWrap);
     });
 
     const atMax = count >= BOOK_MAX_SPREADS;
-    const atMin = count <= BOOK_MIN_SPREADS;
+    const canDelete = count >= 2;
 
     btnAdd.disabled = atMax;
     btnAdd.innerHTML = `<span class="f-book-add-label">${t(loc, 'bookAddSpread')}</span>`;
@@ -212,7 +233,7 @@ export function createBookSpreadBar(callbacks: BookSpreadBarCallbacks): BookSpre
     btnMoveRight.disabled = activeIdx >= count - 1;
     btnMoveRight.innerHTML = `${ICONS.arrowRight}<span>${t(loc, 'bookMoveSpreadRight')}</span>`;
 
-    btnDelete.disabled = atMin;
+    btnDelete.disabled = !canDelete;
     btnDelete.innerHTML = `${ICONS.trash}<span>${t(loc, 'bookDeleteSpread')}</span>`;
 
     btnExit.innerHTML = `${ICONS.close}<span>${t(loc, 'bookExitToSingle')}</span>`;

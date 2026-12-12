@@ -139,6 +139,13 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
   let rafId: number | null = null;
   let needsRender = true;
 
+  const INSET_TRANSITION_MS = 260;
+  let currentBottomInsetPx = 0;
+  let insetFromPx = 0;
+  let insetToPx = 0;
+  let insetStartMs = 0;
+  let insetAnimating = false;
+
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -174,8 +181,25 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     );
   };
 
+  const stepBottomInset = (nowMs: number): boolean => {
+    if (!insetAnimating) return false;
+    const t = clamp((nowMs - insetStartMs) / INSET_TRANSITION_MS, 0, 1);
+    const inv = 1 - t;
+    const eased = 1 - inv * inv * inv;
+    currentBottomInsetPx = insetFromPx + (insetToPx - insetFromPx) * eased;
+    studio.setViewOffsetY(currentBottomInsetPx * 0.5);
+    if (t >= 1) {
+      currentBottomInsetPx = insetToPx;
+      studio.setViewOffsetY(currentBottomInsetPx * 0.5);
+      insetAnimating = false;
+      return false;
+    }
+    return true;
+  };
+
   const renderNow = (nowMs: number): boolean => {
     const camAnimating = orbit.step(nowMs);
+    const viewInsetAnimating = stepBottomInset(nowMs);
     const meshAnimating = stageMesh.stepAnimations(nowMs);
     const bookAnimating = bookStack.stepAnimations(nowMs, stageMesh.root);
     const ghostAnimating = overlays.stepAnimations(nowMs);
@@ -194,6 +218,7 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     needsRender = false;
     return (
       camAnimating ||
+      viewInsetAnimating ||
       meshAnimating ||
       bookAnimating ||
       ghostAnimating ||
@@ -1331,6 +1356,42 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     scheduleRender();
   };
 
+  const setViewportBottomInsetPx = (insetPx: number, immediate = false): void => {
+    const clamped = Math.max(0, insetPx);
+    if (Math.abs(clamped - insetToPx) < 1 && !immediate) return;
+    if (immediate || isReducedMotion()) {
+      insetAnimating = false;
+      currentBottomInsetPx = clamped;
+      insetFromPx = clamped;
+      insetToPx = clamped;
+      studio.setViewOffsetY(currentBottomInsetPx * 0.5);
+      scheduleRender();
+      return;
+    }
+    insetFromPx = currentBottomInsetPx;
+    insetToPx = clamped;
+    insetStartMs = performance.now();
+    insetAnimating = true;
+    scheduleRender();
+  };
+
+  const focusSelection = (id: string | null, immediate = false): void => {
+    const instant = immediate || isReducedMotion();
+    if (!id) {
+      orbit.focusTarget(null, instant);
+      scheduleRender();
+      return;
+    }
+    const bounds = stageMesh.getItemWorldBounds(id);
+    if (!bounds) {
+      orbit.focusTarget(null, instant);
+      scheduleRender();
+      return;
+    }
+    orbit.focusTarget(bounds.center, instant);
+    scheduleRender();
+  };
+
   const captureDataUrl = (captureOptions?: StageCaptureOptions): string => {
     if (disposed) {
       return studio.renderer.domElement.toDataURL('image/png');
@@ -1344,12 +1405,15 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
       studio.settleLighting();
     }
     // Exclude non-printing empty caption placeholder & resize handles from clean snapshots
+    const prevOffsetUpPx = currentBottomInsetPx * 0.5;
+    studio.setViewOffsetY(0);
     stageMesh.setCleanCaptureMode(true);
     resizeRig.setCleanCaptureMode(true);
     try {
       renderNow(performance.now());
       return studio.renderer.domElement.toDataURL('image/png');
     } finally {
+      studio.setViewOffsetY(prevOffsetUpPx);
       stageMesh.setCleanCaptureMode(false);
       resizeRig.setCleanCaptureMode(false);
       if (savedCam) {
@@ -1421,6 +1485,8 @@ export function createStage3D(options: Stage3DOptions): Stage3DController {
     setAmbience,
     setDebugOverlays,
     setCameraPreset,
+    setViewportBottomInsetPx,
+    focusSelection,
     projectPointerToStageMm,
     projectPointerToStageSurface,
     setCaptionDropGhost,

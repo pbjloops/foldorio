@@ -448,6 +448,14 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
   let toastTimer: number | null = null;
   let lastLocale: 'en' | 'de' = 'en';
 
+  function hideToast(): void {
+    if (toastTimer !== null) {
+      window.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toastRoot.classList.add('hidden');
+  }
+
   function showToast(
     message: string,
     options?: { readonly undoable?: boolean; readonly tone?: 'info' | 'warn' | 'error' },
@@ -466,16 +474,24 @@ export function createSelectionBar(callbacks: SelectionBarCallbacks): SelectionB
       const undoBtn = el('button', 'f-btn f-btn-ghost f-btn-sm', { type: 'button' });
       undoBtn.textContent = t(lastLocale, 'btnUndo');
       undoBtn.addEventListener('click', () => {
-        toastRoot.classList.add('hidden');
+        hideToast();
         callbacks.onUndoFromToast();
       });
       toastRoot.append(undoBtn);
     }
 
+    const dismissBtn = el('button', 'f-toast-close', {
+      type: 'button',
+      'aria-label': t(lastLocale, 'btnClose'),
+      'data-testid': 'btn-toast-dismiss',
+    });
+    dismissBtn.innerHTML = ICONS.close;
+    dismissBtn.addEventListener('click', () => hideToast());
+    toastRoot.append(dismissBtn);
+
     toastRoot.classList.remove('hidden');
     toastTimer = window.setTimeout(() => {
-      toastRoot.classList.add('hidden');
-      toastTimer = null;
+      hideToast();
     }, 4000);
   }
 

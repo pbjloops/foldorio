@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { CATALOG_BY_ID, getStarterScene } from '../../src/catalog/index.ts';
 import {
   autoTidyScene,
   compileScene,
+  createDragSession,
   listSnapZones,
+  previewDrag,
   snapSafeCraftProOverrides,
   solveReplacePlacement,
   solveSnapPlacement,
@@ -99,6 +102,32 @@ describe('core/snap', () => {
 
     const tidied = autoTidyScene(messyDoc, TEST_CATALOG);
     expect(verifyScene(compileScene(tidied, TEST_CATALOG)).valid).toBe(true);
+
+    // Real Space Station backdrop decal dragged over the top-left edge must be repaired cleanly by autoTidyScene
+    const spaceStarter = getStarterScene('space-station');
+    const outOfBoundsDecalDoc = {
+      ...spaceStarter,
+      decals: spaceStarter.decals.map((d) =>
+        d.id === 'space-sky-stars' ? { ...d, posMm: { x: -86, y: 60 } } : d,
+      ),
+    };
+    expect(verifyScene(compileScene(outOfBoundsDecalDoc, CATALOG_BY_ID)).valid).toBe(false);
+    const tidiedDecalDoc = autoTidyScene(outOfBoundsDecalDoc, CATALOG_BY_ID);
+    expect(verifyScene(compileScene(tidiedDecalDoc, CATALOG_BY_ID)).valid).toBe(true);
+
+    // Dragging a backdrop decal toward the outer corner must stay clamped strictly inside panel cutlines
+    const dragSession = createDragSession(spaceStarter, 'space-sky-stars', CATALOG_BY_ID);
+    expect(dragSession).not.toBeNull();
+    if (dragSession) {
+      const preview = previewDrag(dragSession, { x: -120, z: 90 });
+      const draggedDoc = {
+        ...spaceStarter,
+        decals: spaceStarter.decals.map((d) =>
+          d.id === 'space-sky-stars' ? { ...d, posMm: { x: preview.xMm, y: preview.zMm } } : d,
+        ),
+      };
+      expect(verifyScene(compileScene(draggedDoc, CATALOG_BY_ID)).valid).toBe(true);
+    }
 
     // Craft Pro broken override repair
     const brokenOverride = {
